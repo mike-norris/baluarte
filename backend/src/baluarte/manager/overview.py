@@ -9,6 +9,8 @@ Figures and where they come from:
 
 - ``findings_open``: open findings by severity. With ``as_of``, the failing results of the
   evaluation run in force then (the open findings of that moment, apart from excepted ones).
+- ``findings_overdue``: open findings past their deadline (docs/EVIDENCE_MANAGEMENT.md); null
+  with ``as_of``, as deadlines have no point-in-time view.
 - ``controls_not_met``: per framework, controls with a mapped rule type that failed for one of
   the row's projects in that run, unless the organization marked the control not applicable.
 - ``changes``: merge requests and direct pushes in the last 30 and 90 days (before ``as_of``):
@@ -41,6 +43,7 @@ from baluarte.db.models import (
     EvaluationRun,
     Finding,
     Observation,
+    PolicyException,
     TimeEntry,
 )
 from baluarte.evidence.as_of import run_at
@@ -183,6 +186,22 @@ def _findings(
     for project_id, severity, count in rows:
         found[project_id][severity] += count
     return found
+
+
+def _overdue(db: Session, projects: set[int]) -> dict[int, int]:
+    """Today's overdue findings by project (``baluarte.policy.deadlines``)."""
+    from baluarte.policy import deadlines
+
+    if not projects:
+        return {}
+    return dict(
+        db.execute(
+            select(Finding.project_id, func.count())
+            .outerjoin(PolicyException, PolicyException.id == Finding.exception_id)
+            .where(deadlines.overdue(deadlines.today(db)), Finding.project_id.in_(projects))
+            .group_by(Finding.project_id)
+        ).all()
+    )
 
 
 def _failing_types(
@@ -353,6 +372,7 @@ def overview(
     run = run_at(db, instance_id, as_of)
     every = set().union(*(row.projects for row in rows)) if rows else set()
     findings = _findings(db, run, as_of is None, every)
+    overdue = _overdue(db, every) if as_of is None else None
     failing = _failing_types(db, run, every)
     controls = _mapped_controls(db, as_of)
     facts = change_facts(db, instance_id, every, now - timedelta(days=90), now, as_of)
@@ -391,6 +411,9 @@ def overview(
                     **{severity: severities.get(severity, 0) for severity in SEVERITIES},
                     "total": sum(severities.get(s, 0) for s in SEVERITIES),
                 },
+                "findings_overdue": (
+                    sum(overdue.get(p, 0) for p in row.projects) if overdue is not None else None
+                ),
                 "controls_not_met": controls_not_met(failed, controls),
                 "changes": {
                     "days_30": change_figures(

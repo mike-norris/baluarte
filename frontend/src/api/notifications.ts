@@ -32,11 +32,17 @@ export interface ReviewEvent extends EventSettings {
   older_than_days: number;
 }
 
+export interface OverdueEvent extends EventSettings {
+  /** Also email each owner their own overdue findings, through the email channel. */
+  notify_owners: boolean;
+}
+
 export interface NotificationEvents {
   new_findings: FindingsEvent;
   collection_health: EventSettings;
   review_waiting: ReviewEvent;
   weekly_digest: EventSettings;
+  findings_overdue: OverdueEvent;
 }
 
 export type EventName = keyof NotificationEvents;
@@ -89,7 +95,8 @@ export interface Delivery {
   notification_id: number;
   event_type: string;
   subject: string;
-  channel: Channel;
+  /** ``owner_email``: to one finding owner, through the email channel. */
+  channel: Channel | "owner_email";
   status: DeliveryStatus;
   attempts: number;
   created_at: string;

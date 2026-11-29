@@ -43,7 +43,8 @@ from baluarte.configuration.service import CANNOT_STORE
 from baluarte.configuration.write_tokens import TokenInvalid, TokenStatus, WriteToken
 from baluarte.integrations.gitlab.settings import load_gitlab_settings
 from baluarte.labels import write_token
-from baluarte.policy import changes
+from baluarte.policy import changes, deadlines
+from baluarte.policy.deadlines import FindingDeadlines
 from baluarte.remediation import write_token as remediation_token
 from baluarte.settings import ConfigurationError, load_logging_settings
 from baluarte.templates import write_token as template_token
@@ -297,6 +298,31 @@ def write_change_evidence(
     change_settings.save(db, body, principal.actor)
     db.commit()
     return change_settings.load(db)
+
+
+@router.get(
+    "/finding-deadlines",
+    response_model=FindingDeadlines,
+    summary="Default days from a finding opening to its deadline, per severity",
+)
+def read_finding_deadlines(_: Admin, db: Database) -> FindingDeadlines:
+    return deadlines.load(db)
+
+
+@router.put(
+    "/finding-deadlines",
+    response_model=FindingDeadlines,
+    summary="Set the default finding deadlines",
+    description="Days (1-730) per severity from the day a finding opens to its deadline. They "
+    "apply to deadlines set from now on, and to default deadlines moved by a change of severity; "
+    "deadlines already set stay. Audited as `settings.finding_deadlines_updated`.",
+)
+def write_finding_deadlines(
+    body: FindingDeadlines, principal: Admin, db: Database
+) -> FindingDeadlines:
+    deadlines.save(db, body, principal.actor)
+    db.commit()
+    return deadlines.load(db)
 
 
 class WriteTokenIn(BaseModel):

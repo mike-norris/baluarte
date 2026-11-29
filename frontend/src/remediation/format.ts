@@ -177,6 +177,8 @@ export function findingsPlanLink(filters: FindingFilters): PlanLink | null {
   if (filters.state) dropped.push("state");
   if (filters.outcome) dropped.push("outcome");
   if (filters.severity) dropped.push("severity");
+  if (filters.overdue !== undefined) dropped.push("overdue");
+  if (filters.owner) dropped.push("owner");
   return {
     href: `/remediation/new?${writePlanScope(scope).toString()}`,
     dropped,

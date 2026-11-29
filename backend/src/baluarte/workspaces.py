@@ -29,6 +29,7 @@ from baluarte.db.models import (
     AuditEvent,
     CollectionJob,
     Finding,
+    FindingAssignment,
     GitLabInstance,
     GitLabProject,
     Notification,
@@ -270,6 +271,11 @@ def _criteria(workspace_id: int, default_id: int) -> list[Any]:
     )
     options += [
         with_loader_criteria(Finding, lambda c: c.project_id.in_(projects), include_aliases=True),
+        with_loader_criteria(
+            FindingAssignment,
+            lambda c: c.finding_id.in_(select(Finding.id).where(Finding.project_id.in_(projects))),
+            include_aliases=True,
+        ),
         with_loader_criteria(
             TagAssignment,
             lambda c: c.tag_id.in_(select(Tag.id).where(Tag.workspace_id == workspace_id)),

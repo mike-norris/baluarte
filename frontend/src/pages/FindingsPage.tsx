@@ -19,7 +19,12 @@ import { findingsExportLink } from "../evidence/scope";
 import { findingsPlanLink } from "../remediation/format";
 import { PlanLink } from "../remediation/PlanLink";
 import { EvaluationNote } from "../findings/EvaluationNote";
-import { hasFindingFilters, readFindingFilters, writeFindingFilters } from "../findings/filters";
+import {
+  hasFindingFilters,
+  readFindingFilters,
+  withoutOwnerFilters,
+  writeFindingFilters,
+} from "../findings/filters";
 import { FindingStateBadge, OutcomeBadge, SeverityBadge } from "../findings/badges";
 import { outcomeLabels, severityLabels } from "../findings/format";
 import { formatTime } from "../time";
@@ -27,6 +32,7 @@ import { useDeviceClass } from "../ui/device";
 import { EmptyState } from "../ui/EmptyState";
 import { ListFooter } from "../ui/ListFooter";
 import { Loading } from "../ui/Loading";
+import { Badge } from "../ui/Badge";
 import { PageHeader } from "../ui/PageHeader";
 import { ResponsiveTable, type Column } from "../ui/ResponsiveTable";
 
@@ -43,7 +49,16 @@ function Filters({ filters }: { filters: FindingFilters }) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
     const query = new URLSearchParams();
-    for (const field of ["state", "outcome", "severity", "project", "policy", "rule"]) {
+    for (const field of [
+      "state",
+      "outcome",
+      "severity",
+      "project",
+      "policy",
+      "rule",
+      "overdue",
+      "owner",
+    ]) {
       const value = form.get(field);
       if (typeof value === "string" && value.trim()) query.set(field, value.trim());
     }
@@ -93,6 +108,30 @@ function Filters({ filters }: { filters: FindingFilters }) {
               {severityLabels[severity]}
             </option>
           ))}
+        </select>
+      </label>
+      <label className="form-label col-6 col-md-4 col-xl-2 mb-0">
+        Deadline
+        <select
+          name="overdue"
+          defaultValue={filters.overdue === undefined ? "" : String(filters.overdue)}
+          className="form-select mt-1"
+        >
+          <option value="">Any</option>
+          <option value="true">Overdue</option>
+          <option value="false">Not overdue</option>
+        </select>
+      </label>
+      <label className="form-label col-6 col-md-4 col-xl-2 mb-0">
+        Owner
+        <select
+          name="owner"
+          defaultValue={filters.owner === "me" || filters.owner === "none" ? filters.owner : ""}
+          className="form-select mt-1"
+        >
+          <option value="">Anyone</option>
+          <option value="me">Mine</option>
+          <option value="none">No owner</option>
         </select>
       </label>
       <label className="form-label col-6 col-md-4 col-xl-2 mb-0">
@@ -162,6 +201,20 @@ function StateCell({ finding }: { finding: Finding }) {
   );
 }
 
+function DueCell({ finding }: { finding: Finding }) {
+  if (!finding.due_on || finding.state === "resolved") return <>—</>;
+  return (
+    <span className="text-nowrap">
+      {finding.due_on}
+      {finding.overdue && (
+        <span className="d-block">
+          <Badge tone="danger">Overdue</Badge>
+        </span>
+      )}
+    </span>
+  );
+}
+
 const columns: readonly Column<Finding>[] = [
   {
     key: "project",
@@ -198,6 +251,17 @@ const columns: readonly Column<Finding>[] = [
     priority: 2,
   },
   {
+    key: "owner",
+    header: "Owner",
+    render: (finding) => finding.owner?.name ?? "—",
+    priority: 2,
+  },
+  {
+    key: "due",
+    header: "Due",
+    render: (finding) => <DueCell finding={finding} />,
+  },
+  {
     key: "first",
     header: "First seen",
     render: (finding) => <span className="text-nowrap">{formatTime(finding.first_seen_at)}</span>,
@@ -211,8 +275,11 @@ const columns: readonly Column<Finding>[] = [
   },
 ];
 
-function Listing({ filters }: { filters: FindingFilters }) {
+function Listing({ filters: asked }: { filters: FindingFilters }) {
   const asOf = useAsOf();
+  // Owners and deadlines are today's only: in a point-in-time view their filters are left out.
+  const filters = asOf ? withoutOwnerFilters(asked) : asked;
+  const ignored = asOf !== null && (asked.overdue !== undefined || asked.owner !== undefined);
   const key = `${writeFindingFilters(filters).toString()}@${asOf ?? "now"}`;
   const first = useLoad(`findings?${key}`, (signal) => listFindings(filters, null, signal, asOf));
   const paged = usePaged<Finding, FindingPage>(
@@ -256,6 +323,11 @@ function Listing({ filters }: { filters: FindingFilters }) {
     <>
       <div className="card-body pb-0">
         <AsOfResult answer={first.data} />
+        {ignored && (
+          <p className="text-secondary small">
+            Owners and deadlines have no history, so those filters are left out of this view.
+          </p>
+        )}
       </div>
       <ResponsiveTable
         caption="Findings"

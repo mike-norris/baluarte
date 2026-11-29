@@ -74,6 +74,8 @@ function RowCard({ row, focusTag }: { row: OverviewRow; focusTag: string | undef
   const group = row.key.type === "group" ? row.key.path : undefined;
   const findings = new URLSearchParams({ state: "open" });
   if (tag) findings.set("tag", tag);
+  const overdue = new URLSearchParams({ overdue: "true" });
+  if (tag) overdue.set("tag", tag);
   const frameworks = Object.entries(row.controls_not_met) as [FrameworkId, number][];
   const topLevel = group?.split("/")[0];
   const time = writeFocus(group ? { group } : tag ? { tag } : {});
@@ -107,6 +109,17 @@ function RowCard({ row, focusTag }: { row: OverviewRow; focusTag: string | undef
           {row.findings_open.total > 0 &&
             `: ${String(row.findings_open.critical)} critical, ${String(row.findings_open.high)} high, ${String(row.findings_open.medium)} medium, ${String(row.findings_open.low)} low`}
         </Figure>
+        {row.findings_overdue !== undefined && row.findings_overdue !== null && (
+          <Figure term="Overdue findings">
+            {row.findings_overdue === 0 ? (
+              "None"
+            ) : (
+              <Link to={`/findings?${overdue.toString()}`}>
+                {`${String(row.findings_overdue)} past their deadline`}
+              </Link>
+            )}
+          </Figure>
+        )}
         <Figure term="Controls not met">
           {frameworks.length === 0 ? (
             "None"

@@ -206,6 +206,7 @@ function OpenFindings({ items, truncated }: { items: Finding[]; truncated: boole
   const bySeverity = new Map<string, number>();
   const byRule = new Map<string, { policy: string; rule: string; count: number }>();
   let undecided = 0;
+  const overdue = items.filter((finding) => finding.overdue === true).length;
   for (const finding of items) {
     bySeverity.set(finding.severity, (bySeverity.get(finding.severity) ?? 0) + 1);
     const key = `${finding.policy.name}\u0000${finding.rule_id}`;
@@ -232,6 +233,12 @@ function OpenFindings({ items, truncated }: { items: Finding[]; truncated: boole
         {truncated &&
           ` Only the first ${String(FINDINGS_MAX_PAGES * FINDINGS_PAGE)} were counted, so the totals below are lower bounds.`}
       </p>
+      {overdue > 0 && (
+        <p className="card-body pt-0 mb-0">
+          {`${prefix}${String(overdue)} of them are past their deadline. `}
+          <Link to={findingsHref({ overdue: true })}>Overdue findings</Link>
+        </p>
+      )}
       {undecided > 0 && (
         <p className="card-body pt-0 mb-0">
           {`${prefix}${String(undecided)} of them could not be re-checked: their latest result is unknown or unsupported, so they stay open. `}

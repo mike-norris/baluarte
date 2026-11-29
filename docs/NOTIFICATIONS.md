@@ -10,6 +10,7 @@ Baluarte sends the few things people must act on to email and a chat webhook, on
 | Collection unhealthy | When GitLab collection becomes unhealthy (failing 3 runs in a row, or overdue), as the collection health check computes it ([OPERATIONS.md](OPERATIONS.md#monitoring-collection)) | Which kinds, how many failures, since when; a link to the dashboard | `collection:unhealthy:after-<previous notification id>` |
 | Collection recovered | When it is healthy again | Since when it was unhealthy | `collection:recovered:<unhealthy notification id>` |
 | Waiting for review | Once a day, from 08:00 UTC | Items in the review queue (the Reviews page, `GET /api/v1/reviews`) waiting longer than N days (default 2), counted by kind; approved rule and compliance exceptions and label, issue and remediation plans expiring within 7 days, counted by kind; links | `review:<UTC date>` |
+| Overdue findings | Once a day, from 08:00 UTC | Findings that passed their deadline since their last notice ([EVIDENCE_MANAGEMENT.md](EVIDENCE_MANAGEMENT.md#finding-owners-and-deadlines-m155)), up to 10 listed (severity, project path, baseline and rule, deadline, link) and the total. Each deadline is notified once; a changed or new deadline is notified again when it passes. With **Also email each owner** (on by default), each owner also gets their own, by email | `overdue:<UTC date>`, and `overdue:<UTC date>:owner:<user id>` for each owner |
 | Weekly digest | Mondays, from 08:00 UTC | Rule results of the latest evaluation, open findings by severity, controls not met or awaiting attestation, the review queue by kind, what expires in the next 7 days | `digest:<ISO week>` |
 
 Each event is switched on separately and sent to the channels chosen for it. An event sends nothing while it is off, or while none of its channels is on.
@@ -19,6 +20,8 @@ Each event is switched on separately and sent to the channels chosen for it. An 
 ## Privacy
 
 Messages carry no personal data: no names or email addresses of people, only counts, project paths, baseline and rule IDs, and links to Baluarte. Review items are counted by kind; who proposed them is never named. A project in a personal namespace has its owner's username in its path, so it is shown as "personal project <GitLab ID>" instead. Collection errors are not quoted (they can contain GitLab responses); the message says which kinds failed and links to the dashboard.
+
+An owner's overdue notice is the one message sent to a person rather than to the configured channels: it goes through the email channel's server to the address the owner's account has when it is sent (from the identity provider at sign-in), never to the configured recipients, and lists only that owner's findings. The address is not stored with the notification; the delivery names the user it is for, and Settings lists it as **Email to the owner**. An owner without an address gets no email. Turn off **Also email each owner** to send overdue notices only to the configured channels.
 
 Links start with Baluarte's address (`public_url`, from the identity provider settings). When it is not configured, messages say so and leave the links out.
 

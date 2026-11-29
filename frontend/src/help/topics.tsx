@@ -525,8 +525,22 @@ export const helpTopics: readonly HelpTopic[] = [
         </p>
         <p>
           <Link to="/findings">Findings</Link> can be filtered by state, result, severity, baseline,
-          rule and project. Open one to see the expected and observed values, where the value came
-          from, every result over time, and the evidence behind it.
+          rule, project, owner and deadline. Open one to see the expected and observed values, where
+          the value came from, every result over time, and the evidence behind it.
+        </p>
+        <h2 className="h3">Owners and deadlines</h2>
+        <p>
+          When a finding opens, its deadline is that day plus the days set for its severity in
+          Settings (by default critical 7, high 30, medium 90, low 180). The finding&apos;s owner,
+          an administrator, or a manager of the project&apos;s groups may change the owner or the
+          deadline on the finding&apos;s page, giving a reason; each change is kept with the finding
+          and in the audit log.
+        </p>
+        <p>
+          A finding still open after its deadline is <strong>overdue</strong>. Overdue findings are
+          marked in the list, counted on the Dashboard and in the manager space, and, when
+          notifications are on, sent once a day to the chosen channels and to each owner by email. A
+          reopened finding gets a new deadline.
         </p>
         <h2 className="h3">Dealing with a finding</h2>
         <Table

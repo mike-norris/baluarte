@@ -148,6 +148,41 @@ def new_findings(
     )
 
 
+@dataclass(frozen=True)
+class OverdueLine:
+    id: int
+    severity: str
+    project_path: str
+    policy_name: str
+    rule_id: str
+    due_on: date
+
+
+def findings_overdue(
+    base: str | None, day: date, total: int, listed: Sequence[OverdueLine], own: bool = False
+) -> Message:
+    """Findings whose deadline passed since the last notice; ``own`` for the owner's copy."""
+    lines = [
+        Line(
+            f"{item.severity}: {item.project_path}: {item.policy_name} {item.rule_id} "
+            f"(due {item.due_on.isoformat()})",
+            link(base, f"/findings/{item.id}"),
+        )
+        for item in listed
+    ]
+    where = "/findings?overdue=true" + ("&owner=me" if own else "")
+    if total > len(listed):
+        lines.append(Line(f"and {total - len(listed)} more", link(base, where)))
+    whose = "of yours " if own else ""
+    return render(
+        f"{_plural(total, 'finding')} {whose}overdue",
+        f"On {day.isoformat()}, {_plural(total, 'open finding')} {whose}passed "
+        f"{'its' if total == 1 else 'their'} deadline.",
+        [Section(None, lines)],
+        base,
+    )
+
+
 def _when(moment: datetime | None) -> str:
     return moment.isoformat(timespec="minutes") if moment is not None else "unknown"
 

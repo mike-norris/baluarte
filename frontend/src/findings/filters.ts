@@ -15,6 +15,17 @@ function oneOf<T extends string>(value: string | null, allowed: readonly T[]): T
   return allowed.find((item) => item === value);
 }
 
+// ``me``, ``none`` or a user ID, as the API takes it.
+const OWNER = /^(me|none|[1-9][0-9]{0,17})$/;
+
+/** The filters without owner and deadline ones, which have no point-in-time view. */
+export function withoutOwnerFilters(filters: FindingFilters): FindingFilters {
+  const rest = { ...filters };
+  delete rest.overdue;
+  delete rest.owner;
+  return rest;
+}
+
 // Rule types are dotted lowercase names, e.g. gitlab.labels.consistent.
 const RULE_TYPE = /^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$/;
 
@@ -45,6 +56,10 @@ export function readFindingFilters(params: URLSearchParams): FindingFilters {
   if (ruleType && ruleType.length <= 255 && RULE_TYPE.test(ruleType)) filters.rule_type = ruleType;
   const tag = parseTagParam(params.get("tag"));
   if (tag) filters.tag = tagParam(tag);
+  const overdue = params.get("overdue");
+  if (overdue === "true" || overdue === "false") filters.overdue = overdue === "true";
+  const owner = params.get("owner");
+  if (owner && OWNER.test(owner)) filters.owner = owner;
   return filters;
 }
 
@@ -59,6 +74,8 @@ export function writeFindingFilters(filters: FindingFilters): URLSearchParams {
   if (filters.rule) params.set("rule", filters.rule);
   if (filters.rule_type) params.set("rule_type", filters.rule_type);
   if (filters.tag) params.set("tag", filters.tag);
+  if (filters.overdue !== undefined) params.set("overdue", String(filters.overdue));
+  if (filters.owner) params.set("owner", filters.owner);
   return params;
 }
 

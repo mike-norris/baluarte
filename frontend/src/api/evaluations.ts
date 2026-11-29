@@ -120,6 +120,18 @@ export interface Finding {
   exception: FindingException | null;
   /** The controls its rule type counts toward, from the effective mapping. */
   controls?: FindingControl[];
+  /** Today's owner and deadline (null with ``as_of``); ``due_on`` is the last day to fix it. */
+  owner?: UserRef | null;
+  due_on?: string | null;
+  due_source?: "default" | "person" | null;
+  /** Open with its deadline passed. */
+  overdue?: boolean;
+}
+
+/** A person by name; the API never sends email addresses here. */
+export interface UserRef {
+  id: number;
+  name: string;
 }
 
 /** A framework control a finding's rule type is mapped to. */
@@ -130,6 +142,8 @@ export interface FindingControl {
 
 export interface FindingDetail extends Finding, AsOfAnswer {
   latest_evaluation: Evaluation;
+  /** Whether the caller may change the owner or deadline. */
+  can_assign?: boolean;
 }
 
 export interface FindingPage extends AsOfAnswer {
@@ -179,6 +193,10 @@ export interface FindingFilters {
   rule_type?: string;
   /** A Baluarte tag as ``key:value``. */
   tag?: string;
+  /** Open findings past their deadline (``true``), or the others. */
+  overdue?: boolean;
+  /** ``me``, ``none`` or a user ID. */
+  owner?: string;
 }
 
 export function getEvaluationFreshness(signal: AbortSignal): Promise<EvaluationFreshness> {

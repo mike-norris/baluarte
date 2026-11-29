@@ -126,7 +126,11 @@ export function findingsExportLink(filters: FindingFilters): {
       policy: filters.policy ?? "",
       rule: filters.rule ?? "",
     }),
-    dropped: filters.severity ? ["severity"] : [],
+    dropped: [
+      ...(filters.severity ? ["severity"] : []),
+      ...(filters.overdue !== undefined ? ["overdue"] : []),
+      ...(filters.owner ? ["owner"] : []),
+    ],
   };
 }
 

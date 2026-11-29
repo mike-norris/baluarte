@@ -38,6 +38,7 @@ import {
   severityLabels,
 } from "../findings/format";
 import { observedSummary } from "../findings/observed";
+import { OwnerPanel } from "../findings/OwnerPanel";
 import { formatTime } from "../time";
 import { useDeviceClass } from "../ui/device";
 import { EmptyState } from "../ui/EmptyState";
@@ -461,6 +462,7 @@ export function FindingDetailPage() {
       <div className="row row-cards">
         <div className="col-lg-4 order-lg-2">
           <Summary finding={finding} />
+          <OwnerPanel finding={finding} />
           <ExceptionPanel finding={finding} />
           <div className="d-flex flex-column gap-1 mb-3">
             <ExportLink

@@ -4,7 +4,7 @@ Reading needs ``findings:read``. Queueing an evaluation needs ``policy:write`` a
 """
 
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Path, Query, status
@@ -19,6 +19,8 @@ from baluarte.auth.dependencies import Principal, database, require
 from baluarte.auth.roles import Permission
 from baluarte.controls.posture import Effective, effective
 from baluarte.db.models import (
+    MAX_ASSIGNMENT_REASON,
+    AppUser,
     Evaluation,
     EvaluationRun,
     Finding,
@@ -29,6 +31,7 @@ from baluarte.db.models import (
 from baluarte.evidence.as_of import FindingAt, RunRef, findings_at, run_at, run_ref
 from baluarte.integrations.gitlab.settings import GitLabSettings
 from baluarte.jobs import queue
+from baluarte.policy import deadlines
 from baluarte.policy.evaluation import freshness
 from baluarte.policy.evaluation.freshness import EvaluationFreshness, EvaluationRunOut
 from baluarte.policy.evaluation.runner import EVALUATE, MAX_ATTEMPTS
@@ -132,6 +135,12 @@ class ControlRef(BaseModel):
     id: str
 
 
+class UserRef(BaseModel):
+    id: int
+    # The display name, else ``user <id>``; never an email address.
+    name: str
+
+
 class FindingOut(BaseModel):
     id: int
     project: ProjectRef
@@ -151,6 +160,13 @@ class FindingOut(BaseModel):
     # The framework controls the rule's type supports in the effective control mapping
     # (docs/CONTROL_MAPPING.md).
     controls: list[ControlRef] = []
+    # Owner and deadline (docs/EVIDENCE_MANAGEMENT.md, M15.5): today's, so null with ``as_of``.
+    owner: UserRef | None = None
+    # The last day to fix it; ``due_source`` is ``default`` (from the severity) or ``person``.
+    due_on: date | None = None
+    due_source: Literal["default", "person"] | None = None
+    # Reads as open and the deadline has passed.
+    overdue: bool = False
 
 
 class FindingPage(PointInTime):
@@ -161,6 +177,8 @@ class FindingPage(PointInTime):
 class FindingRead(FindingOut):
     as_of: datetime | None = None
     evaluation_run: RunRef | None = None
+    # Whether the caller may change the owner or deadline (``baluarte.policy.deadlines``).
+    can_assign: bool = False
 
 
 FindingRows = Select[Evaluation, int, int, str, str, Finding, PolicyException, bool]
@@ -233,7 +251,19 @@ def _evaluation_out(row: Any) -> EvaluationOut:
     )
 
 
-def _finding_out(row: Any, mapping: Effective) -> FindingOut:
+@dataclass(frozen=True)
+class Owners:
+    """What a finding's owner and deadline are read against: today (UTC) and owner names."""
+
+    day: date
+    names: dict[int, str]
+
+    @classmethod
+    def of(cls, db: Session, findings: list[Finding]) -> "Owners":
+        return cls(deadlines.today(db), deadlines.names(db, {f.owner_user_id for f in findings}))
+
+
+def _finding_out(row: Any, mapping: Effective, owners: Owners) -> FindingOut:
     finding: Finding = row[5]
     exception: PolicyException | None = row[6]
     waived: bool = bool(row[7])
@@ -267,6 +297,14 @@ def _finding_out(row: Any, mapping: Effective) -> FindingOut:
             ControlRef(framework=framework, id=control_id)
             for framework, control_id in mapping.controls_for(evaluation.rule_type)
         ],
+        owner=(
+            UserRef(id=finding.owner_user_id, name=owners.names[finding.owner_user_id])
+            if finding.owner_user_id is not None and finding.owner_user_id in owners.names
+            else None
+        ),
+        due_on=finding.due_on,
+        due_source=finding.due_source,  # type: ignore[arg-type]
+        overdue=deadlines.is_overdue(state, finding.due_on, owners.day),
     )
 
 
@@ -582,10 +620,13 @@ def list_runs(
     "`state`, `outcome` (the latest outcome), `severity`, `project` (GitLab ID), `policy` "
     "(name), `rule` (rule ID) and `rule_type`. `monitoring`: `included` (the default) leaves "
     "out findings of projects out of monitoring scope, `excluded` lists only those, `all` "
-    "both. Ordered by ID; follow `next_after_id`.",
+    "both. `overdue=true` lists open findings past their deadline (`false`, the others); "
+    "`owner` is `me`, `none` or a user ID. Neither works with `as_of`, and `owner`, `due_on` "
+    "and `overdue` are today's, so they read null and false with `as_of`. Ordered by ID; "
+    "follow `next_after_id`.",
 )
 def list_findings(
-    _: Annotated[Principal, Depends(require(Permission.FINDINGS_READ))],
+    principal: Annotated[Principal, Depends(require(Permission.FINDINGS_READ))],
     db: Annotated[Session, Depends(database)],
     state: FindingState | None = None,
     outcome: Outcome | None = None,
@@ -599,8 +640,15 @@ def list_findings(
     as_of: AsOf = None,
     rule_type: Annotated[str | None, Query(max_length=63)] = None,
     tag: TagFilter = None,
+    overdue: bool | None = None,
+    owner: Annotated[str | None, Query(pattern=r"^(me|none|[1-9][0-9]{0,17})$")] = None,
 ) -> FindingPage:
     tagged = _tagged_projects(db, tag_filters(tag))
+    if as_of is not None and (overdue is not None or owner is not None):
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            "Owners and deadlines have no point-in-time view; leave out overdue and owner",
+        )
     if as_of is not None:
         return _findings_as_of(
             db,
@@ -633,11 +681,21 @@ def list_findings(
         statement = statement.where(Finding.rule_id == rule)
     if rule_type is not None:
         statement = statement.where(Evaluation.rule_type == rule_type)
+    if overdue is not None:
+        late = deadlines.overdue(deadlines.today(db))
+        statement = statement.where(late if overdue else ~late)
+    if owner == "me":
+        statement = statement.where(Finding.owner_user_id == principal.user_id)
+    elif owner == "none":
+        statement = statement.where(Finding.owner_user_id.is_(None))
+    elif owner is not None:
+        statement = statement.where(Finding.owner_user_id == int(owner))
     if after_id is not None:
         statement = statement.where(Finding.id > after_id)
     rows = db.execute(statement.order_by(Finding.id).limit(limit + 1)).all()
     mapping = effective(db)
-    items = [_finding_out(row, mapping) for row in rows[:limit]]
+    owners = Owners.of(db, [row[5] for row in rows[:limit]])
+    items = [_finding_out(row, mapping, owners) for row in rows[:limit]]
     instance_id = _instance_id(db, _settings(db))
     return FindingPage(
         items=items,
@@ -800,20 +858,166 @@ def _finding(db: Session, finding_id: int) -> Any:
 )
 def read_finding(
     finding_id: Annotated[int, Path(gt=0)],
-    _: Annotated[Principal, Depends(require(Permission.FINDINGS_READ))],
+    principal: Annotated[Principal, Depends(require(Permission.FINDINGS_READ))],
     db: Annotated[Session, Depends(database)],
     as_of: AsOf = None,
 ) -> FindingRead:
     if as_of is None:
-        out = _finding_out(_finding(db, finding_id), effective(db))
-        run = run_at(db, _instance_id(db, _settings(db)), None)
-        return FindingRead(**dict(out), evaluation_run=run_ref(run))
+        return _read(db, principal, finding_id)
     page = _findings_as_of(db, as_of, FindingFilters(), None, 1, finding_id=finding_id)
     if not page.items:
         if page.evaluation_run is None:
             raise HTTPException(status.HTTP_404_NOT_FOUND, "No evaluation run had finished by then")
         raise HTTPException(status.HTTP_404_NOT_FOUND, "No such finding at that moment")
     return FindingRead(**dict(page.items[0]), as_of=as_of, evaluation_run=page.evaluation_run)
+
+
+def _read(db: Session, principal: Principal, finding_id: int) -> FindingRead:
+    row = _finding(db, finding_id)
+    finding: Finding = row[5]
+    out = _finding_out(row, effective(db), Owners.of(db, [finding]))
+    run = run_at(db, _instance_id(db, _settings(db)), None)
+    return FindingRead(
+        **dict(out),
+        evaluation_run=run_ref(run),
+        can_assign=finding.state != "resolved" and deadlines.may_change(db, principal, finding),
+    )
+
+
+class AssignmentIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    # Leave a field out to keep it; ``owner_user_id: null`` clears the owner.
+    owner_user_id: int | None = Field(default=None, gt=0)
+    due_on: date | None = None
+    reason: str = Field(max_length=MAX_ASSIGNMENT_REASON)
+
+
+class AssignmentOut(BaseModel):
+    id: int
+    previous_owner: UserRef | None
+    owner: UserRef | None
+    previous_due_on: date | None
+    due_on: date | None
+    reason: str
+    changed_by: UserRef
+    changed_at: datetime
+
+
+class AssignmentList(BaseModel):
+    items: list[AssignmentOut]
+
+
+class OwnerCandidates(BaseModel):
+    items: list[UserRef]
+
+
+@router.put(
+    "/findings/{finding_id}/assignment",
+    response_model=FindingRead,
+    summary="Change a finding's owner or deadline, with a reason",
+    description="Send `owner_user_id` (null clears it), `due_on` (from today to 730 days ahead) or "
+    "both, with a `reason`; a field left out is kept. Allowed for the finding's owner, and with "
+    "`findings:manage` (administrators; managers for the projects of their groups). 403 "
+    "otherwise; 409 `resolved` for a resolved finding and `unchanged` when nothing would change. "
+    "Audited as `finding.assigned`.",
+    responses={404: {"description": "No such finding"}},
+)
+def assign_finding(
+    finding_id: Annotated[int, Path(gt=0)],
+    body: AssignmentIn,
+    principal: Annotated[Principal, Depends(require(Permission.FINDINGS_READ))],
+    db: Annotated[Session, Depends(database)],
+) -> FindingRead:
+    finding: Finding = _finding(db, finding_id)[5]
+    db.refresh(finding, with_for_update=True)
+    sent = body.model_fields_set
+    try:
+        deadlines.change(
+            db,
+            principal,
+            finding,
+            deadlines.Change(
+                set_owner="owner_user_id" in sent,
+                owner_user_id=body.owner_user_id,
+                set_due="due_on" in sent,
+                due_on=body.due_on,
+                reason=body.reason,
+            ),
+        )
+    except deadlines.AssignmentRefused as exc:
+        db.rollback()
+        code = {
+            "forbidden": status.HTTP_403_FORBIDDEN,
+            "invalid": status.HTTP_422_UNPROCESSABLE_CONTENT,
+        }.get(exc.code, status.HTTP_409_CONFLICT)
+        raise HTTPException(code, {"code": exc.code, "message": str(exc)}) from exc
+    db.commit()
+    return _read(db, principal, finding_id)
+
+
+@router.get(
+    "/findings/{finding_id}/assignments",
+    response_model=AssignmentList,
+    summary="Every change a person made to a finding's owner or deadline, newest first",
+    responses={404: {"description": "No such finding"}},
+)
+def finding_assignments(
+    finding_id: Annotated[int, Path(gt=0)],
+    _: Annotated[Principal, Depends(require(Permission.FINDINGS_READ))],
+    db: Annotated[Session, Depends(database)],
+) -> AssignmentList:
+    _finding(db, finding_id)
+    rows = deadlines.history(db, finding_id)
+    names = deadlines.names(
+        db,
+        {r.owner_user_id for r in rows}
+        | {r.previous_owner_user_id for r in rows}
+        | {r.changed_by_user_id for r in rows},
+    )
+
+    def ref(user_id: int | None) -> UserRef | None:
+        return UserRef(id=user_id, name=names.get(user_id, f"user {user_id}")) if user_id else None
+
+    return AssignmentList(
+        items=[
+            AssignmentOut(
+                id=row.id,
+                previous_owner=ref(row.previous_owner_user_id),
+                owner=ref(row.owner_user_id),
+                previous_due_on=row.previous_due_on,
+                due_on=row.due_on,
+                reason=row.reason,
+                changed_by=UserRef(
+                    id=row.changed_by_user_id,
+                    name=names.get(row.changed_by_user_id, f"user {row.changed_by_user_id}"),
+                ),
+                changed_at=row.changed_at,
+            )
+            for row in rows
+        ]
+    )
+
+
+@router.get(
+    "/finding-owners",
+    response_model=OwnerCandidates,
+    summary="People a finding can be given to",
+    description="Users Baluarte knows (who have signed in, or were added by an administrator), "
+    "by name; no email addresses.",
+)
+def owner_candidates(
+    _: Annotated[Principal, Depends(require(Permission.FINDINGS_READ))],
+    db: Annotated[Session, Depends(database)],
+) -> OwnerCandidates:
+    rows = db.execute(
+        select(AppUser.id, AppUser.display_name)
+        .order_by(func.lower(func.coalesce(AppUser.display_name, "")), AppUser.id)
+        .limit(1000)
+    ).all()
+    return OwnerCandidates(
+        items=[UserRef(id=user_id, name=name or f"user {user_id}") for user_id, name in rows]
+    )
 
 
 @router.get(

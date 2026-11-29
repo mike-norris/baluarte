@@ -17,6 +17,8 @@ const EVIDENCE = "GET /api/v1/gitlab/projects/105/observations?before_id=10&limi
 const EXCEPTIONS =
   "GET /api/v1/exceptions?project=105&policy=corporate-default&rule=project-visibility&limit=50";
 
+const ASSIGNMENTS = "GET /api/v1/findings/5/assignments";
+
 function history(items: Evaluation[], next: number | null = null) {
   return json({ items, next_before_id: next });
 }
@@ -30,6 +32,7 @@ function api(detail: FindingDetail, routes: Record<string, () => Response> = {})
     [HISTORY]: () => history([detail.latest_evaluation]),
     [EVIDENCE]: () => json({ items: [observation(9)], next_before_id: 8 }),
     [EXCEPTIONS]: () => json({ items: [], next_after_id: null }),
+    [ASSIGNMENTS]: () => json({ items: [] }),
     ...routes,
   });
 }
@@ -50,6 +53,76 @@ async function comparison() {
 describe("finding detail", () => {
   afterEach(() => {
     vi.unstubAllGlobals();
+  });
+
+  it("shows the owner and deadline and changes them with a reason", async () => {
+    const detail = {
+      ...findingDetail(5, evaluation(20), {
+        owner: null,
+        due_on: "2026-11-20",
+        due_source: "default",
+        overdue: true,
+      }),
+      can_assign: true,
+    };
+    const change = {
+      id: 1,
+      previous_owner: null,
+      owner: { id: 7, name: "Grace Hopper" },
+      previous_due_on: "2026-11-20",
+      due_on: "2026-11-20",
+      reason: "Owns the platform",
+      changed_by: { id: 1, name: "Ada Lovelace" },
+      changed_at: "2026-11-29T10:00:00Z",
+    };
+    let changed = false;
+    const calls = api(detail, {
+      "GET /api/v1/finding-owners": () => json({ items: [{ id: 7, name: "Grace Hopper" }] }),
+      "PUT /api/v1/findings/5/assignment": () => {
+        changed = true;
+        return json({ ...detail, owner: { id: 7, name: "Grace Hopper" } });
+      },
+      [ASSIGNMENTS]: () => json({ items: changed ? [change] : [] }),
+    });
+    const user = userEvent.setup();
+    renderAt();
+
+    const panel = await screen.findByRole("region", { name: "Owner and deadline" });
+    expect(panel).toHaveTextContent("No owner");
+    expect(panel).toHaveTextContent("2026-11-20 (the default for its severity)");
+    expect(within(panel).getByText("Overdue")).toBeInTheDocument();
+
+    const form = within(panel).getByRole("form", { name: "Change owner or deadline" });
+    const save = within(form).getByRole("button", { name: "Save owner and deadline" });
+    await user.click(save);
+    expect(within(form).getByRole("alert")).toHaveTextContent(
+      "Choose a different owner or deadline.",
+    );
+    await within(form).findByRole("option", { name: "Grace Hopper" });
+    await user.selectOptions(within(form).getByLabelText("Owner"), "7");
+    await user.type(within(form).getByLabelText("Reason"), "Owns the platform");
+    await user.click(save);
+
+    expect(await within(panel).findByText("Owner and deadline saved.")).toBeInTheDocument();
+    expect(panel).toHaveTextContent("Grace Hopper");
+    const put = calls.find((call) => call.init?.method === "PUT");
+    expect(JSON.parse(String(put?.init?.body))).toEqual({
+      owner_user_id: 7,
+      reason: "Owns the platform",
+    });
+    expect(await within(panel).findByText("Changes (1)")).toBeInTheDocument();
+    expect(panel).toHaveTextContent("Owner: none → Grace Hopper");
+  });
+
+  it("says who may change the owner when the reader may not", async () => {
+    api({ ...findingDetail(5, evaluation(20), { due_on: "2026-12-30" }), can_assign: false });
+    renderAt();
+
+    const panel = await screen.findByRole("region", { name: "Owner and deadline" });
+    expect(within(panel).queryByRole("form")).not.toBeInTheDocument();
+    expect(panel).toHaveTextContent(
+      "The owner, an administrator or a manager of the project's groups may change these.",
+    );
   });
 
   it("shows expected versus observed for a failed rule, with its policy and project", async () => {

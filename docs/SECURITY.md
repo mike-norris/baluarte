@@ -25,6 +25,7 @@ Roles come from the identity provider's groups claim (`BALUARTE_OIDC_ADMIN_GROUP
 | Permission | admin | analyst | auditor | manager |
 |---|---|---|---|---|
 | `inventory:read`, `findings:read`, `evidence:read` | yes | yes | yes | yes |
+| `findings:manage` (change any finding's owner or deadline with a reason; managers only for the projects of their groups; a finding's owner may change their own without it; [EVIDENCE_MANAGEMENT.md](EVIDENCE_MANAGEMENT.md#finding-owners-and-deadlines-m155)) | yes | no | no | yes |
 | `policy:write` (change baselines and where they apply; approve or reject others' proposed changes, never one's own) | yes | yes | no | no |
 | `exception:request` | yes | yes | no | no |
 | `exception:approve` (approve, reject, revoke; never one's own request) | yes | no | no | no |
