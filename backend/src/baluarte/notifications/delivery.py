@@ -22,7 +22,7 @@ from sqlalchemy.orm import Session
 
 from baluarte.compliance.senders import short
 from baluarte.configuration.crypto import SecretUnavailable, load_secret_box
-from baluarte.db.models import CollectionJob, Notification, NotificationDelivery
+from baluarte.db.models import AppUser, CollectionJob, Notification, NotificationDelivery
 from baluarte.jobs import queue
 from baluarte.jobs.queue import ClaimedJob
 from baluarte.notifications import events
@@ -62,7 +62,11 @@ def compose_due(engine: Engine) -> int:
     with Session(engine) as db:
         now: datetime = db.execute(select(func.now())).scalar_one()
         due = events.due(load(db), now)
-    composers = {"review_waiting": events.compose_review, "weekly_digest": events.compose_digest}
+    composers = {
+        "review_waiting": events.compose_review,
+        "weekly_digest": events.compose_digest,
+        "findings_overdue": events.compose_overdue,
+    }
     composed = 0
     for event in due:
         with Session(engine) as db:
@@ -88,11 +92,21 @@ def _attempt(
     settings: NotificationSettings,
     sender_factory: SenderFactory,
 ) -> str | None:
-    """Send one delivery; None when sent, else the reason, safe to store."""
-    channel: Channel = "email" if row.channel == "email" else "webhook"
+    """Send one delivery; None when sent, else the reason, safe to store.
+
+    An ``owner_email`` delivery goes through the email channel to its recipient alone, at the
+    address their account has when it is sent.
+    """
+    channel: Channel = "webhook" if row.channel == "webhook" else "email"
     enabled = settings.email.enabled if channel == "email" else settings.webhook.enabled
     if not enabled:
         return f"{STAGE_OFF}: the {channel} channel is turned off"
+    if row.channel == "owner_email":
+        user = db.get(AppUser, row.recipient_user_id) if row.recipient_user_id else None
+        if user is None or not user.email:
+            return f"{STAGE_OFF}: the owner has no email address"
+        email = settings.email.model_copy(update={"recipients": [user.email]})
+        settings = settings.model_copy(update={"email": email})
     notification = db.get_one(Notification, row.notification_id)
     try:
         secrets = stored_secrets(db, load_secret_box(), (channel,))

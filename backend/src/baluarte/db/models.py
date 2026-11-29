@@ -111,6 +111,7 @@ SETTING_KEYS = (
     "notifications",
     "remediation_write_token",
     "template_write_token",
+    "finding_deadlines",
 )
 SECRET_NAMES = (
     "oidc_client_secret",
@@ -129,8 +130,13 @@ NOTIFICATION_EVENTS = (
     "collection_recovered",
     "review_waiting",
     "weekly_digest",
+    "findings_overdue",
 )
-NOTIFICATION_CHANNELS = ("email", "webhook")
+# ``owner_email`` goes to one person (``recipient_user_id``) through the email channel.
+NOTIFICATION_CHANNELS = ("email", "webhook", "owner_email")
+# Where a finding's deadline came from: the severity default, or a person (with a reason).
+DUE_SOURCES = ("default", "person")
+MAX_ASSIGNMENT_REASON = 2000
 DELIVERY_STATUSES = ("pending", "sent", "failed")
 BACKUP_STATUSES = ("succeeded", "failed")
 CHANGE_KINDS = ("merge_request", "direct_push", "deployment")
@@ -1223,6 +1229,11 @@ class Finding(Base):
         CheckConstraint(
             "(state = 'excepted') = (exception_id IS NOT NULL)", name="excepted_has_exception"
         ),
+        one_of("due_source", DUE_SOURCES),
+        CheckConstraint("(due_on IS NULL) = (due_source IS NULL)", name="due_has_source"),
+        Index(
+            "ix_finding_owner", "owner_user_id", postgresql_where=text("owner_user_id IS NOT NULL")
+        ),
     )
 
     id: Mapped[int] = pk()
@@ -1242,6 +1253,37 @@ class Finding(Base):
     resolution: Mapped[str | None] = mapped_column(Text)
     # The exception waiving the failure while ``state = excepted``.
     exception_id: Mapped[int | None] = mapped_column(ForeignKey("policy_exception.id"))
+    # Owner and deadline (roadmap M15.5). ``opened_at`` is when it last opened (first seen, or
+    # reopened); a default deadline is that day plus the severity's days. ``overdue_notified_on``
+    # is the deadline an overdue notice was last sent for, so each deadline is notified once.
+    owner_user_id: Mapped[int | None] = mapped_column(ForeignKey("app_user.id"))
+    opened_at: Mapped[datetime] = utc_now()
+    due_on: Mapped[date | None] = mapped_column(Date)
+    due_source: Mapped[str | None] = mapped_column(Text)
+    overdue_notified_on: Mapped[date | None] = mapped_column(Date)
+
+
+class FindingAssignment(Base):
+    """A person changing a finding's owner or deadline, with a reason. Rows never change."""
+
+    __tablename__ = "finding_assignment"
+    __table_args__ = (
+        Index("ix_finding_assignment_finding", "finding_id", "id"),
+        CheckConstraint(
+            f"length(reason) BETWEEN 1 AND {MAX_ASSIGNMENT_REASON}", name="reason_length"
+        ),
+    )
+
+    id: Mapped[int] = pk()
+    finding_id: Mapped[int] = mapped_column(ForeignKey("finding.id"))
+    previous_owner_user_id: Mapped[int | None] = mapped_column(ForeignKey("app_user.id"))
+    owner_user_id: Mapped[int | None] = mapped_column(ForeignKey("app_user.id"))
+    previous_due_on: Mapped[date | None] = mapped_column(Date)
+    due_on: Mapped[date | None] = mapped_column(Date)
+    reason: Mapped[str] = mapped_column(Text)
+    changed_by: Mapped[str] = mapped_column(Text)
+    changed_by_user_id: Mapped[int] = mapped_column(ForeignKey("app_user.id"))
+    changed_at: Mapped[datetime] = utc_now()
 
 
 class PolicyException(Base):
@@ -3025,11 +3067,17 @@ class NotificationDelivery(Base):
             name="pending_has_next_attempt",
         ),
         CheckConstraint("(status = 'sent') = (sent_at IS NOT NULL)", name="sent_has_time"),
+        CheckConstraint(
+            "(channel = 'owner_email') = (recipient_user_id IS NOT NULL)",
+            name="recipient_for_owner_email",
+        ),
     )
 
     id: Mapped[int] = pk()
     notification_id: Mapped[int] = mapped_column(ForeignKey("notification.id", ondelete="CASCADE"))
     channel: Mapped[str] = mapped_column(Text)
+    # ``owner_email`` only: the person it goes to, at their address when it is sent.
+    recipient_user_id: Mapped[int | None] = mapped_column(ForeignKey("app_user.id"))
     status: Mapped[str] = mapped_column(Text, server_default="pending")
     attempts: Mapped[int] = mapped_column(Integer, server_default="0")
     last_error: Mapped[str | None] = mapped_column(Text)

@@ -12,6 +12,9 @@ unique: the first worker to record an event wins, any other finds it there and r
   longer than the configured days, and exceptions and plans expiring within 7 days. A day with
   nothing to report records the key with no deliveries.
 - ``weekly_digest`` (``digest:<ISO week>``): Mondays from 08:00 UTC.
+- ``findings_overdue`` (``overdue:<UTC date>``, and ``overdue:<UTC date>:owner:<user id>`` for
+  each owner): once a day from 08:00 UTC, the findings whose deadline passed since their last
+  notice. An owner's copy is delivered on the ``owner_email`` channel to that person alone.
 
 A notification gets one delivery per channel that is on and chosen for its event. Nothing is
 recorded for an event that is off or goes to no channel that is on.
@@ -29,6 +32,7 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
 from baluarte.db.models import (
+    AppUser,
     ComplianceException,
     Evaluation,
     EvaluationRun,
@@ -325,6 +329,126 @@ def compose_review(db: Session, now: datetime, base: str | None = None) -> int |
     return record(db, "review_waiting", review_key(day), message, send_to)
 
 
+# Overdue findings ------------------------------------------------------------------------------
+
+
+def overdue_key(day: date) -> str:
+    return f"overdue:{day.isoformat()}"
+
+
+def owner_overdue_key(day: date, user_id: int) -> str:
+    return f"overdue:{day.isoformat()}:owner:{user_id}"
+
+
+def compose_overdue(db: Session, now: datetime, base: str | None = None) -> int | None:
+    """Record today's notice of findings that became overdue, to the channels and to each owner.
+
+    A finding is in one notice per deadline (``finding.overdue_notified_on``): a new deadline,
+    a person's or a reopening's, is notified again once it passes. A day with nothing new records
+    the key with no deliveries. Owners are emailed only theirs, at the address of their account
+    when it is sent, when ``notify_owners`` and the email channel are on.
+    """
+    from baluarte.policy import deadlines
+
+    settings = load(db)
+    channels = settings.channels_for("findings_overdue")
+    owners_on = settings.owners_notified()
+    day = now.astimezone(UTC).date()
+    if not (channels or owners_on) or exists(db, overdue_key(day)):
+        return None
+    rows = db.execute(
+        select(
+            Finding,
+            GitLabProject.path_with_namespace,
+            GitLabProject.namespace_kind,
+            GitLabProject.gitlab_id,
+        )
+        .join(GitLabProject, GitLabProject.id == Finding.project_id)
+        .outerjoin(PolicyException, PolicyException.id == Finding.exception_id)
+        .where(
+            deadlines.overdue(day),
+            Finding.overdue_notified_on.is_distinct_from(Finding.due_on),
+        )
+        .with_for_update(of=Finding, skip_locked=True)
+    ).all()
+    rows = sorted(
+        rows,
+        key=lambda row: (
+            -SEVERITY_ORDER.index(row[0].severity),
+            row[0].due_on,
+            _path(row),
+            row[0].rule_id,
+        ),
+    )
+    url = base if base is not None else messages.public_url()
+
+    def lines(found: Sequence[Any]) -> list[messages.OverdueLine]:
+        return [
+            messages.OverdueLine(
+                row[0].id,
+                row[0].severity,
+                _path(row),
+                row[0].policy_name,
+                row[0].rule_id,
+                row[0].due_on,
+            )
+            for row in found[:MAX_LISTED]
+        ]
+
+    message = messages.findings_overdue(url, day, len(rows), lines(rows))
+    notification_id = record(
+        db, "findings_overdue", overdue_key(day), message, channels if rows else []
+    )
+    if notification_id is None:
+        return None
+    if owners_on:
+        by_owner: dict[int, list[Any]] = {}
+        for row in rows:
+            if row[0].owner_user_id is not None:
+                by_owner.setdefault(row[0].owner_user_id, []).append(row)
+        with_address = set(
+            db.scalars(
+                select(AppUser.id).where(AppUser.id.in_(by_owner), AppUser.email.is_not(None))
+            )
+        )
+        for owner_id, own in sorted(by_owner.items()):
+            if owner_id not in with_address:
+                continue
+            owner_message = messages.findings_overdue(url, day, len(own), lines(own), own=True)
+            record_for_owner(db, owner_overdue_key(day, owner_id), owner_message, owner_id)
+    for row in rows:
+        row[0].overdue_notified_on = row[0].due_on
+    db.flush()
+    return notification_id
+
+
+def record_for_owner(db: Session, dedup_key: str, message: Message, user_id: int) -> int | None:
+    """A notification to one person, sent through the email channel to their address."""
+    notification_id = db.execute(
+        insert(Notification)
+        .values(
+            workspace_id=current_workspace_id(db),
+            event_type="findings_overdue",
+            dedup_key=dedup_key,
+            subject=message.subject,
+            body_text=message.text,
+            body_html=message.html,
+            body_digest=body_digest(message),
+        )
+        .on_conflict_do_nothing(index_elements=["dedup_key"])
+        .returning(Notification.id)
+    ).scalar_one_or_none()
+    if notification_id is None:
+        return None
+    db.add(
+        NotificationDelivery(
+            notification_id=notification_id, channel="owner_email", recipient_user_id=user_id
+        )
+    )
+    db.flush()
+    return notification_id
+
+
 def _results(db: Session) -> tuple[datetime | None, dict[str, int]]:
     from baluarte.scope.exclusions import coverage
 
@@ -407,9 +531,16 @@ def due(settings: NotificationSettings, now: datetime) -> list[EventName]:
         found.append("review_waiting")
     if moment.weekday() == 0 and settings.channels_for("weekly_digest"):
         found.append("weekly_digest")
+    if settings.channels_for("findings_overdue") or settings.owners_notified():
+        found.append("findings_overdue")
     return found
 
 
 def scheduled_keys(events: Iterable[EventName], now: datetime) -> list[str]:
     day = now.astimezone(UTC).date()
-    return [review_key(day) if event == "review_waiting" else digest_key(day) for event in events]
+    keys = {
+        "review_waiting": review_key(day),
+        "weekly_digest": digest_key(day),
+        "findings_overdue": overdue_key(day),
+    }
+    return [keys[event] for event in events]

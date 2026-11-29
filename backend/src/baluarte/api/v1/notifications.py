@@ -30,6 +30,7 @@ from baluarte.notifications.settings import (
     EventSettings,
     FindingsEvent,
     NotificationsUpdate,
+    OverdueEvent,
     ReviewEvent,
     SenderFactory,
 )
@@ -87,6 +88,7 @@ class EventsOut(BaseModel):
     collection_health: EventSettings
     review_waiting: ReviewEvent
     weekly_digest: EventSettings
+    findings_overdue: OverdueEvent
 
 
 class NotificationsConfig(BaseModel):
@@ -117,7 +119,8 @@ class DeliveryOut(BaseModel):
     notification_id: int
     event_type: str
     subject: str
-    channel: Channel
+    # ``owner_email``: to one finding owner, through the email channel.
+    channel: Literal["email", "webhook", "owner_email"]
     status: Literal["pending", "sent", "failed"]
     attempts: int
     created_at: datetime
@@ -230,7 +233,7 @@ def list_deliveries(
                 notification_id=row.notification_id,
                 event_type=event_type,
                 subject=subject,
-                channel="email" if row.channel == "email" else "webhook",
+                channel=row.channel,  # type: ignore[arg-type]
                 status=row.status,  # type: ignore[arg-type]
                 attempts=row.attempts,
                 created_at=row.created_at,

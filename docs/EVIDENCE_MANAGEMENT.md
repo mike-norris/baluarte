@@ -14,7 +14,8 @@ Automated results and human assessments stay separate. A rule result says what B
 | M15.2 | Evidence items: uploaded files (stored in the database, 25 MB each, by SHA-256) and external references, with owner, control links, review status, freshness, retention and access (migration `0051`) | Done |
 | M15.3 | Control assessments: an assessor's conclusion for a control and period, citing uploaded and collected evidence, approved by a separate reviewer before it counts (migration `0052`) | Done |
 | M15.4 | Evidence gaps: missing, stale, inaccessible and incomplete evidence per control and period, on a page and through the API | Done |
-| M15.5 | Finding owners and deadlines (per-severity defaults, editable with a reason, overdue shown and notified); exceptions reassessed before they expire | Planned |
+| M15.5a | Finding owners and deadlines: per-severity defaults, editable with a reason, overdue shown and notified to the channels and each owner (migration `0053`) | Done |
+| M15.5b | Exceptions reassessed before they expire | Planned |
 | M15.6 | Exports and acceptance: assessments and evidence items in the evidence package and the register export, files verified offline by checksum; a control assessed by a person with uploaded and collected evidence, exported and verified | Planned |
 
 ## Framework versions (M15.1)
@@ -135,6 +136,24 @@ As built (M15.4):
 - A finding gets an **owner** (a user) and a **deadline**. When a finding opens, its deadline comes from workspace defaults per severity (critical 7 days, high 30, medium 90, low 180; editable in Settings).
 - An owner, or someone with `findings:manage` (admins, managers for their groups), may change the owner or deadline with a reason. Each change is audited, and the history stays with the finding.
 - Overdue findings are shown in the findings list, the dashboard and the manager space, and notify the owner and the configured channels ([NOTIFICATIONS.md](NOTIFICATIONS.md)) once when they become overdue.
+As built (M15.5a):
+
+- `finding` gains `owner_user_id`, `opened_at` (when it last opened), `due_on` (the last day to fix it), `due_source` (`default` or `person`) and `overdue_notified_on`. Migration `0053` gives every finding not resolved the default deadline from when it was first seen; a finding reopened before then counts from its first sighting.
+- The defaults are a deployment setting (`finding_deadlines`, Settings, **Finding deadlines**; `settings:manage`), not per workspace, like the other settings. Each is 1 to 730 days. New values apply to deadlines set from then on.
+- A finding that opens or reopens gets the default from that day (UTC); its owner stays. While the deadline is still the default, a change of severity moves it to the new severity's default from the same day; a deadline a person set stays.
+- The owner, administrators, and managers whose groups hold the project ([MANAGER_SPACE.md](MANAGER_SPACE.md)) may change the owner (or clear it) and the deadline (today to 730 days ahead) of a finding that is not resolved, with a reason of up to 2,000 characters. Each change is a `finding_assignment` row, which never changes (trigger), and the audit event `finding.assigned`. The permission is `findings:manage` (administrators and managers); a finding's owner needs only `findings:read`.
+- **Overdue** means the finding reads as open (an excepted one whose exception ended counts) and its deadline is before today (UTC). The findings list has **Owner** and **Due** columns and filters by deadline and owner; the finding page shows the owner and deadline, changes them and lists past changes; the Dashboard counts overdue findings among the open ones; each manager overview row has `findings_overdue`. Owners and deadlines have no history before now: with `as_of` they read null and the filters are refused.
+- The daily **Overdue findings** notification lists the findings that passed their deadline since their last notice ([NOTIFICATIONS.md](NOTIFICATIONS.md)); each owner is also emailed theirs unless that is turned off.
+
+| Method and path | Permission | Notes |
+|---|---|---|
+| `GET /api/v1/findings?overdue=&owner=` | `findings:read` | `overdue=true` or `false`; `owner` is `me`, `none` or a user ID. Each finding has `owner` (`id`, `name`), `due_on`, `due_source` and `overdue` |
+| `GET /api/v1/findings/{id}` | `findings:read` | Adds `can_assign`: whether the caller may change the owner or deadline |
+| `PUT /api/v1/findings/{id}/assignment` | the owner, or `findings:manage` + CSRF | Body `owner_user_id` (null clears it), `due_on`, or both, and `reason`; a field left out is kept. 403 for anyone else, 409 `resolved` or `unchanged`, 422 for a deadline out of range or an unknown user. Audited as `finding.assigned` |
+| `GET /api/v1/findings/{id}/assignments` | `findings:read` | Each change, newest first: previous and new owner and deadline, reason, who and when |
+| `GET /api/v1/finding-owners` | `findings:read` | The people a finding can be given to: ID and name, never an email address |
+| `GET`, `PUT /api/v1/settings/finding-deadlines` | `settings:manage` (+ CSRF to change) | Days per severity (`critical`, `high`, `medium`, `low`), 1 to 730. Audited as `settings.finding_deadlines_updated` |
+
 - **Exceptions are reassessed before they expire:** policy and template exceptions notify their requester and approvers a set number of days before expiry (default 14). Reassessing one is a new request that cites the old one and needs a fresh approval; nothing is extended silently.
 
 ## Exports and acceptance (M15.6)

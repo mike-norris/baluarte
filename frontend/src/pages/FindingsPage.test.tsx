@@ -138,6 +138,30 @@ describe("findings list", () => {
     expect(writeFindingFilters(readFindingFilters(query)).toString()).toBe(query.toString());
   });
 
+  it("shows owners and deadlines and filters overdue findings of mine", async () => {
+    api({
+      "GET /api/v1/findings?overdue=true&owner=me&limit=50": () =>
+        page([
+          finding(1, {
+            owner: { id: 1, name: "Ada Lovelace" },
+            due_on: "2026-11-20",
+            due_source: "default",
+            overdue: true,
+          }),
+        ]),
+    });
+    renderAt("/findings?overdue=true&owner=me");
+
+    const table = await screen.findByRole("table", { name: "Findings" });
+    const row = within(table).getByRole("rowheader", { name: "platform/p1" }).closest("tr");
+    expect(row).toHaveTextContent("Ada Lovelace");
+    expect(row).toHaveTextContent("2026-11-20Overdue");
+    const form = screen.getByRole("form", { name: "Filter findings" });
+    expect(within(form).getByLabelText("Deadline")).toHaveValue("true");
+    expect(within(form).getByLabelText("Owner")).toHaveValue("me");
+    expect(readFindingFilters(new URLSearchParams("overdue=maybe&owner=bob"))).toEqual({});
+  });
+
   it("drops filter values the API would reject", () => {
     const filters = readFindingFilters(
       new URLSearchParams({

@@ -32,6 +32,9 @@ class Permission(StrEnum):
     ASSESSMENTS_WRITE = "assessments:write"
     # Approve or reject submitted assessments, never one's own.
     ASSESSMENTS_REVIEW = "assessments:review"
+    # Change any finding's owner or deadline, with a reason: administrators everywhere, managers
+    # for the projects of their groups. A finding's owner may change their own without it.
+    FINDINGS_MANAGE = "findings:manage"
     POLICY_WRITE = "policy:write"
     # Ask for a time-limited waiver of a failing rule.
     EXCEPTION_REQUEST = "exception:request"
@@ -99,6 +102,7 @@ ROLE_PERMISSIONS: Mapping[Role, frozenset[Permission]] = {
     },
     Role.MANAGER: _READ
     | {
+        Permission.FINDINGS_MANAGE,
         Permission.MANAGER_READ,
         Permission.TIME_READ,
         Permission.TIME_READ_PEOPLE,

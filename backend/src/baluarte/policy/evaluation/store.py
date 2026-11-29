@@ -24,6 +24,9 @@ Findings follow a rule for a project by policy name, across versions:
   force, the next ``fail`` reopens it, a ``pass`` resolves it, and an ``unknown`` or
   ``unsupported`` result reopens it: a waived failure that can no longer be checked is not
   compliant. ``unknown`` and ``unsupported`` are never excepted.
+- Deadlines (``baluarte.policy.deadlines``): a finding that opens or reopens gets the default
+  deadline for its severity from that day; while that default stands, a change of severity
+  moves it. The owner stays with the finding.
 """
 
 import logging
@@ -58,6 +61,7 @@ from baluarte.integrations.gitlab.labels import PROJECT_SOURCE as LABELS_SOURCE
 from baluarte.integrations.gitlab.projects import PROJECT_SOURCES
 from baluarte.integrations.gitlab.release_protections import RELEASE_PROTECTION_SOURCE
 from baluarte.integrations.gitlab.security_policies import PROJECT_SOURCE as SECURITY_POLICY_SOURCE
+from baluarte.policy import deadlines
 from baluarte.policy.assignments import Resolution
 from baluarte.policy.evaluation import changes as change_rules
 from baluarte.policy.evaluation import labels as label_rules
@@ -463,7 +467,12 @@ def _row(
 
 
 def _follow(
-    db: Session, project: GitLabProject, row: Evaluation, in_force: set[int], tally: Tally
+    db: Session,
+    project: GitLabProject,
+    row: Evaluation,
+    in_force: set[int],
+    tally: Tally,
+    defaults: deadlines.FindingDeadlines,
 ) -> None:
     finding = db.scalars(
         select(Finding)
@@ -477,21 +486,21 @@ def _follow(
     if finding is None:
         if row.outcome in ("fail", "excepted"):
             excepted = row.outcome == "excepted"
-            db.add(
-                Finding(
-                    project_id=project.id,
-                    policy_id=row.policy_id,
-                    policy_name=row.policy_name,
-                    rule_id=row.rule_id,
-                    latest_evaluation_id=row.id,
-                    latest_outcome=row.outcome,
-                    severity=row.severity,
-                    state="excepted" if excepted else "open",
-                    exception_id=row.exception_id,
-                    first_seen_at=row.evaluated_at,
-                    last_seen_at=row.evaluated_at,
-                )
+            opened = Finding(
+                project_id=project.id,
+                policy_id=row.policy_id,
+                policy_name=row.policy_name,
+                rule_id=row.rule_id,
+                latest_evaluation_id=row.id,
+                latest_outcome=row.outcome,
+                severity=row.severity,
+                state="excepted" if excepted else "open",
+                exception_id=row.exception_id,
+                first_seen_at=row.evaluated_at,
+                last_seen_at=row.evaluated_at,
             )
+            deadlines.start(opened, row.evaluated_at, defaults)
+            db.add(opened)
             tally.findings["excepted" if excepted else "opened"] += 1
         return
     finding.policy_id = row.policy_id
@@ -500,9 +509,12 @@ def _follow(
     if row.outcome == "excepted":
         if finding.state != "excepted":
             tally.findings["excepted"] += 1
+        reopened = finding.state == "resolved"
         finding.state = "excepted"
         finding.exception_id = row.exception_id
-        finding.severity = row.severity
+        _severity(finding, row.severity, defaults)
+        if reopened:
+            deadlines.start(finding, row.evaluated_at, defaults)
         finding.last_seen_at = row.evaluated_at
         finding.resolved_at = None
         finding.resolution = None
@@ -516,18 +528,25 @@ def _follow(
         finding.exception_id = None
         tally.findings["exception_ended"] += 1
     if row.outcome == "fail":
-        finding.severity = row.severity
+        _severity(finding, row.severity, defaults)
         finding.last_seen_at = row.evaluated_at
         if finding.state == "resolved":
             finding.state = "open"
             finding.resolved_at = None
             finding.resolution = None
+            deadlines.start(finding, row.evaluated_at, defaults)
             tally.findings["reopened"] += 1
     elif row.outcome == "pass" and finding.state == "open":
         finding.state = "resolved"
         finding.resolved_at = row.evaluated_at
         finding.resolution = "passed"
         tally.findings["resolved"] += 1
+
+
+def _severity(finding: Finding, severity: str, defaults: deadlines.FindingDeadlines) -> None:
+    if finding.severity != severity:
+        finding.severity = severity
+        deadlines.severity_changed(finding, defaults)
 
 
 def _resolve_all(
@@ -592,6 +611,7 @@ def store_project(
     observations: dict[tuple[str, tuple[str, ...]], Observation | None] = {}
     exceptions = active_for_project(db, project.id)
     in_force = {exception.id for exception in exceptions.values()}
+    defaults = deadlines.load(db)
     rows: list[Evaluation] = []
     for result in results:
         evidence = evidence_for(result)
@@ -612,7 +632,7 @@ def store_project(
         row = _row(instance_id, project, result, observation, run_id, exception_id, many)
         db.add(row)
         db.flush()
-        _follow(db, project, row, in_force, tally)
+        _follow(db, project, row, in_force, tally, defaults)
         tally.outcomes[row.outcome] += 1
         rows.append(row)
     if resolution.ancestry == "complete":

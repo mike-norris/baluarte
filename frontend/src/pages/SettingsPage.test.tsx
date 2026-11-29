@@ -99,6 +99,8 @@ function api(user: CurrentUser, routes: Routes = {}): Call[] {
     "GET /api/v1/settings/oidc": () => json(oidcConfig),
     "GET /api/v1/settings/governance": () => json({ require_review: false }),
     "GET /api/v1/settings/change-evidence": () => json(changeSettings),
+    "GET /api/v1/settings/finding-deadlines": () =>
+      json({ critical: 7, high: 30, medium: 90, low: 180 }),
     [WRITE_TOKEN]: () => json(tokenStatus()),
     "GET /api/v1/compliance/profile": () => json(socProfile),
     "GET /api/v1/settings/audit-shipping": () => json(shippingConfig()),
@@ -297,6 +299,45 @@ describe("settings page", () => {
     const put = calls.find((call) => call.init?.method === "PUT");
     expect(put?.url).toBe("/api/v1/settings/governance");
     expect((put?.init?.headers as Record<string, string>)["X-CSRF-Token"]).toBe(admin.csrf_token);
+  });
+});
+
+describe("finding deadlines", () => {
+  it("saves the default days per severity and refuses days out of range", async () => {
+    let stored = { critical: 7, high: 30, medium: 90, low: 180 };
+    const calls = api(admin, {
+      "GET /api/v1/settings/finding-deadlines": () => json(stored),
+      "PUT /api/v1/settings/finding-deadlines": (init) => {
+        stored = JSON.parse(String(init?.body)) as typeof stored;
+        return json(stored);
+      },
+    });
+    const user = userEvent.setup();
+    renderSettings();
+
+    const section = await card("Finding deadlines");
+    const form = await within(section).findByRole("form", { name: "Finding deadlines" });
+    const critical = within(form).getByLabelText("Critical (days)");
+    expect(critical).toHaveValue(7);
+    await user.clear(critical);
+    await user.type(critical, "0");
+    const save = within(form).getByRole("button", { name: "Save finding deadlines" });
+    await user.click(save);
+    expect(
+      within(form).getByText("Critical: enter a whole number of days from 1 to 730."),
+    ).toBeInTheDocument();
+    expect(bodyOf(calls, "PUT", "/api/v1/settings/finding-deadlines")).toBeUndefined();
+
+    await user.clear(critical);
+    await user.type(critical, "3");
+    await user.click(save);
+    expect(await within(section).findByText("Finding deadlines saved.")).toBeInTheDocument();
+    expect(bodyOf(calls, "PUT", "/api/v1/settings/finding-deadlines")).toEqual({
+      critical: 3,
+      high: 30,
+      medium: 90,
+      low: 180,
+    });
   });
 });
 

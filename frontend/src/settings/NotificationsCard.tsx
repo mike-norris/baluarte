@@ -38,6 +38,7 @@ export const EVENT_LABEL: Record<EventName, string> = {
   collection_health: "Collection unhealthy or recovered",
   review_waiting: "Waiting for review (daily)",
   weekly_digest: "Weekly digest (Mondays)",
+  findings_overdue: "Overdue findings (daily)",
 };
 
 const EVENT_HINT: Record<EventName, string> = {
@@ -47,6 +48,8 @@ const EVENT_HINT: Record<EventName, string> = {
     "Once a day from 08:00 UTC: items waiting longer than the days below, and exceptions and plans expiring within 7 days.",
   weekly_digest:
     "Mondays from 08:00 UTC: rule results, open findings, controls, the review queue and what expires next week.",
+  findings_overdue:
+    "Once a day from 08:00 UTC: open findings that passed their deadline since the last notice, each once per deadline.",
 };
 
 const EVENTS: readonly EventName[] = [
@@ -54,6 +57,7 @@ const EVENTS: readonly EventName[] = [
   "collection_health",
   "review_waiting",
   "weekly_digest",
+  "findings_overdue",
 ];
 
 const STATUS: Record<DeliveryStatus, { label: string; tone: Tone }> = {
@@ -68,6 +72,13 @@ const EVENT_TYPE_LABEL: Record<string, string> = {
   collection_recovered: "Collection recovered",
   review_waiting: "Waiting for review",
   weekly_digest: "Weekly digest",
+  findings_overdue: "Overdue findings",
+};
+
+const DELIVERY_CHANNEL_LABEL: Record<Delivery["channel"], string> = {
+  email: "Email",
+  webhook: "Chat webhook",
+  owner_email: "Email to the owner",
 };
 
 export interface Draft {
@@ -554,6 +565,22 @@ function NotificationsForm({
                   )}
                 </Field>
               )}
+              {event === "findings_overdue" && (
+                <label className="d-flex align-items-center gap-2">
+                  <input
+                    type="checkbox"
+                    checked={draft.events.findings_overdue.notify_owners}
+                    onChange={(change) => {
+                      setEvent("findings_overdue", {
+                        notify_owners: change.currentTarget.checked,
+                      });
+                    }}
+                    className="h-4 w-4"
+                  />
+                  Also email each owner their own, at the address they sign in with (needs the email
+                  channel)
+                </label>
+              )}
               {event === "review_waiting" && (
                 <Field id={`${id}-days`} label="Waiting longer than (days)" hint="1 to 30 days.">
                   {(props) => (
@@ -592,6 +619,12 @@ function NotificationsForm({
 
 function eventSummary(config: NotificationsConfig, event: EventName): string {
   const settings = config.events[event];
+  if (event === "findings_overdue") {
+    const owners = settings.enabled && config.events.findings_overdue.notify_owners;
+    const to = settings.enabled ? settings.channels.map((channel) => CHANNEL_LABEL[channel]) : [];
+    if (owners) to.push("each owner by email");
+    return to.length > 0 ? to.join(" and ") : "Off";
+  }
   if (!settings.enabled || settings.channels.length === 0) return "Off";
   const to = settings.channels.map((channel) => CHANNEL_LABEL[channel]).join(" and ");
   if (event === "new_findings")
@@ -651,7 +684,7 @@ const deliveryColumns: readonly Column<Delivery>[] = [
   {
     key: "channel",
     header: "Channel",
-    render: (row) => CHANNEL_LABEL[row.channel],
+    render: (row) => DELIVERY_CHANNEL_LABEL[row.channel],
   },
   {
     key: "status",

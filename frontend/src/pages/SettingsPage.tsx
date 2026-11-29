@@ -17,6 +17,7 @@ import { ComplianceCard } from "../compliance/ComplianceCard";
 import { useAuth } from "../auth/context";
 import { ErrorMessage } from "../components/ErrorMessage";
 import { ChangeEvidenceCard } from "../settings/ChangeEvidenceCard";
+import { FindingDeadlinesCard } from "../settings/FindingDeadlinesCard";
 import { LabelWriteTokenCard } from "../settings/LabelWriteTokenCard";
 import { RemediationWriteTokenCard } from "../settings/RemediationWriteTokenCard";
 import { TemplateWriteTokenCard } from "../settings/TemplateWriteTokenCard";
@@ -442,6 +443,7 @@ function SettingsContent({ csrf }: { csrf: string }) {
       <OidcCard csrf={csrf} secretKey={secretKey} />
       <ReviewCard csrf={csrf} />
       <ChangeEvidenceCard csrf={csrf} />
+      <FindingDeadlinesCard csrf={csrf} />
       <LabelWriteTokenCard csrf={csrf} secretKey={secretKey} />
       <RemediationWriteTokenCard csrf={csrf} secretKey={secretKey} />
       <TemplateWriteTokenCard csrf={csrf} secretKey={secretKey} />

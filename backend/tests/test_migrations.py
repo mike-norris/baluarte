@@ -82,6 +82,7 @@ TABLES = {
     "evidence_item_control",
     "control_assessment",
     "assessment_citation",
+    "finding_assignment",
     "time_cursor",
     "time_entry",
     "user_recovery_code",

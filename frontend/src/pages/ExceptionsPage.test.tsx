@@ -81,6 +81,7 @@ function findingApi(user: CurrentUser, detail: FindingDetail, routes: Routes = {
   return api(user, {
     [FINDING]: () => json(detail),
     [HISTORY]: () => json({ items: [detail.latest_evaluation], next_before_id: null }),
+    "GET /api/v1/findings/5/assignments": () => json({ items: [] }),
     [EVIDENCE]: () => json({ items: [observation(9)], next_before_id: 8 }),
     [FOR_RULE]: () => page([]),
     ...routes,

@@ -9,6 +9,14 @@ the API or the database schema; the release notes say how to upgrade.
 
 ### Added
 
+- Finding owners and deadlines (step M15.5a): each finding has an owner and a deadline, by
+  default the day it opened plus the days for its severity (critical 7, high 30, medium 90,
+  low 180; Settings, Finding deadlines). The owner, administrators and managers of the
+  project's groups change them with a reason, kept as history and audited (`finding.assigned`).
+  Overdue findings are marked and filtered in the findings list and counted on the Dashboard
+  and in the manager space, and a new daily notification lists them, once per deadline, to the
+  chosen channels and by email to each owner. New permission `findings:manage` (administrators,
+  managers). Migration `0053`.
 - Evidence gaps (step M15.4): for a framework and a period, each control with missing, stale,
   inaccessible or incomplete evidence and why, on the new page Evidence, Evidence gaps and at
   `GET /api/v1/evidence-gaps`. Worked out from evidence items, collected results and

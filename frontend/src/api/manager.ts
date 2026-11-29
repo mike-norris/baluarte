@@ -70,6 +70,8 @@ export interface OverviewRow {
   key: RowKey;
   projects: { monitored: number; excluded: number };
   findings_open: SeverityCounts;
+  /** Open findings past their deadline; null with ``as_of`` (deadlines have no history). */
+  findings_overdue?: number | null;
   controls_not_met: Partial<Record<FrameworkId, number>>;
   changes: { days_30: ChangeWindow; days_90: ChangeWindow };
   /** Null when no label taxonomy is in force. */

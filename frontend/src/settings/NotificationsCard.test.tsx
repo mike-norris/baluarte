@@ -39,6 +39,7 @@ function config(overrides: Partial<NotificationsConfig> = {}): NotificationsConf
       collection_health: { enabled: false, channels: [] },
       review_waiting: { enabled: true, channels: ["email"], older_than_days: 2 },
       weekly_digest: { enabled: false, channels: [] },
+      findings_overdue: { enabled: false, channels: [], notify_owners: true },
     },
     public_url: "https://baluarte.example.test",
     updated_by: "user:1",
@@ -164,6 +165,7 @@ describe("notifications card", () => {
         collection_health: { enabled: true, channels: ["webhook"] },
         review_waiting: { enabled: true, channels: ["email"], older_than_days: 2 },
         weekly_digest: { enabled: false, channels: [] },
+        findings_overdue: { enabled: false, channels: [], notify_owners: true },
       },
     });
   });
