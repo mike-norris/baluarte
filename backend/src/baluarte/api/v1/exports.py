@@ -32,7 +32,7 @@ from baluarte import audit
 from baluarte.auth.dependencies import Principal, database, database_engine, require
 from baluarte.auth.roles import Permission
 from baluarte.db.models import AuditEvent
-from baluarte.evidence import sampling
+from baluarte.evidence import bundle, sampling
 from baluarte.evidence.export import (
     MAX_ROWS,
     EvidenceExport,
@@ -299,6 +299,10 @@ def create_package(
         seed,
         requested_by=principal.actor,
         workspace=workspace,
+        reader=bundle.Reader(
+            user_id=principal.user_id,
+            reviewer=Permission.EVIDENCE_REVIEW in principal.permissions,
+        ),
     )
     try:
         if package.instance_id is None:

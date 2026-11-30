@@ -14,6 +14,11 @@ Standard library only and no database, so an auditor can run it anywhere (also a
 - for an issue register export, every ``files/<sha256>`` against its name, every attachment a
   capture cites present or listed as missing, and the index consistent: each mapping's issue,
   cited items and capture are in the package
+- for an evidence package v3 or register export v2 (evidence management), every
+  ``evidence/files/<sha256>`` against its name and the items that hold it; every citation
+  against what it cites (an evidence item, observation, change or change set in the package, or
+  the automated status snapshot recorded with it) and its digest, or listed as absent with a
+  reason; and no assessment reviewed by its assessor outside development mode
 - for an audit release, every ``reports/<sha256>`` against its name and ``reports.csv``, and every
   observation ``release.json`` and ``merge_requests.csv`` cite present in ``observations.jsonl``
 
@@ -48,12 +53,22 @@ REQUIRED = {
     "baluarte.evidence-export/v5": {"zip": "exceptions.csv", "json": "exceptions"},
     "baluarte.evidence-package/v1": {"zip": "exceptions.csv"},
     "baluarte.evidence-package/v2": {"zip": "exceptions.csv"},
+    "baluarte.evidence-package/v3": {"zip": "exceptions.csv"},
 }
 # What an audit-period package must hold besides the exceptions.
 PACKAGE_FILES = ("changes.csv", "change_sample.csv", "change_evidence.jsonl")
 # What a package of format v2 also holds: template change sets (M14.6).
 CHANGE_SET_FILES = ("change_sets.csv", "change_set_items.csv")
-PACKAGE_V2 = "baluarte.evidence-package/v2"
+# Formats with change sets (package v2 on) and with evidence management (package v3, register v2).
+CHANGE_SET_FORMATS = ("baluarte.evidence-package/v2", "baluarte.evidence-package/v3")
+EVIDENCE_FORMATS = ("baluarte.evidence-package/v3", "baluarte.register-export/v2")
+EVIDENCE_FILES = (
+    "framework_versions.csv",
+    "assessments.csv",
+    "assessment_evidence.csv",
+    "evidence_items.csv",
+)
+EVIDENCE_DIR = "evidence/files/"
 # The change kinds the sample is drawn from (baluarte.evidence.sampling).
 SAMPLED_KINDS = ("merge_request", "direct_push")
 # What an issue register export must hold.
@@ -169,10 +184,13 @@ def verify_zip(archive: zipfile.ZipFile, report: Report) -> tuple[dict[str, Any]
     ]
     if isinstance(manifest.get("evidence_package"), dict):
         verify_package(contents, manifest["evidence_package"], report)
-        if manifest.get("export_format") == PACKAGE_V2:
+        if manifest.get("export_format") in CHANGE_SET_FORMATS:
             verify_change_sets(contents, report)
     if isinstance(manifest.get("register_export"), dict):
         verify_register(contents, observations, report)
+    if manifest.get("export_format") in EVIDENCE_FORMATS:
+        member = manifest.get("evidence_package") or manifest.get("register_export") or {}
+        verify_evidence(contents, observations, member.get("evidence_management") or {}, report)
     if isinstance(manifest.get("release_export"), dict):
         verify_release(contents, observations, report)
     return manifest, observations
@@ -213,6 +231,116 @@ def verify_change_sets(contents: dict[str, bytes], report: Report) -> None:
                 run.get("development_execution") is True or run.get("by") not in approvers,
                 f"change set {ident}: a {run.get('kind')} run was started by an approver",
             )
+
+
+def status_digest(snapshot: Any) -> str:
+    """The digest an automated status citation records for its snapshot."""
+    return sha256(json.dumps(snapshot, sort_keys=True, separators=(",", ":")).encode("utf-8"))
+
+
+def verify_evidence(
+    contents: dict[str, bytes],
+    observations: list[Any],
+    summary: dict[str, Any],
+    report: Report,
+) -> None:
+    """Evidence files against their names, citations against what they cite, and reviewers
+    never their own assessors outside development mode."""
+    for name in EVIDENCE_FILES:
+        if not report.check(name in contents, f"{name}: required by the export format"):
+            return
+    stored = {}
+    for name, data in contents.items():
+        if name.startswith(EVIDENCE_DIR):
+            sha = name[len(EVIDENCE_DIR) :]
+            report.check(sha == sha256(data), f"{name}: content does not match its name")
+            stored[sha] = data
+    items = {row["id"]: row for row in _csv_rows(contents["evidence_items.csv"])}
+    held = set()
+    for ident, item in items.items():
+        if item["file_included"] == "true":
+            sha = item["file_sha256"]
+            held.add(sha)
+            if report.check(
+                sha in stored, f"evidence item {ident}: its file {EVIDENCE_DIR}{sha} is missing"
+            ):
+                report.check(
+                    item["size_bytes"] == str(len(stored[sha])),
+                    f"evidence item {ident}: its file's size differs",
+                )
+    for sha in stored:
+        report.check(sha in held, f"{EVIDENCE_DIR}{sha}: no evidence item holds it")
+    withheld = {str(i) for i in summary.get("withheld_items") or []}
+    for ident in withheld:
+        report.check(ident not in items, f"evidence item {ident}: listed as withheld but included")
+
+    assessments = {row["id"]: row for row in _csv_rows(contents["assessments.csv"])}
+    for ident, row in assessments.items():
+        reviewer = row["reviewed_by"]
+        report.check(reviewer != "", f"assessment {ident}: approved without a reviewer")
+        report.check(
+            row["development_review"] == "true" or reviewer != row["assessor"],
+            f"assessment {ident}: reviewed by its own assessor outside development mode",
+        )
+
+    observed = {str(o.get("id")): o for o in observations}
+    sets = (
+        {row["id"]: row for row in _csv_rows(contents["change_sets.csv"])}
+        if "change_sets.csv" in contents
+        else {}
+    )
+    reasons = summary.get("absent_reasons") or {}
+    for row in _csv_rows(contents["assessment_evidence.csv"]):
+        ident = f"citation {row['citation_id']} of assessment {row['assessment_id']}"
+        report.check(row["assessment_id"] in assessments, f"{ident}: its assessment is missing")
+        if row["included"] != "true":
+            reason = row["absent_reason"]
+            report.check(reason in reasons, f"{ident}: absent without a known reason")
+            if reason == "restricted":
+                report.check(
+                    row["evidence_item_id"] in withheld,
+                    f"{ident}: its item is restricted but not listed as withheld",
+                )
+            continue
+        kind = row["kind"]
+        digest = row["digest"]
+        if kind == "evidence_item":
+            cited = items.get(row["evidence_item_id"])
+            if cited is None:
+                report.check(False, f"{ident}: the evidence item is missing")
+                continue
+            if cited["kind"] == "file":
+                report.check(
+                    digest in {cited["file_sha256"], cited["removed_sha256"]} - {""},
+                    f"{ident}: the digest differs from the item's file",
+                )
+            elif digest and digest != cited["check_sha256"]:
+                report.warn(f"{ident}: the linked document has changed since it was cited")
+        elif kind in ("observation", "change_record"):
+            observation = observed.get(row["observation_id"])
+            if observation is None:
+                report.check(False, f"{ident}: the observation it rests on is missing")
+                continue
+            report.check(
+                digest == (observation.get("payload_digest") or ""),
+                f"{ident}: the digest differs from the observation's",
+            )
+        elif kind == "change_set":
+            found = sets.get(row["change_set_id"])
+            if found is None:
+                report.check(False, f"{ident}: the change set is missing")
+            else:
+                report.check(
+                    digest == found["digest"], f"{ident}: the digest differs from the change set's"
+                )
+        elif kind == "control_status":
+            snapshot = json.loads(row["snapshot"]) if row["snapshot"] else None
+            report.check(
+                snapshot is not None and digest == status_digest(snapshot),
+                f"{ident}: the status snapshot does not match its digest",
+            )
+        else:
+            report.check(False, f"{ident}: unknown kind {kind}")
 
 
 def verify_package(contents: dict[str, bytes], package: dict[str, Any], report: Report) -> None:

@@ -261,7 +261,9 @@ Inventory fields (paths, states) and a finding's severity are today's: the inven
 | `changes.csv` | Every change that landed in the period on a monitored project, with its outcome and `sampled`. |
 | `change_sample.csv` | The sampled merge requests and direct pushes, in ID order. |
 | `change_evidence.jsonl` | Every version of each sampled change, oldest first, with `digest_valid`. |
-| `change_sets.csv`, `change_set_items.csv` | Template change sets active in the period that touch a project in scope, with who requested, approved and ran each, why, and the controls they support; and each change or skip with its result ([CONFIGURATION_TEMPLATES.md](CONFIGURATION_TEMPLATES.md#records)). Format v2. |
+| `change_sets.csv`, `change_set_items.csv` | Template change sets active in the period that touch a project in scope, with who requested, approved and ran each, why, and the controls they support; and each change or skip with its result ([CONFIGURATION_TEMPLATES.md](CONFIGURATION_TEMPLATES.md#records)). Format v2; from v3 also every change set an included assessment cites. |
+| `framework_versions.csv`, `assessments.csv`, `assessment_evidence.csv`, `evidence_items.csv`, `evidence/files/<sha256>` | Approved control assessments for the period, their citations, accepted evidence items and their files, restricted items only for those who may read them ([EVIDENCE_MANAGEMENT.md](EVIDENCE_MANAGEMENT.md#exports-and-acceptance-m156)). Format v3. |
+| `evidence_gaps.csv` | With `framework` and `control_id`, or `report`: each control of the framework's current version with its evidence gaps for the period. Format v3. |
 | `observations.jsonl`, `policies.csv`, `exceptions.csv`, `collection_errors.csv`, `collection_runs.csv` | As in the scoped export, for the period. |
 | `manifest.json`, `SHA256SUMS` | As in the scoped export; the manifest adds `evidence_package`. |
 
@@ -271,7 +273,7 @@ The manifest's `evidence_package`:
 
 ```json
 {
-  "format": "baluarte.evidence-package/v2",
+  "format": "baluarte.evidence-package/v3",
   "period": {"from": "2026-07-01T00:00:00Z", "to": "2026-10-01T00:00:00Z"},
   "evaluation_run": {"id": 61, "finished_at": "2026-09-30T22:04:11Z"},
   "scope": {"from": "...", "to": "...", "framework": "soc2", "control_id": "CC8.1", "groups": ["acme/payments"]},
@@ -291,6 +293,7 @@ The manifest's `evidence_package`:
     "projects_truncated": false,
     "projects_never_collected": 0
   },
+  "evidence_management": {"assessments": 1, "citations": 3, "evidence_items": 2, "files": 1, "withheld_items": [], "...": "..."},
   "limitations": ["..."]
 }
 ```

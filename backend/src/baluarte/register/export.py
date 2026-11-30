@@ -14,6 +14,11 @@ dates each cited item against it). It holds:
 - ``observations.jsonl``: each evidence capture once, however many mappings cite it, with its
   ``payload_digest``
 - ``files/<sha256>`` and ``files.csv``: captured attachments, each stored once by its SHA-256
+- evidence management (format v2, roadmap M15.6, :mod:`baluarte.evidence.bundle`):
+  ``framework_versions.csv``, ``assessments.csv``, ``assessment_evidence.csv``,
+  ``evidence_items.csv`` and ``evidence/files/<sha256>`` for the scope's controls (or, for
+  issues, the controls they are mapped to) and period; restricted items only for those who may
+  read them
 - ``gaps.csv`` and ``redactions.csv``: what is missing or open, and what was redacted or withheld
 - ``manifest.json`` and ``SHA256SUMS``, as in evidence exports (``baluarte.evidence.manifest``)
 
@@ -52,6 +57,7 @@ from baluarte.db.models import (
     RegisterDecision,
     RegisterIssue,
 )
+from baluarte.evidence import bundle
 from baluarte.evidence.observations import verify as digest_valid
 from baluarte.logs import redact_value
 from baluarte.register import selection
@@ -65,7 +71,8 @@ from baluarte.register.mapping import (
 )
 from baluarte.workspaces import current_workspace_id
 
-EXPORT_FORMAT = "baluarte.register-export/v1"
+# v2: adds framework versions, assessments, their citations and evidence items (roadmap M15.6).
+EXPORT_FORMAT = "baluarte.register-export/v2"
 MANIFEST_FORMAT = "baluarte.register-manifest/v1"
 MAX_ISSUES = 500
 MAX_CONTROLS = 100
@@ -188,8 +195,16 @@ def _csv(columns: Sequence[str], rows: Iterable[Mapping[str, Any]]) -> bytes:
     writer = csv.DictWriter(buffer, fieldnames=list(columns), extrasaction="raise")
     writer.writeheader()
     for row in rows:
-        writer.writerow({k: "" if row.get(k) is None else row[k] for k in columns})
+        writer.writerow({k: _cell(row.get(k)) for k in columns})
     return buffer.getvalue().encode()
+
+
+def _cell(value: Any) -> Any:
+    if value is None:
+        return ""
+    if isinstance(value, bool):
+        return "true" if value else "false"
+    return value
 
 
 def _jsonl(rows: Iterable[Any]) -> bytes:
@@ -316,15 +331,37 @@ class Builder:
     """Reads everything a package holds within the request's workspace, then writes it."""
 
     def __init__(
-        self, db: Session, scope: Scope, export_id: str, requested_by: str, now: datetime
+        self,
+        db: Session,
+        scope: Scope,
+        export_id: str,
+        requested_by: str,
+        now: datetime,
+        reader: bundle.Reader | None = None,
     ) -> None:
         self.db = db
+        self.reader = reader or bundle.Reader(user_id=None, reviewer=False)
         self.scope = scope
         self.export_id = export_id
         self.requested_by = requested_by
         self.now = now
         self.redactions = _Redactions()
         self.gaps: list[dict[str, Any]] = []
+
+    def _bundle(
+        self,
+        controls: Sequence[tuple[str, str]],
+        mappings: Sequence[IssueControlMapping],
+        period_row: AuditPeriod | None,
+    ) -> bundle.Bundle:
+        named = list(controls) or list(dict.fromkeys((m.framework, m.control_id) for m in mappings))
+        return bundle.collect(
+            self.db,
+            reader=self.reader,
+            today=period_row.ends_on if period_row is not None else self.now.date(),
+            period=(period_row.starts_on, period_row.ends_on) if period_row is not None else None,
+            controls=named,
+        )
 
     def _gap(self, subject: str, ref: str, code: str, message: str) -> None:
         self.gaps.append({"subject": subject, "ref": ref, "code": code, "message": message})
@@ -349,9 +386,13 @@ class Builder:
                 else []
             )
         }
-        observation_ids = {c.observation_id for c in captures.values()} | {
-            m.observation_id for m in mappings
-        }
+        records = self._bundle(controls, mappings, period_row)
+        bundle.mark_change_sets(records, None)
+        observation_ids = (
+            {c.observation_id for c in captures.values()}
+            | {m.observation_id for m in mappings}
+            | records.observation_ids
+        )
         observations = (
             db.scalars(
                 select(Observation)
@@ -365,7 +406,7 @@ class Builder:
         sizes = dict(
             db.execute(
                 select(CapturedFile.sha256, CapturedFile.size_bytes).where(
-                    CapturedFile.sha256.in_(wanted)
+                    CapturedFile.sha256.in_([*wanted, *records.files])
                 )
             ).all()
         )
@@ -395,6 +436,29 @@ class Builder:
         )
         for sha, (_, content) in sorted(stored.items()):
             files[f"files/{sha}"] = content
+        files["framework_versions.csv"] = _csv(
+            bundle.FRAMEWORK_VERSION_COLUMNS, records.framework_versions
+        )
+        files["assessments.csv"] = _csv(
+            bundle.ASSESSMENT_COLUMNS,
+            [
+                self.redactions.apply("assessments.csv", str(r["id"]), r)
+                for r in records.assessments
+            ],
+        )
+        files["assessment_evidence.csv"] = _csv(
+            bundle.CITATION_COLUMNS,
+            [
+                self.redactions.apply("assessment_evidence.csv", str(r["citation_id"]), r)
+                for r in records.citations
+            ],
+        )
+        files["evidence_items.csv"] = _csv(
+            bundle.ITEM_COLUMNS,
+            [self.redactions.apply("evidence_items.csv", str(r["id"]), r) for r in records.items],
+        )
+        for sha in records.files:
+            files[f"{bundle.FILES_DIR}{sha}"] = bytes(db.get_one(CapturedFile, sha).content)
         files["gaps.csv"] = _csv(("subject", "ref", "code", "message"), self.gaps)
         files["redactions.csv"] = _csv(("file", "ref", "field", "action"), self.redactions.rows)
         if period_row is not None:
@@ -422,6 +486,11 @@ class Builder:
             "cited_items": sum(len(v.evidence) for v in views.values()),
             "observations": len(observations),
             "files": len(stored),
+            "framework_versions": len(records.framework_versions),
+            "assessments": len(records.assessments),
+            "assessment_evidence": len(records.citations),
+            "evidence_items": len(records.items),
+            "evidence_files": len(records.files),
             "gaps": len(self.gaps),
             "redactions": len(self.redactions.rows),
         }
@@ -451,6 +520,7 @@ class Builder:
             "issues_by_category": dict(sorted(categories.items())),
             "gaps_by_code": dict(sorted(gap_counts.items())),
             "files_bytes": sum(len(content) for _, content in stored.values()),
+            "evidence_management": records.summary(),
         }
         readme = self._readme(summary, counts, issue_rows, mappings)
         return self._write(
@@ -828,7 +898,11 @@ class Builder:
             sha256=whole.hexdigest(),
             manifest_sha256=hashlib.sha256(canonical(manifest)).hexdigest(),
             counts=counts,
-            files={e["name"]: e for e in entries if not e["name"].startswith("files/")},
+            files={
+                e["name"]: e
+                for e in entries
+                if not e["name"].startswith(("files/", bundle.FILES_DIR))
+            },
         )
 
 
@@ -920,6 +994,15 @@ CONTENTS = [
     "decisions.csv         inclusion and exclusion decisions on the issues",
     "observations.jsonl    each evidence capture once, with its payload_digest",
     "files.csv, files/     captured attachments, each stored once by its SHA-256",
+    "framework_versions.csv every framework edition, so each control names its own",
+    "assessments.csv       approved control assessments for the controls and period: the",
+    "                      conclusion, assessor and reviewer (never the same person outside",
+    "                      development mode)",
+    "assessment_evidence.csv each citation with the digest fixed when cited; included false,",
+    "                      with a reason, when its target is not in the package",
+    "evidence_items.csv    accepted evidence items for the controls and period, and every",
+    "                      cited item; restricted items only for those who may read them",
+    "evidence/files/       each included evidence item's file, named by its SHA-256",
     "gaps.csv              what is missing or still open",
     "redactions.csv        text redacted, and captures withheld, in this package",
     "period.csv            the audit period, when the scope names one",
@@ -928,5 +1011,12 @@ CONTENTS = [
 ]
 
 
-def build(db: Session, scope: Scope, export_id: str, requested_by: str, now: datetime) -> Built:
-    return Builder(db, scope, export_id, requested_by, now).build()
+def build(
+    db: Session,
+    scope: Scope,
+    export_id: str,
+    requested_by: str,
+    now: datetime,
+    reader: bundle.Reader | None = None,
+) -> Built:
+    return Builder(db, scope, export_id, requested_by, now, reader).build()

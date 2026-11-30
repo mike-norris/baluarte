@@ -16,7 +16,7 @@ Automated results and human assessments stay separate. A rule result says what B
 | M15.4 | Evidence gaps: missing, stale, inaccessible and incomplete evidence per control and period, on a page and through the API | Done |
 | M15.5a | Finding owners and deadlines: per-severity defaults, editable with a reason, overdue shown and notified to the channels and each owner (migration `0053`) | Done |
 | M15.5b | Exceptions reassessed before they expire: a reassessment is a new request citing the old exception, approved afresh, which replaces it without a gap; approved exceptions ending soon notified to the channels, the requester and the approver (migration `0054`) | Done |
-| M15.6 | Exports and acceptance: assessments and evidence items in the evidence package and the register export, files verified offline by checksum; a control assessed by a person with uploaded and collected evidence, exported and verified | Planned |
+| M15.6 | Exports and acceptance: assessments and evidence items in the evidence package and the register export, files verified offline by checksum; a control assessed by a person with uploaded and collected evidence, exported and verified | Done |
 
 ## Framework versions (M15.1)
 
@@ -176,6 +176,17 @@ As built (M15.5b):
 - The evidence package (format `baluarte.evidence-package/v3`) and the register export add `framework_versions.csv`, `assessments.csv`, `assessment_evidence.csv`, `evidence_items.csv` and the accepted files under `evidence/files/<sha256>`; restricted items are included only for those who may read them, and their absence is listed.
 - `baluarte-verify-export` checks each file against its SHA-256, each citation against an included item or collected record, and that no assessment was reviewed by its assessor outside development mode.
 - **Acceptance:** a control assessed by a person, citing an uploaded file and collected evidence, approved by a reviewer, exported and verified offline, with a stale item and a missing control reported as gaps.
+
+As built (M15.6):
+
+- **What goes in.** For the package's period (its first day to the last day before `to`) and its control, or its framework, or every control: approved assessments whose period overlaps it, including any later superseded (`superseded_by_id`); every citation of those; accepted evidence items whose own period overlaps it (an item without one counts for any), and every item an included assessment cites; and every framework edition (`framework_versions.csv`). The register export does the same for the controls it names, or for an issue scope the controls its issues are mapped to, and its audit period if any (none: every period). People appear as `user:<id>`; text passes through the export redactor.
+- **Files.** Each included item's file is `evidence/files/<sha256>`, once however many items hold it, and listed in the manifest and `SHA256SUMS` like every file. A file retention removed is not there; the item keeps `removed_sha256`.
+- **Restricted items** are included only when the requester may read them (`evidence:review`, or whoever added the item). The others are left out, listed by ID in the manifest's `withheld_items`, and any citation of one is `included` false with `absent_reason` `restricted`.
+- **Citations.** `assessment_evidence.csv` gives each citation's kind, target, the digest fixed when it was cited and, for the automated status, the snapshot itself. The observation a citation rests on (directly, or through a change) is added to `observations.jsonl`. A cited change set is added to the package's `change_sets.csv`; the register export carries none, so such a citation there is `absent_reason` `change_set_not_exported`, its digest still naming the version cited.
+- **Gaps.** A package naming a framework (with `framework` and `control_id`, or `report`) adds `evidence_gaps.csv`: every control of the framework's current version with its gaps for the period, as on the Evidence gaps page, and the counts by gap in the manifest.
+- **Manifest.** `evidence_management` (in `evidence_package`, or `register_export`): the counts, `withheld_items`, absent citations by reason and what each reason means, and the gap counts. Package format `baluarte.evidence-package/v3`, register export format `baluarte.register-export/v2`; the evidence manifest format is unchanged (`v7`).
+- **Verifying.** `baluarte-verify-export` checks each `evidence/files/<sha256>` against its name and size, that every included item's file is present and every file held by an item; each included citation against what it cites (the item in `evidence_items.csv` and, for a file, its SHA-256; the observation in `observations.jsonl` and its `payload_digest`; the change set and its digest; the status snapshot against its digest), and each absent one against a known reason and, when restricted, the withheld list; and that every assessment has a reviewer who is not its assessor unless `development_review`. A reference whose last check differs from the digest cited is a warning: the linked document changed, which the export reports rather than hides.
+- No migration and no new permission.
 
 ## Not in M15
 
