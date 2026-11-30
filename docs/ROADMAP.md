@@ -144,7 +144,7 @@ Acceptance: a tag-gated release with a group-level deployment approval passes; o
 
 ### M15 — Assessments and evidence management
 
-Decided 2026-11-27 ([ADR-0018](architecture/ADR-0018-assessments-and-evidence.md)); steps and status in [EVIDENCE_MANAGEMENT.md](EVIDENCE_MANAGEMENT.md).
+Decided 2026-11-27 ([ADR-0018](architecture/ADR-0018-assessments-and-evidence.md)); delivered in six steps (M15.1 to M15.6), with steps and status in [EVIDENCE_MANAGEMENT.md](EVIDENCE_MANAGEMENT.md). All are done: M15 is done, its acceptance an automated test that exports an assessed control and verifies it offline.
 
 - Framework versions as data, with licensing respected for catalogue text.
 - Human assessments of controls, separate from automated rule results, with assessor, period, conclusion and evidence.

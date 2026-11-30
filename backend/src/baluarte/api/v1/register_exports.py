@@ -20,6 +20,7 @@ from baluarte import audit
 from baluarte.auth.dependencies import Principal, database, require
 from baluarte.auth.roles import Permission
 from baluarte.db.models import AuditEvent
+from baluarte.evidence import bundle
 from baluarte.register import export
 
 router = APIRouter(prefix="/register", tags=["issue register"])
@@ -94,7 +95,17 @@ def create_export(
     export_id = uuid.uuid4().hex
     scope = request.scope()
     try:
-        built = export.build(db, scope, export_id, principal.actor, datetime.now(UTC))
+        built = export.build(
+            db,
+            scope,
+            export_id,
+            principal.actor,
+            datetime.now(UTC),
+            bundle.Reader(
+                user_id=principal.user_id,
+                reviewer=Permission.EVIDENCE_REVIEW in principal.permissions,
+            ),
+        )
     except export.ExportRefused as error:
         db.rollback()
         raise HTTPException(

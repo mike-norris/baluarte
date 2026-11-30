@@ -9,6 +9,15 @@ the API or the database schema; the release notes say how to upgrade.
 
 ### Added
 
+- Assessments and evidence in exports (step M15.6, completing M15): the audit-period evidence
+  package (format `baluarte.evidence-package/v3`) and the issue register export (format
+  `baluarte.register-export/v2`) add framework versions, approved control assessments for the
+  period with every citation and its digest, accepted evidence items, and each item's file as
+  `evidence/files/<sha256>`. Restricted items are included only for requesters who may read
+  them; the rest are listed by ID. A package naming a framework adds `evidence_gaps.csv`.
+  `baluarte-verify-export` checks each evidence file against its name, each citation against
+  what it cites, and that no assessment was reviewed by its assessor outside development mode.
+  No migration.
 - Exceptions reassessed before they expire (step M15.5b): an approved policy or template
   exception can be reassessed, as a new request citing it with its own justification and
   expiry, approved by someone other than its requester. Approving it ends the old one as

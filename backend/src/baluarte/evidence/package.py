@@ -18,6 +18,14 @@ the same manifest and ``SHA256SUMS``. What differs:
   scope, with requester, approvers, executors, rationale, template versions, scope, timestamps
   and the controls their settings support; and each change or skip with its before and after
   values and result. People appear as ``user:<id>``.
+- Evidence management (format v3, roadmap M15.6, :mod:`baluarte.evidence.bundle`):
+  ``framework_versions.csv``, ``assessments.csv`` (approved assessments for the period),
+  ``assessment_evidence.csv`` (their citations), ``evidence_items.csv`` (accepted items for the
+  period and every cited item) and each item's file under ``evidence/files/<sha256>``; restricted
+  items only for those who may read them, the rest listed by ID. Observations a citation rests
+  on join ``observations.jsonl``, and a cited change set joins ``change_sets.csv``. A package for
+  a framework adds ``evidence_gaps.csv``, the evidence gaps of its current version for the period
+  (:mod:`baluarte.evidence.gaps`).
 - The manifest's ``evidence_package`` member records the period, the evaluation run, the scope,
   the seed, the algorithm, the population size and the sampled IDs, and which projects' change
   history starts after the period does.
@@ -27,7 +35,7 @@ Packages are audited as ``evidence.package_created`` and ``evidence.package_comp
 
 import textwrap
 from collections.abc import Callable, Iterator, Mapping
-from datetime import datetime
+from datetime import date, datetime, timedelta
 from typing import Any
 
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, model_validator
@@ -39,6 +47,7 @@ from baluarte.compliance.catalogue import FrameworkId
 from baluarte.controls.posture import effective as effective_mapping
 from baluarte.controls.posture import mapping_summary
 from baluarte.db.models import (
+    CapturedFile,
     ChangeCursor,
     ChangeRecord,
     Evaluation,
@@ -47,8 +56,9 @@ from baluarte.db.models import (
     GitLabProject,
     Observation,
     ScopeExclusion,
+    TemplateChangeSet,
 )
-from baluarte.evidence import manifest, sampling
+from baluarte.evidence import bundle, gaps, manifest, sampling
 from baluarte.evidence.as_of import findings_at, run_at
 from baluarte.evidence.export import (
     COLUMNS,
@@ -61,19 +71,27 @@ from baluarte.evidence.export import (
     _safe,
     _ts,
 )
+from baluarte.evidence.items import EvidenceRefused
 from baluarte.evidence.observations import verify
 from baluarte.integrations.gitlab.settings import GitLabSettings
 from baluarte.logs import redact_value
 from baluarte.scope.exclusions import coverage, justification_sha256
 from baluarte.templates import records
 
-FORMAT = "baluarte.evidence-package/v2"
+# v3: adds framework versions, assessments, their citations, evidence items and their files,
+# and evidence gaps (roadmap M15.6).
+FORMAT = "baluarte.evidence-package/v3"
 MAX_SAMPLE = 500
 MAX_GROUPS = 50
 # Projects whose change history starts after the period does, listed by path; beyond, a count.
 MAX_LISTED = 100
 
 PACKAGE_COLUMNS: dict[str, tuple[str, ...]] = {
+    "framework_versions": bundle.FRAMEWORK_VERSION_COLUMNS,
+    "assessments": bundle.ASSESSMENT_COLUMNS,
+    "assessment_evidence": bundle.CITATION_COLUMNS,
+    "evidence_items": bundle.ITEM_COLUMNS,
+    "evidence_gaps": bundle.GAP_COLUMNS,
     "changes": (
         "id",
         "kind",
@@ -199,6 +217,19 @@ change_sets.csv        Template change sets active in the period that touch a pr
 change_set_items.csv   Each change of those sets (kind change) with its before and after
                        values and its result, and each setting skipped (kind skipped) with why,
                        such as an approved template exception.
+framework_versions.csv Every framework edition, so each control names the one it refers to.
+assessments.csv        Approved control assessments whose period overlaps the package's: the
+                       conclusion and narrative, assessor and reviewer (never the same person
+                       outside development mode), and what supersedes each.
+assessment_evidence.csv Every citation of those assessments with the digest fixed when cited;
+                       included false, with a reason, when its target is not in the package.
+evidence_items.csv     Accepted evidence items for the period and every item an assessment
+                       cites, with their freshness at the period's end. Restricted items the
+                       requester may not read are left out and listed in the manifest.
+evidence/files/        Each included item's file, named by the SHA-256 of its bytes.
+evidence_gaps.csv      For a package naming a framework: each control of its current version
+                       with its evidence gaps for the period (missing, stale, inaccessible,
+                       incomplete).
 {report}manifest.json          Every file with its SHA-256 and row count, and evidence_package: the
                        period, evaluation run, seed, sampling algorithm and sampled IDs.
 SHA256SUMS             SHA-256 of every file, including manifest.json.
@@ -207,7 +238,9 @@ Verifying
 ---------
 1. Run baluarte-verify-export on the ZIP with --manifest-sha256 set to the value in the
    evidence.package_completed audit event. It checks every file, every observation digest in
-   observations.jsonl and change_evidence.jsonl, and redraws the sample from the seed.
+   observations.jsonl and change_evidence.jsonl, and redraws the sample from the seed. It also
+   checks each evidence file against its name, each citation against what it cites, and that no
+   assessment was reviewed by its assessor outside development mode.
 2. Without the tool: sha256sum -c SHA256SUMS in the extracted directory; recompute each
    payload_digest as the SHA-256 of the payload's canonical JSON (keys sorted, no whitespace,
    UTF-8); and redraw the sample in Python with
@@ -317,6 +350,7 @@ class EvidencePackage(EvidenceExport):
         seed: int,
         requested_by: str | None = None,
         workspace: Mapping[str, Any] | None = None,
+        reader: bundle.Reader | None = None,
     ) -> None:
         scope = ExportScope.model_validate(
             {
@@ -347,6 +381,10 @@ class EvidencePackage(EvidenceExport):
             raise
         self.population: list[int] = []
         self.sampled: list[int] = []
+        self.reader = reader or bundle.Reader(user_id=None, reviewer=False)
+        self.records = bundle.Bundle()
+        self.gap_report: gaps.GapReport | None = None
+        self.gap_refusal: str | None = None
 
     # Scope ----------------------------------------------------------------------------------
 
@@ -448,19 +486,82 @@ class EvidencePackage(EvidenceExport):
             [],
         )
         counts["change_sample"] = len(self.sampled)
+        self._load_evidence()
+        counts["framework_versions"] = len(self.records.framework_versions)
+        counts["assessments"] = len(self.records.assessments)
+        counts["assessment_evidence"] = len(self.records.citations)
+        counts["evidence_items"] = len(self.records.items)
+        if self.gap_report is not None:
+            counts["evidence_gaps"] = len(self.gap_report.controls)
         self._load_change_sets()
+        bundle.mark_change_sets(self.records, {row.id for row in self._sets})
         counts["change_sets"] = len(self._sets)
         counts["change_set_items"] = sum(len(rows) for rows in self._set_rows.values())
         return counts
 
+    # Evidence management (M15.6) -----------------------------------------------------------
+
+    def period_days(self) -> tuple[date, date]:
+        """The period as dates: its first day, and the last day it includes (``to`` exclusive)."""
+        return self.request.period_from.date(), (self.to - timedelta(microseconds=1)).date()
+
+    def _load_evidence(self) -> None:
+        first, last = self.period_days()
+        framework = self.request.framework
+        self.records = bundle.collect(
+            self.db,
+            reader=self.reader,
+            today=last,
+            period=(first, last),
+            framework=self.request.report or framework,
+            controls=[(framework, self.request.control_id)]
+            if framework is not None and self.request.control_id is not None
+            else None,
+        )
+        self._observation_ids.update(self.records.observation_ids)
+        named = framework or self.request.report
+        if named is not None:
+            try:
+                self.gap_report = gaps.report(self.db, named, None, first, last)
+            except EvidenceRefused as error:
+                self.gap_refusal = str(error)
+
+    def framework_versions(self) -> Iterator[dict[str, Any]]:
+        yield from (_safe(row) for row in self.records.framework_versions)
+
+    def assessments(self) -> Iterator[dict[str, Any]]:
+        yield from (_safe(row) for row in self.records.assessments)
+
+    def assessment_evidence(self) -> Iterator[dict[str, Any]]:
+        yield from (_safe(row) for row in self.records.citations)
+
+    def evidence_items(self) -> Iterator[dict[str, Any]]:
+        yield from (_safe(row) for row in self.records.items)
+
+    def evidence_gaps(self) -> Iterator[dict[str, Any]]:
+        if self.gap_report is not None:
+            yield from (_safe(row) for row in bundle.gap_rows(self.gap_report))
+
     # Change sets (M14.6) ----------------------------------------------------------------------
 
     def _load_change_sets(self) -> None:
-        """The change sets active in the period, restricted to projects in scope."""
+        """The change sets active in the period, restricted to projects in scope, and every
+        change set an included assessment cites."""
         in_scope = set(self.db.scalars(select(GitLabProject.id).where(*self._project_scope())))
         rows: dict[int, list[dict[str, Any]]] = {}
         sets = []
         active = records.active_between(self.db, self.request.period_from, self.to)
+        known = {row.id for row in active}
+        wanted = self.records.change_set_ids - known
+        if wanted:
+            active = [
+                *active,
+                *self.db.scalars(
+                    select(TemplateChangeSet)
+                    .where(TemplateChangeSet.id.in_(wanted))
+                    .order_by(TemplateChangeSet.id)
+                ),
+            ]
         items = records.items_of(self.db, [row.id for row in active])
         progress = {(i.change_set_id, i.project_id, i.setting): i for i in items}
         for row in active:
@@ -510,7 +611,7 @@ class EvidencePackage(EvidenceExport):
                             "rolled_back_at": None,
                         }
                     )
-            if found:
+            if found or row.id in self.records.change_set_ids:
                 sets.append(row)
                 rows[row.id] = found
         self._sets = sets
@@ -749,6 +850,11 @@ class EvidencePackage(EvidenceExport):
             ("change_evidence", self.change_evidence),
             ("change_sets", self.change_sets),
             ("change_set_items", self.change_set_items),
+            ("framework_versions", self.framework_versions),
+            ("assessments", self.assessments),
+            ("assessment_evidence", self.assessment_evidence),
+            ("evidence_items", self.evidence_items),
+            *([("evidence_gaps", self.evidence_gaps)] if self.gap_report is not None else []),
             *found[at:],
         ]
 
@@ -786,17 +892,27 @@ class EvidencePackage(EvidenceExport):
         )
 
     def attachments(self) -> list[tuple[str, Callable[[], bytes]]]:
-        """``report.pdf`` when the request asks for the auditor report."""
+        """Each included evidence item's file, and ``report.pdf`` when the request asks for
+        the auditor report."""
+        found: list[tuple[str, Callable[[], bytes]]] = [
+            (f"{bundle.FILES_DIR}{sha}", self._file(sha)) for sha in self.records.files
+        ]
         framework = self.request.report
         if framework is None:
-            return []
+            return found
         # Imported here: the report module builds on this one.
         from baluarte.evidence.report import ReportBuilder
 
         def build() -> bytes:
             return ReportBuilder(self, framework, self.export_id).pdf()
 
-        return [("report.pdf", build)]
+        return [*found, ("report.pdf", build)]
+
+    def _file(self, sha: str) -> Callable[[], bytes]:
+        def read() -> bytes:
+            return bytes(self.db.get_one(CapturedFile, sha).content)
+
+        return read
 
     def _control_mapping(self) -> dict[str, Any]:
         return mapping_summary(self.db, self.to)
@@ -887,5 +1003,17 @@ class EvidencePackage(EvidenceExport):
                 "change_ids": self.sampled,
             },
             "change_history": self._history_gaps(),
-            "limitations": LIMITATIONS,
+            "evidence_management": {
+                **self.records.summary(),
+                "evidence_gaps": {
+                    "framework": self.gap_report.framework,
+                    "framework_version": self.gap_report.version,
+                    "controls": len(self.gap_report.controls),
+                    "by_gap": gaps.summary(self.gap_report.controls),
+                }
+                if self.gap_report is not None
+                else None,
+                "evidence_gaps_refused": self.gap_refusal,
+            },
+            "limitations": [*LIMITATIONS, *bundle.LIMITATIONS],
         }
