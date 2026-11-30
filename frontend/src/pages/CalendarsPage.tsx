@@ -21,6 +21,8 @@ import {
   type PeriodKind,
 } from "../api/calendars";
 import { personName } from "../api/manager";
+import { listCategories, type WorkCategory } from "../api/timecapture";
+import { sendJson } from "../api/send";
 import { errorReasons } from "../api/send";
 import { useLoad } from "../api/useLoad";
 import { useAuth } from "../auth/context";
@@ -630,6 +632,131 @@ function LeaveSection({ csrf, version, onChanged }: Section) {
   );
 }
 
+function CategoriesSection({ csrf, version, onChanged }: Section) {
+  const found = useLoad(`calendars-categories#${String(version)}`, (signal) =>
+    listCategories(signal, true),
+  );
+  const { problems, busy, run } = useChange();
+  const [key, setKey] = useState("");
+  const [name, setName] = useState("");
+  const [needsItem, setNeedsItem] = useState(false);
+
+  async function change(action: () => Promise<unknown>, message: string) {
+    if (await run(action)) onChanged(message);
+  }
+
+  function patch(item: WorkCategory, body: Record<string, unknown>) {
+    return sendJson(
+      "PATCH",
+      `/api/v1/time-capture/categories/${encodeURIComponent(item.key)}`,
+      body,
+      csrf,
+    );
+  }
+
+  return (
+    <section aria-labelledby="categories-title" className={cardClass}>
+      <h2 id="categories-title" className="card-title">
+        Work categories
+      </h2>
+      <p className="text-secondary">
+        The kinds of work people record. A category can require a work item; leave never has one.
+      </p>
+      <Problems messages={problems} />
+      {found.error ? (
+        <ErrorMessage error={found.error} retry={found.retry} />
+      ) : !found.data ? (
+        <Loading label="Loading work categories…" rows={2} />
+      ) : (
+        <ul className="list-unstyled stack-2">
+          {found.data.map((item) => (
+            <li key={item.key} className="d-flex flex-wrap align-items-center gap-2">
+              <strong>{item.name}</strong>
+              <code>{item.key}</code>
+              {item.needs_work_item && <Badge tone="info">Needs a work item</Badge>}
+              {item.is_leave && <Badge tone="secondary">Leave</Badge>}
+              {item.archived_at && <Badge tone="secondary">Archived</Badge>}
+              <button
+                type="button"
+                className="btn btn-sm ms-auto"
+                disabled={busy}
+                onClick={() =>
+                  void change(
+                    () => patch(item, { archived: item.archived_at === null }),
+                    item.archived_at ? `${item.name} was restored.` : `${item.name} was archived.`,
+                  )
+                }
+              >
+                {item.archived_at ? `Restore ${item.name}` : `Archive ${item.name}`}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <form
+        className="d-flex flex-wrap align-items-end gap-2 mt-3"
+        onSubmit={(event) => {
+          event.preventDefault();
+          void change(
+            () =>
+              sendJson(
+                "POST",
+                "/api/v1/time-capture/categories",
+                { key: key.trim(), name: name.trim(), needs_work_item: needsItem },
+                csrf,
+              ),
+            `${name.trim()} was added.`,
+          ).then(() => {
+            setKey("");
+            setName("");
+          });
+        }}
+      >
+        <label className="fw-medium">
+          Category key
+          <input
+            required
+            value={key}
+            maxLength={40}
+            pattern="[a-z][a-z0-9_]*"
+            title="Lower-case letters, digits and underscores"
+            onChange={(event) => {
+              setKey(event.currentTarget.value);
+            }}
+            className="form-control mt-1"
+          />
+        </label>
+        <label className="fw-medium">
+          Category name
+          <input
+            required
+            value={name}
+            maxLength={100}
+            onChange={(event) => {
+              setName(event.currentTarget.value);
+            }}
+            className="form-control mt-1"
+          />
+        </label>
+        <label className="form-check mb-2">
+          <input
+            type="checkbox"
+            className="form-check-input"
+            checked={needsItem}
+            onChange={(event) => {
+              setNeedsItem(event.currentTarget.checked);
+            }}
+          />
+          <span className="form-check-label">Needs a work item</span>
+        </label>
+        <button type="submit" className="btn" disabled={busy || !key.trim() || !name.trim()}>
+          Add category
+        </button>
+      </form>
+    </section>
+  );
+}
+
 /** The timesheet period, work schedules, holiday calendars and leave types (M16.2). */
 export function CalendarsPage() {
   const csrf = useCsrf();
@@ -655,6 +782,7 @@ export function CalendarsPage() {
       <SchedulesSection {...section} />
       <HolidaysSection {...section} />
       <LeaveSection {...section} />
+      <CategoriesSection {...section} />
     </div>
   );
 }

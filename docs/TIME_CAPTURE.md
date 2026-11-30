@@ -12,7 +12,7 @@ Time is effort data and personal data. It is never mapped to a control, never ju
 |---|---|---|
 | M16.1 | People: person records that link a Baluarte user to provider usernames, confirmed by an administrator; each person's time zone, source of record for issue time (with an effective date), and time approver with an optional backup (migration `0055`) | Done |
 | M16.2 | Calendars: the timesheet period (weekly from a chosen weekday, or monthly) for the whole deployment; work schedules; holidays; leave types (migration `0056`) | Done |
-| M16.3 | Native time: manual entries and timers, on an issue, an epic, a project or work outside them (meetings, support, training, administration, leave), with work categories | Planned |
+| M16.3 | Native time: manual entries and timers, on an issue, an epic, a project or work outside them (meetings, support, training, administration, leave), with work categories (migration `0057`) | Done |
 | M16.4 | Timesheets: a person's period of counted time, submitted, approved or rejected by their approver, and corrected after approval as a new version with the approved one kept | Planned |
 | M16.5 | Missing and unallocated time: submissions due and missing, time short of the schedule net of leave and holidays, and time not allocated to work, shown to approvers and managers and notified | Planned |
 | M16.6 | Acceptance: a developer's week of mixed imported and native time submitted, approved, corrected and still traceable; timesheets in exports | Planned |
@@ -110,6 +110,33 @@ As built (M16.1):
   - Rounding (off by default, or to 5, 6, 10, 15 or 30 minutes) is applied only when a timesheet is submitted, and shown.
   - Entries for an approved or submitted period are refused; corrections go through M16.4.
 - **Imported time** stays as collected ([TIME_TRACKING.md](TIME_TRACKING.md)). It is attributed through the person's links and counted or not by their source of record. Removing it in GitLab after approval is shown as a difference, never applied silently (M16.4).
+
+### As built (M16.3)
+
+- **Who records:** a signed-in user records their own time once an administrator has made them an active person. Their approvers, and administrators of the deployment, read it (`?person_id=`); no one records for someone else.
+- **Work categories** are seeded with development and review (both need a work item), meeting, support, training, administration and leave. Administrators add, rename and archive them on the Calendars page. A key never changes, and leave never has a work item.
+- **Work items** are written as GitLab references and resolved against the inventory, case-insensitively: `group/project`, `group/project#12` (an issue), `group/project!3` (a merge request) or `group&5` (an epic). The project or group must be in the inventory; the issue number is not checked. A path on more than one connection needs `connection_id`. An issue's title is shown when the register has it.
+- **Entries** are kept to the minute, at most 24 hours per person and day. Work can be dated up to today, and leave (the `leave` category with a leave type) up to a year ahead. An entry is changed while open and removed by marking it, never deleted (trigger). Locking submitted and approved periods comes with timesheets (M16.4).
+- **No double counting:** an issue or merge request entry, or timer, is refused (`provider_source`) on a day the person's issue time comes from the provider. Time on a project, an epic or nothing is always recorded in Baluarte.
+- **Timers** are not used for leave.
+  - Stopping a timer writes an entry per local day, rounded to the minute; a day that rounds to nothing is left out.
+  - A timer stopped after running more than a day ends at the end of its first local day instead, and its entry is flagged.
+  - The same expiry happens whenever the person reads their time or timer, or starts another timer. So the result never depends on when anyone looks, and no background job is needed.
+  - Discarding a timer records nothing.
+  - A stopped timer never changes (trigger).
+- **Audit:** `time_record.created`, `.updated` and `.removed`; `time_timer.started`, `.stopped`, `.replaced`, `.expired` and `.discarded`; and `time_calendar.category_*`.
+- **The UI** is a My time page under Overview: the timer, the period's entries day by day against expected time with previous and next periods, and an Add time form that accepts `1:30`, `90`, `1.5h` or `45m`.
+
+| Endpoint | Who | Notes |
+|---|---|---|
+| `GET /api/v1/time-capture/categories?archived=` | signed in | |
+| `POST /api/v1/time-capture/categories`, `PATCH .../categories/{key}` | `settings:manage` + CSRF | `key`, `name`, `needs_work_item`; on PATCH, `archived` too. 409 `key_taken` or `leave_has_no_item` |
+| `GET /api/v1/time-capture/records?person_id=&start=&end=` | signed in: own; another's for their approvers and administrators | The current period by default; `minutes` totals the range |
+| `POST /api/v1/time-capture/records`, `PUT .../records/{id}` | the person + CSRF | `work_date`, `minutes`, `category`, `leave_type`, `reference`, `connection_id`, `description`. 422 `needs_work_item`, `leave_type`, `future`, `day_full`, `reference`; 409 `provider_source`, `unknown_item`, `ambiguous`, `archived`, `no_person` |
+| `POST /api/v1/time-capture/records/{id}/remove` | the person + CSRF | |
+| `GET /api/v1/time-capture/timer` | the person | The running timer, and any entries written by expiring it |
+| `POST /api/v1/time-capture/timer/start` | the person + CSRF | `category`, `reference`, `connection_id`, `description`; returns the replaced timer's entries. 422 `leave_timer` |
+| `POST /api/v1/time-capture/timer/stop`, `.../timer/discard` | the person + CSRF | 409 `no_timer` |
 
 ## Timesheets (M16.4)
 

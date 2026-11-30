@@ -3736,6 +3736,126 @@ class PersonCalendar(Base):
     set_at: Mapped[datetime] = utc_now()
 
 
+TARGET_KINDS = ("project", "issue", "merge_request", "epic")
+TIMER_STOP_REASONS = ("stopped", "replaced", "expired", "discarded")
+_TARGET_SHAPE = (
+    "(target_kind IS NULL AND project_id IS NULL AND group_id IS NULL AND item_iid IS NULL)"
+    " OR (target_kind = 'project' AND project_id IS NOT NULL AND group_id IS NULL"
+    " AND item_iid IS NULL)"
+    " OR (target_kind IN ('issue', 'merge_request') AND project_id IS NOT NULL"
+    " AND group_id IS NULL AND item_iid IS NOT NULL)"
+    " OR (target_kind = 'epic' AND group_id IS NOT NULL AND project_id IS NULL"
+    " AND item_iid IS NOT NULL)"
+)
+_TARGET_KIND = "target_kind IS NULL OR target_kind IN ('project', 'issue', 'merge_request', 'epic')"
+
+
+class WorkCategory(Base):
+    """A kind of work (roadmap M16.3). ``needs_work_item``: an entry must name what it is for;
+    ``is_leave``: an entry records leave of a type. The key never changes (trigger)."""
+
+    __tablename__ = "work_category"
+    __table_args__ = (
+        CheckConstraint("key ~ '^[a-z][a-z0-9_]{0,39}$'", name="key_format"),
+        CheckConstraint("length(name) BETWEEN 1 AND 100", name="name_length"),
+        CheckConstraint("NOT (is_leave AND needs_work_item)", name="leave_has_no_item"),
+    )
+
+    id: Mapped[int] = pk()
+    key: Mapped[str] = mapped_column(Text, unique=True)
+    name: Mapped[str] = mapped_column(Text)
+    needs_work_item: Mapped[bool] = mapped_column(Boolean, server_default=text("false"))
+    is_leave: Mapped[bool] = mapped_column(Boolean, server_default=text("false"))
+    archived_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_by: Mapped[str] = mapped_column(Text)
+    created_by_user_id: Mapped[int | None] = mapped_column(ForeignKey("app_user.id"))
+    created_at: Mapped[datetime] = utc_now()
+
+
+class TimeTimer(Base):
+    """A timer, at most one running per person. Only stopped, once (trigger)."""
+
+    __tablename__ = "time_timer"
+    __table_args__ = (
+        Index(
+            "uq_time_timer_running",
+            "person_id",
+            unique=True,
+            postgresql_where=text("stopped_at IS NULL"),
+        ),
+        CheckConstraint(_TARGET_SHAPE, name="target_shape"),
+        CheckConstraint(_TARGET_KIND, name="target_kind"),
+        CheckConstraint(
+            "description IS NULL OR length(description) <= 1000", name="description_length"
+        ),
+        CheckConstraint(
+            "(stopped_at IS NULL) = (stop_reason IS NULL) AND (stop_reason IS NULL OR "
+            "stop_reason IN ('stopped', 'replaced', 'expired', 'discarded'))",
+            name="stop_reason",
+        ),
+        CheckConstraint("stopped_at IS NULL OR stopped_at >= started_at", name="stops_after_start"),
+    )
+
+    id: Mapped[int] = pk()
+    person_id: Mapped[int] = mapped_column(ForeignKey("person.id"))
+    started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    category_id: Mapped[int] = mapped_column(ForeignKey("work_category.id"))
+    target_kind: Mapped[str | None] = mapped_column(Text)
+    project_id: Mapped[int | None] = mapped_column(ForeignKey("gitlab_project.id"))
+    group_id: Mapped[int | None] = mapped_column(ForeignKey("gitlab_group.id"))
+    item_iid: Mapped[int | None] = mapped_column(BigInteger)
+    description: Mapped[str | None] = mapped_column(Text)
+    started_by_user_id: Mapped[int | None] = mapped_column(ForeignKey("app_user.id"))
+    stopped_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    stop_reason: Mapped[str | None] = mapped_column(Text)
+    stopped_by_user_id: Mapped[int | None] = mapped_column(ForeignKey("app_user.id"))
+
+
+class TimeRecord(Base):
+    """Time a person records in Baluarte on a work date in their time zone, to the minute.
+    Changed while open; removed by marking it, never deleted (trigger)."""
+
+    __tablename__ = "time_record"
+    __table_args__ = (
+        Index("ix_time_record_person_day", "person_id", "work_date"),
+        CheckConstraint("minutes BETWEEN 1 AND 1440", name="minutes_range"),
+        CheckConstraint(_TARGET_SHAPE, name="target_shape"),
+        CheckConstraint(_TARGET_KIND, name="target_kind"),
+        CheckConstraint(
+            "description IS NULL OR length(description) <= 1000", name="description_length"
+        ),
+        CheckConstraint(
+            "source IN ('manual', 'timer') AND (source = 'timer') = (timer_id IS NOT NULL)",
+            name="source_allowed",
+        ),
+        CheckConstraint("(removed_at IS NULL) = (removed_by IS NULL)", name="removed_by_whom"),
+    )
+
+    id: Mapped[int] = pk()
+    person_id: Mapped[int] = mapped_column(ForeignKey("person.id"))
+    work_date: Mapped[date] = mapped_column(Date)
+    minutes: Mapped[int] = mapped_column(Integer)
+    category_id: Mapped[int] = mapped_column(ForeignKey("work_category.id"))
+    leave_type_id: Mapped[int | None] = mapped_column(ForeignKey("leave_type.id"))
+    target_kind: Mapped[str | None] = mapped_column(Text)
+    project_id: Mapped[int | None] = mapped_column(ForeignKey("gitlab_project.id"))
+    group_id: Mapped[int | None] = mapped_column(ForeignKey("gitlab_group.id"))
+    item_iid: Mapped[int | None] = mapped_column(BigInteger)
+    description: Mapped[str | None] = mapped_column(Text)
+    source: Mapped[str] = mapped_column(Text)
+    timer_id: Mapped[int | None] = mapped_column(ForeignKey("time_timer.id"), index=True)
+    flagged: Mapped[bool] = mapped_column(Boolean, server_default=text("false"))
+    created_by: Mapped[str] = mapped_column(Text)
+    created_by_user_id: Mapped[int | None] = mapped_column(ForeignKey("app_user.id"))
+    created_at: Mapped[datetime] = utc_now()
+    updated_by: Mapped[str] = mapped_column(Text)
+    updated_by_user_id: Mapped[int | None] = mapped_column(ForeignKey("app_user.id"))
+    updated_at: Mapped[datetime] = utc_now()
+    removed_by: Mapped[str | None] = mapped_column(Text)
+    removed_by_user_id: Mapped[int | None] = mapped_column(ForeignKey("app_user.id"))
+    removed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
 class Tag(Base):
     """A key=value tag kept in Baluarte to group projects (docs/TAGS.md); never sent to GitLab.
 

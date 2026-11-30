@@ -9,6 +9,14 @@ the API or the database schema; the release notes say how to upgrade.
 
 ### Added
 
+- Native time (step M16.3): a new My time page lets each person record their work and leave,
+  by entry or with a timer, against their expected hours for the period. Entries are kept to the
+  minute in a work category, for a GitLab project, issue, merge request or epic written as a
+  reference (`group/project#12`), or nothing. Issue time is refused on days it comes from time
+  logged in GitLab, so it is never counted twice. One timer runs at a time; a timer past
+  midnight records one entry per day, and one left running more than a day is stopped at the end
+  of its first day and flagged. Administrators keep work categories on the Calendars page.
+  Migration `0057`.
 - Calendars for time capture (step M16.2): a new Calendars page under Admin sets the timesheet
   period for every workspace, weekly from a chosen weekday or monthly, from the first day of a
   later period, with its history kept. It also holds work schedules (expected hours per

@@ -1,0 +1,181 @@
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { RouterProvider, createMemoryRouter } from "react-router";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import { parseDuration } from "../api/timecapture";
+import type { CurrentUser } from "../auth/session";
+import { routes } from "../routes";
+import { analyst, json, mockApi } from "../test/api";
+import { EVALUATION_FRESHNESS, evaluationFreshness, freshness } from "../test/freshness";
+
+const me: CurrentUser = analyst;
+const boss = { actor: "user:1", user_id: 1, display_name: "Ada Lovelace" };
+
+const person = {
+  id: 5,
+  display_name: "Dev One",
+  time_zone: "UTC",
+  active: true,
+  user: { user_id: 2, display_name: "Dev One", email: null, username: "dev1" },
+  source: "baluarte",
+  identities: [],
+  sources: [],
+  approvers: [],
+  schedule: null,
+  calendar: null,
+  schedules: [],
+  calendars: [],
+  created_by: boss,
+  created_at: "2026-11-30T10:00:00Z",
+  updated_at: "2026-11-30T10:00:00Z",
+};
+
+const categories = [
+  {
+    key: "development",
+    name: "Development",
+    needs_work_item: true,
+    is_leave: false,
+    archived_at: null,
+  },
+  { key: "meeting", name: "Meeting", needs_work_item: false, is_leave: false, archived_at: null },
+  { key: "leave", name: "Leave", needs_work_item: false, is_leave: true, archived_at: null },
+];
+
+const period = {
+  kind: "weekly",
+  week_starts_on: 1,
+  effective_from: null,
+  current: { start: "2026-11-30", end: "2026-12-06" },
+  next: { start: "2026-12-07", end: "2026-12-13" },
+  history: [],
+};
+
+const days = [
+  "2026-11-30",
+  "2026-12-01",
+  "2026-12-02",
+  "2026-12-03",
+  "2026-12-04",
+  "2026-12-05",
+  "2026-12-06",
+];
+
+function today(): string {
+  const now = new Date();
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${String(now.getFullYear())}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+}
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
+describe("parseDuration", () => {
+  it("reads clock times, minutes and hours", () => {
+    expect(parseDuration("1:30")).toBe(90);
+    expect(parseDuration("45")).toBe(45);
+    expect(parseDuration("45m")).toBe(45);
+    expect(parseDuration("1.5h")).toBe(90);
+    expect(parseDuration("soon")).toBeNull();
+  });
+});
+
+describe("MyTimePage", () => {
+  it("shows the period against expected time, records time and runs a timer", async () => {
+    const user = userEvent.setup();
+    let created: unknown = null;
+    let started: unknown = null;
+    mockApi({
+      "GET /api/v1/auth/me": () => json(me),
+      "GET /api/v1/gitlab/freshness": () => json(freshness()),
+      [EVALUATION_FRESHNESS]: () => json(evaluationFreshness()),
+      "GET /api/v1/people/me": () => json({ person, approves: [] }),
+      "GET /api/v1/time-capture/categories": () => json(categories),
+      "GET /api/v1/calendars/leave-types?archived=false": () =>
+        json([{ key: "vacation", name: "Vacation", paid: true, archived_at: null }]),
+      "GET /api/v1/time-capture/timer": () => json({ timer: null, written: [] }),
+      [`GET /api/v1/calendars/period?on=${today()}`]: () => json(period),
+      "GET /api/v1/time-capture/records?start=2026-11-30&end=2026-12-06": () =>
+        json({
+          person_id: 5,
+          start: "2026-11-30",
+          end: "2026-12-06",
+          minutes: 90,
+          items: [
+            {
+              id: 1,
+              work_date: "2026-11-30",
+              minutes: 90,
+              category: "development",
+              leave_type: null,
+              target: { kind: "issue", reference: "platform/api#12", title: "Login fails" },
+              description: null,
+              source: "timer",
+              timer_id: 3,
+              flagged: false,
+              created_at: "2026-11-30T10:00:00Z",
+              updated_at: "2026-11-30T10:00:00Z",
+            },
+          ],
+        }),
+      "GET /api/v1/people/me/expected?start=2026-11-30&end=2026-12-06": () =>
+        json({
+          person_id: 5,
+          start: "2026-11-30",
+          end: "2026-12-06",
+          expected_minutes: 480,
+          days: days.map((day, index) => ({
+            day,
+            schedule_id: 1,
+            scheduled_minutes: index < 1 ? 480 : 0,
+            holiday: null,
+            expected_minutes: index < 1 ? 480 : 0,
+          })),
+        }),
+      "POST /api/v1/time-capture/records": (init) => {
+        created = JSON.parse(String(init?.body));
+        return json({}, 201);
+      },
+      "POST /api/v1/time-capture/timer/start": (init) => {
+        started = JSON.parse(String(init?.body));
+        return json({ timer: null, written: [] });
+      },
+    });
+    const router = createMemoryRouter(routes, { initialEntries: ["/my-time"] });
+    render(<RouterProvider router={router} />);
+
+    expect(await screen.findByRole("heading", { name: "My time", level: 1 })).toBeInTheDocument();
+    expect(await screen.findByText("2026-11-30 to 2026-12-06")).toBeInTheDocument();
+    expect(screen.getByText("1 h 30 min of 8 h")).toBeInTheDocument();
+    expect(screen.getByText(/for platform\/api#12, Login fails/)).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Timer" })).toBeInTheDocument();
+
+    await user.type(screen.getByLabelText("Time"), "0:45");
+    const categorySelects = screen.getAllByLabelText("Category");
+    const entryCategory = categorySelects[categorySelects.length - 1];
+    if (!entryCategory) throw new Error("no category select");
+    await user.selectOptions(entryCategory, "meeting");
+    await user.click(screen.getByRole("button", { name: "Add" }));
+    expect(created).toMatchObject({ minutes: 45, category: "meeting", reference: null });
+    expect(await screen.findByText(/45 min recorded on/)).toBeInTheDocument();
+
+    await user.click(await screen.findByRole("button", { name: "Start timer" }));
+    expect(started).toEqual({ category: "development", reference: null, description: null });
+  });
+
+  it("explains when the user is not set up to record time", async () => {
+    mockApi({
+      "GET /api/v1/auth/me": () => json(me),
+      "GET /api/v1/gitlab/freshness": () => json(freshness()),
+      [EVALUATION_FRESHNESS]: () => json(evaluationFreshness()),
+      "GET /api/v1/people/me": () => json({ person: null, approves: [] }),
+      "GET /api/v1/time-capture/categories": () => json(categories),
+      "GET /api/v1/calendars/leave-types?archived=false": () => json([]),
+    });
+    const router = createMemoryRouter(routes, { initialEntries: ["/my-time"] });
+    render(<RouterProvider router={router} />);
+    expect(await screen.findByText(/You are not set up to record time yet/)).toBeInTheDocument();
+  });
+});
