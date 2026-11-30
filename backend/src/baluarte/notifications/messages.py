@@ -224,6 +224,52 @@ def exceptions_expiring(
     )
 
 
+@dataclass(frozen=True)
+class MissingLine:
+    period_start: date
+    period_end: date
+    count: int
+
+
+def timesheets_missing(base: str | None, day: date, listed: Sequence[MissingLine]) -> Message:
+    """Timesheets not submitted after their period ended, counted by period, without names."""
+    total = sum(item.count for item in listed)
+    lines = [
+        Line(
+            f"{item.period_start.isoformat()} to {item.period_end.isoformat()}: "
+            f"{_plural(item.count, 'timesheet')} missing",
+            link(base, "/timesheets"),
+        )
+        for item in listed
+    ]
+    return render(
+        f"{_plural(total, 'timesheet')} not submitted",
+        f"On {day.isoformat()}, {_plural(total, 'timesheet')} "
+        f"{'was' if total == 1 else 'were'} not submitted after the period ended.",
+        [Section(None, lines)],
+        base,
+    )
+
+
+def timesheet_missing(base: str | None, start: date, end: date, own: bool) -> Message:
+    """One missing timesheet, to the person (``own``) or to one of their approvers."""
+    period = f"{start.isoformat()} to {end.isoformat()}"
+    if own:
+        return render(
+            f"Your timesheet for {period} is not submitted",
+            f"Your timesheet for {period} has not been submitted. Record any missing time and "
+            "submit it.",
+            [Section(None, [Line("Open My time", link(base, "/my-time"))])],
+            base,
+        )
+    return render(
+        f"A timesheet for {period} is not submitted",
+        f"A timesheet you approve, for {period}, has not been submitted.",
+        [Section(None, [Line("Open Timesheets", link(base, "/timesheets"))])],
+        base,
+    )
+
+
 def _when(moment: datetime | None) -> str:
     return moment.isoformat(timespec="minutes") if moment is not None else "unknown"
 

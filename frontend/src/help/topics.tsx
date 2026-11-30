@@ -1578,6 +1578,14 @@ export const helpTopics: readonly HelpTopic[] = [
             listed under the approved timesheet as changes to correct; they are never applied
             silently.
           </li>
+          <li>
+            <strong>Missing and short:</strong> the same page lists, for the people you approve
+            (everyone, for an administrator), ended periods not submitted a few days after they
+            ended, time short of the schedule (holidays and leave count), entries without the work
+            item their category needs, and GitLab time logged under usernames no person is linked
+            to. A daily notification of missing timesheets can be switched on under Settings,
+            Notifications; it can also email each person and their approvers once per timesheet.
+          </li>
         </ul>
       </>
     ),

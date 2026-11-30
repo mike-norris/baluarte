@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { RouterProvider, createMemoryRouter } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import type { TimesheetView } from "../api/timecapture";
+import type { MissingTime, TimesheetView } from "../api/timecapture";
 import { routes } from "../routes";
 import { analyst, json, mockApi } from "../test/api";
 import { EVALUATION_FRESHNESS, evaluationFreshness, freshness } from "../test/freshness";
@@ -65,6 +65,15 @@ const view: TimesheetView = {
   can_decide_as: "primary",
 };
 
+const noneMissing: MissingTime = {
+  since: "2026-09-01",
+  until: "2026-11-30",
+  grace_days: 2,
+  periods: [],
+  unallocated: [],
+  unattributed: [],
+};
+
 afterEach(() => {
   vi.unstubAllGlobals();
 });
@@ -92,6 +101,7 @@ describe("TimesheetsPage", () => {
           },
         ]),
       "GET /api/v1/time-capture/timesheets?on=2026-11-23&person_id=5": () => json(view),
+      "GET /api/v1/time-capture/timesheets/missing": () => json(noneMissing),
       "POST /api/v1/time-capture/timesheets/1/reject": (init) => {
         rejected = JSON.parse(String(init?.body));
         return json(view);
@@ -114,5 +124,75 @@ describe("TimesheetsPage", () => {
     await user.click(screen.getByRole("button", { name: "Reject" }));
     expect(rejected).toEqual({ reason: "Wrong project" });
     expect(await screen.findByText("Dev One's timesheet was rejected.")).toBeInTheDocument();
+  });
+
+  it("shows missing and short periods and unattributed GitLab time", async () => {
+    mockApi({
+      "GET /api/v1/auth/me": () => json(analyst),
+      "GET /api/v1/gitlab/freshness": () => json(freshness()),
+      [EVALUATION_FRESHNESS]: () => json(evaluationFreshness()),
+      "GET /api/v1/time-capture/timesheets/queue": () => json([]),
+      "GET /api/v1/time-capture/timesheets/missing": () =>
+        json({
+          ...noneMissing,
+          periods: [
+            {
+              person_id: 5,
+              person: "Dev One",
+              period_start: "2026-11-16",
+              period_end: "2026-11-22",
+              state: null,
+              timesheet_id: null,
+              expected_minutes: 2400,
+              leave_minutes: 0,
+              worked_minutes: 600,
+              short_minutes: 1800,
+              missing: true,
+            },
+            {
+              person_id: 5,
+              person: "Dev One",
+              period_start: "2026-11-09",
+              period_end: "2026-11-15",
+              state: "approved",
+              timesheet_id: 4,
+              expected_minutes: 2400,
+              leave_minutes: 480,
+              worked_minutes: 1920,
+              short_minutes: 0,
+              missing: false,
+            },
+          ],
+          unallocated: [
+            {
+              record_id: 7,
+              person_id: 5,
+              person: "Dev One",
+              work_date: "2026-11-18",
+              minutes: 60,
+              category: "support",
+            },
+          ],
+          unattributed: [
+            {
+              connection_id: 1,
+              connection: "gitlab.example",
+              username: "ghost",
+              time_entries: 3,
+              minutes: 90,
+              last_spent_on: "2026-11-27",
+            },
+          ],
+        }),
+    });
+    const router = createMemoryRouter(routes, { initialEntries: ["/timesheets"] });
+    render(<RouterProvider router={router} />);
+
+    expect(await screen.findByText("Missing")).toBeInTheDocument();
+    expect(screen.getByText("2026-11-16 to 2026-11-22")).toBeInTheDocument();
+    // A period submitted and meeting its schedule is not listed.
+    expect(screen.queryByText("2026-11-09 to 2026-11-15")).not.toBeInTheDocument();
+    expect(screen.getByText(/2026-11-18, 1 h of support/)).toBeInTheDocument();
+    expect(screen.getByText(/ghost on gitlab\.example/)).toBeInTheDocument();
   });
 });

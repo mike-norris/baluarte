@@ -44,6 +44,13 @@ export interface ExpiringEvent extends EventSettings {
   notify_people: boolean;
 }
 
+export interface MissingEvent extends EventSettings {
+  /** Days after a period ends before its timesheet counts as missing (0 to 14). */
+  grace_days: number;
+  /** Also email each person and their approvers, once per missing timesheet. */
+  notify_people: boolean;
+}
+
 export interface NotificationEvents {
   new_findings: FindingsEvent;
   collection_health: EventSettings;
@@ -51,6 +58,7 @@ export interface NotificationEvents {
   weekly_digest: EventSettings;
   findings_overdue: OverdueEvent;
   exceptions_expiring: ExpiringEvent;
+  timesheets_missing: MissingEvent;
 }
 
 export type EventName = keyof NotificationEvents;
