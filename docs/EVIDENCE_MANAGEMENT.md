@@ -15,7 +15,7 @@ Automated results and human assessments stay separate. A rule result says what B
 | M15.3 | Control assessments: an assessor's conclusion for a control and period, citing uploaded and collected evidence, approved by a separate reviewer before it counts (migration `0052`) | Done |
 | M15.4 | Evidence gaps: missing, stale, inaccessible and incomplete evidence per control and period, on a page and through the API | Done |
 | M15.5a | Finding owners and deadlines: per-severity defaults, editable with a reason, overdue shown and notified to the channels and each owner (migration `0053`) | Done |
-| M15.5b | Exceptions reassessed before they expire | Planned |
+| M15.5b | Exceptions reassessed before they expire: a reassessment is a new request citing the old exception, approved afresh, which replaces it without a gap; approved exceptions ending soon notified to the channels, the requester and the approver (migration `0054`) | Done |
 | M15.6 | Exports and acceptance: assessments and evidence items in the evidence package and the register export, files verified offline by checksum; a control assessed by a person with uploaded and collected evidence, exported and verified | Planned |
 
 ## Framework versions (M15.1)
@@ -155,6 +155,21 @@ As built (M15.5a):
 | `GET`, `PUT /api/v1/settings/finding-deadlines` | `settings:manage` (+ CSRF to change) | Days per severity (`critical`, `high`, `medium`, `low`), 1 to 730. Audited as `settings.finding_deadlines_updated` |
 
 - **Exceptions are reassessed before they expire:** policy and template exceptions notify their requester and approvers a set number of days before expiry (default 14). Reassessing one is a new request that cites the old one and needs a fresh approval; nothing is extended silently.
+
+As built (M15.5b):
+
+- **Reassessment:** anyone with `exception:request` may ask for an approved exception in force to be reassessed: a new request for the same project and rule (or template setting), with its own justification and expiry (at most 365 days ahead), that cites the old one (`reassesses_id`) and is approved or rejected like any request, by someone other than its requester. One reassessment of an exception waits at a time, and no fresh request may be made beside it.
+- **No gap, no overlap:** the old exception stays in force while the reassessment waits. Approving the reassessment ends the old one in the same transaction as **replaced** (a new state, `approved` -> `replaced`), and moves the policy exception's excepted findings to the new one, so they never read as open in between. Rejecting it leaves the old one to expire; it may be reassessed again. If the old one expires or is revoked first, approving the reassessment simply starts a new exception.
+- **The database enforces it** (migration `0054`): `reassesses_id` never changes; `replaced` is reached only from `approved`, before `expires_at`, while a reassessment citing it waits; one in-force or fresh request per project and rule or setting, and one waiting reassessment per exception (partial unique indexes). Audited as `policy_exception.reassessment_requested` and `.replaced` (and the `template_exception.` equivalents).
+- **Notice:** the daily **Exceptions ending soon** notification ([NOTIFICATIONS.md](NOTIFICATIONS.md)) lists approved policy and template exceptions ending within the configured days (1 to 90, default 14), each once (`expiry_notified_at`), leaving out those whose reassessment already waits. With **Also email** on (the default), each exception's requester and approver are emailed theirs. A reassessment that replaces an exception is a new exception with its own notice.
+- **Shown:** approved exceptions ending within 14 days read **ends soon** in the Exceptions list, on the exception's page and in the template exceptions table. The exception page has **Reassess**, and shows which exception a request reassesses and which reassessment waits for or replaced it; the template exceptions table has **Reassess** on each approved row.
+
+| Method and path | Permission | Notes |
+|---|---|---|
+| `POST /api/v1/exceptions/{id}/reassess` | `exception:request` + CSRF | Body `justification` (10 to 4,000 characters) and `expires_at` (with a time zone, at most 365 days ahead). Returns the new request (201). 409 unless the exception is approved and in force with no reassessment waiting; 422 for an expiry out of range |
+| `POST /api/v1/template-exceptions/{id}/reassess` | `exception:request` + CSRF | The same, for a template exception |
+| `GET /api/v1/exceptions`, `GET /api/v1/exceptions/{id}` | `findings:read` | Each exception adds `expiring`, `reassesses_id` and `reassessment` (`id`, `state`: the request reassessing it that waits or was approved); `state` may be `replaced` |
+| `GET /api/v1/template-exceptions` | `findings:read` | Each adds `reassesses_id` and `reassessment`; `state` may be `replaced` |
 
 ## Exports and acceptance (M15.6)
 

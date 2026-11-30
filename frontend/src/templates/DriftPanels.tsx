@@ -7,6 +7,7 @@ import {
   getAlignment,
   getProjectDrift,
   listTemplateExceptions,
+  reassessTemplateException,
   requestTemplateException,
   type DriftStatus,
   type GroupTally,
@@ -32,6 +33,7 @@ import {
 } from "./format";
 
 const DEFAULT_DAYS = 30;
+const REASSESS_DAYS = 90;
 const FIX_RATIONALE =
   "Put these projects back to the values their assigned templates set: collected evidence shows them drifting.";
 
@@ -519,6 +521,135 @@ function Decide({ row, onChanged }: { row: TemplateException; onChanged: (text: 
   );
 }
 
+/**
+ * Ask for an approved exception to be reassessed: a new request citing it, decided afresh. It
+ * stays in force until the reassessment is approved (then it is replaced) or it expires.
+ */
+function Reassess({
+  row,
+  onChanged,
+}: {
+  row: TemplateException;
+  onChanged: (text: string) => void;
+}) {
+  const id = useId();
+  const { token, canRequest } = useCsrf();
+  const [open, setOpen] = useState(false);
+  const [justification, setJustification] = useState(row.justification);
+  const [days, setDays] = useState(String(REASSESS_DAYS));
+  const [failure, setFailure] = useState<string | null>(null);
+  const [sending, setSending] = useState(false);
+  const label = `${settingLabels[row.setting] ?? row.setting} on ${row.project_path}`;
+  if (!canRequest || row.state !== "approved" || row.reassessment?.state === "requested") {
+    return null;
+  }
+  if (!open) {
+    return (
+      <button
+        type="button"
+        className="btn btn-sm"
+        onClick={() => {
+          setOpen(true);
+        }}
+      >
+        {`Reassess the exception for ${label}`}
+      </button>
+    );
+  }
+
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    if (!token) return;
+    setSending(true);
+    setFailure(null);
+    try {
+      const expires = new Date(Date.now() + Number(days) * 24 * 60 * 60 * 1000);
+      const created = await reassessTemplateException(
+        row.id,
+        { justification: justification.trim(), expires_at: expires.toISOString() },
+        token,
+      );
+      onChanged(
+        `Requested reassessment ${String(created.id)} of the exception for ${label}. Someone else must approve it.`,
+      );
+    } catch (error) {
+      setFailure(failureText(error, "The reassessment could not be requested."));
+    } finally {
+      setSending(false);
+    }
+  }
+
+  return (
+    <form
+      onSubmit={(event) => void submit(event)}
+      className="stack-1"
+      aria-label={`Reassess the exception for ${label}`}
+    >
+      <label htmlFor={`${id}-why`} className="fw-medium">
+        Why it is still needed
+      </label>
+      <textarea
+        id={`${id}-why`}
+        className="form-control"
+        rows={2}
+        minLength={10}
+        maxLength={4000}
+        value={justification}
+        onChange={(event) => {
+          setJustification(event.target.value);
+        }}
+      />
+      <label className="fw-medium">
+        For how many days from now
+        <input
+          type="number"
+          min={1}
+          max={365}
+          className="form-control mt-1 w-auto"
+          value={days}
+          onChange={(event) => {
+            setDays(event.target.value);
+          }}
+        />
+      </label>
+      {failure && (
+        <p role="alert" className="text-danger-emphasis">
+          {failure}
+        </p>
+      )}
+      <div className="d-flex flex-wrap gap-1">
+        <button
+          type="submit"
+          className="btn btn-sm btn-primary"
+          disabled={sending || justification.trim().length < 10 || !(Number(days) >= 1)}
+        >
+          {sending ? "Requesting…" : "Request reassessment"}
+        </button>
+        <button
+          type="button"
+          className="btn btn-sm"
+          onClick={() => {
+            setOpen(false);
+          }}
+        >
+          Cancel
+        </button>
+      </div>
+    </form>
+  );
+}
+
+function stateNote(row: TemplateException): string | null {
+  if (row.reassesses_id !== null) return `Reassesses exception ${String(row.reassesses_id)}`;
+  if (row.reassessment?.state === "requested") {
+    return `Reassessment ${String(row.reassessment.id)} waits for a decision`;
+  }
+  if (row.state === "replaced" && row.reassessment) {
+    return `Replaced by exception ${String(row.reassessment.id)}`;
+  }
+  return null;
+}
+
 /** Template exceptions: waivers of one setting for one project, approved by someone else. */
 export function ExceptionsPanel({
   version,
@@ -552,6 +683,7 @@ export function ExceptionsPanel({
             {`until ${dateText(row.expires_at)}`}
             {row.expiring && " (ends soon)"}
           </p>
+          {stateNote(row) && <p className="small text-secondary mb-0">{stateNote(row)}</p>}
         </>
       ),
     },
@@ -573,7 +705,12 @@ export function ExceptionsPanel({
     {
       key: "actions",
       header: "Actions",
-      render: (row) => <Decide row={row} onChanged={onChanged} />,
+      render: (row) => (
+        <div className="stack-1">
+          <Decide row={row} onChanged={onChanged} />
+          <Reassess row={row} onChanged={onChanged} />
+        </div>
+      ),
     },
   ];
   return (

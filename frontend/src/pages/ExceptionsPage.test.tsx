@@ -58,6 +58,9 @@ function exception(id: number, extra: Partial<PolicyException> = {}): PolicyExce
     ended_by: null,
     ended_at: null,
     end_note: null,
+    expiring: false,
+    reassesses_id: null,
+    reassessment: null,
     ...extra,
   };
 }
@@ -483,5 +486,99 @@ describe("deciding an exception", () => {
     expect(
       await screen.findByRole("heading", { level: 1, name: "Exception not found" }),
     ).toBeInTheDocument();
+  });
+});
+
+describe("reassessing an exception", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  const approved = exception(31, {
+    state: "approved",
+    in_force: true,
+    expiring: true,
+    decided_by: { user_id: 2, display_name: "Grace Hopper" },
+    decided_at: "2026-10-29T09:00:00Z",
+  });
+
+  it("asks for a reassessment: a new request citing this one, with the CSRF token", async () => {
+    const user = userEvent.setup();
+    const calls = api(requester, {
+      [EXCEPTION]: () => json(approved),
+      "POST /api/v1/exceptions/31/reassess": () =>
+        json(
+          exception(32, {
+            reassesses_id: 31,
+            requested_by: { user_id: 1, display_name: "Ada Lovelace" },
+          }),
+          201,
+        ),
+    });
+    renderAt("/exceptions/31");
+
+    expect(await screen.findByRole("region", { name: "Summary" })).toHaveTextContent("(ends soon)");
+    const card = screen.getByRole("region", { name: "Reassess" });
+    await user.click(within(card).getByRole("button", { name: "Ask for reassessment…" }));
+    const form = within(card).getByRole("form", { name: "Ask for reassessment" });
+    // The current justification is offered to edit; an expiry must be chosen.
+    expect(within(form).getByLabelText(/Justification/)).toHaveValue(approved.justification);
+    await user.click(within(form).getByRole("button", { name: "Request reassessment" }));
+    expect(await within(card).findByRole("alert")).toHaveTextContent(
+      "Choose the day the exception expires.",
+    );
+    const day = expiryRange().max;
+    fireEvent.change(within(form).getByLabelText(/New expiry/), { target: { value: day } });
+    await user.click(within(form).getByRole("button", { name: "Request reassessment" }));
+
+    const status = await within(card).findByRole("status");
+    expect(status).toHaveTextContent("Reassessment requested as exception 32.");
+    expect(within(status).getByRole("link", { name: "exception 32" })).toHaveAttribute(
+      "href",
+      "/exceptions/32",
+    );
+    const post = calls.find((call) => call.init?.method === "POST");
+    expect(post?.url).toBe("/api/v1/exceptions/31/reassess");
+    expect(bodyOf(post)).toEqual({
+      justification: approved.justification,
+      expires_at: `${day}T23:59:59Z`,
+    });
+    expect(headerOf(post, "X-CSRF-Token")).toBe(requester.csrf_token);
+  });
+
+  it("offers no reassessment while one waits", async () => {
+    api(requester, {
+      [EXCEPTION]: () => json({ ...approved, reassessment: { id: 32, state: "requested" } }),
+    });
+    renderAt("/exceptions/31");
+    const summary = await screen.findByRole("region", { name: "Summary" });
+    expect(summary).toHaveTextContent("Exception 32 (requested)");
+    expect(screen.queryByRole("region", { name: "Reassess" })).toBeNull();
+  });
+
+  it("shows a replaced exception and what replaced it", async () => {
+    api(auditor, {
+      [EXCEPTION]: () =>
+        json({
+          ...approved,
+          state: "replaced",
+          in_force: false,
+          expiring: false,
+          ended_at: "2026-11-20T10:00:00Z",
+          end_note: "Replaced by exception 32 after reassessment",
+          reassessment: { id: 32, state: "approved" },
+        }),
+    });
+    renderAt("/exceptions/31");
+    const summary = await screen.findByRole("region", { name: "Summary" });
+    expect(summary).toHaveTextContent("Replaced: Ended when its reassessment was approved.");
+    expect(within(summary).getByRole("link", { name: "Exception 32" })).toHaveAttribute(
+      "href",
+      "/exceptions/32",
+    );
+    const steps = within(screen.getByRole("region", { name: "History" })).getAllByRole("listitem");
+    expect(steps.at(-1)).toHaveTextContent("Replaced 20 Nov 2026, 10:00 UTC");
+    expect(steps.at(-1)).toHaveTextContent("Replaced by exception 32 after reassessment");
+    expect(screen.queryByRole("region", { name: "Reassess" })).toBeNull();
   });
 });

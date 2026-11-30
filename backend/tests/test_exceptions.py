@@ -369,7 +369,7 @@ def test_exceptions_cannot_be_deleted(world: World, people: dict[str, int]) -> N
         ("rejected", {"state": "approved"}, "cannot change from rejected to approved"),
         ("approved", {"state": "rejected"}, "cannot change from approved to rejected"),
         ("approved", {"state": "expired", "ended_at": func.now()}, "cannot expire before"),
-        ("approved", {"decision_note": "edited"}, "cannot change from approved to approved"),
+        ("approved", {"decision_note": "edited"}, "changes only with its state"),
     ],
 )
 def test_only_documented_transitions_are_allowed(

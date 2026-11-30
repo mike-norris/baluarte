@@ -39,6 +39,7 @@ export const EVENT_LABEL: Record<EventName, string> = {
   review_waiting: "Waiting for review (daily)",
   weekly_digest: "Weekly digest (Mondays)",
   findings_overdue: "Overdue findings (daily)",
+  exceptions_expiring: "Exceptions ending soon (daily)",
 };
 
 const EVENT_HINT: Record<EventName, string> = {
@@ -50,6 +51,8 @@ const EVENT_HINT: Record<EventName, string> = {
     "Mondays from 08:00 UTC: rule results, open findings, controls, the review queue and what expires next week.",
   findings_overdue:
     "Once a day from 08:00 UTC: open findings that passed their deadline since the last notice, each once per deadline.",
+  exceptions_expiring:
+    "Once a day from 08:00 UTC: approved policy and template exceptions ending within the days below, each once, so they can be reassessed in time. One whose reassessment already waits is left out.",
 };
 
 const EVENTS: readonly EventName[] = [
@@ -58,6 +61,7 @@ const EVENTS: readonly EventName[] = [
   "review_waiting",
   "weekly_digest",
   "findings_overdue",
+  "exceptions_expiring",
 ];
 
 const STATUS: Record<DeliveryStatus, { label: string; tone: Tone }> = {
@@ -73,12 +77,13 @@ const EVENT_TYPE_LABEL: Record<string, string> = {
   review_waiting: "Waiting for review",
   weekly_digest: "Weekly digest",
   findings_overdue: "Overdue findings",
+  exceptions_expiring: "Exceptions ending soon",
 };
 
 const DELIVERY_CHANNEL_LABEL: Record<Delivery["channel"], string> = {
   email: "Email",
   webhook: "Chat webhook",
-  owner_email: "Email to the owner",
+  owner_email: "Email to one person",
 };
 
 export interface Draft {
@@ -211,6 +216,10 @@ export function notificationProblems(draft: Draft, stored: NotificationsConfig):
   const days = draft.events.review_waiting.older_than_days;
   if (!Number.isInteger(days) || days < 1 || days > 30) {
     problems.push("Waiting for review: choose 1 to 30 days.");
+  }
+  const before = draft.events.exceptions_expiring.days;
+  if (!Number.isInteger(before) || before < 1 || before > 90) {
+    problems.push("Exceptions ending soon: choose 1 to 90 days.");
   }
   return problems;
 }
@@ -581,6 +590,46 @@ function NotificationsForm({
                   channel)
                 </label>
               )}
+              {event === "exceptions_expiring" && (
+                <>
+                  <Field
+                    id={`${id}-expiring-days`}
+                    label="Days before the end"
+                    hint="1 to 90 days."
+                  >
+                    {(props) => (
+                      <input
+                        {...props}
+                        type="number"
+                        min={1}
+                        max={90}
+                        step={1}
+                        value={String(draft.events.exceptions_expiring.days)}
+                        onChange={(change) => {
+                          setEvent("exceptions_expiring", {
+                            days: Number(change.currentTarget.value),
+                          });
+                        }}
+                        className="form-control mt-1 w-auto"
+                      />
+                    )}
+                  </Field>
+                  <label className="d-flex align-items-center gap-2">
+                    <input
+                      type="checkbox"
+                      checked={draft.events.exceptions_expiring.notify_people}
+                      onChange={(change) => {
+                        setEvent("exceptions_expiring", {
+                          notify_people: change.currentTarget.checked,
+                        });
+                      }}
+                      className="h-4 w-4"
+                    />
+                    Also email each exception&apos;s requester and approver theirs, at the address
+                    they sign in with (needs the email channel)
+                  </label>
+                </>
+              )}
               {event === "review_waiting" && (
                 <Field id={`${id}-days`} label="Waiting longer than (days)" hint="1 to 30 days.">
                   {(props) => (
@@ -624,6 +673,14 @@ function eventSummary(config: NotificationsConfig, event: EventName): string {
     const to = settings.enabled ? settings.channels.map((channel) => CHANNEL_LABEL[channel]) : [];
     if (owners) to.push("each owner by email");
     return to.length > 0 ? to.join(" and ") : "Off";
+  }
+  if (event === "exceptions_expiring") {
+    const expiring = config.events.exceptions_expiring;
+    const to = settings.enabled ? settings.channels.map((channel) => CHANNEL_LABEL[channel]) : [];
+    if (settings.enabled && expiring.notify_people) to.push("requester and approver by email");
+    return to.length > 0
+      ? `${to.join(" and ")}, ${String(expiring.days)} days before the end`
+      : "Off";
   }
   if (!settings.enabled || settings.channels.length === 0) return "Off";
   const to = settings.channels.map((channel) => CHANNEL_LABEL[channel]).join(" and ");

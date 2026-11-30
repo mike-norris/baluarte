@@ -95,6 +95,14 @@ class ExceptionIn(BaseModel):
     ]
 
 
+class ReassessIn(BaseModel):
+    justification: Annotated[str, Field(min_length=10, max_length=exceptions.MAX_JUSTIFICATION)]
+    expires_at: Annotated[
+        datetime,
+        Field(description=f"With a time zone; at most {MAX_EXCEPTION_DAYS} days ahead."),
+    ]
+
+
 class DecisionIn(BaseModel):
     note: Note | None = None
 
@@ -106,6 +114,11 @@ class NoteIn(BaseModel):
 class UserRef(BaseModel):
     user_id: int
     display_name: str | None
+
+
+class ReassessmentRef(BaseModel):
+    id: int
+    state: str
 
 
 class ExceptionOut(BaseModel):
@@ -128,6 +141,10 @@ class ExceptionOut(BaseModel):
     ended_by: UserRef | None
     ended_at: datetime | None
     end_note: str | None
+    # The approved exception this request reassesses, if it is a reassessment.
+    reassesses_id: int | None
+    # The request reassessing this one: waiting for a decision, or approved (which replaced it).
+    reassessment: ReassessmentRef | None
 
 
 class ExceptionList(BaseModel):
@@ -162,6 +179,8 @@ def _outs(db: Session, rows: list[TemplateException]) -> list[ExceptionOut]:
     def user(user_id: int | None) -> UserRef | None:
         return UserRef(user_id=user_id, display_name=names.get(user_id)) if user_id else None
 
+    successors = exceptions.reassessments(db, [row.id for row in rows])
+
     found = []
     for row in rows:
         open_ = row.state in ("requested", "approved")
@@ -189,6 +208,10 @@ def _outs(db: Session, rows: list[TemplateException]) -> list[ExceptionOut]:
                 ended_by=user(row.ended_by_user_id),
                 ended_at=row.ended_at,
                 end_note=row.end_note,
+                reassesses_id=row.reassesses_id,
+                reassessment=ReassessmentRef(id=successors[row.id][0], state=successors[row.id][1])
+                if row.id in successors
+                else None,
             )
         )
     return found
@@ -199,13 +222,14 @@ def _outs(db: Session, rows: list[TemplateException]) -> list[ExceptionOut]:
     response_model=ExceptionList,
     summary="Template exceptions",
     description="Newest first, at most 500. Filter by `state` (requested, approved, rejected, "
-    "revoked, expired) or `project_id`.",
+    "revoked, expired, replaced) or `project_id`.",
 )
 def list_exceptions(
     _: Reader,
     db: Annotated[Session, Depends(database)],
     state: Annotated[
-        Literal["requested", "approved", "rejected", "revoked", "expired"] | None, Query()
+        Literal["requested", "approved", "rejected", "revoked", "expired", "replaced"] | None,
+        Query(),
     ] = None,
     project_id: Annotated[int | None, Query(gt=0)] = None,
 ) -> ExceptionList:
@@ -266,6 +290,53 @@ def request_exception(
         raise HTTPException(status.HTTP_409_CONFLICT, str(exc)) from exc
     db.commit()
     return _outs(db, [row])[0]
+
+
+@router.post(
+    "/template-exceptions/{exception_id}/reassess",
+    response_model=ExceptionOut,
+    status_code=status.HTTP_201_CREATED,
+    summary="Ask for an approved template exception to be reassessed",
+    description="A new request for the same project and setting, citing this one, that needs a "
+    "fresh approval by someone other than its requester. This one stays in force meanwhile; "
+    "approving the reassessment ends it as `replaced`. Returns the new request. Requires the "
+    "`X-CSRF-Token` header. Audited.",
+    responses={
+        404: {"description": "No such exception"},
+        409: {"description": "Not approved and in force, or a reassessment already waits"},
+        422: {"description": "Invalid body, or `expires_at` out of range"},
+    },
+)
+def reassess_exception(
+    exception_id: Annotated[int, Path(gt=0)],
+    body: ReassessIn,
+    principal: Annotated[Principal, Depends(require(Permission.EXCEPTION_REQUEST))],
+    db: Annotated[Session, Depends(database)],
+) -> ExceptionOut:
+    if body.expires_at.tzinfo is None:
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_CONTENT, "expires_at must include a time zone"
+        )
+    now: datetime = db.execute(select(func.now())).scalar_one()
+    if not now < body.expires_at <= now + timedelta(days=MAX_EXCEPTION_DAYS):
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            f"expires_at must be in the future and at most {MAX_EXCEPTION_DAYS} days ahead",
+        )
+    visible = db.scalars(
+        select(TemplateException.id).where(TemplateException.id == exception_id)
+    ).first()
+    row = exceptions.locked(db, exception_id) if visible is not None else None
+    if row is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "No such exception")
+    try:
+        created = exceptions.reassess(
+            db, row, body.justification, body.expires_at, principal.user_id, principal.actor
+        )
+    except ExceptionConflict as exc:
+        raise HTTPException(status.HTTP_409_CONFLICT, str(exc)) from exc
+    db.commit()
+    return _outs(db, [created])[0]
 
 
 def _transition(

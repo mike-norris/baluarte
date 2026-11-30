@@ -40,6 +40,7 @@ function config(overrides: Partial<NotificationsConfig> = {}): NotificationsConf
       review_waiting: { enabled: true, channels: ["email"], older_than_days: 2 },
       weekly_digest: { enabled: false, channels: [] },
       findings_overdue: { enabled: false, channels: [], notify_owners: true },
+      exceptions_expiring: { enabled: false, channels: [], days: 14, notify_people: true },
     },
     public_url: "https://baluarte.example.test",
     updated_by: "user:1",
@@ -109,6 +110,7 @@ describe("notifications card", () => {
     expect(within(card).getByText("Configured (hidden)")).toBeInTheDocument();
     expect(within(card).getByText("Email, high and above")).toBeInTheDocument();
     expect(within(card).getByText("Email, waiting more than 2 days")).toBeInTheDocument();
+    expect(within(card).getByText("Exceptions ending soon (daily)")).toBeInTheDocument();
     const table = await within(card).findByRole("table", {
       name: "Recent notification deliveries",
     });
@@ -166,6 +168,7 @@ describe("notifications card", () => {
         review_waiting: { enabled: true, channels: ["email"], older_than_days: 2 },
         weekly_digest: { enabled: false, channels: [] },
         findings_overdue: { enabled: false, channels: [], notify_owners: true },
+        exceptions_expiring: { enabled: false, channels: [], days: 14, notify_people: true },
       },
     });
   });
@@ -244,6 +247,7 @@ describe("notification form checks", () => {
       events: {
         ...stored.events,
         review_waiting: { ...stored.events.review_waiting, older_than_days: 0 },
+        exceptions_expiring: { ...stored.events.exceptions_expiring, days: 91 },
       },
     };
 
@@ -254,6 +258,7 @@ describe("notification form checks", () => {
       "Recipients: enter at least one address.",
       "Password: enter it again, because the host or username changed.",
       "Waiting for review: choose 1 to 30 days.",
+      "Exceptions ending soon: choose 1 to 90 days.",
     ]);
   });
 

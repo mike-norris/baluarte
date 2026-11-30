@@ -179,6 +179,8 @@ const requested: TemplateException = {
   ended_by: null,
   ended_at: null,
   end_note: null,
+  reassesses_id: null,
+  reassessment: null,
 };
 
 function api(user: CurrentUser, routes: Record<string, (init?: RequestInit) => Response> = {}) {
@@ -571,5 +573,60 @@ describe("TemplatesPage drift", () => {
 
     await screen.findByText("Approved the exception for Visibility on platform/backend/svc.");
     expect(calls.some((c) => c.url === "/api/v1/template-exceptions/9/approve")).toBe(true);
+  });
+
+  it("asks for an approved exception to be reassessed, and says when one waits", async () => {
+    const user = userEvent.setup();
+    const requester: CurrentUser = {
+      ...analyst,
+      permissions: [...analyst.permissions, "exception:request"],
+    };
+    const approved: TemplateException = {
+      ...requested,
+      state: "approved",
+      expiring: true,
+      decided_by: { user_id: 3, display_name: "Cy" },
+      decided_at: created,
+    };
+    const waiting: TemplateException = {
+      ...requested,
+      id: 10,
+      project_path: "platform/backend/other",
+      state: "approved",
+      reassessment: { id: 11, state: "requested" },
+    };
+    const calls = api(requester, {
+      [EXCEPTIONS]: () => json({ exceptions: [approved, waiting] }),
+      "POST /api/v1/template-exceptions/9/reassess": () =>
+        json({ ...requested, id: 12, reassesses_id: 9 }, 201),
+    });
+    renderPage();
+
+    const table = await screen.findByRole("table", { name: "Template exceptions" });
+    expect(table).toHaveTextContent("Reassessment 11 waits for a decision");
+    expect(
+      within(table).queryByRole("button", {
+        name: "Reassess the exception for Visibility on platform/backend/other",
+      }),
+    ).toBeNull();
+    await user.click(
+      within(table).getByRole("button", {
+        name: "Reassess the exception for Visibility on platform/backend/svc",
+      }),
+    );
+    const form = within(table).getByRole("form", {
+      name: "Reassess the exception for Visibility on platform/backend/svc",
+    });
+    await user.click(within(form).getByRole("button", { name: "Request reassessment" }));
+
+    await screen.findByText(
+      "Requested reassessment 12 of the exception for Visibility on platform/backend/svc. Someone else must approve it.",
+    );
+    const body = bodyOf(calls, "POST /api/v1/template-exceptions/9/reassess") as Record<
+      string,
+      unknown
+    >;
+    expect(body.justification).toBe(requested.justification);
+    expect(typeof body.expires_at).toBe("string");
   });
 });

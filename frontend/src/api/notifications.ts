@@ -37,12 +37,20 @@ export interface OverdueEvent extends EventSettings {
   notify_owners: boolean;
 }
 
+export interface ExpiringEvent extends EventSettings {
+  /** How many days before an approved exception ends it is notified, once (1 to 90). */
+  days: number;
+  /** Also email each exception's requester and approver theirs, through the email channel. */
+  notify_people: boolean;
+}
+
 export interface NotificationEvents {
   new_findings: FindingsEvent;
   collection_health: EventSettings;
   review_waiting: ReviewEvent;
   weekly_digest: EventSettings;
   findings_overdue: OverdueEvent;
+  exceptions_expiring: ExpiringEvent;
 }
 
 export type EventName = keyof NotificationEvents;
@@ -95,7 +103,7 @@ export interface Delivery {
   notification_id: number;
   event_type: string;
   subject: string;
-  /** ``owner_email``: to one finding owner, through the email channel. */
+  /** ``owner_email``: to one person (a finding's owner, an exception's requester or approver). */
   channel: Channel | "owner_email";
   status: DeliveryStatus;
   attempts: number;

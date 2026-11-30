@@ -8,7 +8,7 @@ a message says where to look instead of linking.
 import html
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from datetime import date, datetime
+from datetime import UTC, date, datetime
 
 from baluarte.notifications.channels import Message
 from baluarte.settings import ConfigurationError
@@ -178,6 +178,47 @@ def findings_overdue(
         f"{_plural(total, 'finding')} {whose}overdue",
         f"On {day.isoformat()}, {_plural(total, 'open finding')} {whose}passed "
         f"{'its' if total == 1 else 'their'} deadline.",
+        [Section(None, lines)],
+        base,
+    )
+
+
+@dataclass(frozen=True)
+class ExpiringLine:
+    kind: str  # "policy" or "template"
+    id: int
+    project_path: str
+    what: str  # the policy and rule, or the template setting
+    expires_at: datetime
+    path: str  # where it is shown
+
+
+def exceptions_expiring(
+    base: str | None,
+    day: date,
+    days: int,
+    total: int,
+    listed: Sequence[ExpiringLine],
+    own: bool = False,
+) -> Message:
+    """Approved exceptions ending within ``days``; ``own`` for a requester's or approver's copy."""
+    lines = [
+        Line(
+            f"{item.kind} exception {item.id}: {item.project_path}: {item.what} "
+            f"(ends {item.expires_at.astimezone(UTC).date().isoformat()})",
+            link(base, item.path),
+        )
+        for item in listed
+    ]
+    if total > len(listed):
+        lines.append(Line(f"and {total - len(listed)} more", link(base, "/exceptions")))
+    whose = "you requested or approved " if own else ""
+    return render(
+        f"{_plural(total, 'exception')} {'of yours ' if own else ''}ending soon",
+        f"On {day.isoformat()}, {_plural(total, 'approved exception')} {whose}"
+        f"{'ends' if total == 1 else 'end'} within {_plural(days, 'day')}. To keep one, ask for "
+        "it to be reassessed: a new request that someone else must approve. Nothing is "
+        "extended on its own.",
         [Section(None, lines)],
         base,
     )

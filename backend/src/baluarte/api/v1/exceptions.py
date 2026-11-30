@@ -7,7 +7,7 @@ policy evaluation so findings follow it.
 """
 
 from datetime import datetime, timedelta
-from typing import Annotated, Any, Literal
+from typing import Annotated, Any, Literal, cast
 
 from fastapi import APIRouter, Depends, HTTPException, Path, Query, status
 from pydantic import BaseModel, Field
@@ -50,6 +50,14 @@ class ExceptionIn(BaseModel):
     ]
 
 
+class ReassessIn(BaseModel):
+    justification: Annotated[str, Field(min_length=10, max_length=exceptions.MAX_JUSTIFICATION)]
+    expires_at: Annotated[
+        datetime,
+        Field(description=f"With a time zone; at most {MAX_EXCEPTION_DAYS} days ahead."),
+    ]
+
+
 class DecisionIn(BaseModel):
     note: Note | None = None
 
@@ -73,6 +81,11 @@ class ProjectRef(BaseModel):
     state: str
 
 
+class ReassessmentRef(BaseModel):
+    id: int
+    state: ExceptionState
+
+
 class ExceptionOut(BaseModel):
     id: int
     project: ProjectRef
@@ -91,6 +104,12 @@ class ExceptionOut(BaseModel):
     ended_by: UserRef | None
     ended_at: datetime | None
     end_note: str | None
+    # Approved and ending within 14 days: time to reassess it.
+    expiring: bool
+    # The approved exception this request reassesses, if it is a reassessment.
+    reassesses_id: int | None
+    # The request reassessing this one: waiting for a decision, or approved (which replaced it).
+    reassessment: ReassessmentRef | None
 
 
 class ExceptionPage(BaseModel):
@@ -122,6 +141,8 @@ def _outs(db: Session, rows: list[Any]) -> list[ExceptionOut]:
     names = dict(
         db.execute(select(AppUser.id, AppUser.display_name).where(AppUser.id.in_(user_ids))).all()
     )
+    now: datetime = db.execute(select(func.now())).scalar_one()
+    successors = exceptions.reassessments(db, [row[0].id for row in rows])
 
     def named(user_id: int) -> UserRef:
         return UserRef(user_id=user_id, display_name=names.get(user_id))
@@ -155,6 +176,15 @@ def _outs(db: Session, rows: list[Any]) -> list[ExceptionOut]:
                 ended_by=user(exception.ended_by_user_id),
                 ended_at=exception.ended_at,
                 end_note=exception.end_note,
+                expiring=row[1] == "approved"
+                and exception.expires_at - now <= exceptions.EXPIRING_WITHIN,
+                reassesses_id=exception.reassesses_id,
+                reassessment=ReassessmentRef(
+                    id=successors[exception.id][0],
+                    state=cast(ExceptionState, successors[exception.id][1]),
+                )
+                if exception.id in successors
+                else None,
             )
         )
     return items
@@ -296,6 +326,52 @@ def read_exception(
     return _read(db, exception_id)
 
 
+@router.post(
+    "/exceptions/{exception_id}/reassess",
+    response_model=ExceptionOut,
+    status_code=status.HTTP_201_CREATED,
+    summary="Ask for an approved exception to be reassessed",
+    description="A new request for the same project and rule, with its own justification and "
+    "expiry, that cites this one and needs a fresh approval by someone other than its "
+    "requester. This one stays in force meanwhile; approving the reassessment ends it as "
+    "`replaced`, and rejecting it leaves this one to expire. Returns the new request. "
+    "Requires the `X-CSRF-Token` header.",
+    responses={
+        404: {"description": "No such exception"},
+        409: {"description": "Not approved and in force, or a reassessment already waits"},
+        422: {"description": "Invalid body, or `expires_at` not in the allowed range"},
+    },
+)
+def reassess_exception(
+    exception_id: Annotated[int, Path(gt=0)],
+    body: ReassessIn,
+    principal: Annotated[Principal, Depends(require(Permission.EXCEPTION_REQUEST))],
+    db: Annotated[Session, Depends(database)],
+) -> ExceptionOut:
+    _read(db, exception_id)  # 404 unless it belongs to the configured instance
+    if body.expires_at.tzinfo is None:
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_CONTENT, "expires_at must include a time zone"
+        )
+    now: datetime = db.execute(select(func.now())).scalar_one()
+    if not now < body.expires_at <= now + timedelta(days=MAX_EXCEPTION_DAYS):
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            f"expires_at must be in the future and at most {MAX_EXCEPTION_DAYS} days ahead",
+        )
+    row = exceptions.locked(db, exception_id)
+    if row is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "No such exception")
+    try:
+        created = exceptions.reassess(
+            db, row, body.justification, body.expires_at, principal.user_id, principal.actor
+        )
+    except ExceptionConflict as exc:
+        raise HTTPException(status.HTTP_409_CONFLICT, str(exc)) from exc
+    db.commit()
+    return _read(db, created.id)
+
+
 def _transition(
     db: Session,
     exception_id: int,
@@ -332,8 +408,9 @@ _TRANSITION_RESPONSES: dict[int | str, dict[str, Any]] = {
     "/exceptions/{exception_id}/approve",
     response_model=ExceptionOut,
     summary="Approve a requested exception",
-    description="Only someone other than the requester, before `expires_at`. Queues a policy "
-    "evaluation. Requires the `X-CSRF-Token` header.",
+    description="Only someone other than the requester, before `expires_at`. Approving a "
+    "reassessment ends the exception it cites as `replaced` and moves its excepted findings to "
+    "this one. Queues a policy evaluation. Requires the `X-CSRF-Token` header.",
     responses=_TRANSITION_RESPONSES,
 )
 def approve_exception(

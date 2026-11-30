@@ -15,6 +15,10 @@ unique: the first worker to record an event wins, any other finds it there and r
 - ``findings_overdue`` (``overdue:<UTC date>``, and ``overdue:<UTC date>:owner:<user id>`` for
   each owner): once a day from 08:00 UTC, the findings whose deadline passed since their last
   notice. An owner's copy is delivered on the ``owner_email`` channel to that person alone.
+- ``exceptions_expiring`` (``expiring:<UTC date>``, and ``expiring:<UTC date>:user:<user id>``
+  for each requester and approver): once a day from 08:00 UTC, approved policy and template
+  exceptions ending within the configured days, each once (``expiry_notified_at``), unless a
+  reassessment of it already waits for a decision.
 
 A notification gets one delivery per channel that is on and chosen for its event. Nothing is
 recorded for an event that is off or goes to no channel that is on.
@@ -29,7 +33,7 @@ from typing import Any
 
 from sqlalchemy import func, select
 from sqlalchemy.dialects.postgresql import insert
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, aliased
 
 from baluarte.db.models import (
     AppUser,
@@ -44,6 +48,7 @@ from baluarte.db.models import (
     NotificationDelivery,
     PolicyException,
     RemediationPlan,
+    TemplateException,
 )
 from baluarte.notifications import messages
 from baluarte.notifications.channels import Message
@@ -422,13 +427,19 @@ def compose_overdue(db: Session, now: datetime, base: str | None = None) -> int 
     return notification_id
 
 
-def record_for_owner(db: Session, dedup_key: str, message: Message, user_id: int) -> int | None:
+def record_for_owner(
+    db: Session,
+    dedup_key: str,
+    message: Message,
+    user_id: int,
+    event: EventName = "findings_overdue",
+) -> int | None:
     """A notification to one person, sent through the email channel to their address."""
     notification_id = db.execute(
         insert(Notification)
         .values(
             workspace_id=current_workspace_id(db),
-            event_type="findings_overdue",
+            event_type=event,
             dedup_key=dedup_key,
             subject=message.subject,
             body_text=message.text,
@@ -445,6 +456,113 @@ def record_for_owner(db: Session, dedup_key: str, message: Message, user_id: int
             notification_id=notification_id, channel="owner_email", recipient_user_id=user_id
         )
     )
+    db.flush()
+    return notification_id
+
+
+def expiring_key(day: date) -> str:
+    return f"expiring:{day.isoformat()}"
+
+
+def person_expiring_key(day: date, user_id: int) -> str:
+    return f"expiring:{day.isoformat()}:user:{user_id}"
+
+
+def _expiring_exceptions(db: Session, now: datetime, until: datetime) -> list[Any]:
+    """Approved policy and template exceptions ending by ``until`` and not yet notified, with
+    no reassessment waiting, locked, as (row, project path, kind)."""
+    found: list[Any] = []
+    kinds: list[tuple[Any, str]] = [(PolicyException, "policy"), (TemplateException, "template")]
+    for model, kind in kinds:
+        waiting = aliased(model)
+        rows = db.execute(
+            select(
+                model,
+                GitLabProject.path_with_namespace,
+                GitLabProject.namespace_kind,
+                GitLabProject.gitlab_id,
+            )
+            .join(GitLabProject, GitLabProject.id == model.project_id)
+            .where(
+                model.state == "approved",
+                model.expires_at > now,
+                model.expires_at <= until,
+                model.expiry_notified_at.is_(None),
+                ~select(waiting.id)
+                .where(waiting.reassesses_id == model.id, waiting.state == "requested")
+                .exists(),
+            )
+            .with_for_update(of=model, skip_locked=True)
+        ).all()
+        found.extend((row[0], _path(row), kind) for row in rows)
+    return sorted(found, key=lambda item: (item[0].expires_at, item[2], item[0].id))
+
+
+def compose_expiring(db: Session, now: datetime, base: str | None = None) -> int | None:
+    """Record today's notice of approved exceptions ending soon, to the channels and to each
+    exception's requester and approver.
+
+    Each exception is in one notice (``expiry_notified_at``); a reassessment that replaces it is
+    a new exception with its own notice. One whose reassessment already waits is left out. A day
+    with nothing new records the key with no deliveries. People are emailed only theirs, at the
+    address of their account when it is sent, when ``notify_people`` and the email channel are
+    on.
+    """
+    settings = load(db)
+    channels = settings.channels_for("exceptions_expiring")
+    people_on = settings.people_notified()
+    days = settings.events.exceptions_expiring.days
+    day = now.astimezone(UTC).date()
+    if not (channels or people_on) or exists(db, expiring_key(day)):
+        return None
+    rows = _expiring_exceptions(db, now, now + timedelta(days=days))
+    url = base if base is not None else messages.public_url()
+
+    def lines(found: Sequence[Any]) -> list[messages.ExpiringLine]:
+        return [
+            messages.ExpiringLine(
+                kind,
+                row.id,
+                path,
+                f"{row.policy_name} {row.rule_id}" if kind == "policy" else row.setting,
+                row.expires_at,
+                f"/exceptions/{row.id}" if kind == "policy" else "/governance/templates",
+            )
+            for row, path, kind in found[:MAX_LISTED]
+        ]
+
+    message = messages.exceptions_expiring(url, day, days, len(rows), lines(rows))
+    notification_id = record(
+        db, "exceptions_expiring", expiring_key(day), message, channels if rows else []
+    )
+    if notification_id is None:
+        return None
+    if people_on:
+        by_person: dict[int, list[Any]] = {}
+        for item in rows:
+            row = item[0]
+            for user_id in {row.requested_by_user_id, row.decided_by_user_id} - {None}:
+                by_person.setdefault(user_id, []).append(item)
+        with_address = set(
+            db.scalars(
+                select(AppUser.id).where(AppUser.id.in_(by_person), AppUser.email.is_not(None))
+            )
+        )
+        for user_id, own in sorted(by_person.items()):
+            if user_id not in with_address:
+                continue
+            person_message = messages.exceptions_expiring(
+                url, day, days, len(own), lines(own), own=True
+            )
+            record_for_owner(
+                db,
+                person_expiring_key(day, user_id),
+                person_message,
+                user_id,
+                "exceptions_expiring",
+            )
+    for row, _path, _kind in rows:
+        row.expiry_notified_at = now
     db.flush()
     return notification_id
 
@@ -533,6 +651,8 @@ def due(settings: NotificationSettings, now: datetime) -> list[EventName]:
         found.append("weekly_digest")
     if settings.channels_for("findings_overdue") or settings.owners_notified():
         found.append("findings_overdue")
+    if settings.channels_for("exceptions_expiring") or settings.people_notified():
+        found.append("exceptions_expiring")
     return found
 
 
@@ -542,5 +662,6 @@ def scheduled_keys(events: Iterable[EventName], now: datetime) -> list[str]:
         "review_waiting": review_key(day),
         "weekly_digest": digest_key(day),
         "findings_overdue": overdue_key(day),
+        "exceptions_expiring": expiring_key(day),
     }
     return [keys[event] for event in events]
