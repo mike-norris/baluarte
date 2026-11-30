@@ -3580,6 +3580,162 @@ class PersonApprover(Base):
     ended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
+PERIOD_KINDS = ("weekly", "monthly")
+WEEKDAYS = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
+
+
+class TimePeriod(Base):
+    """The timesheet period for the whole deployment from a date (roadmap M16.2): ``weekly``
+    from an ISO weekday, or ``monthly``. Append-only (trigger); the latest row on or before a day
+    is in force."""
+
+    __tablename__ = "time_period"
+    __table_args__ = (
+        CheckConstraint("kind IN ('weekly', 'monthly')", name="kind_allowed"),
+        CheckConstraint(
+            "(kind = 'weekly') = (week_starts_on IS NOT NULL) "
+            "AND (week_starts_on IS NULL OR week_starts_on BETWEEN 1 AND 7)",
+            name="week_start",
+        ),
+        CheckConstraint(
+            "CASE WHEN kind = 'monthly' THEN extract(day FROM effective_from) = 1 "
+            "ELSE extract(isodow FROM effective_from) = week_starts_on END",
+            name="starts_a_period",
+        ),
+    )
+
+    id: Mapped[int] = pk()
+    kind: Mapped[str] = mapped_column(Text)
+    week_starts_on: Mapped[int | None] = mapped_column(SmallInteger)
+    effective_from: Mapped[date] = mapped_column(Date, index=True)
+    reason: Mapped[str | None] = mapped_column(Text)
+    set_by: Mapped[str] = mapped_column(Text)
+    set_by_user_id: Mapped[int | None] = mapped_column(ForeignKey("app_user.id"))
+    set_at: Mapped[datetime] = utc_now()
+
+
+class WorkSchedule(Base):
+    """Expected minutes for each weekday. Never changed once made, only archived (trigger)."""
+
+    __tablename__ = "work_schedule"
+    __table_args__ = (
+        CheckConstraint("length(name) BETWEEN 1 AND 100", name="name_length"),
+        CheckConstraint(
+            " AND ".join(f"{d}_minutes BETWEEN 0 AND 1440" for d in WEEKDAYS),
+            name="minutes_range",
+        ),
+    )
+
+    id: Mapped[int] = pk()
+    name: Mapped[str] = mapped_column(Text)
+    mon_minutes: Mapped[int] = mapped_column(Integer)
+    tue_minutes: Mapped[int] = mapped_column(Integer)
+    wed_minutes: Mapped[int] = mapped_column(Integer)
+    thu_minutes: Mapped[int] = mapped_column(Integer)
+    fri_minutes: Mapped[int] = mapped_column(Integer)
+    sat_minutes: Mapped[int] = mapped_column(Integer)
+    sun_minutes: Mapped[int] = mapped_column(Integer)
+    archived_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_by: Mapped[str] = mapped_column(Text)
+    created_by_user_id: Mapped[int | None] = mapped_column(ForeignKey("app_user.id"))
+    created_at: Mapped[datetime] = utc_now()
+
+    def minutes(self) -> tuple[int, ...]:
+        """Minutes Monday to Sunday."""
+        return tuple(int(getattr(self, f"{d}_minutes")) for d in WEEKDAYS)
+
+
+class HolidayCalendar(Base):
+    """A named calendar of holidays, such as a country's or an office's."""
+
+    __tablename__ = "holiday_calendar"
+    __table_args__ = (CheckConstraint("length(name) BETWEEN 1 AND 100", name="name_length"),)
+
+    id: Mapped[int] = pk()
+    name: Mapped[str] = mapped_column(Text)
+    archived_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_by: Mapped[str] = mapped_column(Text)
+    created_by_user_id: Mapped[int | None] = mapped_column(ForeignKey("app_user.id"))
+    created_at: Mapped[datetime] = utc_now()
+
+
+class Holiday(Base):
+    """A dated day off in a calendar. Removed by ending it, never deleted (trigger)."""
+
+    __tablename__ = "holiday"
+    __table_args__ = (
+        Index(
+            "uq_holiday_open",
+            "calendar_id",
+            "day",
+            unique=True,
+            postgresql_where=text("removed_at IS NULL"),
+        ),
+        CheckConstraint("length(name) BETWEEN 1 AND 100", name="name_length"),
+        CheckConstraint("(removed_at IS NULL) = (removed_by IS NULL)", name="removed_by_whom"),
+    )
+
+    id: Mapped[int] = pk()
+    calendar_id: Mapped[int] = mapped_column(ForeignKey("holiday_calendar.id"))
+    day: Mapped[date] = mapped_column(Date)
+    name: Mapped[str] = mapped_column(Text)
+    added_by: Mapped[str] = mapped_column(Text)
+    added_by_user_id: Mapped[int | None] = mapped_column(ForeignKey("app_user.id"))
+    added_at: Mapped[datetime] = utc_now()
+    removed_by: Mapped[str | None] = mapped_column(Text)
+    removed_by_user_id: Mapped[int | None] = mapped_column(ForeignKey("app_user.id"))
+    removed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class LeaveType(Base):
+    """A kind of leave; its key never changes (trigger)."""
+
+    __tablename__ = "leave_type"
+    __table_args__ = (
+        CheckConstraint("key ~ '^[a-z][a-z0-9_]{0,39}$'", name="key_format"),
+        CheckConstraint("length(name) BETWEEN 1 AND 100", name="name_length"),
+    )
+
+    id: Mapped[int] = pk()
+    key: Mapped[str] = mapped_column(Text, unique=True)
+    name: Mapped[str] = mapped_column(Text)
+    paid: Mapped[bool] = mapped_column(Boolean, server_default=text("true"))
+    archived_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_by: Mapped[str] = mapped_column(Text)
+    created_by_user_id: Mapped[int | None] = mapped_column(ForeignKey("app_user.id"))
+    created_at: Mapped[datetime] = utc_now()
+
+
+class PersonSchedule(Base):
+    """The work schedule a person follows from a date. Append-only (trigger)."""
+
+    __tablename__ = "person_schedule"
+    __table_args__ = (Index("ix_person_schedule_person_id", "person_id", "effective_from"),)
+
+    id: Mapped[int] = pk()
+    person_id: Mapped[int] = mapped_column(ForeignKey("person.id"))
+    schedule_id: Mapped[int] = mapped_column(ForeignKey("work_schedule.id"))
+    effective_from: Mapped[date] = mapped_column(Date)
+    set_by: Mapped[str] = mapped_column(Text)
+    set_by_user_id: Mapped[int | None] = mapped_column(ForeignKey("app_user.id"))
+    set_at: Mapped[datetime] = utc_now()
+
+
+class PersonCalendar(Base):
+    """The holiday calendar a person follows from a date, or none. Append-only (trigger)."""
+
+    __tablename__ = "person_calendar"
+    __table_args__ = (Index("ix_person_calendar_person_id", "person_id", "effective_from"),)
+
+    id: Mapped[int] = pk()
+    person_id: Mapped[int] = mapped_column(ForeignKey("person.id"))
+    calendar_id: Mapped[int | None] = mapped_column(ForeignKey("holiday_calendar.id"))
+    effective_from: Mapped[date] = mapped_column(Date)
+    set_by: Mapped[str] = mapped_column(Text)
+    set_by_user_id: Mapped[int | None] = mapped_column(ForeignKey("app_user.id"))
+    set_at: Mapped[datetime] = utc_now()
+
+
 class Tag(Base):
     """A key=value tag kept in Baluarte to group projects (docs/TAGS.md); never sent to GitLab.
 

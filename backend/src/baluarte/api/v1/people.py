@@ -18,8 +18,19 @@ from baluarte import people
 from baluarte.api.v1.controls import Person as Actor
 from baluarte.auth.dependencies import Principal, current_principal, database, require_deployment
 from baluarte.auth.roles import Permission
-from baluarte.db.models import AppUser, GitLabInstance, Person, PersonApprover, PersonIdentity
+from baluarte.db.models import (
+    AppUser,
+    GitLabInstance,
+    HolidayCalendar,
+    Person,
+    PersonApprover,
+    PersonCalendar,
+    PersonIdentity,
+    PersonSchedule,
+    WorkSchedule,
+)
 from baluarte.policy.changes import Actor as By
+from baluarte.timecapture import calendars
 
 router = APIRouter(prefix="/people", tags=["people"])
 
@@ -66,6 +77,16 @@ class ApproverOut(BaseModel):
     ended_at: datetime | None
 
 
+class AssignmentOut(BaseModel):
+    id: int
+    # The schedule or holiday calendar; null for a calendar assignment of none.
+    target_id: int | None
+    name: str | None
+    effective_from: date
+    set_by: Actor
+    set_at: datetime
+
+
 class PersonOut(BaseModel):
     id: int
     display_name: str
@@ -77,6 +98,11 @@ class PersonOut(BaseModel):
     identities: list[IdentityOut]
     sources: list[SourceOut]
     approvers: list[ApproverOut]
+    # The work schedule and holiday calendar today, and their history (M16.2).
+    schedule: AssignmentOut | None
+    calendar: AssignmentOut | None
+    schedules: list[AssignmentOut]
+    calendars: list[AssignmentOut]
     created_by: Actor
     created_at: datetime
     updated_at: datetime
@@ -132,6 +158,37 @@ class ApproverIn(BaseModel):
     role: people.ApproverRole = "primary"
 
 
+class ScheduleAssignIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    schedule_id: int = Field(gt=0)
+    effective_from: date
+
+
+class CalendarAssignIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    # Null: from this date the person follows no holiday calendar.
+    calendar_id: int | None = Field(None, gt=0)
+    effective_from: date
+
+
+class ExpectedDayOut(BaseModel):
+    day: date
+    schedule_id: int | None
+    scheduled_minutes: int
+    holiday: str | None
+    expected_minutes: int
+
+
+class ExpectedOut(BaseModel):
+    person_id: int
+    start: date
+    end: date
+    expected_minutes: int
+    days: list[ExpectedDayOut]
+
+
 class SignInSuggestionOut(BaseModel):
     user: UserRef
     connection_id: int
@@ -170,11 +227,46 @@ def _not_found() -> HTTPException:
     return HTTPException(status.HTTP_404_NOT_FOUND, "No such person")
 
 
+def actors(
+    db: Session, pairs: Sequence[tuple[str | None, int | None]]
+) -> dict[tuple[str, int | None], Actor]:
+    """Each (actor, user ID) pair with the user's display name."""
+    ids = {u for _, u in pairs if u is not None}
+    names = (
+        dict(db.execute(select(AppUser.id, AppUser.display_name).where(AppUser.id.in_(ids))).all())
+        if ids
+        else {}
+    )
+    return {
+        (actor, user_id): Actor(actor=actor, user_id=user_id, display_name=names.get(user_id or 0))
+        for actor, user_id in pairs
+        if actor is not None
+    }
+
+
 def _views(db: Session, rows: Sequence[Person]) -> list[PersonOut]:
     ids = [p.id for p in rows]
     links = people.identities(db, ids)
     history = people.sources(db, ids)
     assigned = people.approvers(db, ids)
+    schedule_rows = calendars.schedule_history(db, ids)
+    calendar_rows = calendars.calendar_history(db, ids)
+    schedule_names = dict(
+        db.execute(
+            select(WorkSchedule.id, WorkSchedule.name).where(
+                WorkSchedule.id.in_({a.schedule_id for g in schedule_rows.values() for a in g})
+            )
+        ).all()
+    )
+    calendar_names = dict(
+        db.execute(
+            select(HolidayCalendar.id, HolidayCalendar.name).where(
+                HolidayCalendar.id.in_(
+                    {a.calendar_id for g in calendar_rows.values() for a in g if a.calendar_id}
+                )
+            )
+        ).all()
+    )
     user_ids: set[int] = {p.user_id for p in rows if p.user_id is not None}
     user_ids |= {a.approver_user_id for group in assigned.values() for a in group}
     actor_ids: set[int] = set()
@@ -185,6 +277,9 @@ def _views(db: Session, rows: Sequence[Person]) -> list[PersonOut]:
             actor_ids |= {i.confirmed_by_user_id or 0, i.ended_by_user_id or 0}
     for sgroup in history.values():
         actor_ids |= {s.set_by_user_id or 0 for s in sgroup}
+    for pid in ids:
+        actor_ids |= {h.set_by_user_id or 0 for h in schedule_rows[pid]}
+        actor_ids |= {h.set_by_user_id or 0 for h in calendar_rows[pid]}
     for agroup in assigned.values():
         for a in agroup:
             actor_ids |= {a.assigned_by_user_id or 0, a.ended_by_user_id or 0}
@@ -242,9 +337,29 @@ def _views(db: Session, rows: Sequence[Person]) -> list[PersonOut]:
             ended_at=row.ended_at,
         )
 
+    def assignment(
+        row: PersonSchedule | PersonCalendar,
+    ) -> AssignmentOut:
+        if isinstance(row, PersonSchedule):
+            target: int | None = row.schedule_id
+            name = schedule_names.get(row.schedule_id)
+        else:
+            target = row.calendar_id
+            name = calendar_names.get(row.calendar_id) if row.calendar_id else None
+        return AssignmentOut(
+            id=row.id,
+            target_id=target,
+            name=name,
+            effective_from=row.effective_from,
+            set_by=actor(row.set_by, row.set_by_user_id),  # type: ignore[arg-type]
+            set_at=row.set_at,
+        )
+
     out = []
     for p in rows:
         today = people.today_in(p.time_zone)
+        on_schedule = calendars.latest_on(schedule_rows[p.id], today)
+        on_calendar = calendars.latest_on(calendar_rows[p.id], today)
         out.append(
             PersonOut(
                 id=p.id,
@@ -266,6 +381,10 @@ def _views(db: Session, rows: Sequence[Person]) -> list[PersonOut]:
                     for s in history[p.id]
                 ],
                 approvers=[approver(a) for a in assigned[p.id]],
+                schedule=assignment(on_schedule) if on_schedule else None,
+                calendar=assignment(on_calendar) if on_calendar else None,
+                schedules=[assignment(a) for a in schedule_rows[p.id]],
+                calendars=[assignment(a) for a in calendar_rows[p.id]],
                 created_by=actor(p.created_by, p.created_by_user_id),  # type: ignore[arg-type]
                 created_at=p.created_at,
                 updated_at=p.updated_at,
@@ -302,6 +421,49 @@ def my_person(principal: Signed, db: Annotated[Session, Depends(database)]) -> M
         person=_view(db, person) if person is not None else None,
         approves=people.approves(db, principal.user_id),
     )
+
+
+def _expected(db: Session, person: Person, start: date | None, end: date | None) -> ExpectedOut:
+    if start is None or end is None:
+        today = people.today_in(person.time_zone)
+        start, end = calendars.period_containing(calendars.period_history(db), today)
+    days = calendars.expected(db, person.id, start, end)
+    return ExpectedOut(
+        person_id=person.id,
+        start=start,
+        end=end,
+        expected_minutes=sum(d.expected_minutes for d in days),
+        days=[
+            ExpectedDayOut(
+                day=d.day,
+                schedule_id=d.schedule_id,
+                scheduled_minutes=d.scheduled_minutes,
+                holiday=d.holiday,
+                expected_minutes=d.expected_minutes,
+            )
+            for d in days
+        ],
+    )
+
+
+@router.get(
+    "/me/expected",
+    response_model=ExpectedOut,
+    summary="The signed-in user's expected time per day (the current period by default)",
+)
+def my_expected(
+    principal: Signed,
+    db: Annotated[Session, Depends(database)],
+    start: date | None = None,
+    end: date | None = None,
+) -> ExpectedOut:
+    person = db.scalar(select(Person).where(Person.user_id == principal.user_id))
+    if person is None:
+        raise _not_found()
+    try:
+        return _expected(db, person, start, end)
+    except people.PeopleRefused as error:
+        raise _refused(error) from error
 
 
 @router.get(
@@ -509,6 +671,74 @@ def end_approver(
     try:
         person = people.get(db, person_id)
         people.end_approver(db, person, approver_id, _by(principal))
+    except people.UnknownPerson as error:
+        raise _not_found() from error
+    except people.PeopleRefused as error:
+        db.rollback()
+        raise _refused(error) from error
+    db.commit()
+    return _view(db, person)
+
+
+@router.get(
+    "/{person_id}/expected",
+    response_model=ExpectedOut,
+    summary="A person's expected time per day (the current period by default)",
+)
+def person_expected(
+    person_id: PersonId,
+    principal: Admin,
+    db: Annotated[Session, Depends(database)],
+    start: date | None = None,
+    end: date | None = None,
+) -> ExpectedOut:
+    try:
+        return _expected(db, people.get(db, person_id), start, end)
+    except people.UnknownPerson as error:
+        raise _not_found() from error
+    except people.PeopleRefused as error:
+        raise _refused(error) from error
+
+
+@router.post(
+    "/{person_id}/schedules",
+    response_model=PersonOut,
+    status_code=status.HTTP_201_CREATED,
+    summary="Assign the person's work schedule from a date",
+)
+def assign_schedule(
+    person_id: PersonId,
+    body: ScheduleAssignIn,
+    principal: Admin,
+    db: Annotated[Session, Depends(database)],
+) -> PersonOut:
+    try:
+        person = people.get(db, person_id)
+        calendars.assign_schedule(db, person, body.schedule_id, body.effective_from, _by(principal))
+    except people.UnknownPerson as error:
+        raise _not_found() from error
+    except people.PeopleRefused as error:
+        db.rollback()
+        raise _refused(error) from error
+    db.commit()
+    return _view(db, person)
+
+
+@router.post(
+    "/{person_id}/calendars",
+    response_model=PersonOut,
+    status_code=status.HTTP_201_CREATED,
+    summary="Assign the person's holiday calendar (or none) from a date",
+)
+def assign_calendar(
+    person_id: PersonId,
+    body: CalendarAssignIn,
+    principal: Admin,
+    db: Annotated[Session, Depends(database)],
+) -> PersonOut:
+    try:
+        person = people.get(db, person_id)
+        calendars.assign_calendar(db, person, body.calendar_id, body.effective_from, _by(principal))
     except people.UnknownPerson as error:
         raise _not_found() from error
     except people.PeopleRefused as error:

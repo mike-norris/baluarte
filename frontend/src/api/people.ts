@@ -48,6 +48,16 @@ export interface Approver {
   ended_at: string | null;
 }
 
+export interface Assignment {
+  id: number;
+  /** The schedule or holiday calendar; null when the person follows no calendar from the date. */
+  target_id: number | null;
+  name: string | null;
+  effective_from: string;
+  set_by: Actor;
+  set_at: string;
+}
+
 export interface PersonRecord {
   id: number;
   display_name: string;
@@ -59,6 +69,11 @@ export interface PersonRecord {
   identities: Identity[];
   sources: SourceRecord[];
   approvers: Approver[];
+  /** The work schedule and holiday calendar today, and their history (M16.2). */
+  schedule: Assignment | null;
+  calendar: Assignment | null;
+  schedules: Assignment[];
+  calendars: Assignment[];
   created_by: Actor;
   created_at: string;
   updated_at: string;
@@ -188,4 +203,32 @@ export function assignApprover(
 
 export function endApprover(id: number, approverId: number, csrf: string): Promise<PersonRecord> {
   return send("POST", `/${String(id)}/approvers/${String(approverId)}/end`, {}, csrf);
+}
+
+export function assignSchedule(
+  id: number,
+  scheduleId: number,
+  effectiveFrom: string,
+  csrf: string,
+): Promise<PersonRecord> {
+  return send(
+    "POST",
+    `/${String(id)}/schedules`,
+    { schedule_id: scheduleId, effective_from: effectiveFrom },
+    csrf,
+  );
+}
+
+export function assignCalendar(
+  id: number,
+  calendarId: number | null,
+  effectiveFrom: string,
+  csrf: string,
+): Promise<PersonRecord> {
+  return send(
+    "POST",
+    `/${String(id)}/calendars`,
+    { calendar_id: calendarId, effective_from: effectiveFrom },
+    csrf,
+  );
 }

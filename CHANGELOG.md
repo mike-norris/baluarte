@@ -9,6 +9,12 @@ the API or the database schema; the release notes say how to upgrade.
 
 ### Added
 
+- Calendars for time capture (step M16.2): a new Calendars page under Admin sets the timesheet
+  period for every workspace, weekly from a chosen weekday or monthly, from the first day of a
+  later period, with its history kept. It also holds work schedules (expected hours per
+  weekday), holiday calendars and leave types (seeded with vacation, sick and unpaid). On the
+  People page, each person follows a schedule and a holiday calendar from a date, and the API
+  gives each person's expected time per day. Migration `0056`.
 - People for time capture (step M16.1): administrators keep the people whose time is recorded on
   a new People page. Each person is linked to a Baluarte user (or none) and has a time zone,
   provider usernames confirmed as theirs, a source of record for issue time from a date (time

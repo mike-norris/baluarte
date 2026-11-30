@@ -24,6 +24,7 @@ import {
   IconTags,
   IconTool,
   IconUsers,
+  IconCalendar,
   type Icon,
 } from "@tabler/icons-react";
 
@@ -251,6 +252,14 @@ export const navItems: readonly NavItem[] = [
     description: "Whose time is recorded, their provider usernames, and who approves their time.",
     group: "Admin",
     icon: IconUsers,
+    permission: "settings:manage",
+  },
+  {
+    path: "/calendars",
+    label: "Calendars",
+    description: "The timesheet period, work schedules, holidays and leave types.",
+    group: "Admin",
+    icon: IconCalendar,
     permission: "settings:manage",
   },
   {

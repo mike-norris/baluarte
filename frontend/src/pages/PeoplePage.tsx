@@ -1,9 +1,18 @@
 import { useState, type FormEvent } from "react";
 
+import {
+  hoursOf,
+  listHolidayCalendars,
+  listSchedules,
+  type HolidayCalendar,
+  type Schedule,
+} from "../api/calendars";
 import { connectionName, listConnections, type Connection } from "../api/connections";
 import { listUsers, personName, userName, type AppUser } from "../api/manager";
 import {
   assignApprover,
+  assignCalendar,
+  assignSchedule,
   createPerson,
   endApprover,
   endIdentity,
@@ -282,23 +291,176 @@ function AddPerson({
   );
 }
 
+interface Calendars {
+  schedules: Schedule[];
+  holidays: HolidayCalendar[];
+}
+
+/** The work schedule and holiday calendar a person follows, each from a date. */
+function WorkPattern({
+  person,
+  csrf,
+  calendars,
+  onChanged,
+}: {
+  person: PersonRecord;
+  csrf: string;
+  calendars: Calendars;
+  onChanged: (message: string) => void;
+}) {
+  const { problems, busy, run } = useChange();
+  const [scheduleId, setScheduleId] = useState("");
+  const [scheduleFrom, setScheduleFrom] = useState(today());
+  const [calendarId, setCalendarId] = useState("");
+  const [calendarFrom, setCalendarFrom] = useState(today());
+  const name = person.display_name;
+  const weekly = calendars.schedules.find((item) => item.id === person.schedule?.target_id);
+
+  async function change(action: () => Promise<unknown>, message: string) {
+    if (await run(action)) onChanged(message);
+  }
+
+  return (
+    <div className="col-md-6 stack-2">
+      <h4 className="fw-medium">Schedule and holidays</h4>
+      <Problems messages={problems} />
+      <p>
+        Schedule today:{" "}
+        <strong>
+          {person.schedule
+            ? `${person.schedule.name ?? "Archived schedule"}${weekly ? ` (${hoursOf(weekly.weekly_minutes)} a week)` : ""}`
+            : "none, so no time is expected"}
+        </strong>
+        . Holidays today: <strong>{person.calendar?.name ?? "none"}</strong>.
+      </p>
+      {(person.schedules.length > 0 || person.calendars.length > 0) && (
+        <ul className="list-unstyled stack-1 text-secondary">
+          {person.schedules.map((item) => (
+            <li key={`s-${String(item.id)}`}>
+              Schedule from {item.effective_from}: {item.name ?? "unknown"} (set by{" "}
+              {personName(item.set_by)})
+            </li>
+          ))}
+          {person.calendars.map((item) => (
+            <li key={`c-${String(item.id)}`}>
+              Holidays from {item.effective_from}: {item.name ?? "none"} (set by{" "}
+              {personName(item.set_by)})
+            </li>
+          ))}
+        </ul>
+      )}
+      <form
+        className="d-flex flex-wrap align-items-end gap-2"
+        onSubmit={(event) => {
+          event.preventDefault();
+          const chosen = calendars.schedules.find((item) => String(item.id) === scheduleId);
+          void change(
+            () => assignSchedule(person.id, Number(scheduleId), scheduleFrom, csrf),
+            `${name} follows ${chosen?.name ?? "the schedule"} from ${scheduleFrom}.`,
+          );
+        }}
+      >
+        <label className="fw-medium">
+          Work schedule
+          <select
+            value={scheduleId}
+            onChange={(event) => {
+              setScheduleId(event.currentTarget.value);
+            }}
+            className="form-select mt-1"
+          >
+            <option value="">Choose a schedule</option>
+            {calendars.schedules.map((item) => (
+              <option key={item.id} value={String(item.id)}>
+                {item.name} ({hoursOf(item.weekly_minutes)} a week)
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="fw-medium">
+          From
+          <input
+            type="date"
+            required
+            value={scheduleFrom}
+            onChange={(event) => {
+              setScheduleFrom(event.currentTarget.value);
+            }}
+            className="form-control mt-1"
+          />
+        </label>
+        <button type="submit" className="btn" disabled={busy || !scheduleId || !scheduleFrom}>
+          Set schedule
+        </button>
+      </form>
+      <form
+        className="d-flex flex-wrap align-items-end gap-2"
+        onSubmit={(event) => {
+          event.preventDefault();
+          const chosen = calendars.holidays.find((item) => String(item.id) === calendarId);
+          void change(
+            () =>
+              assignCalendar(person.id, calendarId ? Number(calendarId) : null, calendarFrom, csrf),
+            chosen
+              ? `${name} follows the ${chosen.name} holidays from ${calendarFrom}.`
+              : `${name} follows no holiday calendar from ${calendarFrom}.`,
+          );
+        }}
+      >
+        <label className="fw-medium">
+          Holiday calendar
+          <select
+            value={calendarId}
+            onChange={(event) => {
+              setCalendarId(event.currentTarget.value);
+            }}
+            className="form-select mt-1"
+          >
+            <option value="">None</option>
+            {calendars.holidays.map((item) => (
+              <option key={item.id} value={String(item.id)}>
+                {item.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="fw-medium">
+          From
+          <input
+            type="date"
+            required
+            value={calendarFrom}
+            onChange={(event) => {
+              setCalendarFrom(event.currentTarget.value);
+            }}
+            className="form-control mt-1"
+          />
+        </label>
+        <button type="submit" className="btn" disabled={busy || !calendarFrom}>
+          Set holidays
+        </button>
+      </form>
+    </div>
+  );
+}
+
 function PersonPanel({
   person,
   csrf,
   users,
   connections,
+  calendars,
   onChanged,
 }: {
   person: PersonRecord;
   csrf: string;
   users: AppUser[];
   connections: Connection[];
+  calendars: Calendars;
   onChanged: (message: string) => void;
 }) {
   const { problems, busy, run } = useChange();
-  const [connectionId, setConnectionId] = useState(
-    connections[0] ? String(connections[0].id) : "",
-  );
+  const [connectionId, setConnectionId] = useState(connections[0] ? String(connections[0].id) : "");
   const [username, setUsername] = useState("");
   const [source, setSourceValue] = useState<TimeSource>(
     person.source === "provider" ? "baluarte" : "provider",
@@ -537,6 +699,8 @@ function PersonPanel({
           </form>
         </div>
 
+        <WorkPattern person={person} csrf={csrf} calendars={calendars} onChanged={onChanged} />
+
         <div className="col-md-6 stack-2">
           <h4 className="fw-medium">Details</h4>
           <form
@@ -592,12 +756,14 @@ function PeopleList({
   version,
   users,
   connections,
+  calendars,
   onChanged,
 }: {
   csrf: string;
   version: number;
   users: AppUser[];
   connections: Connection[];
+  calendars: Calendars;
   onChanged: (message: string) => void;
 }) {
   const [state, setState] = useState<"active" | "all">("active");
@@ -666,6 +832,7 @@ function PeopleList({
                     csrf={csrf}
                     users={users}
                     connections={connections}
+                    calendars={calendars}
                     onChanged={onChanged}
                   />
                 )}
@@ -685,6 +852,8 @@ export function PeoplePage() {
   const [message, setMessage] = useState<string | null>(null);
   const users = useLoad("people-users", (signal) => listUsers(signal));
   const connections = useLoad("people-connections", (signal) => listConnections(signal));
+  const schedules = useLoad("people-schedules", (signal) => listSchedules(false, signal));
+  const holidays = useLoad("people-holidays", (signal) => listHolidayCalendars(false, signal));
 
   function changed(text: string) {
     setMessage(text);
@@ -712,6 +881,7 @@ export function PeoplePage() {
             version={version}
             users={users.data?.items ?? []}
             connections={connections.data?.connections ?? []}
+            calendars={{ schedules: schedules.data ?? [], holidays: holidays.data ?? [] }}
             onChanged={changed}
           />
           <section aria-labelledby="add-person-title" className={cardClass}>
