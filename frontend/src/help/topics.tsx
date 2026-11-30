@@ -1456,6 +1456,44 @@ export const helpTopics: readonly HelpTopic[] = [
     ),
   },
   {
+    slug: "people",
+    title: "People",
+    summary:
+      "Whose time is recorded: their provider usernames, where their issue time comes from, and who approves it.",
+    group: "Administration",
+    paths: ["/people"],
+    body: (
+      <>
+        <p>
+          <Link to="/people">People</Link> lists the people whose time Baluarte records.
+          Administrators keep them; every change is recorded in the audit log.
+        </p>
+        <ul>
+          <li>
+            <strong>Provider links:</strong> time logged in GitLab counts for a person only once
+            their username on that connection is linked to them. Baluarte suggests links for people
+            who signed in through the same GitLab, and lists usernames with time that no one is
+            linked to, but it never links anyone by itself.
+          </li>
+          <li>
+            <strong>Source of record:</strong> a person&apos;s issue time comes either from time
+            logged in GitLab or from entries and timers in Baluarte, from a date, never both, so the
+            same work is never counted twice. Work outside issues, such as meetings and training, is
+            always recorded in Baluarte.
+          </li>
+          <li>
+            <strong>Approvers:</strong> each person has an approver, normally their manager, and may
+            have a backup. No one approves their own time.
+          </li>
+          <li>
+            <strong>People who never sign in</strong> can still be listed, so their imported time is
+            reported; they cannot submit time until they are linked to a Baluarte user.
+          </li>
+        </ul>
+      </>
+    ),
+  },
+  {
     slug: "connections",
     title: "Connections",
     summary:

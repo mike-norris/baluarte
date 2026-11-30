@@ -3244,6 +3244,8 @@ class AppUser(Base):
     subject: Mapped[str] = mapped_column(Text)
     email: Mapped[str | None] = mapped_column(Text)
     display_name: Mapped[str | None] = mapped_column(Text)
+    # The sign-in's preferred_username, to suggest a provider link (M16.1); never linked by itself.
+    username: Mapped[str | None] = mapped_column(Text)
     created_at: Mapped[datetime] = utc_now()
     last_login_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
@@ -3464,6 +3466,112 @@ class ManagerScope(Base):
     group_gitlab_id: Mapped[int] = mapped_column(BigInteger)
     # As the inventory recorded it when assigned.
     group_path: Mapped[str] = mapped_column(Text)
+    assigned_by: Mapped[str] = mapped_column(Text)
+    assigned_by_user_id: Mapped[int | None] = mapped_column(ForeignKey("app_user.id"))
+    assigned_at: Mapped[datetime] = utc_now()
+    ended_by: Mapped[str | None] = mapped_column(Text)
+    ended_by_user_id: Mapped[int | None] = mapped_column(ForeignKey("app_user.id"))
+    ended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+PERSON_SOURCES = ("provider", "baluarte")
+APPROVER_ROLES = ("primary", "backup")
+
+
+class Person(Base):
+    """Someone whose time is recorded (roadmap M16.1, docs/TIME_CAPTURE.md#people-m161).
+
+    Linked to one Baluarte user or none, deployment-wide. Never deleted (trigger); deactivated.
+    """
+
+    __tablename__ = "person"
+    __table_args__ = (
+        Index("uq_person_user_id", "user_id", unique=True),
+        CheckConstraint("length(display_name) BETWEEN 1 AND 200", name="display_name_length"),
+    )
+
+    id: Mapped[int] = pk()
+    user_id: Mapped[int | None] = mapped_column(ForeignKey("app_user.id"))
+    display_name: Mapped[str] = mapped_column(Text)
+    time_zone: Mapped[str] = mapped_column(Text, server_default="UTC")
+    active: Mapped[bool] = mapped_column(Boolean, server_default=text("true"))
+    created_by: Mapped[str] = mapped_column(Text)
+    created_by_user_id: Mapped[int | None] = mapped_column(ForeignKey("app_user.id"))
+    created_at: Mapped[datetime] = utc_now()
+    updated_at: Mapped[datetime] = utc_now()
+
+
+class PersonIdentity(Base):
+    """A provider username on a connection, confirmed as a person's by an administrator. An
+    imported time log counts for a person only through an open link. Only an open link may be
+    ended, once (trigger)."""
+
+    __tablename__ = "person_identity"
+    __table_args__ = (
+        Index(
+            "uq_person_identity_open",
+            "instance_id",
+            text("lower(username)"),
+            unique=True,
+            postgresql_where=text("ended_at IS NULL"),
+        ),
+        CheckConstraint("length(username) BETWEEN 1 AND 255", name="username_length"),
+        CheckConstraint("(ended_at IS NULL) = (ended_by IS NULL)", name="ended_by_whom"),
+    )
+
+    id: Mapped[int] = pk()
+    person_id: Mapped[int] = mapped_column(ForeignKey("person.id"), index=True)
+    instance_id: Mapped[int] = mapped_column(ForeignKey("gitlab_instance.id"))
+    username: Mapped[str] = mapped_column(Text)
+    confirmed_by: Mapped[str] = mapped_column(Text)
+    confirmed_by_user_id: Mapped[int | None] = mapped_column(ForeignKey("app_user.id"))
+    confirmed_at: Mapped[datetime] = utc_now()
+    ended_by: Mapped[str | None] = mapped_column(Text)
+    ended_by_user_id: Mapped[int | None] = mapped_column(ForeignKey("app_user.id"))
+    ended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class PersonSource(Base):
+    """A person's source of record for issue time from a date: ``provider`` or ``baluarte``.
+    Append-only (trigger); the latest row on or before a date is in force."""
+
+    __tablename__ = "person_source"
+    __table_args__ = (
+        Index("ix_person_source_person_id", "person_id", "effective_from"),
+        CheckConstraint("source IN ('provider', 'baluarte')", name="source_allowed"),
+    )
+
+    id: Mapped[int] = pk()
+    person_id: Mapped[int] = mapped_column(ForeignKey("person.id"))
+    source: Mapped[str] = mapped_column(Text)
+    effective_from: Mapped[date] = mapped_column(Date)
+    reason: Mapped[str | None] = mapped_column(Text)
+    set_by: Mapped[str] = mapped_column(Text)
+    set_by_user_id: Mapped[int | None] = mapped_column(ForeignKey("app_user.id"))
+    set_at: Mapped[datetime] = utc_now()
+
+
+class PersonApprover(Base):
+    """A person's time approver, ``primary`` or ``backup``. Only an open assignment may be
+    ended, once (trigger); one open assignment per person and role."""
+
+    __tablename__ = "person_approver"
+    __table_args__ = (
+        Index(
+            "uq_person_approver_open",
+            "person_id",
+            "role",
+            unique=True,
+            postgresql_where=text("ended_at IS NULL"),
+        ),
+        CheckConstraint("role IN ('primary', 'backup')", name="role_allowed"),
+        CheckConstraint("(ended_at IS NULL) = (ended_by IS NULL)", name="ended_by_whom"),
+    )
+
+    id: Mapped[int] = pk()
+    person_id: Mapped[int] = mapped_column(ForeignKey("person.id"), index=True)
+    approver_user_id: Mapped[int] = mapped_column(ForeignKey("app_user.id"), index=True)
+    role: Mapped[str] = mapped_column(Text)
     assigned_by: Mapped[str] = mapped_column(Text)
     assigned_by_user_id: Mapped[int | None] = mapped_column(ForeignKey("app_user.id"))
     assigned_at: Mapped[datetime] = utc_now()

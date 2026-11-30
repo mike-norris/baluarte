@@ -63,10 +63,22 @@ def take_pending_login(db: Session, state: str) -> OidcLogin | None:
 
 
 def upsert_user(
-    db: Session, issuer: str, subject: str, email: str | None, display_name: str | None
+    db: Session,
+    issuer: str,
+    subject: str,
+    email: str | None,
+    display_name: str | None,
+    username: str | None = None,
 ) -> AppUser:
+    """The signed-in user, created or brought up to date. ``username`` is the provider's
+    ``preferred_username``, kept only to suggest a link to a person (docs/TIME_CAPTURE.md)."""
     now = utcnow()
-    values = {"email": email, "display_name": display_name, "last_login_at": now}
+    values = {
+        "email": email,
+        "display_name": display_name,
+        "username": username,
+        "last_login_at": now,
+    }
     statement = (
         insert(AppUser)
         .values(issuer=issuer, subject=subject, **values)

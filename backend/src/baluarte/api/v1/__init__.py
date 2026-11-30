@@ -31,6 +31,7 @@ from baluarte.api.v1 import (
     mfa,
     notifications,
     observations,
+    people,
     policies,
     policy_assignments,
     policy_changes,
@@ -102,6 +103,7 @@ protected.include_router(assessments.router)
 protected.include_router(evidence_gaps.router)
 protected.include_router(labels.router)
 protected.include_router(manager.router)
+protected.include_router(people.router)
 protected.include_router(tags.router)
 protected.include_router(time.router)
 protected.include_router(issue_plans.router)

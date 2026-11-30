@@ -283,6 +283,7 @@ def callback(
         subject,
         email=_text(profile.get("email")),
         display_name=_text(profile.get("name")) or _text(profile.get("preferred_username")),
+        username=_text(profile.get("preferred_username")) or _text(profile.get("nickname")),
     )
     # A fresh session per sign-in; any session this browser already had is ended.
     previous = request.cookies.get(settings.session_cookie)
