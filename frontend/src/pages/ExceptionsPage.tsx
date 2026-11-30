@@ -31,6 +31,7 @@ const stateTone: Record<ExceptionState, Tone> = {
   rejected: "danger",
   revoked: "secondary",
   expired: "secondary",
+  replaced: "secondary",
 };
 
 function Filters({ filters }: { filters: ExceptionFilters }) {
@@ -144,7 +145,21 @@ const columns: readonly Column<PolicyException>[] = [
   {
     key: "expires",
     header: "Expires",
-    render: (exception) => <span className="text-nowrap">{formatTime(exception.expires_at)}</span>,
+    render: (exception) => (
+      <>
+        <span className="text-nowrap">{formatTime(exception.expires_at)}</span>
+        {exception.expiring && (
+          <p className="small text-warning-emphasis mb-0">
+            {exception.reassessment ? "Ends soon; reassessment waiting" : "Ends soon"}
+          </p>
+        )}
+        {exception.reassesses_id !== null && (
+          <p className="small text-secondary mb-0">
+            {`Reassesses exception ${String(exception.reassesses_id)}`}
+          </p>
+        )}
+      </>
+    ),
     priority: 2,
   },
 ];

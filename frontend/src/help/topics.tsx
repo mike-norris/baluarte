@@ -795,7 +795,8 @@ export const helpTopics: readonly HelpTopic[] = [
         <p>
           To let one project differ from one setting for a while, request an exception on its
           drifting row with a justification. Someone else approves or rejects it; it waives that
-          drift until it ends, and the page flags those ending within 14 days.
+          drift until it ends, and the page flags those ending within 14 days. To keep one, choose{" "}
+          <strong>Reassess</strong>: a new request, approved afresh, that replaces it once approved.
         </p>
         <p>
           To put drift right, choose <strong>Propose a fix</strong> on a project&apos;s drift, or
@@ -1036,8 +1037,17 @@ export const helpTopics: readonly HelpTopic[] = [
         <ul>
           <li>Only a confirmed failure can be waived; an unknown result cannot.</li>
           <li>
-            When the exception expires or is revoked, the finding reopens. To extend it, request a
-            new one.
+            When the exception expires or is revoked, the finding reopens. Nothing is extended on
+            its own: to keep one, open it and choose <strong>Ask for reassessment</strong> before it
+            ends. That is a new request, with its own justification and expiry, which someone else
+            must approve; the old one stays in force until then. Approving it marks the old one{" "}
+            <strong>replaced</strong> and moves its findings across, so they never reopen in
+            between.
+          </li>
+          <li>
+            Approved exceptions show <strong>ends soon</strong> in their last 14 days. The daily{" "}
+            <strong>Exceptions ending soon</strong> notification (Settings) tells the channels, the
+            requester and the approver once, a set number of days before the end (14 by default).
           </li>
           <li>
             Exceptions are never deleted. <Link to="/exceptions">Exceptions</Link> lists them all,

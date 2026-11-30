@@ -13,6 +13,7 @@ export const exceptionStateLabels: Record<ExceptionState, string> = {
   rejected: "Rejected",
   revoked: "Revoked",
   expired: "Expired",
+  replaced: "Replaced",
 };
 
 export const exceptionStateMeaning: Record<ExceptionState, string> = {
@@ -21,6 +22,8 @@ export const exceptionStateMeaning: Record<ExceptionState, string> = {
   rejected: "Refused by an approver. Nothing was waived.",
   revoked: "Ended early by an approver. The finding is open again if the rule still fails.",
   expired: "Past its expiry. The finding is open again if the rule still fails.",
+  replaced:
+    "Ended when its reassessment was approved. The reassessment waives the failure instead.",
 };
 
 export const CAN_REQUEST = "exception:request";

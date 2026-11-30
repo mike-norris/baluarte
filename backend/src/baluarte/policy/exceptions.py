@@ -11,7 +11,15 @@ Lifecycle (enforced again by a database trigger):
 - ``requested`` -> ``approved`` or ``rejected``, by a user holding ``exception:approve`` who
   is not the requester;
 - ``requested`` or ``approved`` -> ``revoked`` by such a user, or ``expired`` once
-  ``expires_at`` has passed (database clock).
+  ``expires_at`` has passed (database clock);
+- ``approved`` -> ``replaced`` when a reassessment of it is approved (M15.5b).
+
+**Reassessment:** before an approved exception ends, anyone who may request exceptions may ask
+for it to be reassessed: a new request, with its own justification and expiry, that cites the
+old one (``reassesses_id``) and needs a fresh approval by someone other than its requester. The
+old one stays in force meanwhile. Approving the reassessment ends the old one as ``replaced``
+and moves its excepted findings to the new one in the same transaction, so nothing lapses or
+overlaps; rejecting it leaves the old one to expire. Nothing is ever extended in place.
 
 Expiry takes effect at ``expires_at`` whether or not the row has been marked ``expired``:
 lookups compare with ``now()``, and every evaluation run first marks due exceptions expired
@@ -20,7 +28,7 @@ and reopens their findings. Revoking reopens them at once.
 
 from collections.abc import Sequence
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Any, Literal
 
 from sqlalchemy import ColumnElement, and_, case, func, select, update
@@ -31,10 +39,12 @@ from baluarte.db.models import Finding, PolicyException
 from baluarte.settings import own_decision_refused
 from baluarte.workspaces import workspace_of
 
-ExceptionState = Literal["requested", "approved", "rejected", "revoked", "expired"]
+ExceptionState = Literal["requested", "approved", "rejected", "revoked", "expired", "replaced"]
 SYSTEM_ACTOR = "system:policy-exceptions"
 MAX_JUSTIFICATION = 4000
 MAX_NOTE = 2000
+# An approved exception this close to its end is shown as expiring: time to reassess it.
+EXPIRING_WITHIN = timedelta(days=14)
 
 
 class ExceptionConflict(Exception):
@@ -116,6 +126,7 @@ class Requested:
     rule_id: str
     justification: str
     expires_at: datetime
+    reassesses_id: int | None = None
 
 
 def _details(row: PolicyException, **extra: Any) -> dict[str, Any]:
@@ -125,20 +136,30 @@ def _details(row: PolicyException, **extra: Any) -> dict[str, Any]:
         "rule_id": row.rule_id,
         "expires_at": row.expires_at.isoformat(),
         **({"development_decision": True} if row.development_decision else {}),
+        **({"reassesses_id": row.reassesses_id} if row.reassesses_id is not None else {}),
         **extra,
     }
 
 
-def request(db: Session, requested: Requested, user_id: int, actor: str) -> PolicyException:
-    """Store a request. Raises ExceptionConflict when one is already requested or approved."""
+def request(
+    db: Session,
+    requested: Requested,
+    user_id: int,
+    actor: str,
+    reassessing: bool = False,
+) -> PolicyException:
+    """Store a request. Raises ExceptionConflict when one is already requested or approved
+    (for a reassessment, when another request is waiting)."""
     expire_due(db)
+    statement = select(PolicyException.id).where(
+        PolicyException.project_id == requested.project_id,
+        PolicyException.policy_name == requested.policy_name,
+        PolicyException.rule_id == requested.rule_id,
+    )
     existing = db.scalars(
-        select(PolicyException.id).where(
-            PolicyException.project_id == requested.project_id,
-            PolicyException.policy_name == requested.policy_name,
-            PolicyException.rule_id == requested.rule_id,
-            PolicyException.state.in_(("requested", "approved")),
-        )
+        statement.where(PolicyException.state == "requested")
+        if reassessing
+        else statement.where(PolicyException.state.in_(("requested", "approved")))
     ).first()
     if existing is not None:
         raise ExceptionConflict(
@@ -153,6 +174,7 @@ def request(db: Session, requested: Requested, user_id: int, actor: str) -> Poli
         justification=requested.justification,
         expires_at=requested.expires_at,
         requested_by_user_id=user_id,
+        reassesses_id=requested.reassesses_id,
     )
     db.add(row)
     db.flush()
@@ -160,12 +182,113 @@ def request(db: Session, requested: Requested, user_id: int, actor: str) -> Poli
     audit.record(
         db,
         actor=actor,
-        action="policy_exception.requested",
+        action="policy_exception.reassessment_requested"
+        if requested.reassesses_id is not None
+        else "policy_exception.requested",
         resource_type="policy_exception",
         resource_id=str(row.id),
         details=_details(row),
     )
     return row
+
+
+def reassessments(db: Session, exception_ids: Sequence[int]) -> dict[int, tuple[int, str]]:
+    """For each exception, the latest request reassessing it that waits for a decision or was
+    approved, as (ID, state counting a past expiry)."""
+    if not exception_ids:
+        return {}
+    rows = db.execute(
+        select(PolicyException.reassesses_id, PolicyException.id, effective_state())
+        .where(
+            PolicyException.reassesses_id.in_(exception_ids),
+            PolicyException.state != "rejected",
+            (PolicyException.state == "requested") | PolicyException.decided_at.is_not(None),
+        )
+        .order_by(PolicyException.id)
+    ).all()
+    return {int(old or 0): (int(new), str(state)) for old, new, state in rows}
+
+
+def pending_reassessment(db: Session, exception_id: int) -> int | None:
+    """The ID of the reassessment of this exception waiting for a decision, if any."""
+    return db.scalars(
+        select(PolicyException.id).where(
+            PolicyException.reassesses_id == exception_id,
+            PolicyException.state == "requested",
+            PolicyException.expires_at > func.now(),
+        )
+    ).first()
+
+
+def reassess(
+    db: Session,
+    row: PolicyException,
+    justification: str,
+    expires_at: datetime,
+    user_id: int,
+    actor: str,
+) -> PolicyException:
+    """Request a reassessment of an approved exception: a new request citing it.
+
+    ``row`` is locked. Raises ExceptionConflict unless it is in force and has no reassessment
+    waiting already.
+    """
+    state = _current(db, row)
+    if state != "approved":
+        raise ExceptionConflict(
+            f"Only an approved exception can be reassessed; this one is {state}"
+        )
+    waiting = pending_reassessment(db, row.id)
+    if waiting is not None:
+        raise ExceptionConflict(f"Exception {waiting} already reassesses this one")
+    return request(
+        db,
+        Requested(
+            instance_id=row.instance_id,
+            project_id=row.project_id,
+            policy_name=row.policy_name,
+            rule_id=row.rule_id,
+            justification=justification,
+            expires_at=expires_at,
+            reassesses_id=row.id,
+        ),
+        user_id,
+        actor,
+        reassessing=True,
+    )
+
+
+def _replace(db: Session, row: PolicyException, actor: str) -> None:
+    """Before ``row`` (a reassessment) is approved: end the exception it cites as replaced, if
+    still in force, and move its excepted findings to ``row``."""
+    if row.reassesses_id is None:
+        return
+    expire_due(db)  # an approved row past its expiry would otherwise collide with ``row``
+    old = locked(db, row.reassesses_id)
+    if old is None or _current(db, old) != "approved":
+        return
+    now = db.execute(select(func.now())).scalar_one()
+    old.state = "replaced"
+    old.ended_at = now
+    old.end_note = f"Replaced by exception {row.id} after reassessment"
+    db.flush()
+    moved = db.execute(
+        update(Finding)
+        .where(Finding.state == "excepted", Finding.exception_id == old.id)
+        .values(exception_id=row.id)
+    )
+    audit.record(
+        db,
+        actor=actor,
+        action="policy_exception.replaced",
+        resource_type="policy_exception",
+        resource_id=str(old.id),
+        details=_details(
+            old,
+            replaced_by_id=row.id,
+            findings_moved=int(getattr(moved, "rowcount", 0) or 0),
+        ),
+    )
 
 
 def _current(db: Session, row: PolicyException) -> str:
@@ -190,6 +313,8 @@ def decide(
         raise ExceptionConflict(f"Only a requested exception can be decided; this one is {state}")
     if own_decision_refused(row.requested_by_user_id, user_id):
         raise PermissionError("An exception must be approved or rejected by someone else")
+    if decision == "approved":
+        _replace(db, row, actor)
     now = db.execute(select(func.now())).scalar_one()
     row.state = decision
     row.decided_by_user_id = user_id

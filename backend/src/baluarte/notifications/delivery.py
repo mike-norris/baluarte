@@ -66,6 +66,7 @@ def compose_due(engine: Engine) -> int:
         "review_waiting": events.compose_review,
         "weekly_digest": events.compose_digest,
         "findings_overdue": events.compose_overdue,
+        "exceptions_expiring": events.compose_expiring,
     }
     composed = 0
     for event in due:

@@ -66,9 +66,13 @@ RUN_STATUSES = ("running", "succeeded", "partial", "failed")
 ANCESTRIES = ("complete", "incomplete")
 CAPABILITY_STATUSES = ("not_required", "supported", "unsupported", "unknown")
 FINDING_RESOLUTIONS = ("passed", "no_longer_applies", "project_archived", "project_excluded")
-EXCEPTION_STATES = ("requested", "approved", "rejected", "revoked", "expired")
+# ``replaced``: ended early because its reassessment was approved (roadmap M15.5b).
+EXCEPTION_STATES = ("requested", "approved", "rejected", "revoked", "expired", "replaced")
 # Longest an exception may last, from its request.
 MAX_EXCEPTION_DAYS = 365
+# One exception in force, or one fresh request, per project and rule or setting; a reassessment
+# waits beside the exception it cites (one at a time, ``uq_*_reassessment``).
+EXCEPTION_ACTIVE = "state = 'approved' OR (state = 'requested' AND reassesses_id IS NULL)"
 POLICY_CHANGE_KINDS = ("version", "assign", "unassign")
 POLICY_CHANGE_STATES = ("proposed", "approved", "rejected")
 COMPLIANCE_EXCEPTION_STATES = ("proposed", "approved", "rejected", "revoked")
@@ -131,6 +135,7 @@ NOTIFICATION_EVENTS = (
     "review_waiting",
     "weekly_digest",
     "findings_overdue",
+    "exceptions_expiring",
 )
 # ``owner_email`` goes to one person (``recipient_user_id``) through the email channel.
 NOTIFICATION_CHANNELS = ("email", "webhook", "owner_email")
@@ -684,9 +689,16 @@ class TemplateException(Base):
             "project_id",
             "setting",
             unique=True,
-            postgresql_where=text("state IN ('requested', 'approved')"),
+            postgresql_where=text(EXCEPTION_ACTIVE),
+        ),
+        Index(
+            "uq_template_exception_reassessment",
+            "reassesses_id",
+            unique=True,
+            postgresql_where=text("state = 'requested'"),
         ),
         one_of("state", EXCEPTION_STATES),
+        CheckConstraint("reassesses_id <> id", name="reassesses_another"),
         CheckConstraint("length(justification) > 0", name="justified"),
         CheckConstraint(
             f"expires_at > requested_at AND expires_at <= requested_at + "
@@ -710,7 +722,8 @@ class TemplateException(Base):
             name="decided_has_decision",
         ),
         CheckConstraint(
-            "(state IN ('revoked', 'expired')) = (ended_at IS NOT NULL)", name="ended_has_time"
+            "(state IN ('revoked', 'expired', 'replaced')) = (ended_at IS NOT NULL)",
+            name="ended_has_time",
         ),
         CheckConstraint(
             "(state = 'revoked') = (ended_by_user_id IS NOT NULL)", name="revoked_has_user"
@@ -734,6 +747,10 @@ class TemplateException(Base):
     ended_by_user_id: Mapped[int | None] = mapped_column(ForeignKey("app_user.id"))
     ended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     end_note: Mapped[str | None] = mapped_column(Text)
+    # A reassessment cites the approved exception it would replace (M15.5b).
+    reassesses_id: Mapped[int | None] = mapped_column(ForeignKey("template_exception.id"))
+    # When its requester and approver were told it expires soon; set once.
+    expiry_notified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 CHANGE_SET_STATES = (
@@ -1304,9 +1321,16 @@ class PolicyException(Base):
             "policy_name",
             "rule_id",
             unique=True,
-            postgresql_where=text("state IN ('requested', 'approved')"),
+            postgresql_where=text(EXCEPTION_ACTIVE),
+        ),
+        Index(
+            "uq_policy_exception_reassessment",
+            "reassesses_id",
+            unique=True,
+            postgresql_where=text("state = 'requested'"),
         ),
         one_of("state", EXCEPTION_STATES),
+        CheckConstraint("reassesses_id <> id", name="reassesses_another"),
         CheckConstraint("length(justification) > 0", name="justified"),
         CheckConstraint(
             f"expires_at > requested_at AND expires_at <= requested_at + "
@@ -1330,7 +1354,8 @@ class PolicyException(Base):
             name="decided_has_decision",
         ),
         CheckConstraint(
-            "(state IN ('revoked', 'expired')) = (ended_at IS NOT NULL)", name="ended_has_time"
+            "(state IN ('revoked', 'expired', 'replaced')) = (ended_at IS NOT NULL)",
+            name="ended_has_time",
         ),
         CheckConstraint(
             "(state = 'revoked') = (ended_by_user_id IS NOT NULL)", name="revoked_has_user"
@@ -1357,6 +1382,10 @@ class PolicyException(Base):
     ended_by_user_id: Mapped[int | None] = mapped_column(ForeignKey("app_user.id"))
     ended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     end_note: Mapped[str | None] = mapped_column(Text)
+    # A reassessment cites the approved exception it would replace (M15.5b).
+    reassesses_id: Mapped[int | None] = mapped_column(ForeignKey("policy_exception.id"))
+    # When its requester and approver were told it expires soon; set once.
+    expiry_notified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class PolicyChange(Base):

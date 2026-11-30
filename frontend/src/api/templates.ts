@@ -269,7 +269,8 @@ export interface Alignment {
   expiring_exceptions: number;
 }
 
-export type ExceptionState = "requested" | "approved" | "rejected" | "revoked" | "expired";
+export type ExceptionState =
+  "requested" | "approved" | "rejected" | "revoked" | "expired" | "replaced";
 
 export interface UserRef {
   user_id: number;
@@ -295,6 +296,10 @@ export interface TemplateException {
   ended_by: UserRef | null;
   ended_at: string | null;
   end_note: string | null;
+  /** The approved exception this request reassesses, when it is a reassessment. */
+  reassesses_id: number | null;
+  /** The request reassessing this one: waiting for a decision, or approved (it replaced this). */
+  reassessment: { id: number; state: ExceptionState } | null;
 }
 
 export function getProjectDrift(projectId: number, signal?: AbortSignal): Promise<ProjectDrift> {
@@ -325,6 +330,22 @@ export async function requestTemplateException(
   const result = await sendJson<TemplateException>(
     "POST",
     "/api/v1/template-exceptions",
+    request,
+    csrfToken,
+  );
+  if (result === null) throw new ApiError(204, "The API returned no content.");
+  return result;
+}
+
+/** Ask for an approved template exception to be reassessed; returns the new request. */
+export async function reassessTemplateException(
+  id: number,
+  request: { justification: string; expires_at: string },
+  csrfToken: string,
+): Promise<TemplateException> {
+  const result = await sendJson<TemplateException>(
+    "POST",
+    `/api/v1/template-exceptions/${String(id)}/reassess`,
     request,
     csrfToken,
   );

@@ -9,6 +9,13 @@ the API or the database schema; the release notes say how to upgrade.
 
 ### Added
 
+- Exceptions reassessed before they expire (step M15.5b): an approved policy or template
+  exception can be reassessed, as a new request citing it with its own justification and
+  expiry, approved by someone other than its requester. Approving it ends the old one as
+  `replaced` and moves its findings across in the same transaction, so nothing lapses or is
+  extended silently. A new daily notification, Exceptions ending soon, lists approved
+  exceptions ending within the chosen days (default 14) once each, to the chosen channels and
+  by email to each exception's requester and approver. Migration `0054`.
 - Finding owners and deadlines (step M15.5a): each finding has an owner and a deadline, by
   default the day it opened plus the days for its severity (critical 7, high 30, medium 90,
   low 180; Settings, Finding deadlines). The owner, administrators and managers of the

@@ -3,8 +3,12 @@
 import { getJson } from "./client";
 import { postJson } from "./send";
 
-/** ``expired`` once ``expires_at`` has passed, whether or not the row says so yet. */
-export type ExceptionState = "requested" | "approved" | "rejected" | "revoked" | "expired";
+/**
+ * ``expired`` once ``expires_at`` has passed, whether or not the row says so yet; ``replaced``
+ * once a reassessment of it was approved.
+ */
+export type ExceptionState =
+  "requested" | "approved" | "rejected" | "revoked" | "expired" | "replaced";
 
 export const exceptionStates: readonly ExceptionState[] = [
   "requested",
@@ -12,6 +16,7 @@ export const exceptionStates: readonly ExceptionState[] = [
   "rejected",
   "revoked",
   "expired",
+  "replaced",
 ];
 
 // Limits the API enforces (backend/src/baluarte/policy/exceptions.py, db/models.py).
@@ -44,6 +49,12 @@ export interface PolicyException {
   ended_by: UserRef | null;
   ended_at: string | null;
   end_note: string | null;
+  /** Approved and ending within 14 days: time to reassess it. */
+  expiring: boolean;
+  /** The approved exception this request reassesses, when it is a reassessment. */
+  reassesses_id: number | null;
+  /** The request reassessing this one: waiting for a decision, or approved (it replaced this). */
+  reassessment: { id: number; state: ExceptionState } | null;
 }
 
 export interface ExceptionPage {
@@ -88,6 +99,21 @@ export function requestException(
   csrfToken: string,
 ): Promise<PolicyException> {
   return postJson<PolicyException>("/api/v1/exceptions", request, csrfToken);
+}
+
+export interface Reassessment {
+  justification: string;
+  /** ISO 8601 with a time zone, at most ``MAX_EXCEPTION_DAYS`` ahead. */
+  expires_at: string;
+}
+
+/** Ask for an approved exception to be reassessed: returns the new request, which cites it. */
+export function reassessException(
+  id: number,
+  request: Reassessment,
+  csrfToken: string,
+): Promise<PolicyException> {
+  return postJson<PolicyException>(`/api/v1/exceptions/${String(id)}/reassess`, request, csrfToken);
 }
 
 export type ExceptionAction = "approve" | "reject" | "revoke";

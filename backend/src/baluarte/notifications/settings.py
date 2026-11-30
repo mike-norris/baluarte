@@ -7,7 +7,9 @@
   sealed like a password; only its host is kept in the setting, to show.
 - ``events``: each event is switched on with the channels it goes to. ``new_findings`` has a
   ``min_severity`` (default ``high``), ``review_waiting`` an ``older_than_days`` (default 2) and
-  ``findings_overdue`` a ``notify_owners`` (default on: each owner is also emailed theirs).
+  ``findings_overdue`` a ``notify_owners`` (default on: each owner is also emailed theirs) and
+  ``exceptions_expiring`` a ``days`` (default 14) and ``notify_people`` (default on: each
+  exception's requester and approver are also emailed theirs).
 
 Secrets are write-only: a GET reports each as ``configured`` or ``not_set``. In an update a null
 secret keeps the stored one and an empty string removes it. The stored SMTP password is only ever
@@ -120,16 +122,29 @@ class OverdueEvent(EventSettings):
     notify_owners: bool = True
 
 
+class ExpiringEvent(EventSettings):
+    # How many days before an approved exception ends it is notified, once.
+    days: Annotated[int, Field(ge=1, le=90)] = 14
+    # Also email each exception's requester and approver, at the address they signed in with.
+    notify_people: bool = True
+
+
 class Events(_Model):
     new_findings: FindingsEvent = Field(default_factory=FindingsEvent)
     collection_health: EventSettings = Field(default_factory=EventSettings)
     review_waiting: ReviewEvent = Field(default_factory=ReviewEvent)
     weekly_digest: EventSettings = Field(default_factory=EventSettings)
     findings_overdue: OverdueEvent = Field(default_factory=OverdueEvent)
+    exceptions_expiring: ExpiringEvent = Field(default_factory=ExpiringEvent)
 
 
 EventName = Literal[
-    "new_findings", "collection_health", "review_waiting", "weekly_digest", "findings_overdue"
+    "new_findings",
+    "collection_health",
+    "review_waiting",
+    "weekly_digest",
+    "findings_overdue",
+    "exceptions_expiring",
 ]
 
 
@@ -152,6 +167,12 @@ class NotificationSettings(_Model):
         """Overdue findings are emailed to their owners: the event and the email channel are on."""
         event = self.events.findings_overdue
         return event.enabled and event.notify_owners and self.email.enabled
+
+    def people_notified(self) -> bool:
+        """Expiring exceptions are emailed to their requester and approver: the event and the
+        email channel are on."""
+        event = self.events.exceptions_expiring
+        return event.enabled and event.notify_people and self.email.enabled
 
     def any_channel(self) -> bool:
         return self.email.enabled or self.webhook.enabled
@@ -186,6 +207,7 @@ class EventsUpdate(_Model):
     review_waiting: ReviewEvent = Field(default_factory=ReviewEvent)
     weekly_digest: EventSettings = Field(default_factory=EventSettings)
     findings_overdue: OverdueEvent = Field(default_factory=OverdueEvent)
+    exceptions_expiring: ExpiringEvent = Field(default_factory=ExpiringEvent)
 
 
 class NotificationsUpdate(_Model):
@@ -312,6 +334,9 @@ def _events(update: EventsUpdate) -> Events:
         findings_overdue=update.findings_overdue.model_copy(
             update={"channels": channels(update.findings_overdue.channels)}
         ),
+        exceptions_expiring=update.exceptions_expiring.model_copy(
+            update={"channels": channels(update.exceptions_expiring.channels)}
+        ),
     )
 
 
@@ -417,6 +442,7 @@ def _summary(settings: NotificationSettings) -> dict[str, Any]:
                 ("review_waiting", settings.events.review_waiting),
                 ("weekly_digest", settings.events.weekly_digest),
                 ("findings_overdue", settings.events.findings_overdue),
+                ("exceptions_expiring", settings.events.exceptions_expiring),
             )
         },
     }

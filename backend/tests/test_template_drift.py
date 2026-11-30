@@ -345,3 +345,53 @@ def test_a_project_without_templates_has_no_status(migrated_engine: Engine, fres
 
     assert body["settings"] == []
     assert body["status"] is None
+
+
+def test_a_template_exception_is_reassessed_and_replaced(
+    migrated_engine: Engine, world: int
+) -> None:
+    ana, bea, cy = (user(migrated_engine, name) for name in ("ana", "bea", "cy"))
+    requester = client(migrated_engine, ana, Role.ANALYST)
+    approver = client(migrated_engine, bea, Role.ADMIN)
+    old = requester.post(
+        "/api/v1/template-exceptions",
+        json={
+            "project_id": project_id(migrated_engine, 101),
+            "setting": "visibility",
+            "justification": "A public documentation site.",
+            "expires_at": (datetime.now(UTC) + timedelta(days=10)).isoformat(),
+        },
+    ).json()
+    approver.post(f"/api/v1/template-exceptions/{old['id']}/approve", json={})
+    body = {
+        "justification": "Still a public documentation site.",
+        "expires_at": (datetime.now(UTC) + timedelta(days=90)).isoformat(),
+    }
+    new = client(migrated_engine, cy, Role.ANALYST).post(
+        f"/api/v1/template-exceptions/{old['id']}/reassess", json=body
+    )
+    assert new.status_code == 201, new.text
+    new_id = new.json()["id"]
+    assert new.json()["reassesses_id"] == old["id"]
+    # The approved one still waives the drift while the reassessment waits.
+    visibility = next(
+        s for s in drift(migrated_engine, 101)["settings"] if s["key"] == "visibility"
+    )
+    assert (visibility["status"], visibility["exception"]["id"]) == ("excepted", old["id"])
+    assert (
+        requester.post(f"/api/v1/template-exceptions/{old['id']}/reassess", json=body).status_code
+        == 409
+    )
+
+    approved = approver.post(f"/api/v1/template-exceptions/{new_id}/approve", json={})
+    assert approved.status_code == 200, approved.text
+    listed = {
+        row["id"]: row for row in approver.get("/api/v1/template-exceptions").json()["exceptions"]
+    }
+    assert listed[old["id"]]["state"] == "replaced"
+    assert listed[old["id"]]["reassessment"] == {"id": new_id, "state": "approved"}
+    assert listed[new_id]["state"] == "approved"
+    visibility = next(
+        s for s in drift(migrated_engine, 101)["settings"] if s["key"] == "visibility"
+    )
+    assert (visibility["status"], visibility["exception"]["id"]) == ("excepted", new_id)

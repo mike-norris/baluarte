@@ -22,6 +22,7 @@ import {
   isOwn,
   requesterName,
 } from "../exceptions/format";
+import { ReassessCard } from "../exceptions/Reassess";
 import { formatTime } from "../time";
 import { DecisionBar } from "../ui/DecisionBar";
 import { useDeviceClass } from "../ui/device";
@@ -79,6 +80,8 @@ export function exceptionHistory(exception: PolicyException): Step[] {
     });
   } else if (exception.state === "expired") {
     steps.push({ label: "Expired", at: exception.expires_at, by: null, note: null });
+  } else if (exception.state === "replaced" && exception.ended_at) {
+    steps.push({ label: "Replaced", at: exception.ended_at, by: null, note: exception.end_note });
   }
   return steps;
 }
@@ -292,7 +295,29 @@ function Detail({ initial }: { initial: PolicyException }) {
           </Field>
           <Field term="Policy">{exception.policy_name}</Field>
           <Field term="Rule">{exception.rule_id}</Field>
-          <Field term="Expires">{formatTime(exception.expires_at)}</Field>
+          <Field term="Expires">
+            {formatTime(exception.expires_at)}
+            {exception.expiring && <span className="text-warning-emphasis"> (ends soon)</span>}
+          </Field>
+          {exception.reassesses_id !== null && (
+            <Field term="Reassesses">
+              <Link to={`/exceptions/${String(exception.reassesses_id)}`}>
+                {`Exception ${String(exception.reassesses_id)}`}
+              </Link>
+              <span className="text-secondary">
+                {" "}
+                (approving this request ends that one as replaced)
+              </span>
+            </Field>
+          )}
+          {exception.reassessment && (
+            <Field term="Reassessment">
+              <Link to={`/exceptions/${String(exception.reassessment.id)}`}>
+                {`Exception ${String(exception.reassessment.id)}`}
+              </Link>
+              {` (${exceptionStateLabels[exception.reassessment.state].toLowerCase()})`}
+            </Field>
+          )}
           <Field term="Justification">
             <span style={{ whiteSpace: "pre-wrap" }}>{exception.justification}</span>
           </Field>
@@ -333,6 +358,9 @@ function Detail({ initial }: { initial: PolicyException }) {
           ))}
         </ol>
       </section>
+      {session.status === "signed_in" && (
+        <ReassessCard key={exception.state} exception={exception} user={session.user} />
+      )}
       {session.status === "signed_in" && (
         <Actions
           exception={exception}

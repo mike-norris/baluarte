@@ -28,6 +28,7 @@ from baluarte.notifications import settings as notification_settings
 from baluarte.notifications.settings import (
     Channel,
     EventSettings,
+    ExpiringEvent,
     FindingsEvent,
     NotificationsUpdate,
     OverdueEvent,
@@ -89,6 +90,7 @@ class EventsOut(BaseModel):
     review_waiting: ReviewEvent
     weekly_digest: EventSettings
     findings_overdue: OverdueEvent
+    exceptions_expiring: ExpiringEvent
 
 
 class NotificationsConfig(BaseModel):
@@ -119,7 +121,8 @@ class DeliveryOut(BaseModel):
     notification_id: int
     event_type: str
     subject: str
-    # ``owner_email``: to one finding owner, through the email channel.
+    # ``owner_email``: to one person (a finding's owner, an exception's requester or approver),
+    # through the email channel.
     channel: Literal["email", "webhook", "owner_email"]
     status: Literal["pending", "sent", "failed"]
     attempts: int
