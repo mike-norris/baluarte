@@ -1530,6 +1530,54 @@ export const helpTopics: readonly HelpTopic[] = [
             from Baluarte; before that, log it in GitLab so it is never counted twice.
           </li>
           <li>Each day shows what you recorded against what your work schedule expects.</li>
+          <li>
+            <strong>Timesheet:</strong> from the last day of a period, submit its timesheet. It
+            holds your entries and, on days your issue time comes from GitLab, the time you logged
+            there, rounded as the deployment sets. Once submitted, the period is locked until your
+            approver decides (<See topic="timesheets">Timesheets</See>).
+          </li>
+        </ul>
+      </>
+    ),
+  },
+  {
+    slug: "timesheets",
+    title: "Timesheets",
+    summary:
+      "Submit, approve, reject and correct timesheets, with every version and decision kept.",
+    group: "Act",
+    paths: ["/timesheets"],
+    body: (
+      <>
+        <p>
+          A timesheet is one person&apos;s counted time for one period. Each version is kept, with
+          its lines, its digest and who decided it.
+        </p>
+        <ul>
+          <li>
+            <strong>Submitting</strong> fixes the lines as they stand: entries recorded in Baluarte,
+            and time logged in GitLab under the person&apos;s linked usernames on days their issue
+            time comes from there. The period&apos;s entries are then locked.
+          </li>
+          <li>
+            <strong>Deciding:</strong> <Link to="/timesheets">Timesheets</Link> lists those waiting
+            for you. The person&apos;s approver or backup decides; an administrator may step in, and
+            that is recorded. Nobody decides their own timesheet.
+          </li>
+          <li>
+            <strong>Rejecting</strong> needs a reason. The rejected version is kept, and a new open
+            version lets the person fix their entries and submit again.
+          </li>
+          <li>
+            <strong>Corrections:</strong> the person opens a correction of an approved timesheet
+            with a reason, changes their entries and submits it. Approving it supersedes the old
+            version, which stays on record, and the changes between the two are listed.
+          </li>
+          <li>
+            <strong>Changes in GitLab</strong> after approval, such as a removed time log, are
+            listed under the approved timesheet as changes to correct; they are never applied
+            silently.
+          </li>
         </ul>
       </>
     ),

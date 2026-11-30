@@ -1,0 +1,259 @@
+import { useState } from "react";
+
+import { errorReasons } from "../api/send";
+import {
+  decideTimesheet,
+  duration,
+  stateLabels,
+  submitTimesheet,
+  type SheetDifference,
+  type SheetLine,
+  type TimesheetView,
+} from "../api/timecapture";
+import { asApiError, Problems } from "../settings/parts";
+import { formatTime } from "../time";
+import { Badge } from "../ui/Badge";
+
+const actionLabels = {
+  submitted: "Submitted",
+  approved: "Approved",
+  rejected: "Rejected",
+  correction_opened: "Correction opened",
+} as const;
+
+const asLabels = { primary: "approver", backup: "backup", administrator: "administrator" } as const;
+
+function describe(line: SheetLine): string {
+  const what = line.kind === "imported" ? "Logged in GitLab" : (line.category ?? "");
+  const parts = [`${line.work_date}: ${duration(Math.abs(line.minutes))}`, what];
+  if (line.minutes < 0) parts[0] = `${line.work_date}: minus ${duration(-line.minutes)}`;
+  if (line.leave_type) parts.push(line.leave_type);
+  if (line.reference) parts.push(line.reference);
+  if (line.description) parts.push(line.description);
+  return parts.join(", ");
+}
+
+function DifferenceItem({ item }: { item: SheetDifference }) {
+  if (item.change === "added" && item.after) return <li>Added: {describe(item.after)}</li>;
+  if (item.change === "removed" && item.before) return <li>Removed: {describe(item.before)}</li>;
+  return (
+    <li>
+      Changed: {item.before ? describe(item.before) : ""} → {item.after ? describe(item.after) : ""}
+    </li>
+  );
+}
+
+/**
+ * A timesheet for one period: its state, totals, lines, differences and history, with the
+ * actions the viewer may take. ``review`` shows every line, for approvers.
+ */
+export function TimesheetPanel({
+  view,
+  csrf,
+  review,
+  onChanged,
+}: {
+  view: TimesheetView;
+  csrf: string;
+  review: boolean;
+  onChanged: (message: string) => void;
+}) {
+  const [problems, setProblems] = useState<string[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [reason, setReason] = useState("");
+  const current = view.current;
+  const rejected = [...view.versions].reverse().find((item) => item.state === "rejected");
+  const corrected = current?.corrects_id
+    ? view.versions.find((item) => item.id === current.corrects_id)
+    : undefined;
+  const imported = view.lines.filter((line) => line.kind === "imported");
+
+  async function act(action: () => Promise<unknown>, message: string) {
+    setBusy(true);
+    setProblems([]);
+    try {
+      await action();
+      setReason("");
+      onChanged(message);
+    } catch (error) {
+      const apiError = asApiError(error);
+      setProblems([apiError.message, ...errorReasons(apiError)]);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="stack-2">
+      <div className="d-flex flex-wrap align-items-center gap-2">
+        <h3 className="fw-medium mb-0">Timesheet</h3>
+        {current ? (
+          <Badge tone={current.state === "approved" ? "success" : "info"}>
+            {`${stateLabels[current.state]}, version ${String(current.version)}`}
+          </Badge>
+        ) : (
+          <Badge tone="secondary">Not submitted</Badge>
+        )}
+        <span className="text-secondary">
+          {duration(view.minutes)} recorded
+          {view.rounded_minutes !== view.minutes
+            ? `, ${duration(view.rounded_minutes)} after rounding`
+            : ""}
+          , {duration(view.expected_minutes)} expected
+        </span>
+      </div>
+      {current?.state === "approved" && current.decided_at && (
+        <p className="mb-0">
+          Approved {formatTime(current.decided_at)} by the{" "}
+          {current.decided_as ? asLabels[current.decided_as] : "approver"}
+          {current.decision_reason ? `: ${current.decision_reason}` : ""}.
+        </p>
+      )}
+      {current?.state === "open" && rejected && (
+        <p className="text-warning-emphasis mb-0">
+          Version {String(rejected.version)} was rejected: {rejected.decision_reason}. Fix your
+          entries and submit again.
+        </p>
+      )}
+      {current?.corrects_id && corrected && (
+        <p className="mb-0">
+          Correction of version {String(corrected.version)}: {current.correction_reason}
+        </p>
+      )}
+      {!review && imported.length > 0 && (
+        <p className="text-secondary mb-0">
+          Includes {String(imported.length)} time {imported.length === 1 ? "log" : "logs"} from
+          GitLab on days your issue time comes from there.
+        </p>
+      )}
+      {review && (
+        <ul className="list-unstyled stack-1 mb-0">
+          {view.lines.length === 0 ? (
+            <li className="text-secondary">No time recorded.</li>
+          ) : (
+            view.lines.map((line) => (
+              <li key={`${line.kind}-${String(line.source_id)}`}>
+                {describe(line)}
+                {line.rounded_minutes !== line.minutes
+                  ? ` (rounded to ${duration(line.rounded_minutes)})`
+                  : ""}
+              </li>
+            ))
+          )}
+        </ul>
+      )}
+      {view.differences.length > 0 && (
+        <div>
+          <p className="fw-medium mb-1">
+            {current?.state === "approved"
+              ? "Changed since approval, not applied until corrected:"
+              : "What this correction changes:"}
+          </p>
+          <ul className="stack-1">
+            {view.differences.map((item, index) => (
+              <DifferenceItem key={index} item={item} />
+            ))}
+          </ul>
+        </div>
+      )}
+      <Problems messages={problems} />
+      {view.can_submit && (
+        <div>
+          <button
+            type="button"
+            className="btn btn-primary"
+            disabled={busy}
+            onClick={() =>
+              void act(
+                () => submitTimesheet(view.period_start, csrf),
+                `The timesheet for ${view.period_start} to ${view.period_end} was submitted.`,
+              )
+            }
+          >
+            Submit timesheet
+          </button>
+        </div>
+      )}
+      {(view.can_correct || view.can_decide_as) && (
+        <div className="d-flex flex-wrap align-items-end gap-2">
+          <label className="fw-medium">
+            {view.can_correct ? "Why it needs correcting" : "Reason"}
+            <input
+              value={reason}
+              maxLength={2000}
+              onChange={(event) => {
+                setReason(event.currentTarget.value);
+              }}
+              className="form-control mt-1"
+            />
+          </label>
+          {view.can_correct && current && (
+            <button
+              type="button"
+              className="btn"
+              disabled={busy || !reason.trim()}
+              onClick={() =>
+                void act(
+                  () => decideTimesheet(current.id, "correct", reason, csrf),
+                  "A correction was opened; change your entries and submit it.",
+                )
+              }
+            >
+              Open a correction
+            </button>
+          )}
+          {view.can_decide_as && current && (
+            <>
+              <button
+                type="button"
+                className="btn btn-primary"
+                disabled={busy}
+                onClick={() =>
+                  void act(
+                    () => decideTimesheet(current.id, "approve", reason, csrf),
+                    `${view.person}'s timesheet was approved.`,
+                  )
+                }
+              >
+                Approve
+              </button>
+              <button
+                type="button"
+                className="btn"
+                disabled={busy || !reason.trim()}
+                onClick={() =>
+                  void act(
+                    () => decideTimesheet(current.id, "reject", reason, csrf),
+                    `${view.person}'s timesheet was rejected.`,
+                  )
+                }
+              >
+                Reject
+              </button>
+              {view.can_decide_as === "administrator" && (
+                <span className="text-secondary small">
+                  You are deciding as an administrator, not their approver; this is audited.
+                </span>
+              )}
+            </>
+          )}
+        </div>
+      )}
+      {view.decisions.length > 0 && (
+        <details>
+          <summary>History</summary>
+          <ul className="list-unstyled stack-1 mt-1 text-secondary">
+            {view.decisions.map((item, index) => (
+              <li key={index}>
+                {formatTime(item.decided_at)}: {actionLabels[item.action]} version{" "}
+                {String(item.version)} by {item.by.display_name ?? item.by.actor}
+                {item.acting_as ? ` as ${item.acting_as}` : ""}
+                {item.reason ? `: ${item.reason}` : ""}
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+    </div>
+  );
+}

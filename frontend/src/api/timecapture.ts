@@ -135,3 +135,120 @@ export function startTimer(body: NewTimer, csrf: string): Promise<TimerState> {
 export function stopTimer(discard: boolean, csrf: string): Promise<TimerState> {
   return send<TimerState>("POST", discard ? "/timer/discard" : "/timer/stop", {}, csrf);
 }
+
+export type TimesheetState = "open" | "submitted" | "approved" | "rejected" | "superseded";
+
+export interface SheetLine {
+  kind: "native" | "imported";
+  source_id: number;
+  work_date: string;
+  minutes: number;
+  rounded_minutes: number;
+  category: string | null;
+  leave_type: string | null;
+  target_kind: string | null;
+  reference: string | null;
+  description: string | null;
+}
+
+export interface SheetDifference {
+  change: "added" | "removed" | "changed";
+  before: SheetLine | null;
+  after: SheetLine | null;
+}
+
+export interface SheetVersion {
+  id: number;
+  version: number;
+  state: TimesheetState;
+  corrects_id: number | null;
+  correction_reason: string | null;
+  round_minutes: number | null;
+  minutes: number | null;
+  digest: string | null;
+  submitted_at: string | null;
+  decided_at: string | null;
+  decided_as: "primary" | "backup" | "administrator" | null;
+  decision_reason: string | null;
+}
+
+export interface SheetDecision {
+  timesheet_id: number;
+  version: number;
+  action: "submitted" | "approved" | "rejected" | "correction_opened";
+  by: { actor: string; user_id: number | null; display_name: string | null };
+  acting_as: string | null;
+  reason: string | null;
+  digest: string | null;
+  decided_at: string;
+}
+
+export interface TimesheetView {
+  person_id: number;
+  person: string;
+  period_start: string;
+  period_end: string;
+  current: SheetVersion | null;
+  versions: SheetVersion[];
+  lines: SheetLine[];
+  minutes: number;
+  rounded_minutes: number;
+  expected_minutes: number;
+  differences: SheetDifference[];
+  decisions: SheetDecision[];
+  can_submit: boolean;
+  can_correct: boolean;
+  can_decide_as: "primary" | "backup" | "administrator" | null;
+}
+
+export interface QueueItem {
+  id: number;
+  person_id: number;
+  person: string;
+  period_start: string;
+  period_end: string;
+  version: number;
+  corrects_id: number | null;
+  minutes: number | null;
+  submitted_at: string | null;
+}
+
+export const stateLabels: Record<TimesheetState, string> = {
+  open: "Open",
+  submitted: "Submitted",
+  approved: "Approved",
+  rejected: "Rejected",
+  superseded: "Superseded",
+};
+
+const SHEETS = `${BASE}/timesheets`;
+
+export function getTimesheet(
+  on: string,
+  personId: number | null,
+  signal?: AbortSignal,
+): Promise<TimesheetView> {
+  return getJson(SHEETS, personId === null ? { on } : { on, person_id: String(personId) }, signal);
+}
+
+export function getTimesheetQueue(signal?: AbortSignal): Promise<QueueItem[]> {
+  return getJson(`${SHEETS}/queue`, undefined, signal);
+}
+
+export function submitTimesheet(on: string, csrf: string): Promise<TimesheetView> {
+  return send<TimesheetView>("POST", "/timesheets/submit", { on }, csrf);
+}
+
+export function decideTimesheet(
+  id: number,
+  decision: "approve" | "reject" | "correct",
+  reason: string,
+  csrf: string,
+): Promise<TimesheetView> {
+  return send<TimesheetView>(
+    "POST",
+    `/timesheets/${String(id)}/${decision}`,
+    { reason: reason.trim() || null },
+    csrf,
+  );
+}

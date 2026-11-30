@@ -31,6 +31,7 @@ from baluarte.db.models import (
     Person,
     RegisterIssue,
     TimeRecord,
+    Timesheet,
     TimeTimer,
     WorkCategory,
 )
@@ -336,6 +337,42 @@ def _description(value: str | None) -> str | None:
     return cleaned
 
 
+# --- locked periods -------------------------------------------------------------------------
+
+
+def locked(db: Session, person_id: int, day: date) -> Timesheet | None:
+    """The submitted or approved timesheet that fixes ``day`` for the person, if any: the latest
+    version of the timesheet for the period holding it. A correction reopens the period."""
+    latest = db.scalar(
+        select(Timesheet)
+        .where(
+            Timesheet.person_id == person_id,
+            Timesheet.period_start <= day,
+            Timesheet.period_end >= day,
+        )
+        .order_by(Timesheet.version.desc())
+        .limit(1)
+    )
+    if latest is not None and latest.state in ("submitted", "approved"):
+        return latest
+    return None
+
+
+def _check_open(db: Session, person_id: int, day: date) -> None:
+    sheet = locked(db, person_id, day)
+    if sheet is not None:
+        raise TimeRefused(
+            "period_locked",
+            f"The timesheet for {sheet.period_start.isoformat()} to {sheet.period_end.isoformat()} "
+            f"is {sheet.state}; "
+            + (
+                "open a correction to change it"
+                if sheet.state == "approved"
+                else "wait for its decision"
+            ),
+        )
+
+
 # --- entries --------------------------------------------------------------------------------
 
 
@@ -376,6 +413,7 @@ def create(db: Session, person: Person, entry: Entry, by: Actor) -> TimeRecord:
     target = resolve(db, entry.reference, entry.connection_id)
     _check_day(category, person, entry.work_date)
     _check_target(db, person, category, target, entry.work_date)
+    _check_open(db, person.id, entry.work_date)
     _check_total(db, person, entry.work_date, entry.minutes, None)
     row = TimeRecord(
         person_id=person.id,
@@ -427,6 +465,8 @@ def update(db: Session, person: Person, record_id: int, entry: Entry, by: Actor)
     target = resolve(db, entry.reference, entry.connection_id)
     _check_day(category, person, entry.work_date)
     _check_target(db, person, category, target, entry.work_date)
+    _check_open(db, person.id, row.work_date)
+    _check_open(db, person.id, entry.work_date)
     _check_total(db, person, entry.work_date, entry.minutes, row.id)
     before = {"work_date": row.work_date.isoformat(), "minutes": row.minutes}
     row.work_date = entry.work_date
@@ -459,6 +499,7 @@ def update(db: Session, person: Person, record_id: int, entry: Entry, by: Actor)
 
 def remove(db: Session, person: Person, record_id: int, by: Actor) -> TimeRecord:
     row = _owned(db, person, record_id)
+    _check_open(db, person.id, row.work_date)
     row.removed_at = datetime.now(UTC)
     row.removed_by = by.actor
     row.removed_by_user_id = by.user_id
@@ -521,8 +562,16 @@ def _stop(
 ) -> list[TimeRecord]:
     flagged = reason == "expired"
     written: list[TimeRecord] = []
+    # Days whose timesheet is submitted or approved: refused when the person stops the timer,
+    # left out (and audited) when it is replaced or expires.
+    dropped: list[str] = []
     if reason != "discarded":
         for day, minutes in split(timer.started_at, at, person.time_zone):
+            if locked(db, person.id, day) is not None:
+                if reason == "stopped":
+                    _check_open(db, person.id, day)
+                dropped.append(day.isoformat())
+                continue
             row = TimeRecord(
                 person_id=person.id,
                 work_date=day,
@@ -556,6 +605,7 @@ def _stop(
         person_id=person.id,
         records=[r.id for r in written],
         minutes=sum(r.minutes for r in written),
+        dropped_days=dropped,
     )
     return written
 

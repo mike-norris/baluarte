@@ -11,6 +11,7 @@ interface Fields {
   lookback_days: string;
   reread_days: string;
   retention_days: string;
+  timesheet_round_minutes: string;
 }
 
 function fieldsOf(settings: TimeSettings): Fields {
@@ -18,6 +19,7 @@ function fieldsOf(settings: TimeSettings): Fields {
     lookback_days: String(settings.lookback_days),
     reread_days: String(settings.reread_days),
     retention_days: settings.retention_days === null ? "" : String(settings.retention_days),
+    timesheet_round_minutes: String(settings.timesheet_round_minutes),
   };
 }
 
@@ -57,7 +59,7 @@ function TimeForm({
   const [problems, setProblems] = useState<string[]>([]);
   const [saving, setSaving] = useState(false);
 
-  function change(event: ChangeEvent<HTMLInputElement>) {
+  function change(event: ChangeEvent<HTMLInputElement | HTMLSelectElement>) {
     const { name, value } = event.currentTarget;
     setFields((current) => ({ ...current, [name]: value }));
   }
@@ -76,6 +78,7 @@ function TimeForm({
           retention_days: fields.retention_days.trim()
             ? Number(fields.retention_days.trim())
             : null,
+          timesheet_round_minutes: Number(fields.timesheet_round_minutes),
         },
         csrf,
       );
@@ -143,6 +146,30 @@ function TimeForm({
           TIME_LIMITS.retention,
           "30 to 3650 days. Leave empty to keep time logs as long as other evidence.",
         )}
+      </div>
+      <div>
+        <label className="d-block fw-medium">
+          Timesheet rounding
+          <select
+            name="timesheet_round_minutes"
+            value={fields.timesheet_round_minutes}
+            onChange={change}
+            aria-describedby="timesheet_round_minutes-help"
+            className="form-select mt-1"
+            style={{ maxWidth: "16rem" }}
+          >
+            <option value="0">Off: to the minute</option>
+            {[5, 6, 10, 15, 30].map((unit) => (
+              <option key={unit} value={String(unit)}>
+                To the nearest {String(unit)} minutes
+              </option>
+            ))}
+          </select>
+        </label>
+        <p id="timesheet_round_minutes-help" className="mt-1 small text-secondary">
+          Applied to each entry when a timesheet is submitted, and shown on it. An entry never
+          rounds to nothing.
+        </p>
       </div>
       <button type="submit" disabled={saving} className="btn btn-primary">
         {saving ? "Saving…" : "Save time tracking settings"}

@@ -199,6 +199,7 @@ export function timeSettings(extra: Partial<TimeSettings> = {}): TimeSettings {
     lookback_days: 180,
     reread_days: 30,
     retention_days: null,
+    timesheet_round_minutes: 0,
     per_person_enabled: true,
     ...extra,
   };

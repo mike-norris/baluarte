@@ -134,6 +134,24 @@ describe("MyTimePage", () => {
             expected_minutes: index < 1 ? 480 : 0,
           })),
         }),
+      "GET /api/v1/time-capture/timesheets?on=2026-11-30": () =>
+        json({
+          person_id: 5,
+          person: "Dev One",
+          period_start: "2026-11-30",
+          period_end: "2026-12-06",
+          current: null,
+          versions: [],
+          lines: [],
+          minutes: 90,
+          rounded_minutes: 90,
+          expected_minutes: 480,
+          differences: [],
+          decisions: [],
+          can_submit: false,
+          can_correct: false,
+          can_decide_as: null,
+        }),
       "POST /api/v1/time-capture/records": (init) => {
         created = JSON.parse(String(init?.body));
         return json({}, 201);

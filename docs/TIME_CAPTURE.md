@@ -13,7 +13,7 @@ Time is effort data and personal data. It is never mapped to a control, never ju
 | M16.1 | People: person records that link a Baluarte user to provider usernames, confirmed by an administrator; each person's time zone, source of record for issue time (with an effective date), and time approver with an optional backup (migration `0055`) | Done |
 | M16.2 | Calendars: the timesheet period (weekly from a chosen weekday, or monthly) for the whole deployment; work schedules; holidays; leave types (migration `0056`) | Done |
 | M16.3 | Native time: manual entries and timers, on an issue, an epic, a project or work outside them (meetings, support, training, administration, leave), with work categories (migration `0057`) | Done |
-| M16.4 | Timesheets: a person's period of counted time, submitted, approved or rejected by their approver, and corrected after approval as a new version with the approved one kept | Planned |
+| M16.4 | Timesheets: a person's period of counted time, submitted, approved or rejected by their approver, and corrected after approval as a new version with the approved one kept (migration `0058`) | Done |
 | M16.5 | Missing and unallocated time: submissions due and missing, time short of the schedule net of leave and holidays, and time not allocated to work, shown to approvers and managers and notified | Planned |
 | M16.6 | Acceptance: a developer's week of mixed imported and native time submitted, approved, corrected and still traceable; timesheets in exports | Planned |
 
@@ -153,6 +153,39 @@ As built (M16.1):
   - The database refuses changes to submitted and approved versions.
   - A log changed or removed in GitLab after approval is listed as a difference to correct; it is never applied silently.
 - **Audit**: `timesheet.*` with the version and digests.
+
+### As built (M16.4)
+
+- **Versions:** a timesheet is versions of one person's period: `open`, `submitted`, `approved`, `rejected` or `superseded`.
+  - At most one version per person and period is open or submitted, and at most one is approved.
+  - The database allows only these transitions: open to submitted, submitted to approved or rejected, approved to superseded. Only the state and its decision fields change, and nothing is deleted.
+- **Submitting:**
+  - Allowed from the period's last day, in the person's time zone. Before anything is submitted, the timesheet shows the entries as they stand, with the rounding that submitting would apply.
+  - Copies each counted entry into `timesheet_line` with its rounded minutes and a SHA-256 digest. The version keeps the rounding, the rounded total and a digest over the person, period, version, rounding and line digests.
+  - Lines are added only while a version is open, and never change (trigger).
+  - Counted entries are the person's entries in the period, plus GitLab time logs under their open links, dated in their time zone, on days their issue time comes from the provider. A negative GitLab log (time removed) is kept as it is.
+- **Rounding:** `timesheet_round_minutes` in the time tracking settings (Settings, Time tracking) is off by default, or 5, 6, 10, 15 or 30. Each line is rounded to the nearest unit, halves up, and a line never rounds to nothing. A settings update now keeps any field it does not send.
+- **Locking:** while the latest version of a period is submitted or approved, entries on its days are refused (`period_locked`), as are changes and removals. Stopping a timer into such a day is refused too. A timer that is replaced or expires leaves those days out, and the audit event lists them.
+- **Deciding:**
+  - The person's primary approver or backup decides, in the role they hold. Otherwise an administrator of the deployment may, recorded as `administrator`. Nobody decides their own timesheet (403 `not_your_decision`).
+  - Rejecting needs a reason. The rejected version is kept, and a new open version follows it, still a correction if the rejected one was.
+- **Corrections:** the person opens a correction of their approved version with a reason. That reopens the period. Approving the correction marks the old version `superseded`.
+- **Differences:**
+  - For an approved version, any difference between its lines and the entries as they now stand is listed, such as a GitLab log changed or removed. It is never applied.
+  - For a correction, the differences from the version it corrects are listed. Entries are matched by source: the time record or the GitLab time entry.
+- **Decisions:** every submission, approval, rejection and correction is kept in `timesheet_decision` (append-only), and audited as `timesheet.*` with the version, digest and role.
+- **The UI:**
+  - My time shows the period's timesheet, with Submit, Open a correction, the differences and the history.
+  - A Timesheets page under Overview lists the timesheets waiting for the signed-in user and lets them approve or reject.
+
+| Endpoint | Who | Notes |
+|---|---|---|
+| `GET /api/v1/time-capture/timesheets?person_id=&on=` | the person, their approvers and administrators | The period holding `on` (default today): every version, the current lines (fixed, or as they stand), totals, expected minutes, differences, decisions and what the caller may do |
+| `GET /api/v1/time-capture/timesheets/queue` | signed in | Submitted timesheets the caller may decide; every one for an administrator; never their own |
+| `POST /api/v1/time-capture/timesheets/submit` | the person + CSRF | `on`. 409 `too_early`, `already_submitted` or `approved` |
+| `POST /api/v1/time-capture/timesheets/{id}/approve` | approver, backup or administrator + CSRF | `reason` (optional). 403 `not_your_decision`; 409 `not_submitted` |
+| `POST /api/v1/time-capture/timesheets/{id}/reject` | the same | `reason` (required, 422 `reason`); a new open version follows |
+| `POST /api/v1/time-capture/timesheets/{id}/correct` | the person + CSRF | `reason` (required). 409 `not_approved` |
 
 ## Missing and unallocated time (M16.5)
 
