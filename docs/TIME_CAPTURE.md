@@ -11,7 +11,7 @@ Time is effort data and personal data. It is never mapped to a control, never ju
 | Step | Delivers | Status |
 |---|---|---|
 | M16.1 | People: person records that link a Baluarte user to provider usernames, confirmed by an administrator; each person's time zone, source of record for issue time (with an effective date), and time approver with an optional backup (migration `0055`) | Done |
-| M16.2 | Calendars: the timesheet period (weekly from a chosen weekday, or monthly) for the whole deployment; work schedules; holidays; leave types | Planned |
+| M16.2 | Calendars: the timesheet period (weekly from a chosen weekday, or monthly) for the whole deployment; work schedules; holidays; leave types (migration `0056`) | Done |
 | M16.3 | Native time: manual entries and timers, on an issue, an epic, a project or work outside them (meetings, support, training, administration, leave), with work categories | Planned |
 | M16.4 | Timesheets: a person's period of counted time, submitted, approved or rejected by their approver, and corrected after approval as a new version with the approved one kept | Planned |
 | M16.5 | Missing and unallocated time: submissions due and missing, time short of the schedule net of leave and holidays, and time not allocated to work, shown to approvers and managers and notified | Planned |
@@ -71,6 +71,34 @@ As built (M16.1):
 - **Work schedules**: expected minutes per weekday (default 8 hours Monday to Friday), assigned to people with effective dates.
 - **Holidays**: dated days off in a named calendar, kept by administrators and assigned to people (a calendar per country or office).
 - **Leave types**: vacation, sick, unpaid and others an administrator adds. Leave is time the person records (M16.3) and is approved with their timesheet; it never counts as work.
+
+### As built (M16.2)
+
+- **The period's history is kept** in `time_period`, append-only. Weekly from Monday applies until an administrator chooses otherwise. A change takes effect on the first day of a period of the new kind, after the current period ends, so no period already begun changes. Because timesheets do not exist until M16.4, "after every open timesheet" is enforced as "after the current period".
+- **A period never crosses a change.** The period before a change ends the day before it, and the first period after it starts on the change's date. For example, moving from weeks starting Monday to months on Friday 1 January ends the last week of December on Thursday 31 December.
+- **Work schedules never change** once made, apart from being archived. An archived schedule cannot be assigned, but people already following it keep it. A person follows a schedule from a date (`person_schedule`, append-only); **a person with no schedule has no expected time**.
+- **Holiday calendars** hold dated holidays, at most one per calendar and day. A holiday is removed by ending it (kept, with who removed it), never deleted. A person follows a calendar, or none, from a date (`person_calendar`, append-only).
+- **Expected time** for a day is the minutes the person's schedule gives that weekday, or zero on a holiday of the calendar they follow that day. Approved leave is subtracted in M16.5.
+- **Leave types** are seeded with `vacation`, `sick` and `unpaid`. A key never changes; the name, whether it is paid and whether it is archived can.
+- **Who sees what:** anyone signed in reads the period and leave types, since they record time against them. Administrators of the deployment change everything and read schedules and calendars. Each change is audited as `time_calendar.*`, or `person.schedule_set` and `person.calendar_set`.
+- **The UI** is a Calendars page under Admin. On the People page, each person's panel has a Schedule and holidays section.
+
+| Endpoint | Who | Notes |
+|---|---|---|
+| `GET /api/v1/calendars/period?on=` | signed in | The setting in force, the period holding `on` (default today) and the next, and the history |
+| `POST /api/v1/calendars/period` | `settings:manage` + CSRF | `kind`, `week_starts_on` (1 Monday to 7 Sunday, weekly only), `effective_from`, `reason`. 422 `effective_from` (not the first day of a period) or `week_starts_on`; 409 `too_soon` (inside the current period) |
+| `GET /api/v1/calendars/schedules?archived=` | `settings:manage` | Schedules with minutes Monday to Sunday |
+| `POST /api/v1/calendars/schedules` | `settings:manage` + CSRF | `name`, `minutes` (seven values, 0 to 1,440) |
+| `POST /api/v1/calendars/schedules/{id}/archive` | `settings:manage` + CSRF | 409 `archived` |
+| `GET /api/v1/calendars/holidays?archived=` | `settings:manage` | Calendars with their holidays |
+| `POST /api/v1/calendars/holidays`, `PATCH /api/v1/calendars/holidays/{id}` | `settings:manage` + CSRF | `name`; on PATCH, `archived` too |
+| `POST /api/v1/calendars/holidays/{id}/days` | `settings:manage` + CSRF | `day`, `name`. 409 `taken` |
+| `POST /api/v1/calendars/holidays/{id}/days/{holiday_id}/remove` | `settings:manage` + CSRF | 409 `already_removed` |
+| `GET /api/v1/calendars/leave-types?archived=` | signed in | |
+| `POST /api/v1/calendars/leave-types`, `PATCH /api/v1/calendars/leave-types/{key}` | `settings:manage` + CSRF | `key` (lower-case, up to 40), `name`, `paid`; on PATCH, `archived` too. 409 `key_taken`; 422 `key` |
+| `POST /api/v1/people/{id}/schedules` | `settings:manage` + CSRF | `schedule_id`, `effective_from`. 409 `archived` or `unknown_schedule` |
+| `POST /api/v1/people/{id}/calendars` | `settings:manage` + CSRF | `calendar_id` (null for none), `effective_from`. 409 `archived` or `unknown_calendar` |
+| `GET /api/v1/people/{id}/expected?start=&end=`, `GET /api/v1/people/me/expected` | `settings:manage`; signed in for `me` | Expected minutes per day, the current period by default; at most three years |
 
 ## Native time (M16.3)
 

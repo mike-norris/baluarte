@@ -92,6 +92,13 @@ TABLES = {
     "user_recovery_code",
     "user_session",
     "user_totp",
+    "holiday",
+    "holiday_calendar",
+    "leave_type",
+    "person_calendar",
+    "person_schedule",
+    "time_period",
+    "work_schedule",
     "webhook_delivery",
     "workspace",
 }

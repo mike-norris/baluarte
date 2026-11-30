@@ -39,6 +39,10 @@ const dev: PersonRecord = {
   ],
   sources: [],
   approvers: [],
+  schedule: null,
+  calendar: null,
+  schedules: [],
+  calendars: [],
   created_by: boss,
   created_at: "2026-11-30T10:00:00Z",
   updated_at: "2026-11-30T10:00:00Z",
@@ -90,6 +94,18 @@ const connections = {
   ],
 };
 
+const schedules = [
+  {
+    id: 4,
+    name: "Full time",
+    minutes: [480, 480, 480, 480, 480, 0, 0],
+    weekly_minutes: 2400,
+    archived_at: null,
+    created_by: boss,
+    created_at: "2026-11-30T10:00:00Z",
+  },
+];
+
 afterEach(() => {
   vi.unstubAllGlobals();
 });
@@ -99,6 +115,7 @@ describe("PeoplePage", () => {
     const user = userEvent.setup();
     let approverBody: unknown = null;
     let created: unknown = null;
+    let scheduleBody: unknown = null;
     const calls = mockApi({
       "GET /api/v1/auth/me": () => json(admin),
       "GET /api/v1/gitlab/freshness": () => json(freshness()),
@@ -107,6 +124,12 @@ describe("PeoplePage", () => {
       "GET /api/v1/people/suggestions": () => json(suggestions),
       "GET /api/v1/manager/users": () => json(users),
       "GET /api/v1/connections": () => json(connections),
+      "GET /api/v1/calendars/schedules?archived=false": () => json(schedules),
+      "GET /api/v1/calendars/holidays?archived=false": () => json([]),
+      "POST /api/v1/people/5/schedules": (init) => {
+        scheduleBody = JSON.parse(String(init?.body));
+        return json(dev, 201);
+      },
       "POST /api/v1/people/5/approvers": (init) => {
         approverBody = JSON.parse(String(init?.body));
         return json(dev, 201);
@@ -136,6 +159,12 @@ describe("PeoplePage", () => {
     await user.click(screen.getByRole("button", { name: "Assign" }));
     expect(approverBody).toEqual({ user_id: 3, role: "primary" });
     expect(await screen.findByText("The approver for Dev One was set.")).toBeInTheDocument();
+
+    expect(screen.getByText("none, so no time is expected")).toBeInTheDocument();
+    await user.selectOptions(screen.getByLabelText("Work schedule"), "4");
+    await user.click(screen.getByRole("button", { name: "Set schedule" }));
+    expect(scheduleBody).toEqual({ schedule_id: 4, effective_from: expect.any(String) as string });
+    expect(await screen.findByText(/Dev One follows Full time from/)).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "Add as a person" }));
     expect(created).toEqual({ display_name: "Ghost Writer", time_zone: "UTC", user_id: null });

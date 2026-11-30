@@ -1486,8 +1486,50 @@ export const helpTopics: readonly HelpTopic[] = [
             have a backup. No one approves their own time.
           </li>
           <li>
+            <strong>Schedule and holidays:</strong> the work schedule and holiday calendar a person
+            follows, each from a date, set what time is expected of them (
+            <See topic="calendars">Calendars</See>).
+          </li>
+          <li>
             <strong>People who never sign in</strong> can still be listed, so their imported time is
             reported; they cannot submit time until they are linked to a Baluarte user.
+          </li>
+        </ul>
+      </>
+    ),
+  },
+  {
+    slug: "calendars",
+    title: "Calendars",
+    summary:
+      "The timesheet period for every workspace, the hours people are expected to work, holidays and leave types.",
+    group: "Administration",
+    paths: ["/calendars"],
+    body: (
+      <>
+        <p>
+          <Link to="/calendars">Calendars</Link> holds what time capture is measured against.
+          Administrators keep it; every change is recorded in the audit log.
+        </p>
+        <ul>
+          <li>
+            <strong>Timesheet period:</strong> weekly from a chosen weekday, or monthly, for every
+            workspace. A change takes effect from the first day of a later period, so no period
+            already begun changes, and the period before a change ends the day before it. Weekly
+            from Monday applies until you choose otherwise.
+          </li>
+          <li>
+            <strong>Work schedules:</strong> the hours expected each weekday. A schedule never
+            changes once made; add a new one and assign it on the <Link to="/people">People</Link>{" "}
+            page from a date. A person with no schedule has no expected time.
+          </li>
+          <li>
+            <strong>Holiday calendars:</strong> dated days off. No time is expected on a holiday in
+            the calendar a person follows that day.
+          </li>
+          <li>
+            <strong>Leave types:</strong> the kinds of leave people record, such as vacation and
+            sick leave, each paid or unpaid.
           </li>
         </ul>
       </>

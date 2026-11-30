@@ -88,6 +88,7 @@ const pages: Partial<Record<string, ReactNode>> = {
   "/workspaces": page(() => import("./pages/WorkspacesPage"), "WorkspacesPage"),
   "/connections": page(() => import("./pages/ConnectionsPage"), "ConnectionsPage"),
   "/people": page(() => import("./pages/PeoplePage"), "PeoplePage"),
+  "/calendars": page(() => import("./pages/CalendarsPage"), "CalendarsPage"),
   "/settings": page(() => import("./pages/SettingsPage"), "SettingsPage"),
   "/help": page(() => import("./pages/HelpPage"), "HelpPage"),
 };
