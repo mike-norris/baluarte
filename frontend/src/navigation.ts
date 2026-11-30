@@ -96,6 +96,14 @@ export const navItems: readonly NavItem[] = [
     icon: IconClock,
   },
   {
+    path: "/timesheets",
+    label: "Timesheets",
+    description:
+      "Timesheets waiting for your decision, as an approver, a backup or an administrator.",
+    group: "Overview",
+    icon: IconClipboardCheck,
+  },
+  {
     path: "/manager",
     label: "Manager",
     description:

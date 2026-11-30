@@ -152,6 +152,7 @@ class TimeSettingsOut(BaseModel):
     missing_time_label: str
     estimate_round_minutes: int
     rule_issue_types: list[str]
+    timesheet_round_minutes: int
     per_person_enabled: bool
 
 
@@ -535,7 +536,9 @@ def _settings_out(value: TimeTrackingSettings) -> TimeSettingsOut:
     description="How far back the first collection reads (`lookback_days`), how much recent "
     "time each collection re-reads to notice deleted logs (`reread_days`) and how long entries "
     "are kept (`retention_days`, null: as long as evidence); the time rules on closed issues: "
-    "`missing_time_label`, `estimate_round_minutes` and `rule_issue_types` (ADR-0011). "
+    "`missing_time_label`, `estimate_round_minutes` and `rule_issue_types` (ADR-0011); and "
+    "`timesheet_round_minutes`, the rounding applied to timesheet lines at submission (0, 5, 6, "
+    "10, 15 or 30; 0 is off). "
     "`per_person_enabled` comes from "
     "the deployment (`BALUARTE_TIME_PER_PERSON`) and cannot be changed here.",
 )
@@ -558,6 +561,11 @@ def update_time_settings(
     db: Annotated[Session, Depends(database)],
     body: Annotated[TimeTrackingSettings, Body()],
 ) -> TimeSettingsOut:
-    time_settings.save(db, body, principal.actor)
+    # Fields the request leaves out keep their stored values, so a form that edits some of them
+    # never resets the rest.
+    merged = time_settings.load(db).model_copy(
+        update={name: getattr(body, name) for name in body.model_fields_set}
+    )
+    time_settings.save(db, merged, principal.actor)
     db.commit()
-    return _settings_out(body)
+    return _settings_out(merged)

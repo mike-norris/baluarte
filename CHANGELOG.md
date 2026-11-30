@@ -9,6 +9,15 @@ the API or the database schema; the release notes say how to upgrade.
 
 ### Added
 
+- Timesheets (step M16.4): from a period's last day, a person submits their timesheet, which
+  fixes their entries and, on days their issue time comes from GitLab, their GitLab time logs,
+  with the deployment's rounding (off by default) and a digest. The period is then locked. Their
+  approver or backup approves it, or rejects it with a reason so a new version can be submitted;
+  an administrator may step in, recorded as such, and nobody decides their own. A correction of
+  an approved timesheet is a new version with a reason, and the old one is kept, superseded.
+  Changes in GitLab after approval are listed, never applied. A new Timesheets page lists those
+  waiting for you. Migration `0058`.
+
 - Native time (step M16.3): a new My time page lets each person record their work and leave,
   by entry or with a timer, against their expected hours for the period. Entries are kept to the
   minute in a work category, for a GitLab project, issue, merge request or epic written as a
@@ -336,6 +345,9 @@ the API or the database schema; the release notes say how to upgrade.
 
 ### Fixed
 
+- Saving the time tracking settings no longer resets the closed-issue rules (missing-time
+  label, estimate rounding and issue types) to their defaults; fields a request leaves out keep
+  their stored values.
 - A production deployment of a release tag whose commit is not among the recorded changes of the
   default branch is now `unknown`, for the release checks to judge, instead of failing because
   its ref is not the default branch. A deployment of another branch still fails.

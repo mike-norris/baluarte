@@ -3856,6 +3856,137 @@ class TimeRecord(Base):
     removed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
+TIMESHEET_STATES = ("open", "submitted", "approved", "rejected", "superseded")
+TIMESHEET_ROUNDING = (0, 5, 6, 10, 15, 30)
+
+
+class Timesheet(Base):
+    """One version of a person's timesheet for a period (roadmap M16.4). Only the state and its
+    decision fields change, along legal transitions; never deleted (trigger)."""
+
+    __tablename__ = "timesheet"
+    __table_args__ = (
+        UniqueConstraint("person_id", "period_start", "version"),
+        Index(
+            "uq_timesheet_in_progress",
+            "person_id",
+            "period_start",
+            unique=True,
+            postgresql_where=text("state IN ('open', 'submitted')"),
+        ),
+        Index(
+            "uq_timesheet_approved",
+            "person_id",
+            "period_start",
+            unique=True,
+            postgresql_where=text("state = 'approved'"),
+        ),
+        Index("ix_timesheet_state", "state"),
+        CheckConstraint(
+            "state IN ('open', 'submitted', 'approved', 'rejected', 'superseded')",
+            name="state_allowed",
+        ),
+        CheckConstraint("period_end >= period_start", name="period_order"),
+        CheckConstraint("version >= 1", name="version_positive"),
+        CheckConstraint(
+            "(corrects_id IS NULL) = (correction_reason IS NULL)", name="correction_reason"
+        ),
+        CheckConstraint(
+            "(state = 'open') = (submitted_at IS NULL)"
+            " AND (submitted_at IS NULL) = (digest IS NULL)"
+            " AND (digest IS NULL) = (minutes IS NULL)"
+            " AND (digest IS NULL) = (round_minutes IS NULL)",
+            name="submitted_fields",
+        ),
+        CheckConstraint(
+            "(state IN ('approved', 'rejected', 'superseded')) = (decided_at IS NOT NULL)"
+            " AND (decided_as IS NULL OR decided_as IN ('primary', 'backup', 'administrator'))"
+            " AND (state <> 'rejected' OR decision_reason IS NOT NULL)",
+            name="decision_fields",
+        ),
+        CheckConstraint(
+            "(state = 'superseded') = (superseded_at IS NOT NULL)", name="superseded_at"
+        ),
+    )
+
+    id: Mapped[int] = pk()
+    person_id: Mapped[int] = mapped_column(ForeignKey("person.id"))
+    period_start: Mapped[date] = mapped_column(Date)
+    period_end: Mapped[date] = mapped_column(Date)
+    version: Mapped[int] = mapped_column(Integer)
+    state: Mapped[str] = mapped_column(Text)
+    corrects_id: Mapped[int | None] = mapped_column(ForeignKey("timesheet.id"))
+    correction_reason: Mapped[str | None] = mapped_column(Text)
+    round_minutes: Mapped[int | None] = mapped_column(SmallInteger)
+    minutes: Mapped[int | None] = mapped_column(Integer)
+    digest: Mapped[str | None] = mapped_column(Text)
+    submitted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    decided_by_user_id: Mapped[int | None] = mapped_column(ForeignKey("app_user.id"))
+    decided_as: Mapped[str | None] = mapped_column(Text)
+    decision_reason: Mapped[str | None] = mapped_column(Text)
+    superseded_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_by: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[datetime] = utc_now()
+
+
+class TimesheetLine(Base):
+    """A counted entry as it stood at submission. Never changed or deleted (trigger)."""
+
+    __tablename__ = "timesheet_line"
+    __table_args__ = (
+        CheckConstraint(
+            "(kind = 'native' AND record_id IS NOT NULL AND time_entry_id IS NULL)"
+            " OR (kind = 'imported' AND time_entry_id IS NOT NULL AND record_id IS NULL)",
+            name="kind_source",
+        ),
+        CheckConstraint(
+            "kind = 'imported' OR (minutes >= 0 AND rounded_minutes >= 0)", name="minutes_range"
+        ),
+        CheckConstraint("digest ~ '^[0-9a-f]{64}$'", name="digest_hex"),
+    )
+
+    id: Mapped[int] = pk()
+    timesheet_id: Mapped[int] = mapped_column(ForeignKey("timesheet.id"), index=True)
+    kind: Mapped[str] = mapped_column(Text)
+    record_id: Mapped[int | None] = mapped_column(ForeignKey("time_record.id"))
+    time_entry_id: Mapped[int | None] = mapped_column(ForeignKey("time_entry.id"))
+    work_date: Mapped[date] = mapped_column(Date)
+    minutes: Mapped[int] = mapped_column(Integer)
+    rounded_minutes: Mapped[int] = mapped_column(Integer)
+    category: Mapped[str | None] = mapped_column(Text)
+    leave_type: Mapped[str | None] = mapped_column(Text)
+    target_kind: Mapped[str | None] = mapped_column(Text)
+    reference: Mapped[str | None] = mapped_column(Text)
+    description: Mapped[str | None] = mapped_column(Text)
+    timelog_id: Mapped[str | None] = mapped_column(Text)
+    summary_sha256: Mapped[str | None] = mapped_column(Text)
+    digest: Mapped[str] = mapped_column(Text)
+
+
+class TimesheetDecision(Base):
+    """Who submitted, approved, rejected or corrected a version. Append-only (trigger)."""
+
+    __tablename__ = "timesheet_decision"
+    __table_args__ = (
+        CheckConstraint(
+            "action IN ('submitted', 'approved', 'rejected', 'correction_opened')",
+            name="action_allowed",
+        ),
+        CheckConstraint("reason IS NULL OR length(reason) <= 2000", name="reason_length"),
+    )
+
+    id: Mapped[int] = pk()
+    timesheet_id: Mapped[int] = mapped_column(ForeignKey("timesheet.id"), index=True)
+    action: Mapped[str] = mapped_column(Text)
+    actor: Mapped[str] = mapped_column(Text)
+    user_id: Mapped[int | None] = mapped_column(ForeignKey("app_user.id"))
+    acting_as: Mapped[str | None] = mapped_column(Text)
+    reason: Mapped[str | None] = mapped_column(Text)
+    digest: Mapped[str | None] = mapped_column(Text)
+    decided_at: Mapped[datetime] = utc_now()
+
+
 class Tag(Base):
     """A key=value tag kept in Baluarte to group projects (docs/TAGS.md); never sent to GitLab.
 

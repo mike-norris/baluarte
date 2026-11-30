@@ -96,6 +96,8 @@ export interface TimeSettings {
   reread_days: number;
   /** Null: follows the evidence retention period. */
   retention_days: number | null;
+  /** Rounding applied to timesheet lines at submission, in minutes; 0 is off. */
+  timesheet_round_minutes: number;
   /** Set by the deployment; read-only here. */
   per_person_enabled: boolean;
 }

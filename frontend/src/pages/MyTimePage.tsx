@@ -6,6 +6,7 @@ import { errorReasons } from "../api/send";
 import {
   createRecord,
   duration,
+  getTimesheet,
   getTimer,
   listCategories,
   listRecords,
@@ -20,6 +21,7 @@ import {
 import { useLoad } from "../api/useLoad";
 import { useAuth } from "../auth/context";
 import { ErrorMessage } from "../components/ErrorMessage";
+import { TimesheetPanel } from "../components/TimesheetPanel";
 import { asApiError, cardClass, Problems } from "../settings/parts";
 import { Badge } from "../ui/Badge";
 import { Loading } from "../ui/Loading";
@@ -386,6 +388,9 @@ function Period({
   const expected = useLoad(`my-expected-${key}`, (signal) =>
     range ? getMyExpected(range.start, range.end, signal) : Promise.resolve(null),
   );
+  const sheet = useLoad(`my-timesheet-${key}`, (signal) =>
+    range ? getTimesheet(range.start, null, signal) : Promise.resolve(null),
+  );
 
   if (period.error) return <ErrorMessage error={period.error} retry={period.retry} />;
   if (found.error) return <ErrorMessage error={found.error} retry={found.retry} />;
@@ -423,6 +428,13 @@ function Period({
         Recorded <strong>{duration(found.data.minutes)}</strong> of{" "}
         {duration(expected.data.expected_minutes)} expected.
       </p>
+      {sheet.error ? (
+        <ErrorMessage error={sheet.error} retry={sheet.retry} />
+      ) : sheet.data ? (
+        <div className="rounded border p-3 mb-3">
+          <TimesheetPanel view={sheet.data} csrf={csrf} review={false} onChanged={onChanged} />
+        </div>
+      ) : null}
       <Problems messages={problems} />
       <ul className="list-unstyled stack-2">
         {expected.data.days.map((day) => {

@@ -145,6 +145,7 @@ describe("time tracking settings", () => {
       lookback_days: 365,
       reread_days: 30,
       retention_days: null,
+      timesheet_round_minutes: 0,
     });
   });
 

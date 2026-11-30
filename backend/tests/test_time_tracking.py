@@ -361,19 +361,28 @@ def test_time_settings_api(logged: Engine) -> None:
         "missing_time_label": "missing-time",
         "estimate_round_minutes": 30,
         "rule_issue_types": ["issue", "task"],
+        "timesheet_round_minutes": 0,
         "per_person_enabled": True,
     }
+    rounding = admin.put("/api/v1/settings/time", json={"timesheet_round_minutes": 15})
+    assert rounding.status_code == 200 and rounding.json()["timesheet_round_minutes"] == 15
+    assert (
+        admin.put("/api/v1/settings/time", json={"timesheet_round_minutes": 7}).status_code == 422
+    )
     saved = admin.put(
         "/api/v1/settings/time",
         json={"lookback_days": 90, "reread_days": 14, "retention_days": 365},
     )
     assert saved.status_code == 200 and saved.json()["reread_days"] == 14
+    # Fields left out keep their stored values.
+    assert saved.json()["timesheet_round_minutes"] == 15
     assert admin.put("/api/v1/settings/time", json={"lookback_days": 0}).status_code == 422
     manager = as_user(logged, user(logged, "mia"), Role.MANAGER)
     assert manager.get("/api/v1/settings/time").json()["lookback_days"] == 90
     assert manager.put("/api/v1/settings/time", json={}).status_code == 403
     assert [a for a, _ in audit_actions(logged, "settings.time")] == [
-        "settings.time_tracking_updated"
+        "settings.time_tracking_updated",
+        "settings.time_tracking_updated",
     ]
 
 

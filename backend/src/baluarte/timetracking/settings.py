@@ -52,6 +52,8 @@ class TimeTrackingSettings(BaseModel):
     rule_issue_types: Annotated[
         tuple[Literal["issue", "task", "incident"], ...], Field(min_length=1, max_length=3)
     ] = ("issue", "task")
+    # Rounding applied to each timesheet line at submission (M16.4); 0 is off.
+    timesheet_round_minutes: Literal[0, 5, 6, 10, 15, 30] = 0
 
 
 def load(db: Session) -> TimeTrackingSettings:
