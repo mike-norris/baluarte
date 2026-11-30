@@ -9,6 +9,13 @@ the API or the database schema; the release notes say how to upgrade.
 
 ### Added
 
+- People for time capture (step M16.1): administrators keep the people whose time is recorded on
+  a new People page. Each person is linked to a Baluarte user (or none) and has a time zone,
+  provider usernames confirmed as theirs, a source of record for issue time from a date (time
+  logged in GitLab, or entries in Baluarte, never both), and a time approver with an optional
+  backup. Baluarte suggests links for people who signed in through the same GitLab and lists
+  usernames with time no one is linked to, but never links anyone by itself. Imported time
+  still counts exactly as before until timesheets arrive in M16.4. Migration `0055`.
 - Assessments and evidence in exports (step M15.6, completing M15): the audit-period evidence
   package (format `baluarte.evidence-package/v3`) and the issue register export (format
   `baluarte.register-export/v2`) add framework versions, approved control assessments for the

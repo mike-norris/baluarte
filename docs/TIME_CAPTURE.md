@@ -10,7 +10,7 @@ Time is effort data and personal data. It is never mapped to a control, never ju
 
 | Step | Delivers | Status |
 |---|---|---|
-| M16.1 | People: person records that link a Baluarte user to provider usernames, confirmed by an administrator; each person's time zone, source of record for issue time (with an effective date), and time approver with an optional backup | Planned |
+| M16.1 | People: person records that link a Baluarte user to provider usernames, confirmed by an administrator; each person's time zone, source of record for issue time (with an effective date), and time approver with an optional backup (migration `0055`) | Done |
 | M16.2 | Calendars: the timesheet period (weekly from a chosen weekday, or monthly) for the whole deployment; work schedules; holidays; leave types | Planned |
 | M16.3 | Native time: manual entries and timers, on an issue, an epic, a project or work outside them (meetings, support, training, administration, leave), with work categories | Planned |
 | M16.4 | Timesheets: a person's period of counted time, submitted, approved or rejected by their approver, and corrected after approval as a new version with the approved one kept | Planned |
@@ -29,6 +29,41 @@ Time is effort data and personal data. It is never mapped to a control, never ju
   - A change takes effect from a date, never backwards across an approved timesheet.
 - **Time approver**: normally the person's manager, with an optional backup, assigned by an administrator, each with a history (`assigned_at`, `ended_at`). An approver never approves their own timesheet; in development mode they may, recorded as `development_review`, as elsewhere.
 - Administrators manage people (`settings:manage`); a person sees their own record. Audited as `person.*`.
+
+As built (M16.1):
+
+- **Tables** (migration `0055`): `person`, `person_identity`, `person_source` and `person_approver` ([DATA_MODEL.md](DATA_MODEL.md)), and `app_user.username`, the sign-in's `preferred_username` (or `nickname`) kept current at each sign-in.
+- **What the database enforces:**
+  - People are never deleted, only deactivated.
+  - Links and approver assignments are ended, never rewritten or deleted.
+  - Sources are append-only.
+  - There is one open link per connection and username (in any case), and one open assignment per person and role.
+- **Deployment-wide:** people are managed by administrators acting in the default workspace (`settings:manage`), like other deployment settings. A link may be to any connection, in any workspace.
+- **Suggestions** (`GET /people/suggestions`):
+  - Signed-in users with no person, whose sign-in issuer has the same host as a connection and who have a username not yet linked there.
+  - Usernames with imported time that no open link claims, with their entries and hours.
+  - Adding one creates the person and the link; nothing is linked by suggesting it.
+- **Source of record:** with no source set, a person's issue time comes from the provider, as it did before M16. Two sources set for the same date: the later one wins. A date inside an approved timesheet is refused from M16.4.
+- **Approvers:**
+  - Assigning a new approver in a role ends the previous one.
+  - The person's own user is refused (`own_approver`), as is the same user as primary and backup (`same_approver`).
+  - Linking a person to a user who already approves them is refused too.
+- **The People page** (Admin, **People**): suggestions, each person's links, source history, approvers and details, and adding and deactivating people.
+- **Audit:** `person.created`, `.updated`, `.linked`, `.unlinked`, `.source_set`, `.approver_assigned` and `.approver_ended`.
+
+| Method and path | Permission | Notes |
+|---|---|---|
+| `GET /api/v1/people?state=active\|all` | `settings:manage` (default workspace) | Each person with their user, links, source today (in their time zone) and history, and approvers |
+| `GET /api/v1/people/{id}` | the same | One person |
+| `GET /api/v1/people/me` | signed in | The caller's own person (or null) and the IDs of the people they approve time for |
+| `GET /api/v1/people/suggestions` | `settings:manage` | `sign_ins` and `unattributed`, at most 500 each |
+| `POST /api/v1/people` | `settings:manage` + CSRF | `display_name`, `time_zone` (IANA, default `UTC`), `user_id` (optional). 409 `unknown_user` or `user_taken`; 422 `time_zone` |
+| `PATCH /api/v1/people/{id}` | `settings:manage` + CSRF | Any of `display_name`, `time_zone`, `user_id` (null to unlink) and `active` |
+| `POST /api/v1/people/{id}/identities` | `settings:manage` + CSRF | `connection_id`, `username` (a leading `@` is dropped). 409 `linked_elsewhere`, `already_linked` or `unknown_connection` |
+| `POST /api/v1/people/{id}/identities/{identity_id}/end` | `settings:manage` + CSRF | 409 `already_ended` |
+| `POST /api/v1/people/{id}/sources` | `settings:manage` + CSRF | `source` (`provider` or `baluarte`), `effective_from`, `reason` (optional, up to 1,000 characters) |
+| `POST /api/v1/people/{id}/approvers` | `settings:manage` + CSRF | `user_id`, `role` (`primary` or `backup`). 409 `own_approver`, `same_approver` or `unknown_user` |
+| `POST /api/v1/people/{id}/approvers/{approver_id}/end` | `settings:manage` + CSRF | 409 `already_ended` |
 
 ## Calendars (M16.2)
 

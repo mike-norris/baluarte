@@ -172,11 +172,14 @@ def test_audit_digest_matches_details(harness: Harness) -> None:
 def test_repeat_sign_in_updates_the_user(harness: Harness) -> None:
     harness.sign_in()
     harness.idp.claims["email"] = "ada@new.example.test"
+    harness.idp.claims["preferred_username"] = "ada"
     harness.sign_in()
 
     with Session(harness.engine) as db:
         users = db.scalars(select(AppUser)).all()
         assert [user.email for user in users] == ["ada@new.example.test"]
+        # Kept only to suggest a link to a person (M16.1).
+        assert [user.username for user in users] == ["ada"]
         assert len(db.scalars(select(UserSession)).all()) == 2
 
 

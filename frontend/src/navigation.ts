@@ -23,6 +23,7 @@ import {
   IconTag,
   IconTags,
   IconTool,
+  IconUsers,
   type Icon,
 } from "@tabler/icons-react";
 
@@ -242,6 +243,14 @@ export const navItems: readonly NavItem[] = [
     description: "The GitLab deployments Baluarte collects from, with each one's health.",
     group: "Admin",
     icon: IconPlugConnected,
+    permission: "settings:manage",
+  },
+  {
+    path: "/people",
+    label: "People",
+    description: "Whose time is recorded, their provider usernames, and who approves their time.",
+    group: "Admin",
+    icon: IconUsers,
     permission: "settings:manage",
   },
   {
