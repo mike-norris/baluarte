@@ -1499,6 +1499,42 @@ export const helpTopics: readonly HelpTopic[] = [
     ),
   },
   {
+    slug: "my-time",
+    title: "My time",
+    summary: "Record your work and leave, by entry or with a timer, against your expected hours.",
+    group: "Act",
+    paths: ["/my-time"],
+    body: (
+      <>
+        <p>
+          <Link to="/my-time">My time</Link> is where you record your own time, once an
+          administrator has added you on the People page.
+        </p>
+        <ul>
+          <li>
+            <strong>Entries:</strong> a day, a duration to the minute, a category, and what the work
+            was for: a project, an issue, a merge request, an epic, or nothing for work such as
+            meetings and training. Some categories, such as development, always need a work item.
+          </li>
+          <li>
+            <strong>Leave</strong> is an entry in the Leave category with a leave type, and can be
+            planned up to a year ahead. Work can be recorded up to today.
+          </li>
+          <li>
+            <strong>Timer:</strong> one runs at a time; starting another stops the first. A timer
+            that runs past midnight records one entry per day. One left running more than a day is
+            stopped at the end of its first day and its entry flagged for you to check.
+          </li>
+          <li>
+            <strong>Issue time</strong> is recorded here only from the date your issue time comes
+            from Baluarte; before that, log it in GitLab so it is never counted twice.
+          </li>
+          <li>Each day shows what you recorded against what your work schedule expects.</li>
+        </ul>
+      </>
+    ),
+  },
+  {
     slug: "calendars",
     title: "Calendars",
     summary:

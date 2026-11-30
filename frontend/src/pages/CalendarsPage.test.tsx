@@ -65,6 +65,16 @@ describe("CalendarsPage", () => {
           { key: "vacation", name: "Vacation", paid: true, archived_at: null },
           { key: "unpaid", name: "Unpaid leave", paid: false, archived_at: null },
         ]),
+      "GET /api/v1/time-capture/categories?archived=true": () =>
+        json([
+          {
+            key: "development",
+            name: "Development",
+            needs_work_item: true,
+            is_leave: false,
+            archived_at: null,
+          },
+        ]),
       "POST /api/v1/calendars/period": (init) => {
         periodBody = JSON.parse(String(init?.body));
         return json(period, 201);

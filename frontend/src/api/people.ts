@@ -232,3 +232,32 @@ export function assignCalendar(
     csrf,
   );
 }
+
+export interface ExpectedDay {
+  day: string;
+  schedule_id: number | null;
+  scheduled_minutes: number;
+  holiday: string | null;
+  expected_minutes: number;
+}
+
+export interface Expected {
+  person_id: number;
+  start: string;
+  end: string;
+  expected_minutes: number;
+  days: ExpectedDay[];
+}
+
+export interface Me {
+  person: PersonRecord | null;
+  approves: number[];
+}
+
+export function getMe(signal?: AbortSignal): Promise<Me> {
+  return getJson("/api/v1/people/me", undefined, signal);
+}
+
+export function getMyExpected(start: string, end: string, signal?: AbortSignal): Promise<Expected> {
+  return getJson("/api/v1/people/me/expected", { start, end }, signal);
+}

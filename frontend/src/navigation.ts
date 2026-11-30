@@ -25,6 +25,7 @@ import {
   IconTool,
   IconUsers,
   IconCalendar,
+  IconClock,
   type Icon,
 } from "@tabler/icons-react";
 
@@ -85,6 +86,14 @@ export const navItems: readonly NavItem[] = [
     group: "Overview",
     icon: IconInbox,
     phoneBar: true,
+  },
+  {
+    path: "/my-time",
+    label: "My time",
+    description:
+      "Record your work and leave, by entry or with a timer, against your expected hours.",
+    group: "Overview",
+    icon: IconClock,
   },
   {
     path: "/manager",

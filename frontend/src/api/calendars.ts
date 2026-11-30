@@ -99,8 +99,8 @@ async function send<T>(method: "POST" | "PATCH", path: string, body: unknown, cs
   return result;
 }
 
-export function getPeriod(signal?: AbortSignal): Promise<Period> {
-  return getJson(`${BASE}/period`, undefined, signal);
+export function getPeriod(signal?: AbortSignal, on?: string): Promise<Period> {
+  return getJson(`${BASE}/period`, on ? { on } : undefined, signal);
 }
 
 export function setPeriod(
