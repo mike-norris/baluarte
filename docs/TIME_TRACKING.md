@@ -6,6 +6,8 @@ Implemented in `backend/src/baluarte/integrations/gitlab/timelogs.py` (collectio
 
 Time is effort data. It is never mapped to a control, never judged by a rule and never a finding.
 
+Native time, timers, timesheets and their approval are planned in [TIME_CAPTURE.md](TIME_CAPTURE.md) (roadmap M16).
+
 ## Collection
 
 The `gitlab.collect_time` job runs after each project discovery, as a collection run of kind `time`, for every active, unarchived project in monitoring scope ([MONITORING_SCOPE.md](MONITORING_SCOPE.md)). Every request is a `GET` with the read-only token.
