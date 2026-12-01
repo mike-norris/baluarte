@@ -252,3 +252,49 @@ export function decideTimesheet(
     csrf,
   );
 }
+
+export interface PeriodStatus {
+  person_id: number;
+  person: string;
+  period_start: string;
+  period_end: string;
+  state: TimesheetState | null;
+  timesheet_id: number | null;
+  expected_minutes: number;
+  leave_minutes: number;
+  worked_minutes: number;
+  short_minutes: number;
+  missing: boolean;
+}
+
+export interface UnallocatedEntry {
+  record_id: number;
+  person_id: number;
+  person: string;
+  work_date: string;
+  minutes: number;
+  category: string;
+}
+
+export interface UnattributedLogs {
+  connection_id: number;
+  connection: string;
+  username: string;
+  time_entries: number;
+  minutes: number;
+  last_spent_on: string;
+}
+
+/** Missing timesheets, time short of schedule and unallocated time (M16.5). */
+export interface MissingTime {
+  since: string;
+  until: string;
+  grace_days: number;
+  periods: PeriodStatus[];
+  unallocated: UnallocatedEntry[];
+  unattributed: UnattributedLogs[];
+}
+
+export function getMissingTime(signal?: AbortSignal): Promise<MissingTime> {
+  return getJson(`${SHEETS}/missing`, undefined, signal);
+}

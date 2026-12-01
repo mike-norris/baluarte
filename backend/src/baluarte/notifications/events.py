@@ -20,6 +20,12 @@ unique: the first worker to record an event wins, any other finds it there and r
   exceptions ending within the configured days, each once (``expiry_notified_at``), unless a
   reassessment of it already waits for a decision.
 
+- ``timesheets_missing`` (``timesheets-missing:<UTC date>``, and
+  ``timesheet-missing:<person id>:<period start>:user:<user id>`` for the person and each of
+  their approvers): once a day from 08:00 UTC, the timesheets not submitted a grace period after
+  their period ended, counted by period, to the channels; each person and approver is emailed
+  once per missing timesheet.
+
 A notification gets one delivery per channel that is on and chosen for its event. Nothing is
 recorded for an event that is off or goes to no channel that is on.
 """
@@ -639,6 +645,84 @@ def compose_digest(db: Session, now: datetime, base: str | None = None) -> int |
     return record(db, "weekly_digest", key, message, channels)
 
 
+def missing_key(day: date) -> str:
+    return f"timesheets-missing:{day.isoformat()}"
+
+
+def person_missing_key(person_id: int, start: date, user_id: int) -> str:
+    return f"timesheet-missing:{person_id}:{start.isoformat()}:user:{user_id}"
+
+
+def compose_missing(db: Session, now: datetime, base: str | None = None) -> int | None:
+    """Record today's notice of missing timesheets, to the channels, and email each person and
+    their approver and backup once per missing timesheet. Periods are looked at for the last
+    90 days."""
+    from baluarte.db.models import Person
+    from baluarte.people import approvers
+    from baluarte.timecapture import missing
+
+    settings = load(db)
+    event = settings.events.timesheets_missing
+    channels = settings.channels_for("timesheets_missing")
+    people_on = settings.timesheet_people_notified()
+    day = now.astimezone(UTC).date()
+    if not (channels or people_on) or exists(db, missing_key(day)):
+        return None
+    person_ids = list(db.scalars(select(Person.id).where(Person.active.is_(True))))
+    found = [
+        item
+        for item in missing.statuses(
+            db,
+            person_ids,
+            day - timedelta(days=missing.DEFAULT_DAYS),
+            day,
+            grace_days=event.grace_days,
+        )
+        if item.missing
+    ]
+    counts = Counter((item.period_start, item.period_end) for item in found)
+    listed = [
+        messages.MissingLine(start, end, count) for (start, end), count in sorted(counts.items())
+    ]
+    url = base if base is not None else messages.public_url()
+    notification_id = record(
+        db,
+        "timesheets_missing",
+        missing_key(day),
+        messages.timesheets_missing(url, day, listed),
+        channels if found else [],
+    )
+    if notification_id is None:
+        return None
+    if people_on and found:
+        assigned = approvers(db, sorted({item.person_id for item in found}))
+        recipients: set[int] = set()
+        wanted: list[tuple[int, int, bool, Any]] = []
+        for item in found:
+            if item.user_id is not None:
+                wanted.append((item.person_id, item.user_id, True, item))
+            for row in assigned[item.person_id]:
+                if row.ended_at is None and row.approver_user_id != item.user_id:
+                    wanted.append((item.person_id, row.approver_user_id, False, item))
+            recipients |= {user_id for _, user_id, _, _ in wanted}
+        with_address = set(
+            db.scalars(
+                select(AppUser.id).where(AppUser.id.in_(recipients), AppUser.email.is_not(None))
+            )
+        )
+        for person_id, user_id, own, item in wanted:
+            if user_id not in with_address:
+                continue
+            record_for_owner(
+                db,
+                person_missing_key(person_id, item.period_start, user_id),
+                messages.timesheet_missing(url, item.period_start, item.period_end, own),
+                user_id,
+                event="timesheets_missing",
+            )
+    return notification_id
+
+
 def due(settings: NotificationSettings, now: datetime) -> list[EventName]:
     """The scheduled events whose time has come today (whether or not already recorded)."""
     moment = now.astimezone(UTC)
@@ -653,6 +737,8 @@ def due(settings: NotificationSettings, now: datetime) -> list[EventName]:
         found.append("findings_overdue")
     if settings.channels_for("exceptions_expiring") or settings.people_notified():
         found.append("exceptions_expiring")
+    if settings.channels_for("timesheets_missing") or settings.timesheet_people_notified():
+        found.append("timesheets_missing")
     return found
 
 
@@ -663,5 +749,6 @@ def scheduled_keys(events: Iterable[EventName], now: datetime) -> list[str]:
         "weekly_digest": digest_key(day),
         "findings_overdue": overdue_key(day),
         "exceptions_expiring": expiring_key(day),
+        "timesheets_missing": missing_key(day),
     }
     return [keys[event] for event in events]

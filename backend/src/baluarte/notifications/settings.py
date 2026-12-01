@@ -9,7 +9,9 @@
   ``min_severity`` (default ``high``), ``review_waiting`` an ``older_than_days`` (default 2) and
   ``findings_overdue`` a ``notify_owners`` (default on: each owner is also emailed theirs) and
   ``exceptions_expiring`` a ``days`` (default 14) and ``notify_people`` (default on: each
-  exception's requester and approver are also emailed theirs).
+  exception's requester and approver are also emailed theirs), and ``timesheets_missing`` a
+  ``grace_days`` (default 2) and ``notify_people`` (default on: each person and their approvers
+  are also emailed, once per missing timesheet).
 
 Secrets are write-only: a GET reports each as ``configured`` or ``not_set``. In an update a null
 secret keeps the stored one and an empty string removes it. The stored SMTP password is only ever
@@ -129,6 +131,13 @@ class ExpiringEvent(EventSettings):
     notify_people: bool = True
 
 
+class MissingEvent(EventSettings):
+    # Days after a period ends before its timesheet counts as missing.
+    grace_days: Annotated[int, Field(ge=0, le=14)] = 2
+    # Also email each person and their approver and backup, once per missing timesheet.
+    notify_people: bool = True
+
+
 class Events(_Model):
     new_findings: FindingsEvent = Field(default_factory=FindingsEvent)
     collection_health: EventSettings = Field(default_factory=EventSettings)
@@ -136,6 +145,7 @@ class Events(_Model):
     weekly_digest: EventSettings = Field(default_factory=EventSettings)
     findings_overdue: OverdueEvent = Field(default_factory=OverdueEvent)
     exceptions_expiring: ExpiringEvent = Field(default_factory=ExpiringEvent)
+    timesheets_missing: MissingEvent = Field(default_factory=MissingEvent)
 
 
 EventName = Literal[
@@ -145,6 +155,7 @@ EventName = Literal[
     "weekly_digest",
     "findings_overdue",
     "exceptions_expiring",
+    "timesheets_missing",
 ]
 
 
@@ -172,6 +183,12 @@ class NotificationSettings(_Model):
         """Expiring exceptions are emailed to their requester and approver: the event and the
         email channel are on."""
         event = self.events.exceptions_expiring
+        return event.enabled and event.notify_people and self.email.enabled
+
+    def timesheet_people_notified(self) -> bool:
+        """Missing timesheets are emailed to the person and their approvers: the event and the
+        email channel are on."""
+        event = self.events.timesheets_missing
         return event.enabled and event.notify_people and self.email.enabled
 
     def any_channel(self) -> bool:
@@ -208,6 +225,7 @@ class EventsUpdate(_Model):
     weekly_digest: EventSettings = Field(default_factory=EventSettings)
     findings_overdue: OverdueEvent = Field(default_factory=OverdueEvent)
     exceptions_expiring: ExpiringEvent = Field(default_factory=ExpiringEvent)
+    timesheets_missing: MissingEvent = Field(default_factory=MissingEvent)
 
 
 class NotificationsUpdate(_Model):
@@ -337,6 +355,9 @@ def _events(update: EventsUpdate) -> Events:
         exceptions_expiring=update.exceptions_expiring.model_copy(
             update={"channels": channels(update.exceptions_expiring.channels)}
         ),
+        timesheets_missing=update.timesheets_missing.model_copy(
+            update={"channels": channels(update.timesheets_missing.channels)}
+        ),
     )
 
 
@@ -443,6 +464,7 @@ def _summary(settings: NotificationSettings) -> dict[str, Any]:
                 ("weekly_digest", settings.events.weekly_digest),
                 ("findings_overdue", settings.events.findings_overdue),
                 ("exceptions_expiring", settings.events.exceptions_expiring),
+                ("timesheets_missing", settings.events.timesheets_missing),
             )
         },
     }

@@ -30,6 +30,7 @@ from baluarte.notifications.settings import (
     EventSettings,
     ExpiringEvent,
     FindingsEvent,
+    MissingEvent,
     NotificationsUpdate,
     OverdueEvent,
     ReviewEvent,
@@ -91,6 +92,7 @@ class EventsOut(BaseModel):
     weekly_digest: EventSettings
     findings_overdue: OverdueEvent
     exceptions_expiring: ExpiringEvent
+    timesheets_missing: MissingEvent
 
 
 class NotificationsConfig(BaseModel):

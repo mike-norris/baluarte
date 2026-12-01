@@ -14,7 +14,7 @@ Time is effort data and personal data. It is never mapped to a control, never ju
 | M16.2 | Calendars: the timesheet period (weekly from a chosen weekday, or monthly) for the whole deployment; work schedules; holidays; leave types (migration `0056`) | Done |
 | M16.3 | Native time: manual entries and timers, on an issue, an epic, a project or work outside them (meetings, support, training, administration, leave), with work categories (migration `0057`) | Done |
 | M16.4 | Timesheets: a person's period of counted time, submitted, approved or rejected by their approver, and corrected after approval as a new version with the approved one kept (migration `0058`) | Done |
-| M16.5 | Missing and unallocated time: submissions due and missing, time short of the schedule net of leave and holidays, and time not allocated to work, shown to approvers and managers and notified | Planned |
+| M16.5 | Missing and unallocated time: submissions due and missing, time short of the schedule net of leave and holidays, and time not allocated to work, shown to approvers and managers and notified | Done |
 | M16.6 | Acceptance: a developer's week of mixed imported and native time submitted, approved, corrected and still traceable; timesheets in exports | Planned |
 
 ## People (M16.1)
@@ -78,7 +78,7 @@ As built (M16.1):
 - **A period never crosses a change.** The period before a change ends the day before it, and the first period after it starts on the change's date. For example, moving from weeks starting Monday to months on Friday 1 January ends the last week of December on Thursday 31 December.
 - **Work schedules never change** once made, apart from being archived. An archived schedule cannot be assigned, but people already following it keep it. A person follows a schedule from a date (`person_schedule`, append-only); **a person with no schedule has no expected time**.
 - **Holiday calendars** hold dated holidays, at most one per calendar and day. A holiday is removed by ending it (kept, with who removed it), never deleted. A person follows a calendar, or none, from a date (`person_calendar`, append-only).
-- **Expected time** for a day is the minutes the person's schedule gives that weekday, or zero on a holiday of the calendar they follow that day. Approved leave is subtracted in M16.5.
+- **Expected time** for a day is the minutes the person's schedule gives that weekday, or zero on a holiday of the calendar they follow that day. Leave recorded against it counts toward it in M16.5.
 - **Leave types** are seeded with `vacation`, `sick` and `unpaid`. A key never changes; the name, whether it is paid and whether it is archived can.
 - **Who sees what:** anyone signed in reads the period and leave types, since they record time against them. Administrators of the deployment change everything and read schedules and calendars. Each change is audited as `time_calendar.*`, or `person.schedule_set` and `person.calendar_set`.
 - **The UI** is a Calendars page under Admin. On the People page, each person's panel has a Schedule and holidays section.
@@ -193,6 +193,19 @@ As built (M16.1):
 - **Short of schedule**: expected minutes (schedule less holidays and approved leave) against the minutes recorded.
 - **Unallocated**: time with no work item where its category needs one, and imported time not attributed to any person.
 - **Where it shows**: on the approver's queue, in the manager space within the manager's scope, and as a daily notification (missing submissions, to the channels and each person and approver).
+
+### As built (M16.5)
+
+- **Computed, not stored** (`timecapture/missing.py`); migration `0059` only allows the new notification event.
+- **Periods**: every period ended (before today in the person's time zone) since the look-back date, for each active person with expected time or recorded time in it. For each: expected minutes (schedule less holidays), leave and worked minutes, `short_minutes` (expected less leave and work, never below zero), and the latest timesheet version's state. Minutes come from the submitted version's lines when there is one, else from the entries and GitLab logs as they stand.
+- **Missing**: expected time in the period, nothing submitted or approved, and the grace days (notification setting `grace_days`, default 2) since the period ended have passed.
+- **Unallocated**: entries in a category that needs a work item but have none (a category can start needing one after the entry was made), and GitLab time logs under usernames no person's identity is linked to, grouped by connection and username.
+- **Who sees what**: approvers and backups see the people they approve; administrators see every active person, and only they see unattributed GitLab logs. The approver's queue is where it shows: the **Timesheets** page lists it under the queue. Managers who approve their people see it there; the manager space itself is not scoped by person yet, so it gains nothing here.
+- **Notification** `timesheets_missing` (daily from 08:00 UTC, [NOTIFICATIONS.md](NOTIFICATIONS.md)): the channels get missing timesheets counted by period, without names; with `notify_people` (default on) and the email channel, each person and their current approvers are emailed once per missing timesheet (`timesheet-missing:<person>:<period start>:user:<user>`). Periods of the last 90 days are looked at.
+
+| Endpoint | Who | Notes |
+|---|---|---|
+| `GET /api/v1/time-capture/timesheets/missing` | signed in | `since` (default 90 days ago, at most 366; 422 `since`), `person_id`. Periods, unallocated entries and, for administrators, unattributed GitLab logs |
 
 ## Acceptance (M16.6)
 

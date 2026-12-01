@@ -1,12 +1,21 @@
 import { useState } from "react";
 
-import { duration, getTimesheet, getTimesheetQueue, type QueueItem } from "../api/timecapture";
+import {
+  duration,
+  getMissingTime,
+  getTimesheet,
+  getTimesheetQueue,
+  stateLabels,
+  type MissingTime,
+  type QueueItem,
+} from "../api/timecapture";
 import { useLoad } from "../api/useLoad";
 import { useAuth } from "../auth/context";
 import { ErrorMessage } from "../components/ErrorMessage";
 import { TimesheetPanel } from "../components/TimesheetPanel";
 import { cardClass } from "../settings/parts";
 import { formatTime } from "../time";
+import { Badge } from "../ui/Badge";
 import { Loading } from "../ui/Loading";
 import { PageHeader } from "../ui/PageHeader";
 
@@ -29,6 +38,88 @@ function Review({
   return <TimesheetPanel view={found.data} csrf={csrf} review onChanged={onChanged} />;
 }
 
+/** Ended periods not submitted or short of schedule, and unallocated time (M16.5). */
+function MissingSection({ data }: { data: MissingTime }) {
+  const flagged = data.periods.filter((p) => p.missing || p.short_minutes > 0);
+  return (
+    <section aria-labelledby="missing-title" className={cardClass}>
+      <h2 id="missing-title" className="card-title">
+        Missing and short
+      </h2>
+      <p className="text-secondary">
+        Periods ended since {data.since} for the people you approve. A timesheet is missing{" "}
+        {String(data.grace_days)} days after its period ends without a submission.
+      </p>
+      {flagged.length === 0 ? (
+        <p className="text-secondary">Every ended period is submitted and meets its schedule.</p>
+      ) : (
+        <div className="table-responsive">
+          <table className="table table-vcenter">
+            <thead>
+              <tr>
+                <th>Person</th>
+                <th>Period</th>
+                <th>Timesheet</th>
+                <th>Expected</th>
+                <th>Recorded</th>
+                <th>Short</th>
+              </tr>
+            </thead>
+            <tbody>
+              {flagged.map((p) => (
+                <tr key={`${String(p.person_id)}-${p.period_start}`}>
+                  <td>{p.person}</td>
+                  <td>
+                    {p.period_start} to {p.period_end}
+                  </td>
+                  <td>
+                    {p.missing ? (
+                      <Badge tone="danger">Missing</Badge>
+                    ) : p.state ? (
+                      stateLabels[p.state]
+                    ) : (
+                      "Not yet due"
+                    )}
+                  </td>
+                  <td>{duration(p.expected_minutes)}</td>
+                  <td>{duration(p.worked_minutes + p.leave_minutes)}</td>
+                  <td>{p.short_minutes > 0 ? duration(p.short_minutes) : "—"}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      {data.unallocated.length > 0 && (
+        <>
+          <h3 className="h4 mt-3">Without a work item</h3>
+          <ul className="list-unstyled stack-1">
+            {data.unallocated.map((u) => (
+              <li key={u.record_id}>
+                {u.person}: {u.work_date}, {duration(u.minutes)} of {u.category}
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+      {data.unattributed.length > 0 && (
+        <>
+          <h3 className="h4 mt-3">GitLab time attributed to nobody</h3>
+          <p className="text-secondary">Link these usernames to people on the People page.</p>
+          <ul className="list-unstyled stack-1">
+            {data.unattributed.map((u) => (
+              <li key={`${String(u.connection_id)}-${u.username}`}>
+                {u.username} on {u.connection}: {duration(u.minutes)} in {String(u.time_entries)}{" "}
+                logs, last {u.last_spent_on}
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+    </section>
+  );
+}
+
 /** Submitted timesheets waiting for the signed-in user's decision (M16.4). */
 export function TimesheetsPage() {
   const { session } = useAuth();
@@ -38,6 +129,9 @@ export function TimesheetsPage() {
   const [open, setOpen] = useState<number | null>(null);
   const queue = useLoad(`timesheet-queue#${String(version)}`, (signal) =>
     getTimesheetQueue(signal),
+  );
+  const missing = useLoad(`timesheet-missing#${String(version)}`, (signal) =>
+    getMissingTime(signal),
   );
 
   function changed(text: string) {
@@ -50,7 +144,7 @@ export function TimesheetsPage() {
     <div className="stack-3">
       <PageHeader
         title="Timesheets"
-        subtitle="Timesheets waiting for your decision, as an approver, a backup or an administrator."
+        subtitle="Timesheets waiting for your decision, as an approver, a backup or an administrator, and periods missing or short."
       />
       <p role="status" className="text-success-emphasis">
         {message ?? ""}
@@ -98,6 +192,13 @@ export function TimesheetsPage() {
           </ul>
         )}
       </section>
+      {missing.error ? (
+        <ErrorMessage error={missing.error} retry={missing.retry} />
+      ) : !missing.data ? (
+        <Loading label="Loading missing time…" />
+      ) : (
+        <MissingSection data={missing.data} />
+      )}
     </div>
   );
 }

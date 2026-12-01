@@ -5,7 +5,7 @@ or an administrator of the deployment, approves or rejects it; nobody decides th
 Each step is audited as ``timesheet.*``.
 """
 
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Path, Query, status
@@ -21,7 +21,7 @@ from baluarte.auth.dependencies import Principal, database
 from baluarte.auth.roles import Permission
 from baluarte.db.models import Person, Timesheet
 from baluarte.people import PeopleRefused
-from baluarte.timecapture import calendars, timesheets
+from baluarte.timecapture import calendars, missing, timesheets
 from baluarte.timetracking import settings as time_settings
 
 router = APIRouter(prefix="/time-capture/timesheets", tags=["time capture"])
@@ -344,3 +344,88 @@ def correct(timesheet_id: SheetId, body: ReasonIn, principal: Signed, db: Db) ->
         raise _refused(error) from error
     db.commit()
     return _view(db, principal, person, sheet.period_start)
+
+
+class PeriodStatusOut(BaseModel):
+    person_id: int
+    person: str
+    period_start: date
+    period_end: date
+    state: str | None
+    timesheet_id: int | None
+    expected_minutes: int
+    leave_minutes: int
+    worked_minutes: int
+    short_minutes: int
+    missing: bool
+
+
+class UnallocatedOut(BaseModel):
+    record_id: int
+    person_id: int
+    person: str
+    work_date: date
+    minutes: int
+    category: str
+
+
+class UnattributedOut(BaseModel):
+    connection_id: int
+    connection: str
+    username: str
+    time_entries: int
+    minutes: int
+    last_spent_on: date
+
+
+class MissingOut(BaseModel):
+    since: date
+    until: date
+    grace_days: int
+    # Ended periods with expected or recorded time, for the people the caller approves (every
+    # active person for an administrator).
+    periods: list[PeriodStatusOut]
+    unallocated: list[UnallocatedOut]
+    # GitLab time logs attributed to nobody; for administrators only, else empty.
+    unattributed: list[UnattributedOut]
+
+
+@router.get(
+    "/missing",
+    response_model=MissingOut,
+    summary="Missing timesheets, time short of schedule and unallocated time",
+)
+def get_missing(
+    principal: Signed,
+    db: Db,
+    since: date | None = None,
+    person_id: Annotated[int | None, Query(gt=0)] = None,
+) -> MissingOut:
+    from baluarte.notifications.settings import load as load_notifications
+
+    today = date.today()
+    start = since or today - timedelta(days=missing.DEFAULT_DAYS)
+    if start > today or (today - start).days > missing.MAX_DAYS:
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail={"code": "since", "message": "Look back between 0 and 366 days"},
+        )
+    admin = _admin(principal)
+    if admin:
+        ids = list(db.scalars(select(Person.id).where(Person.active.is_(True))))
+    else:
+        ids = people.approves(db, principal.user_id)
+    if person_id is not None:
+        ids = [i for i in ids if i == person_id]
+    grace = load_notifications(db).events.timesheets_missing.grace_days
+    periods = missing.statuses(db, ids, start, today, grace_days=grace)
+    return MissingOut(
+        since=start,
+        until=today,
+        grace_days=grace,
+        periods=[PeriodStatusOut(**vars(p)) for p in periods],
+        unallocated=[UnallocatedOut(**vars(u)) for u in missing.unallocated(db, ids, start, today)],
+        unattributed=[UnattributedOut(**vars(u)) for u in missing.unattributed(db, start)]
+        if admin
+        else [],
+    )

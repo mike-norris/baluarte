@@ -9,6 +9,13 @@ the API or the database schema; the release notes say how to upgrade.
 
 ### Added
 
+- Missing and unallocated time (step M16.5): the Timesheets page lists, for the people you
+  approve (everyone, for an administrator), ended periods not submitted after a grace period,
+  time short of the schedule net of holidays and leave, entries without the work item their
+  category needs, and GitLab time logged under usernames no person is linked to
+  (`GET /api/v1/time-capture/timesheets/missing`). A new daily notification,
+  `timesheets_missing`, counts missing timesheets by period for the channels and can email each
+  person and their approvers once per timesheet (migration `0059`).
 - Timesheets (step M16.4): from a period's last day, a person submits their timesheet, which
   fixes their entries and, on days their issue time comes from GitLab, their GitLab time logs,
   with the deployment's rounding (off by default) and a digest. The period is then locked. Their

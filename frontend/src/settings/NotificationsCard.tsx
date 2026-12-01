@@ -40,6 +40,7 @@ export const EVENT_LABEL: Record<EventName, string> = {
   weekly_digest: "Weekly digest (Mondays)",
   findings_overdue: "Overdue findings (daily)",
   exceptions_expiring: "Exceptions ending soon (daily)",
+  timesheets_missing: "Timesheets not submitted (daily)",
 };
 
 const EVENT_HINT: Record<EventName, string> = {
@@ -53,6 +54,8 @@ const EVENT_HINT: Record<EventName, string> = {
     "Once a day from 08:00 UTC: open findings that passed their deadline since the last notice, each once per deadline.",
   exceptions_expiring:
     "Once a day from 08:00 UTC: approved policy and template exceptions ending within the days below, each once, so they can be reassessed in time. One whose reassessment already waits is left out.",
+  timesheets_missing:
+    "Once a day from 08:00 UTC: timesheets not submitted the days below after their period ended, counted by period without names.",
 };
 
 const EVENTS: readonly EventName[] = [
@@ -62,6 +65,7 @@ const EVENTS: readonly EventName[] = [
   "weekly_digest",
   "findings_overdue",
   "exceptions_expiring",
+  "timesheets_missing",
 ];
 
 const STATUS: Record<DeliveryStatus, { label: string; tone: Tone }> = {
@@ -78,6 +82,7 @@ const EVENT_TYPE_LABEL: Record<string, string> = {
   weekly_digest: "Weekly digest",
   findings_overdue: "Overdue findings",
   exceptions_expiring: "Exceptions ending soon",
+  timesheets_missing: "Timesheets not submitted",
 };
 
 const DELIVERY_CHANNEL_LABEL: Record<Delivery["channel"], string> = {
@@ -220,6 +225,10 @@ export function notificationProblems(draft: Draft, stored: NotificationsConfig):
   const before = draft.events.exceptions_expiring.days;
   if (!Number.isInteger(before) || before < 1 || before > 90) {
     problems.push("Exceptions ending soon: choose 1 to 90 days.");
+  }
+  const grace = draft.events.timesheets_missing.grace_days;
+  if (!Number.isInteger(grace) || grace < 0 || grace > 14) {
+    problems.push("Timesheets not submitted: choose 0 to 14 days.");
   }
   return problems;
 }
@@ -630,6 +639,46 @@ function NotificationsForm({
                   </label>
                 </>
               )}
+              {event === "timesheets_missing" && (
+                <>
+                  <Field
+                    id={`${id}-missing-grace`}
+                    label="Days after the period ends"
+                    hint="0 to 14 days."
+                  >
+                    {(props) => (
+                      <input
+                        {...props}
+                        type="number"
+                        min={0}
+                        max={14}
+                        step={1}
+                        value={String(draft.events.timesheets_missing.grace_days)}
+                        onChange={(change) => {
+                          setEvent("timesheets_missing", {
+                            grace_days: Number(change.currentTarget.value),
+                          });
+                        }}
+                        className="form-control mt-1 w-auto"
+                      />
+                    )}
+                  </Field>
+                  <label className="d-flex align-items-center gap-2">
+                    <input
+                      type="checkbox"
+                      checked={draft.events.timesheets_missing.notify_people}
+                      onChange={(change) => {
+                        setEvent("timesheets_missing", {
+                          notify_people: change.currentTarget.checked,
+                        });
+                      }}
+                      className="h-4 w-4"
+                    />
+                    Also email each person and their approvers, once per missing timesheet, at the
+                    address they sign in with (needs the email channel)
+                  </label>
+                </>
+              )}
               {event === "review_waiting" && (
                 <Field id={`${id}-days`} label="Waiting longer than (days)" hint="1 to 30 days.">
                   {(props) => (
@@ -680,6 +729,14 @@ function eventSummary(config: NotificationsConfig, event: EventName): string {
     if (settings.enabled && expiring.notify_people) to.push("requester and approver by email");
     return to.length > 0
       ? `${to.join(" and ")}, ${String(expiring.days)} days before the end`
+      : "Off";
+  }
+  if (event === "timesheets_missing") {
+    const missing = config.events.timesheets_missing;
+    const to = settings.enabled ? settings.channels.map((channel) => CHANNEL_LABEL[channel]) : [];
+    if (settings.enabled && missing.notify_people) to.push("each person and approver by email");
+    return to.length > 0
+      ? `${to.join(" and ")}, ${String(missing.grace_days)} days after the period`
       : "Off";
   }
   if (!settings.enabled || settings.channels.length === 0) return "Off";
