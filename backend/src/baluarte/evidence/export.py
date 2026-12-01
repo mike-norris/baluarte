@@ -614,12 +614,13 @@ class EvidenceExport:
         return conditions
 
     def time_entries(self) -> Iterator[dict[str, Any]]:
+        # The key column comes last: _pages continues from it.
         statement = (
-            select(TimeEntry, GitLabProject)
+            select(TimeEntry, GitLabProject, TimeEntry.id)
             .join(GitLabProject, GitLabProject.id == TimeEntry.project_id)
             .where(*self._time_conditions())
         )
-        for entry, project in self._pages(statement, TimeEntry.id):
+        for entry, project, _ in self._pages(statement, TimeEntry.id):
             yield _safe(
                 {
                     "timelog_id": entry.timelog_id,

@@ -359,6 +359,8 @@ the API or the database schema; the release notes say how to upgrade.
 
 ### Fixed
 
+- An evidence export with time per person failed once it held more than 500 GitLab time logs:
+  paging read the wrong column after the first page.
 - Saving the time tracking settings no longer resets the closed-issue rules (missing-time
   label, estimate rounding and issue types) to their defaults; fields a request leaves out keep
   their stored values.
