@@ -11,7 +11,7 @@ Baluarte calculates and records; it does not decide accounting treatment. No wor
 | Step | Delivers | Status |
 |---|---|---|
 | M17.1 | The `finance` role; the reporting currency and dated exchange rates; effective-dated rates per person (employee or contractor, currency, loaded cost); rate visibility limited to finance (migration `0060`) | Done |
-| M17.2 | Capitalization policies with versions and effective dates; classifications by project, epic, issue and work category, with percentages and rationale, proposed by engineering and approved by finance; project phases (migration `0061`) | Planned |
+| M17.2 | Capitalization policies with versions and effective dates; classifications by project, epic, issue and work category, with percentages and rationale, proposed by engineering and approved by finance; project phases (migration `0061`) | Done |
 | M17.3 | Cost calculation: approved timesheet lines priced and classified, as actual, provisional, estimated or unpriced, with missing rates and conversions flagged; decimal arithmetic and documented rounding | Planned |
 | M17.4 | Period closing: monthly close that freezes the calculation, audited reopening, and dated adjustments for time approved or corrected after close (migration `0062`) | Planned |
 | M17.5 | Reconciliation and finance exports: hours and costs by developer and by project and epic, which reconcile to the same total without double counting; CSV and JSON exports traceable to entries, rates, classifications and approvals | Planned |
@@ -24,7 +24,7 @@ Baluarte calculates and records; it does not decide accounting treatment. No wor
   - `rates:read` and `rates:manage`: finance only.
   - `costs:read` and `costs:export`: finance only. Costs per person reveal rates, so they are rate data.
   - `classifications:propose`: admin, manager and finance.
-  - `classifications:approve`, `policies:manage` and `periods:close`: finance only.
+  - `classifications:approve`, `capitalization:manage` (policies and project phases) and `periods:close`: finance only.
 - **Rates** (`labor_rate`): per person, effective from a date, with:
   - the kind: `employee` or `contractor`;
   - an hourly amount and its currency (ISO 4217);
@@ -81,7 +81,44 @@ Baluarte calculates and records; it does not decide accounting treatment. No wor
 
   A project's **phase** (`preliminary`, `development` or `post_implementation`, dated, kept by finance) makes its time OpEx in the preliminary and post-implementation phases, whatever the project, epic or issue says. Each cost records the classification and phase that applied, and why.
 - **Routed for review:** pending time, proposals awaiting approval, and classifications whose policy version has been superseded are listed for finance, with hours, like the approver queues elsewhere.
-- **Audited** as `classification.*`, `policy.*` and `phase.*`.
+- **Audited** as `classification.*`, `capitalization_policy.*` and `phase.set`.
+
+### As built (M17.2)
+
+- **Tables** (migration `0061`): `capitalization_policy`, `capitalization_policy_version`, `cost_classification` and `project_phase` ([DATA_MODEL.md](DATA_MODEL.md)).
+- **What the database enforces:**
+  - Policy versions and phases are append-only. A policy is never deleted; only its name and whether it is archived change.
+  - A classification's target, date, rationale and proposal never change. It moves once from `proposed` to `approved`, `rejected` or `withdrawn`, and once from `approved` to `superseded`.
+  - An approval cites a policy version. Treatment and percentage agree: CapEx is 100, OpEx 0, and mixed from 1 to 99.
+  - There is one open proposal and one approved classification per target and date. Approving again for the same target and date supersedes the earlier approval, which stays readable.
+- **Targets** are named the way time entries name work: `group/project`, `group/project#12` or `group&5`, or a work category key. Merge requests are not classified: their time follows the project.
+- **An issue's epic** is its top-level ancestor as last read from GitLab (`issue_context`), when that ancestor is an epic whose group is in the inventory. Native time on an epic uses the epic directly.
+- **Changing the treatment** at approval needs a note. So does a rejection. The proposal's treatment and percentage stay beside the decision.
+- **Permissions:**
+  - Proposals, the queue, policies and phases are readable with `classifications:propose`, held by administrators, managers and finance.
+  - Proposers withdraw only their own proposals.
+  - All of this is deployment-wide, from the default workspace. A manager may propose for any project, as finance approves every proposal.
+- **The queue** (`GET /finance/classifications/queue`, default from the first of the month two months back to today, up to a year) lists:
+  - approved time (leave excluded) with no approved classification, by the most specific target it could be classified by, with any waiting proposal;
+  - proposals waiting for finance;
+  - approved classifications citing a policy version that a later version has replaced.
+- **The Classifications page** (Finance in the sidebar) shows the queue, a proposal form, a "What applies" check, the classifications with their decisions, and policies and phases. With `classifications:approve`, finance can approve or reject. With `capitalization:manage`, it can add policies, versions and phases.
+
+| Endpoint | Needs | Notes |
+|---|---|---|
+| `GET /api/v1/finance/policies` | `classifications:propose` | `archived`; each policy with its versions, newest first |
+| `POST /api/v1/finance/policies` | `capitalization:manage` + CSRF | `name`, `body`, `effective_from`: the policy and version 1. 409 `name_taken` |
+| `POST /api/v1/finance/policies/{id}/versions` | `capitalization:manage` + CSRF | `body`, `effective_from`. 409 `archived` |
+| `POST /api/v1/finance/policies/{id}/archive` | `capitalization:manage` + CSRF | |
+| `GET /api/v1/finance/phases` | `classifications:propose` | |
+| `POST /api/v1/finance/phases` | `capitalization:manage` + CSRF | `project` (a reference), `phase`, `effective_from`, `reason`. 409 `already_set` |
+| `GET /api/v1/finance/classifications` | `classifications:propose` | `state` (repeatable) |
+| `POST /api/v1/finance/classifications` | `classifications:propose` + CSRF | `reference` or `category`, `treatment`, `capex_percent` (mixed), `effective_from`, `rationale`, `always_opex`. 409 `already_proposed`; 422 `target`, `capex_percent`, `always_opex` |
+| `POST /api/v1/finance/classifications/{id}/approve` | `classifications:approve` + CSRF | `policy_version_id`, optional `treatment`, `capex_percent`, `note` (required when the treatment changes). 403 on one's own |
+| `POST /api/v1/finance/classifications/{id}/reject` | `classifications:approve` + CSRF | `note`. 403 on one's own |
+| `POST /api/v1/finance/classifications/{id}/withdraw` | `classifications:propose` + CSRF | One's own proposal only (403) |
+| `GET /api/v1/finance/classifications/applies` | `classifications:propose` | `reference` and, or, `category`, `on`: the treatment and where it comes from |
+| `GET /api/v1/finance/classifications/queue` | `classifications:propose` | `since`, `until` |
 
 ## Cost calculation (M17.3)
 

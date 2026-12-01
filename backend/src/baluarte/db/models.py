@@ -4275,3 +4275,167 @@ class LaborRate(Base):
     ended_by_user_id: Mapped[int | None] = mapped_column(ForeignKey("app_user.id"))
     ended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     end_reason: Mapped[str | None] = mapped_column(Text)
+
+
+CLASSIFICATION_TARGETS = ("project", "epic", "issue", "category")
+TREATMENTS = ("capex", "opex", "mixed")
+CLASSIFICATION_STATES = ("proposed", "approved", "rejected", "withdrawn", "superseded")
+PROJECT_PHASES = ("preliminary", "development", "post_implementation")
+
+
+class CapitalizationPolicy(Base):
+    """A capitalization policy kept by finance (roadmap M17.2). Its text lives in versions.
+    Never deleted (trigger); only its name and whether it is archived change."""
+
+    __tablename__ = "capitalization_policy"
+    __table_args__ = (CheckConstraint("length(name) BETWEEN 1 AND 200", name="name_length"),)
+
+    id: Mapped[int] = pk()
+    name: Mapped[str] = mapped_column(Text, unique=True)
+    archived_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_by: Mapped[str] = mapped_column(Text)
+    created_by_user_id: Mapped[int | None] = mapped_column(ForeignKey("app_user.id"))
+    created_at: Mapped[datetime] = utc_now()
+
+
+class CapitalizationPolicyVersion(Base):
+    """A version of a policy's text from a date. Append-only (trigger); numbered from 1."""
+
+    __tablename__ = "capitalization_policy_version"
+    __table_args__ = (
+        UniqueConstraint("policy_id", "version"),
+        CheckConstraint("version >= 1", name="version_positive"),
+        CheckConstraint("length(body) BETWEEN 1 AND 20000", name="body_length"),
+    )
+
+    id: Mapped[int] = pk()
+    policy_id: Mapped[int] = mapped_column(ForeignKey("capitalization_policy.id"), index=True)
+    version: Mapped[int] = mapped_column(Integer)
+    effective_from: Mapped[date] = mapped_column(Date)
+    body: Mapped[str] = mapped_column(Text)
+    created_by: Mapped[str] = mapped_column(Text)
+    created_by_user_id: Mapped[int | None] = mapped_column(ForeignKey("app_user.id"))
+    created_at: Mapped[datetime] = utc_now()
+
+
+class CostClassification(Base):
+    """How time on a project, epic, issue or work category is treated from a date (roadmap
+    M17.2): ``capex``, ``opex`` or ``mixed`` with a CapEx percentage. Engineering proposes,
+    finance approves citing a policy version, and may change the treatment (the proposal is kept
+    in ``proposed_*``). ``always_opex`` marks a category whose time is OpEx whatever else applies.
+
+    ``target_key`` names the target (``project:<id>``, ``issue:<project>:<iid>``,
+    ``epic:<group>:<iid>``, ``category:<id>``): one open proposal and one approved
+    classification per target and date. Only the decision and supersession change (trigger)."""
+
+    __tablename__ = "cost_classification"
+    __table_args__ = (
+        Index(
+            "uq_cost_classification_proposed",
+            "target_key",
+            "effective_from",
+            unique=True,
+            postgresql_where=text("state = 'proposed'"),
+        ),
+        Index(
+            "uq_cost_classification_approved",
+            "target_key",
+            "effective_from",
+            unique=True,
+            postgresql_where=text("state = 'approved'"),
+        ),
+        one_of("target_kind", CLASSIFICATION_TARGETS),
+        one_of("treatment", TREATMENTS),
+        one_of("state", CLASSIFICATION_STATES),
+        CheckConstraint(
+            "(target_kind = 'project' AND project_id IS NOT NULL AND group_id IS NULL"
+            " AND item_iid IS NULL AND category_id IS NULL)"
+            " OR (target_kind = 'issue' AND project_id IS NOT NULL AND item_iid IS NOT NULL"
+            " AND group_id IS NULL AND category_id IS NULL)"
+            " OR (target_kind = 'epic' AND group_id IS NOT NULL AND item_iid IS NOT NULL"
+            " AND project_id IS NULL AND category_id IS NULL)"
+            " OR (target_kind = 'category' AND category_id IS NOT NULL AND project_id IS NULL"
+            " AND group_id IS NULL AND item_iid IS NULL)",
+            name="target_shape",
+        ),
+        CheckConstraint(
+            "(treatment = 'capex' AND capex_percent = 100)"
+            " OR (treatment = 'opex' AND capex_percent = 0)"
+            " OR (treatment = 'mixed' AND capex_percent BETWEEN 1 AND 99)",
+            name="treatment_percent",
+        ),
+        CheckConstraint(
+            "(proposed_treatment = 'capex' AND proposed_capex_percent = 100)"
+            " OR (proposed_treatment = 'opex' AND proposed_capex_percent = 0)"
+            " OR (proposed_treatment = 'mixed' AND proposed_capex_percent BETWEEN 1 AND 99)",
+            name="proposed_treatment_percent",
+        ),
+        CheckConstraint(
+            "NOT always_opex OR (target_kind = 'category' AND treatment = 'opex')",
+            name="always_opex_category",
+        ),
+        CheckConstraint("length(rationale) BETWEEN 1 AND 4000", name="rationale_length"),
+        CheckConstraint(
+            "decision_note IS NULL OR length(decision_note) <= 4000", name="note_length"
+        ),
+        CheckConstraint(
+            "(state = 'proposed') = (decided_at IS NULL)"
+            " AND (decided_at IS NULL) = (decided_by IS NULL)",
+            name="decided_by_whom",
+        ),
+        CheckConstraint(
+            "state NOT IN ('approved', 'superseded') OR policy_version_id IS NOT NULL",
+            name="approved_cites_policy",
+        ),
+        CheckConstraint("(state = 'superseded') = (superseded_at IS NOT NULL)", name="superseded"),
+    )
+
+    id: Mapped[int] = pk()
+    target_kind: Mapped[str] = mapped_column(Text)
+    target_key: Mapped[str] = mapped_column(Text, index=True)
+    project_id: Mapped[int | None] = mapped_column(ForeignKey("gitlab_project.id"))
+    group_id: Mapped[int | None] = mapped_column(ForeignKey("gitlab_group.id"))
+    item_iid: Mapped[int | None] = mapped_column(BigInteger)
+    category_id: Mapped[int | None] = mapped_column(ForeignKey("work_category.id"))
+    effective_from: Mapped[date] = mapped_column(Date)
+    treatment: Mapped[str] = mapped_column(Text)
+    capex_percent: Mapped[int] = mapped_column(SmallInteger)
+    always_opex: Mapped[bool] = mapped_column(Boolean, server_default=text("false"))
+    rationale: Mapped[str] = mapped_column(Text)
+    proposed_treatment: Mapped[str] = mapped_column(Text)
+    proposed_capex_percent: Mapped[int] = mapped_column(SmallInteger)
+    state: Mapped[str] = mapped_column(Text, server_default=text("'proposed'"))
+    proposed_by: Mapped[str] = mapped_column(Text)
+    proposed_by_user_id: Mapped[int | None] = mapped_column(ForeignKey("app_user.id"))
+    proposed_at: Mapped[datetime] = utc_now()
+    decided_by: Mapped[str | None] = mapped_column(Text)
+    decided_by_user_id: Mapped[int | None] = mapped_column(ForeignKey("app_user.id"))
+    decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    decision_note: Mapped[str | None] = mapped_column(Text)
+    policy_version_id: Mapped[int | None] = mapped_column(
+        ForeignKey("capitalization_policy_version.id")
+    )
+    development_review: Mapped[bool] = mapped_column(Boolean, server_default=text("false"))
+    superseded_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class ProjectPhase(Base):
+    """A project's development phase from a date, kept by finance (roadmap M17.2).
+    ``preliminary`` and ``post_implementation`` make the project's time OpEx. Append-only
+    (trigger); the latest row on or before a day is in force."""
+
+    __tablename__ = "project_phase"
+    __table_args__ = (
+        UniqueConstraint("project_id", "effective_from"),
+        one_of("phase", PROJECT_PHASES),
+        CheckConstraint("reason IS NULL OR length(reason) <= 1000", name="reason_length"),
+    )
+
+    id: Mapped[int] = pk()
+    project_id: Mapped[int] = mapped_column(ForeignKey("gitlab_project.id"), index=True)
+    phase: Mapped[str] = mapped_column(Text)
+    effective_from: Mapped[date] = mapped_column(Date)
+    reason: Mapped[str | None] = mapped_column(Text)
+    set_by: Mapped[str] = mapped_column(Text)
+    set_by_user_id: Mapped[int | None] = mapped_column(ForeignKey("app_user.id"))
+    set_at: Mapped[datetime] = utc_now()

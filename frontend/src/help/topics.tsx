@@ -1635,6 +1635,48 @@ export const helpTopics: readonly HelpTopic[] = [
     ),
   },
   {
+    slug: "classifications",
+    title: "Classifications",
+    summary:
+      "Whether approved time is capital (CapEx) or operating (OpEx) expense, proposed by engineering and approved by finance.",
+    group: "Finance",
+    paths: ["/classifications"],
+    body: (
+      <>
+        <p>
+          <Link to="/classifications">Classifications</Link> say how approved time is treated in the
+          accounts. Administrators, managers and finance propose; only finance approves, citing the
+          capitalization policy version it decided under, and nobody decides their own proposal. No
+          work is assumed to qualify: time with no approved classification is pending, never CapEx.
+        </p>
+        <ul>
+          <li>
+            <strong>What can be classified:</strong> a project, an epic, an issue or a work
+            category, from a date, as CapEx, OpEx or mixed with a CapEx percentage, with a
+            rationale. Finance may approve with a different treatment, giving a note; the proposal
+            is kept beside the decision.
+          </li>
+          <li>
+            <strong>Which one applies:</strong> a work category marked always OpEx (such as meetings
+            or training) wins everywhere. A project in its preliminary or post-implementation phase
+            is OpEx. Otherwise the most specific approved classification applies: the issue, then
+            its epic, then the project, then the work category. Use <em>What applies</em> to check a
+            work item on a day.
+          </li>
+          <li>
+            <strong>To review:</strong> approved time nobody has classified, proposals waiting for
+            finance, and approvals made under a policy version that has since been replaced.
+          </li>
+          <li>
+            <strong>Policies and phases:</strong> finance keeps capitalization policies, each with
+            dated versions of its text, and each project's phase. Neither is ever edited: a new
+            version or a new phase takes over from its date.
+          </li>
+        </ul>
+      </>
+    ),
+  },
+  {
     slug: "rates",
     title: "Rates",
     summary:

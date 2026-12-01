@@ -1,6 +1,7 @@
 import pytest
 
 from baluarte.auth.roles import (
+    FINANCE_ONLY,
     ROLE_PERMISSIONS,
     Permission,
     Role,
@@ -27,11 +28,7 @@ def test_every_role_has_permissions() -> None:
 @pytest.mark.parametrize(
     ("role", "allowed", "denied"),
     [
-        (
-            Role.ADMIN,
-            set(Permission) - {Permission.RATES_READ, Permission.RATES_MANAGE},
-            {Permission.RATES_READ, Permission.RATES_MANAGE},
-        ),
+        (Role.ADMIN, set(Permission) - FINANCE_ONLY, set(FINANCE_ONLY)),
         (
             Role.ANALYST,
             {

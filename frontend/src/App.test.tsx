@@ -44,6 +44,7 @@ describe("navigation", () => {
         "compliance:read",
         "manager:read",
         "rates:read",
+        "classifications:propose",
       ],
     });
 
