@@ -165,7 +165,7 @@ Acceptance: a developer's week of mixed imported and native time submitted, appr
 
 ### M17 — CapEx/OpEx and labor cost
 
-Decided 2026-12-01 ([ADR-0020](architecture/ADR-0020-labor-cost.md)); delivered in six steps (M17.1 to M17.6), with steps and status in [LABOR_COST.md](LABOR_COST.md).
+Decided 2026-12-01 ([ADR-0020](architecture/ADR-0020-labor-cost.md)); delivered in six steps (M17.1 to M17.6), with steps and status in [LABOR_COST.md](LABOR_COST.md). All are done: M17 is done, its acceptance an automated test from approved time to a closed month reproduced from its export.
 
 - Capitalization policies kept by finance users, with versions and effective dates; classification as proposed CapEx, OpEx, mixed or pending, by project, epic, issue, work category and phase, with percentages, rationale and finance approval kept apart from engineering proposals.
 - Effective-dated employee and contractor rates, currencies and loaded costs; costs from approved time only; actual, provisional, estimated and unpriced amounts; missing rates and conversion assumptions flagged; rate visibility restricted separately from time.

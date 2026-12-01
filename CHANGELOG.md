@@ -9,6 +9,10 @@ the API or the database schema; the release notes say how to upgrade.
 
 ### Added
 
+- Labor cost acceptance (step M17.6): an automated test of the time and finance workflow, from
+  approved time and finance-approved classifications to costs for an employee and a contractor
+  in another currency, a reconciled month, a close, a later correction posted as an adjustment,
+  and the closed month reproduced unchanged from its export. M17 is done.
 - Reconciliation and finance exports (step M17.5): a month's labor cost by person and by
   project and epic over the same lines, which agree to the same total, with provisional and
   unpriced amounts, periods not approved, missing time and timesheets waiting for approval.
