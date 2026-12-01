@@ -2,7 +2,7 @@
 
 Roadmap M16. Decided in [ADR-0019](architecture/ADR-0019-time-capture.md).
 
-Baluarte reads the time people log in GitLab ([TIME_TRACKING.md](TIME_TRACKING.md)) but keeps no record of its own: no time outside issues, no timers, and no submission or approval. M16 adds native time beside the imported time, timesheets that a person submits and their approver approves, and a view of missing submissions and unallocated time against work schedules, leave and holidays. M17 (CapEx/OpEx and labor cost) prices only approved time, so this is its foundation.
+Baluarte reads the time people log in GitLab ([TIME_TRACKING.md](TIME_TRACKING.md)) but keeps no record of its own: no time outside issues, no timers, and no submission or approval. M16 adds native time beside the imported time, timesheets that a person submits and their approver approves, and a view of missing submissions and unallocated time against work schedules, leave and holidays. M17 (CapEx/OpEx and labor cost, [LABOR_COST.md](LABOR_COST.md)) prices only approved time, so this is its foundation.
 
 Time is effort data and personal data. It is never mapped to a control, never judged by a rule, and never inferred from commits, merge requests or other activity: a person records it, or it is not there.
 
