@@ -49,8 +49,11 @@ Roles come from the identity provider's groups claim (`BALUARTE_OIDC_ADMIN_GROUP
 | `register:write` (selection rules, including or excluding an issue with a reason, proposing issue-to-control mappings and managing audit periods, in the [issue register](ISSUE_REGISTER.md)) | yes | yes | yes | no | no |
 | `rates:read` (rates per person, the reporting currency and exchange rates; [LABOR_COST.md](LABOR_COST.md#finance-role-and-rates-m171)) | no | no | no | no | yes |
 | `rates:manage` (set the reporting currency, add and end rates and exchange rates) | no | no | no | no | yes |
+| `classifications:propose` (propose CapEx/OpEx classifications, withdraw one's own, read classifications, the review queue, policies and phases; [LABOR_COST.md](LABOR_COST.md#classification-m172)) | yes | no | no | yes | yes |
+| `classifications:approve` (approve or reject proposals citing a policy version, never one's own) | no | no | no | no | yes |
+| `capitalization:manage` (capitalization policies and their versions, project phases) | no | no | no | no | yes |
 
-Pay is held apart from administration ([ADR-0020](architecture/ADR-0020-labor-cost.md)): `rates:*` belong to the `finance` role alone, so an administrator sees rates only when also in a finance group. Rates are read and changed only in the default workspace, and their audit entries never carry the amounts.
+Pay is held apart from administration ([ADR-0020](architecture/ADR-0020-labor-cost.md)): `rates:*`, `classifications:approve` and `capitalization:manage` belong to the `finance` role alone, so an administrator sees rates or makes accounting decisions only when also in a finance group. Rates are read and changed only in the default workspace, and their audit entries never carry the amounts.
 
 Time per person is personal data ([ADR-0010](architecture/ADR-0010-time-tracking-personal-data.md)). Besides `time:read_people`, a manager sees it only for the groups an administrator assigned them ([MANAGER_SPACE.md](MANAGER_SPACE.md#manager-scopes)); `BALUARTE_TIME_PER_PERSON=false` turns it off for everyone; every read is audited as `time.people_viewed` with the filters only; and the text written with a time log is never stored ([TIME_TRACKING.md](TIME_TRACKING.md)).
 

@@ -27,6 +27,7 @@ import {
   IconCalendar,
   IconClock,
   IconCoin,
+  IconReceipt,
   type Icon,
 } from "@tabler/icons-react";
 
@@ -249,6 +250,15 @@ export const navItems: readonly NavItem[] = [
     group: "Evidence",
     icon: IconCertificate,
     permission: "compliance:read",
+  },
+  {
+    path: "/classifications",
+    label: "Classifications",
+    description:
+      "Whether approved time is CapEx or OpEx: proposals, finance decisions and policies.",
+    group: "Finance",
+    icon: IconReceipt,
+    permission: "classifications:propose",
   },
   {
     path: "/rates",

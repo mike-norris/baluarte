@@ -9,6 +9,14 @@ the API or the database schema; the release notes say how to upgrade.
 
 ### Added
 
+- CapEx/OpEx classification (step M17.2): administrators, managers and finance propose how time
+  on a project, epic, issue or work category is treated from a date (CapEx, OpEx, or mixed with
+  a percentage), and finance approves or rejects citing a capitalization policy version, never
+  their own. Finance keeps policies with dated versions and each project's phase. The most
+  specific approved classification applies (issue, epic, project, category); a category marked
+  always OpEx and a preliminary or post-implementation phase make time OpEx; unclassified time
+  is pending, never CapEx. A Classifications page shows unclassified approved time, waiting
+  proposals and approvals under a replaced policy version (migration `0061`).
 - Rates for labor cost (step M17.1): a `finance` role from its own identity provider groups
   (`BALUARTE_OIDC_FINANCE_GROUPS`, Helm `auth.oidc.financeGroups`), with `rates:read` and
   `rates:manage`, which administrators no longer hold by being administrators. Finance sets one
