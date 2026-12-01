@@ -18,7 +18,7 @@ from test_exceptions import client_as, user
 from test_policy_schema import BASELINE
 
 from baluarte import tags
-from baluarte.auth.roles import ROLE_PERMISSIONS, Permission, Role, roles_from_claim
+from baluarte.auth.roles import FINANCE_ONLY, ROLE_PERMISSIONS, Permission, Role, roles_from_claim
 from baluarte.auth.settings import load_auth_settings
 from baluarte.db.models import (
     AuditEvent,
@@ -153,7 +153,7 @@ def test_the_manager_role_and_its_permissions() -> None:
     assert Permission.TIME_READ_PEOPLE not in analyst
     assert {Permission.MANAGER_READ, Permission.TIME_READ} <= auditor
     assert not {Permission.TIME_READ_PEOPLE, Permission.TAGS_WRITE} & auditor
-    assert set(Permission) == ROLE_PERMISSIONS[Role.ADMIN]
+    assert set(Permission) - FINANCE_ONLY == ROLE_PERMISSIONS[Role.ADMIN]
 
 
 def test_the_manager_role_is_mapped_from_identity_provider_groups(

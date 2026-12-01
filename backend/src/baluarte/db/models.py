@@ -7,6 +7,7 @@ and stored in UTC.
 
 from collections.abc import Iterable
 from datetime import date, datetime
+from decimal import Decimal
 from typing import Any
 
 from sqlalchemy import (
@@ -21,6 +22,7 @@ from sqlalchemy import (
     Index,
     Integer,
     LargeBinary,
+    Numeric,
     SmallInteger,
     Text,
     UniqueConstraint,
@@ -42,7 +44,7 @@ TARGET_TYPES = ("instance", "group", "project")
 SEVERITIES = ("low", "medium", "high", "critical")
 FINDING_STATES = ("open", "resolved", "excepted")
 EXPORT_STATES = ("queued", "running", "succeeded", "failed")
-ROLES = ("admin", "analyst", "auditor", "manager")
+ROLES = ("admin", "analyst", "auditor", "manager", "finance")
 RUN_KINDS = (
     "capabilities",
     "groups",
@@ -4163,3 +4165,113 @@ class TimeCursor(Base):
     # How far closed issues have been read; null until every closed issue was read once.
     closed_updated_after: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     updated_at: Mapped[datetime] = utc_now()
+
+
+# --- Labor cost (roadmap M17, docs/LABOR_COST.md) -------------------------------------------
+
+RATE_KINDS = ("employee", "contractor")
+CURRENCY_FORMAT = "^[A-Z]{3}$"
+
+
+class ReportingCurrency(Base):
+    """The one currency costs are reported in, deployment-wide (roadmap M17.1). Append-only
+    (trigger); the latest row is in force."""
+
+    __tablename__ = "reporting_currency"
+    __table_args__ = (
+        CheckConstraint(f"currency ~ '{CURRENCY_FORMAT}'", name="currency_format"),
+        CheckConstraint("reason IS NULL OR length(reason) <= 1000", name="reason_length"),
+    )
+
+    id: Mapped[int] = pk()
+    currency: Mapped[str] = mapped_column(Text)
+    reason: Mapped[str | None] = mapped_column(Text)
+    set_by: Mapped[str] = mapped_column(Text)
+    set_by_user_id: Mapped[int | None] = mapped_column(ForeignKey("app_user.id"))
+    set_at: Mapped[datetime] = utc_now()
+
+
+class ExchangeRate(Base):
+    """One unit of ``currency`` in ``reporting_currency``, from a date (roadmap M17.1). Never
+    rewritten or deleted: only ended, once, with a reason (trigger). One open rate per pair and
+    date."""
+
+    __tablename__ = "exchange_rate"
+    __table_args__ = (
+        Index(
+            "uq_exchange_rate_open",
+            "currency",
+            "reporting_currency",
+            "effective_from",
+            unique=True,
+            postgresql_where=text("ended_at IS NULL"),
+        ),
+        CheckConstraint(f"currency ~ '{CURRENCY_FORMAT}'", name="currency_format"),
+        CheckConstraint(
+            f"reporting_currency ~ '{CURRENCY_FORMAT}' AND reporting_currency <> currency",
+            name="reporting_currency_other",
+        ),
+        CheckConstraint("rate > 0", name="rate_positive"),
+        CheckConstraint("length(source) BETWEEN 1 AND 500", name="source_length"),
+        CheckConstraint(
+            "(ended_at IS NULL) = (ended_by IS NULL) AND (ended_at IS NULL) = (end_reason IS NULL)",
+            name="ended_by_whom",
+        ),
+    )
+
+    id: Mapped[int] = pk()
+    currency: Mapped[str] = mapped_column(Text)
+    reporting_currency: Mapped[str] = mapped_column(Text)
+    rate: Mapped[Decimal] = mapped_column(Numeric(20, 10))
+    effective_from: Mapped[date] = mapped_column(Date)
+    source: Mapped[str] = mapped_column(Text)
+    created_by: Mapped[str] = mapped_column(Text)
+    created_by_user_id: Mapped[int | None] = mapped_column(ForeignKey("app_user.id"))
+    created_at: Mapped[datetime] = utc_now()
+    ended_by: Mapped[str | None] = mapped_column(Text)
+    ended_by_user_id: Mapped[int | None] = mapped_column(ForeignKey("app_user.id"))
+    ended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    end_reason: Mapped[str | None] = mapped_column(Text)
+
+
+class LaborRate(Base):
+    """A person's hourly rate from a date (roadmap M17.1): ``employee`` or ``contractor``, in a
+    currency, with a loaded-cost factor. Pay: read only with ``rates:read``. Never rewritten or
+    deleted: a newer rate supersedes it from its date, or it is ended, once, with a reason
+    (trigger). One open rate per person and date."""
+
+    __tablename__ = "labor_rate"
+    __table_args__ = (
+        Index(
+            "uq_labor_rate_open",
+            "person_id",
+            "effective_from",
+            unique=True,
+            postgresql_where=text("ended_at IS NULL"),
+        ),
+        one_of("kind", RATE_KINDS),
+        CheckConstraint(f"currency ~ '{CURRENCY_FORMAT}'", name="currency_format"),
+        CheckConstraint("hourly_amount > 0", name="amount_positive"),
+        CheckConstraint("loaded_factor >= 1 AND loaded_factor <= 10", name="factor_range"),
+        CheckConstraint("note IS NULL OR length(note) <= 1000", name="note_length"),
+        CheckConstraint(
+            "(ended_at IS NULL) = (ended_by IS NULL) AND (ended_at IS NULL) = (end_reason IS NULL)",
+            name="ended_by_whom",
+        ),
+    )
+
+    id: Mapped[int] = pk()
+    person_id: Mapped[int] = mapped_column(ForeignKey("person.id"), index=True)
+    kind: Mapped[str] = mapped_column(Text)
+    hourly_amount: Mapped[Decimal] = mapped_column(Numeric(14, 4))
+    currency: Mapped[str] = mapped_column(Text)
+    loaded_factor: Mapped[Decimal] = mapped_column(Numeric(6, 4), server_default=text("1"))
+    effective_from: Mapped[date] = mapped_column(Date)
+    note: Mapped[str | None] = mapped_column(Text)
+    created_by: Mapped[str] = mapped_column(Text)
+    created_by_user_id: Mapped[int | None] = mapped_column(ForeignKey("app_user.id"))
+    created_at: Mapped[datetime] = utc_now()
+    ended_by: Mapped[str | None] = mapped_column(Text)
+    ended_by_user_id: Mapped[int | None] = mapped_column(ForeignKey("app_user.id"))
+    ended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    end_reason: Mapped[str | None] = mapped_column(Text)

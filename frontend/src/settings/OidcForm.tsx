@@ -33,6 +33,7 @@ function initialFields(config: OidcConfig | null): OidcFields {
     analyst_groups: config?.analyst_groups.join("\n") ?? "",
     auditor_groups: config?.auditor_groups.join("\n") ?? "",
     manager_groups: config?.manager_groups?.join("\n") ?? "",
+    finance_groups: config?.finance_groups?.join("\n") ?? "",
     ...mfaFields(config),
   };
 }
@@ -190,6 +191,7 @@ export function OidcForm({
           analyst_groups: parseGroups(fields.analyst_groups),
           auditor_groups: parseGroups(fields.auditor_groups),
           manager_groups: parseGroups(fields.manager_groups),
+          finance_groups: parseGroups(fields.finance_groups),
           preset: fields.preset,
           require_mfa: fields.require_mfa,
           mfa_amr: parseAmr(fields.mfa_amr),
@@ -359,6 +361,21 @@ export function OidcForm({
         <p id="manager-groups-help" className="small text-secondary">
           Managers see the manager space and time tracking, and tag projects. They cannot change
           baselines or settings.
+        </p>
+        <label className="d-block fw-medium">
+          Finance groups
+          <textarea
+            name="finance_groups"
+            rows={2}
+            value={fields.finance_groups}
+            onChange={change}
+            aria-describedby="finance-groups-help"
+            className="form-control mt-1"
+          />
+        </label>
+        <p id="finance-groups-help" className="small text-secondary">
+          Finance keeps rates and exchange rates, and later classifies work and closes periods. Only
+          finance sees pay: administrators do not, unless they are in a finance group too.
         </p>
       </fieldset>
 

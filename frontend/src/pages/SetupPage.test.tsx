@@ -318,6 +318,7 @@ describe("identity provider step", () => {
       analyst_groups: [],
       auditor_groups: [],
       manager_groups: [],
+      finance_groups: [],
       preset: "generic",
       require_mfa: false,
       mfa_amr: [],

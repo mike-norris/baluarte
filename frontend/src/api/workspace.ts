@@ -12,7 +12,7 @@ export interface ConnectionChoice {
   primary: boolean;
 }
 
-export type WorkspaceRole = "admin" | "analyst" | "auditor" | "manager";
+export type WorkspaceRole = "admin" | "analyst" | "auditor" | "manager" | "finance";
 
 export interface WorkspaceInfo {
   slug: string;

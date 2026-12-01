@@ -342,6 +342,7 @@ def test_saving_the_identity_provider(harness: Harness) -> None:
         "analyst_groups": ["baluarte-analysts"],
         "auditor_groups": [],
         "manager_groups": [],
+        "finance_groups": [],
         "redirect_uri": f"{PUBLIC_URL}/api/v1/auth/callback",
         "preset": "generic",
         "require_mfa": False,

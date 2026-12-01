@@ -62,7 +62,7 @@ OIDC sign-in from the environment needs `BALUARTE_PUBLIC_URL`, `BALUARTE_OIDC_IS
 | `BALUARTE_OIDC_CLIENT_SECRET_FILE` | | File holding the client secret. Omit for a public client (PKCE only) |
 | `BALUARTE_OIDC_SCOPES` | `openid profile email` | Requested scopes; must include `openid`. Add the scope your provider needs to release groups |
 | `BALUARTE_OIDC_ROLES_CLAIM` | `groups` | Claim listing the user's groups. Read from the ID token, or from userinfo if the ID token lacks it |
-| `BALUARTE_OIDC_ADMIN_GROUPS`, `BALUARTE_OIDC_ANALYST_GROUPS`, `BALUARTE_OIDC_AUDITOR_GROUPS`, `BALUARTE_OIDC_MANAGER_GROUPS` | | Comma-separated groups granted each role; matching is exact and case-sensitive |
+| `BALUARTE_OIDC_ADMIN_GROUPS`, `BALUARTE_OIDC_ANALYST_GROUPS`, `BALUARTE_OIDC_AUDITOR_GROUPS`, `BALUARTE_OIDC_MANAGER_GROUPS`, `BALUARTE_OIDC_FINANCE_GROUPS` | | Comma-separated groups granted each role; matching is exact and case-sensitive |
 | `BALUARTE_OIDC_PRESET` | `generic` | `generic`, `okta` or `auth0`: how to ask for MFA and read it from `amr` ([SECURITY.md](../docs/SECURITY.md#multi-factor-authentication)) |
 | `BALUARTE_OIDC_REQUIRE_MFA` | `false` | `true` refuses a sign-in whose ID token does not prove MFA |
 | `BALUARTE_OIDC_MFA_AMR` | the preset's | Comma-separated `amr` values that prove MFA |

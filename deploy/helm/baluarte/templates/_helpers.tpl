@@ -235,6 +235,8 @@ https://{{ .Values.ingress.host }}
   value: {{ join "," $oidc.auditorGroups | quote }}
 - name: BALUARTE_OIDC_MANAGER_GROUPS
   value: {{ join "," ($oidc.managerGroups | default list) | quote }}
+- name: BALUARTE_OIDC_FINANCE_GROUPS
+  value: {{ join "," ($oidc.financeGroups | default list) | quote }}
 {{- with $oidc.mfa }}
 - name: BALUARTE_OIDC_PRESET
   value: {{ .preset | default "generic" | quote }}

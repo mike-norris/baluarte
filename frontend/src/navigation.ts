@@ -26,10 +26,12 @@ import {
   IconUsers,
   IconCalendar,
   IconClock,
+  IconCoin,
   type Icon,
 } from "@tabler/icons-react";
 
-export type NavGroup = "Overview" | "Observe" | "Act" | "Govern" | "Evidence" | "Admin" | "Help";
+export type NavGroup =
+  "Overview" | "Observe" | "Act" | "Govern" | "Evidence" | "Finance" | "Admin" | "Help";
 
 export interface NavItem {
   path: string;
@@ -55,6 +57,7 @@ export const navGroups: readonly NavGroup[] = [
   "Act",
   "Govern",
   "Evidence",
+  "Finance",
   "Admin",
   "Help",
 ];
@@ -246,6 +249,14 @@ export const navItems: readonly NavItem[] = [
     group: "Evidence",
     icon: IconCertificate,
     permission: "compliance:read",
+  },
+  {
+    path: "/rates",
+    label: "Rates",
+    description: "Hourly rates per person, the reporting currency and exchange rates.",
+    group: "Finance",
+    icon: IconCoin,
+    permission: "rates:read",
   },
   {
     path: "/workspaces",

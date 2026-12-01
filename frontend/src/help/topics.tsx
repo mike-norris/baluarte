@@ -8,6 +8,7 @@ export type HelpGroup =
   | "Govern"
   | "Act"
   | "Evidence and audits"
+  | "Finance"
   | "Administration"
   | "GitLab and Baluarte";
 
@@ -18,6 +19,7 @@ export const helpGroups: readonly HelpGroup[] = [
   "Govern",
   "Act",
   "Evidence and audits",
+  "Finance",
   "Administration",
 ];
 
@@ -1629,6 +1631,45 @@ export const helpTopics: readonly HelpTopic[] = [
             sick leave, each paid or unpaid.
           </li>
         </ul>
+      </>
+    ),
+  },
+  {
+    slug: "rates",
+    title: "Rates",
+    summary:
+      "Hourly rates per person, the reporting currency and exchange rates that labor cost is priced with.",
+    group: "Finance",
+    paths: ["/rates"],
+    body: (
+      <>
+        <p>
+          <Link to="/rates">Rates</Link> holds what approved time is priced with. Only people in a
+          finance group see it: administrators do not see pay unless they are in a finance group
+          too. Every change is recorded in the audit log, without the amounts.
+        </p>
+        <ul>
+          <li>
+            <strong>Reporting currency:</strong> the one currency costs are reported in. Set it
+            first. It can change only while no exchange rate to it is in use.
+          </li>
+          <li>
+            <strong>Rates:</strong> each person's hourly amount from a date, as an employee or a
+            contractor, in any currency, with a loaded factor for benefits, taxes and overhead. A
+            later rate takes over from its date. Rates are never edited: add a new one, or end one
+            entered in error with a reason. A person with no rate on a day has that day's time left
+            unpriced and flagged.
+          </li>
+          <li>
+            <strong>Exchange rates:</strong> one unit of a currency in the reporting currency, from
+            a date, with where it came from. A cost uses the latest rate on or before its work date;
+            with none, the cost is unpriced, never converted at a guess.
+          </li>
+        </ul>
+        <p>
+          Classifying work as CapEx or OpEx, calculating costs and closing periods follow in later
+          steps of roadmap M17.
+        </p>
       </>
     ),
   },
