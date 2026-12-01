@@ -193,7 +193,10 @@ def _group(rows: Sequence[dict[str, Any]], key_of: dict[str, tuple[str, str]]) -
     return sorted(groups.values(), key=lambda g: g.label.lower())
 
 
-def _adjustment(a: Any) -> dict[str, Any]:
+def _adjustment(a: Any, currency: str | None) -> dict[str, Any]:
+    def money(value: Decimal) -> Decimal:
+        return costs.to_currency(value, currency) if currency else value
+
     return {
         "id": a.id,
         "close_id": a.close_id,
@@ -209,10 +212,10 @@ def _adjustment(a: Any) -> dict[str, Any]:
         "previous_state": a.previous_state,
         "state": a.state,
         "hours_delta": a.hours_delta,
-        "amount_delta": a.amount_delta,
-        "capex_delta": a.capex_delta,
-        "opex_delta": a.opex_delta,
-        "provisional_delta": a.provisional_delta,
+        "amount_delta": money(a.amount_delta),
+        "capex_delta": money(a.capex_delta),
+        "opex_delta": money(a.opex_delta),
+        "provisional_delta": money(a.provisional_delta),
     }
 
 
@@ -222,7 +225,7 @@ def reconcile(db: Session, month: date, today: date) -> Reconciliation:
         rows = _frozen(db, close.id, close.reporting_currency)
         currency = close.reporting_currency
         outstanding = list(close.totals.get("outstanding") or [])
-        adjustments = [_adjustment(a) for a in periods.posted_for(db, month)]
+        adjustments = [_adjustment(a, currency) for a in periods.posted_for(db, month)]
     else:
         lines, _ = costs.calculate(db, month, month_end(month))
         rows = [periods.frozen_row(line) for line in lines]
