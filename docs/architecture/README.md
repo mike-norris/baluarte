@@ -23,6 +23,7 @@ Record a decision here when it changes or establishes a foundational choice: run
 | [ADR-0017](ADR-0017-release-governance.md) | Release governance: declared release practices, separation of duties as GitLab records it, audit release exports | Accepted |
 | [ADR-0018](ADR-0018-assessments-and-evidence.md) | Assessments and evidence management: framework versions as data, evidence items stored in the database, assessor and reviewer, finding deadlines | Accepted |
 | [ADR-0019](ADR-0019-time-capture.md) | Time capture and engineering approval: people linked by administrators, one source of record per person, assigned approvers, deployment-wide periods, corrections as versions | Accepted |
+| [ADR-0020](ADR-0020-labor-cost.md) | CapEx/OpEx and labor cost: a finance role, one reporting currency, engineering proposes and finance approves, most specific classification wins, monthly closing with adjustments | Accepted |
 
 ## Template
 
