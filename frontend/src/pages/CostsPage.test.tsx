@@ -36,6 +36,7 @@ describe("CostsPage", () => {
       since: "2026-11-01",
       until: "2026-11-30",
       reporting_currency: "USD",
+      closed_through: null,
       leave_hours: "8.0000",
       totals,
       people: [{ person_id: 1, person: "Dev", totals }],

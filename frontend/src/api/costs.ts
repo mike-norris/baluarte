@@ -56,6 +56,8 @@ export interface Costs {
   since: string;
   until: string;
   reporting_currency: string | null;
+  // Months up to this day are closed (M17.4).
+  closed_through: string | null;
   leave_hours: string;
   totals: CostTotals;
   people: { person_id: number; person: string; totals: CostTotals }[];

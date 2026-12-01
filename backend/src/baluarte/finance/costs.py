@@ -58,6 +58,13 @@ def to_currency(amount: Decimal, currency: str) -> Decimal:
     return amount.quantize(Decimal(1).scaleb(-minor_units(currency)), rounding=ROUND_HALF_EVEN)
 
 
+def line_key(person_id: int, line: TimesheetLine) -> str:
+    """Names a line's work across timesheet versions: a correction keeps the key of the entry it
+    corrects, so a closed month's line and its later version can be compared."""
+    source = line.record_id if line.kind == "native" else line.time_entry_id
+    return f"{person_id}:{line.kind}:{source}:{line.work_date.isoformat()}"
+
+
 def hours_of(minutes: int) -> Decimal:
     return (Decimal(minutes) / Decimal(60)).quantize(HOURS, rounding=ROUND_HALF_EVEN)
 
@@ -67,6 +74,8 @@ class CostLine:
     """One approved timesheet line, priced and classified."""
 
     line_id: int
+    # The same work across timesheet versions: person, source record and day.
+    line_key: str
     timesheet_id: int
     timesheet_version: int
     line_digest: str
@@ -200,6 +209,7 @@ def calculate(
         out.append(
             CostLine(
                 line_id=line.id,
+                line_key=line_key(sheet.person_id, line),
                 timesheet_id=sheet.id,
                 timesheet_version=sheet.version,
                 line_digest=line.digest,

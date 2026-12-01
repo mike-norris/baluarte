@@ -9,6 +9,13 @@ the API or the database schema; the release notes say how to upgrade.
 
 ### Added
 
+- Period closing (step M17.4, migration `0062`): finance closes calendar months in order
+  (`periods:close`), freezing their cost lines with the rates, exchange rates and
+  classifications used, and listing time not yet approved. Nothing new takes effect inside a
+  closed month; later changes (late approvals, corrections, ended rates, classifications
+  approved after the close) are posted as adjustments to the month when the next month closes.
+  Only the latest closed month reopens, with a reason. A Closing page shows closes and changes
+  waiting to be posted.
 - Labor cost (step M17.3): approved timesheet lines priced at each person's rate in force,
   converted with the exchange rate of the work date and split into CapEx and OpEx by the
   classification that applies, in decimal arithmetic rounded half-even once per line. Lines are

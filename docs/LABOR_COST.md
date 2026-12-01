@@ -13,7 +13,7 @@ Baluarte calculates and records; it does not decide accounting treatment. No wor
 | M17.1 | The `finance` role; the reporting currency and dated exchange rates; effective-dated rates per person (employee or contractor, currency, loaded cost); rate visibility limited to finance (migration `0060`) | Done |
 | M17.2 | Capitalization policies with versions and effective dates; classifications by project, epic, issue and work category, with percentages and rationale, proposed by engineering and approved by finance; project phases (migration `0061`) | Done |
 | M17.3 | Cost calculation: approved timesheet lines priced and classified, as actual, provisional, estimated or unpriced, with missing rates and conversions flagged; decimal arithmetic and documented rounding | Done |
-| M17.4 | Period closing: monthly close that freezes the calculation, audited reopening, and dated adjustments for time approved or corrected after close (migration `0062`) | Planned |
+| M17.4 | Period closing: monthly close that freezes the calculation, audited reopening, and dated adjustments for time approved or corrected after close (migration `0062`) | Done |
 | M17.5 | Reconciliation and finance exports: hours and costs by developer and by project and epic, which reconcile to the same total without double counting; CSV and JSON exports traceable to entries, rates, classifications and approvals | Planned |
 | M17.6 | Acceptance: the requirements' time and finance workflow end to end, reproducible after the period closes | Planned |
 
@@ -43,7 +43,7 @@ Baluarte calculates and records; it does not decide accounting treatment. No wor
   - The reporting currency's history is append-only.
   - Rates and exchange rates are only ended, once, with who ended them and why. They are never rewritten or deleted.
   - There is one open rate per person and date, and one open exchange rate per currency pair and date.
-- **The reporting currency** changes only while no open exchange rate is to it, so no recorded conversion is reinterpreted. The check against closed periods comes with closing (M17.4).
+- **The reporting currency** changes only while no open exchange rate is to it, so no recorded conversion is reinterpreted. Once a month is closed it cannot change at all (M17.4).
 - **The audit log never holds pay.**
   - `rate.added` records the person, kind, currency and date; `rate.ended` records the person, date and reason. Neither carries an amount, because the audit log is read by administrators and auditors, who do not hold `rates:read`. The amounts are in `labor_rate`, whose rows record who added and who ended them.
   - `exchange_rate.added` and `exchange_rate.ended` include the rate, since an exchange rate is not pay.
@@ -173,6 +173,31 @@ Baluarte calculates and records; it does not decide accounting treatment. No wor
 - **Reopening** is finance-only, needs a reason, and is audited. Everything posted after the close stays traceable. Closing again records a new close, and the earlier one stays readable.
 - **Locked while closed:** no rate, exchange rate, classification or phase can take effect inside a closed month. Changes take effect from the first open day instead, or are posted as adjustments.
 - **Audited** as `period.closed`, `period.reopened` and `period.adjustment_posted`.
+
+### As built (M17.4)
+
+- **Closing** (`periods:close`, finance only) takes a whole calendar month that has ended, in order: the first close can be any month, and each later one is the month after the latest closed month. It records:
+  - the month's cost lines, as M17.3 calculates them, in `period_cost_line`, each with its rate, exchange rate, classification, policy version and amounts;
+  - the totals, and a SHA-256 digest of the frozen lines;
+  - timesheet periods overlapping the month that are not approved (`outstanding`), which are left out.
+- **Line keys.** A line is named across timesheet versions by person, source record and day, so a correction is compared with the line it replaces.
+- **Adjustments.** What each closed month records is its frozen lines plus adjustments already posted for it. When a later month closes, every difference from what the month would be now is posted as a `cost_adjustment`:
+  - `added`: time approved after the close;
+  - `changed`: a correction, an ended rate or exchange rate, or a classification approved after the close;
+  - `removed`: time no longer approved.
+  Each holds deltas of hours, amount, CapEx, OpEx and provisional amount, rounded to the reporting currency, and points to the month, the frozen line and the close that posted it. `GET /finance/periods` shows the differences waiting to be posted.
+- **Locks.** No rate, exchange rate, phase or classification proposal can take effect on a day in a closed month (409 `closed_period`); the reporting currency cannot change once any month is closed (409 `periods_closed`). A classification proposed before the close can still be approved; its effect is posted as an adjustment.
+- **Reopening** is for the latest closed month only, with a reason (409 `not_latest`). The close stays readable with who reopened it and why; its adjustments stop counting, so they are waiting again, and closing the month again records a new close.
+- **Never rewritten.** Triggers refuse changes to closes (other than reopening once), frozen lines and adjustments, and refuse deletes.
+- **Audited** as `period.closed`, `period.reopened` and `period.adjustment_posted` (no amounts).
+- **The Closing page** (Finance in the sidebar) closes and reopens months and lists closes and changes waiting to be posted. The Labor cost page says when a month is closed.
+
+| Endpoint | Needs | Notes |
+|---|---|---|
+| `GET /api/v1/finance/periods` | `costs:read` | Closes (newest first, reopened ones included), the next month to close and adjustments waiting to be posted |
+| `GET /api/v1/finance/periods/{YYYY-MM}` | `costs:read` | The close in force: frozen lines, adjustments to it posted by later closes, and adjustments it posted. 404 when not closed |
+| `POST /api/v1/finance/periods` | `periods:close` | `month` (`YYYY-MM`), `note`. 409 `not_ended`, `already_closed`, `out_of_order` |
+| `POST /api/v1/finance/periods/{YYYY-MM}/reopen` | `periods:close` | `reason`. 409 `not_closed`, `not_latest` |
 
 ## Reconciliation and exports (M17.5)
 

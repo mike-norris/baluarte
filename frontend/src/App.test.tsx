@@ -46,6 +46,7 @@ describe("navigation", () => {
         "rates:read",
         "classifications:propose",
         "costs:read",
+        "periods:close",
       ],
     });
 
