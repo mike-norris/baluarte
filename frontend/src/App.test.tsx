@@ -45,6 +45,7 @@ describe("navigation", () => {
         "manager:read",
         "rates:read",
         "classifications:propose",
+        "costs:read",
       ],
     });
 

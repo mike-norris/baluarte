@@ -12,7 +12,7 @@ Baluarte calculates and records; it does not decide accounting treatment. No wor
 |---|---|---|
 | M17.1 | The `finance` role; the reporting currency and dated exchange rates; effective-dated rates per person (employee or contractor, currency, loaded cost); rate visibility limited to finance (migration `0060`) | Done |
 | M17.2 | Capitalization policies with versions and effective dates; classifications by project, epic, issue and work category, with percentages and rationale, proposed by engineering and approved by finance; project phases (migration `0061`) | Done |
-| M17.3 | Cost calculation: approved timesheet lines priced and classified, as actual, provisional, estimated or unpriced, with missing rates and conversions flagged; decimal arithmetic and documented rounding | Planned |
+| M17.3 | Cost calculation: approved timesheet lines priced and classified, as actual, provisional, estimated or unpriced, with missing rates and conversions flagged; decimal arithmetic and documented rounding | Done |
 | M17.4 | Period closing: monthly close that freezes the calculation, audited reopening, and dated adjustments for time approved or corrected after close (migration `0062`) | Planned |
 | M17.5 | Reconciliation and finance exports: hours and costs by developer and by project and epic, which reconcile to the same total without double counting; CSV and JSON exports traceable to entries, rates, classifications and approvals | Planned |
 | M17.6 | Acceptance: the requirements' time and finance workflow end to end, reproducible after the period closes | Planned |
@@ -139,6 +139,28 @@ Baluarte calculates and records; it does not decide accounting treatment. No wor
 - **Leave** is reported as hours and not priced. A loaded rate already accounts for paid leave, and pricing leave would count it twice.
 - **Arithmetic** is decimal throughout, never floating point. Hours are minutes ÷ 60, kept to 4 decimal places. Amounts are rounded half-even to the currency's minor unit once, at the line. Totals are sums of rounded lines, so a total always equals the sum of what it drills down to.
 - **No double counting:** each minute belongs to exactly one line, each line to one person, one day and one work target. An epic's total is the sum of its issues' lines plus lines on the epic itself, and a project's total is the sum of its lines. A line is never counted under both an epic and a project rollup at the same level.
+
+### As built (M17.3)
+
+- **Computed, not stored.** Costs are calculated on request from approved timesheet lines, rates, exchange rates and classifications, so they always reflect the records in force. M17.4 freezes them when a month closes. There is no migration.
+- **Hours** are the line's rounded minutes, as approved. Minutes ÷ 60 is kept to 4 decimal places, half-even.
+- **Amounts:**
+  - The amount in the rate's currency is hours × hourly amount × loaded factor, rounded half-even to that currency's minor unit (ISO 4217: 2 places, 0 for JPY, KRW and the like, 3 for BHD, KWD and the like).
+  - The reporting amount is the same product, unrounded, × the exchange rate, rounded once.
+  - CapEx is the reporting amount × the CapEx percentage, rounded once. OpEx is the reporting amount less CapEx, so the two always add up to the line.
+- **States:**
+  - `actual`: priced and classified.
+  - `provisional`: priced, with the classification pending. Its amount counts towards neither CapEx nor OpEx.
+  - `unpriced`, with a `reason`: `no_rate`, `no_reporting_currency` or `no_exchange_rate`. Its hours still count.
+  - `estimated` is not produced, and is reserved for M18 plans.
+- **Totals** add up lines: hours, unpriced hours, actual (CapEx and OpEx) and provisional, with unpriced lines counted by reason. Totals per person sum to the overall totals.
+- **Each line carries its sources:** the timesheet and version, the line digest, the rate and exchange rate ids, and the classification, policy version and phase that applied.
+- **`costs:read`** is finance only, and deployment-wide from the default workspace. Each read is audited as `costs.viewed` with the filters only.
+- **The Labor cost page** (Finance in the sidebar) shows a month's totals, totals by person and the priced lines.
+
+| Endpoint | Needs | Notes |
+|---|---|---|
+| `GET /api/v1/finance/costs` | `costs:read` | `since`, `until` (default the current month; up to a year), `person_id`, `with_lines` (default true): totals, totals by person, leave hours and lines. 422 `range` |
 
 ## Period closing (M17.4)
 

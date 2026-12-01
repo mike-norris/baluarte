@@ -81,6 +81,9 @@ class Permission(StrEnum):
     CLASSIFICATIONS_APPROVE = "classifications:approve"
     # Keep capitalization policies and project phases. Finance only.
     CAPITALIZATION_MANAGE = "capitalization:manage"
+    # Labor cost per line, person and total (roadmap M17.3). Costs per person reveal rates, so
+    # finance only.
+    COSTS_READ = "costs:read"
 
 
 _READ = frozenset({Permission.INVENTORY_READ, Permission.FINDINGS_READ, Permission.EVIDENCE_READ})
@@ -91,6 +94,7 @@ FINANCE_ONLY = frozenset(
         Permission.RATES_MANAGE,
         Permission.CLASSIFICATIONS_APPROVE,
         Permission.CAPITALIZATION_MANAGE,
+        Permission.COSTS_READ,
     }
 )
 

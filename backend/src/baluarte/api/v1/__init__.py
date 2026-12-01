@@ -17,6 +17,7 @@ from baluarte.api.v1 import (
     compliance,
     connections,
     controls,
+    costs,
     evaluations,
     evidence_gaps,
     evidence_items,
@@ -114,6 +115,7 @@ protected.include_router(time_records.router)
 protected.include_router(timesheets.router)
 protected.include_router(finance.router)
 protected.include_router(classifications.router)
+protected.include_router(costs.router)
 protected.include_router(tags.router)
 protected.include_router(time.router)
 protected.include_router(issue_plans.router)

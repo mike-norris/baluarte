@@ -1635,6 +1635,42 @@ export const helpTopics: readonly HelpTopic[] = [
     ),
   },
   {
+    slug: "labor-cost",
+    title: "Labor cost",
+    summary:
+      "Approved time priced at each person's rate, converted to the reporting currency and split into CapEx and OpEx.",
+    group: "Finance",
+    paths: ["/costs"],
+    body: (
+      <>
+        <p>
+          <Link to="/costs">Labor cost</Link> prices approved time only, line by line, for a month.
+          Only finance sees it, because costs per person reveal pay; every view is recorded in the
+          audit log with its filters.
+        </p>
+        <ul>
+          <li>
+            <strong>How a line is priced:</strong> its hours (rounded minutes ÷ 60) × the person's
+            hourly rate that day × the loaded factor, converted with the exchange rate in force that
+            day. Amounts are decimal and rounded half-even to the currency's smallest unit, once per
+            line; CapEx is rounded the same way and OpEx is the rest, so every total is the sum of
+            its lines.
+          </li>
+          <li>
+            <strong>Actual</strong> lines are priced and classified. <strong>Provisional</strong>{" "}
+            lines are priced but have no approved classification yet, so they are neither CapEx nor
+            OpEx. <strong>Unpriced</strong> lines have no rate that day, or no exchange rate; their
+            hours are still shown.
+          </li>
+          <li>
+            Leave is shown as hours and never priced, since a loaded rate already covers paid leave.
+            Submitted and unsubmitted time is not priced.
+          </li>
+        </ul>
+      </>
+    ),
+  },
+  {
     slug: "classifications",
     title: "Classifications",
     summary:
