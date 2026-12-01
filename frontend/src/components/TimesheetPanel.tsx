@@ -4,15 +4,19 @@ import { errorReasons } from "../api/send";
 import {
   decideTimesheet,
   duration,
+  getTimesheet,
   stateLabels,
   submitTimesheet,
   type SheetDifference,
   type SheetLine,
   type TimesheetView,
 } from "../api/timecapture";
+import { useLoad } from "../api/useLoad";
 import { asApiError, Problems } from "../settings/parts";
 import { formatTime } from "../time";
 import { Badge } from "../ui/Badge";
+import { Loading } from "../ui/Loading";
+import { ErrorMessage } from "./ErrorMessage";
 
 const actionLabels = {
   submitted: "Submitted",
@@ -43,6 +47,41 @@ function DifferenceItem({ item }: { item: SheetDifference }) {
   );
 }
 
+/** An earlier version's lines as submitted, and what it changed if it was a correction. */
+function EarlierVersion({ view, version }: { view: TimesheetView; version: number }) {
+  const found = useLoad(
+    `timesheet-${String(view.person_id)}-${view.period_start}-v${String(version)}`,
+    (signal) => getTimesheet(view.period_start, view.person_id, signal, version),
+  );
+  if (found.error) return <ErrorMessage error={found.error} retry={found.retry} />;
+  if (!found.data) return <Loading label="Loading the version…" rows={2} />;
+  const shown = found.data.shown;
+  return (
+    <div className="stack-1">
+      {shown?.digest && (
+        <p className="text-secondary small mb-0">
+          {`Digest ${shown.digest.slice(0, 12)}…, ${duration(shown.minutes ?? 0)}`}
+        </p>
+      )}
+      <ul className="list-unstyled stack-1 mb-0">
+        {found.data.lines.map((line) => (
+          <li key={`${line.kind}-${String(line.source_id)}`}>{describe(line)}</li>
+        ))}
+      </ul>
+      {found.data.corrections.length > 0 && (
+        <>
+          <p className="fw-medium mb-0">What it changed:</p>
+          <ul className="stack-1 mb-0">
+            {found.data.corrections.map((item, index) => (
+              <DifferenceItem key={index} item={item} />
+            ))}
+          </ul>
+        </>
+      )}
+    </div>
+  );
+}
+
 /**
  * A timesheet for one period: its state, totals, lines, differences and history, with the
  * actions the viewer may take. ``review`` shows every line, for approvers.
@@ -61,7 +100,9 @@ export function TimesheetPanel({
   const [problems, setProblems] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [reason, setReason] = useState("");
+  const [viewing, setViewing] = useState<number | null>(null);
   const current = view.current;
+  const earlier = view.versions.filter((item) => item.id !== current?.id && item.state !== "open");
   const rejected = [...view.versions].reverse().find((item) => item.state === "rejected");
   const corrected = current?.corrects_id
     ? view.versions.find((item) => item.id === current.corrects_id)
@@ -151,6 +192,16 @@ export function TimesheetPanel({
           </p>
           <ul className="stack-1">
             {view.differences.map((item, index) => (
+              <DifferenceItem key={index} item={item} />
+            ))}
+          </ul>
+        </div>
+      )}
+      {current?.state === "approved" && view.corrections.length > 0 && (
+        <div>
+          <p className="fw-medium mb-1">What this correction changed:</p>
+          <ul className="stack-1">
+            {view.corrections.map((item, index) => (
               <DifferenceItem key={index} item={item} />
             ))}
           </ul>
@@ -249,6 +300,33 @@ export function TimesheetPanel({
                 {String(item.version)} by {item.by.display_name ?? item.by.actor}
                 {item.acting_as ? ` as ${item.acting_as}` : ""}
                 {item.reason ? `: ${item.reason}` : ""}
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+      {earlier.length > 0 && (
+        <details>
+          <summary>Earlier versions</summary>
+          <ul className="list-unstyled stack-2 mt-1">
+            {earlier.map((item) => (
+              <li key={item.id}>
+                <div className="d-flex flex-wrap align-items-center gap-2">
+                  <span>
+                    {`Version ${String(item.version)}, ${stateLabels[item.state].toLowerCase()}`}
+                  </span>
+                  <button
+                    type="button"
+                    className="btn btn-sm"
+                    aria-expanded={viewing === item.version}
+                    onClick={() => {
+                      setViewing(viewing === item.version ? null : item.version);
+                    }}
+                  >
+                    {viewing === item.version ? "Hide" : `View version ${String(item.version)}`}
+                  </button>
+                </div>
+                {viewing === item.version && <EarlierVersion view={view} version={item.version} />}
               </li>
             ))}
           </ul>

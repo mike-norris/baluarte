@@ -84,7 +84,9 @@ class TimesheetOut(BaseModel):
     # The latest version, or null while nothing has been submitted.
     current: VersionOut | None
     versions: list[VersionOut]
-    # The current version's lines: fixed once submitted, else the entries as they stand, with
+    # The version whose lines are listed: the current one unless another was asked for.
+    shown: VersionOut | None
+    # The shown version's lines: fixed once submitted, else the entries as they stand, with
     # the rounding that submitting would apply.
     lines: list[LineOut]
     minutes: int
@@ -93,6 +95,9 @@ class TimesheetOut(BaseModel):
     # For an approved version: what changed since (to correct). For a submitted correction: what
     # it changes in the version it corrects.
     differences: list[DifferenceOut]
+    # For a submitted version that corrects another (any state, the shown one): what it changed
+    # in the version it corrects. Kept after approval, so a correction stays explained.
+    corrections: list[DifferenceOut]
     decisions: list[DecisionOut]
     can_submit: bool
     can_correct: bool
@@ -165,22 +170,36 @@ def _version(row: Timesheet) -> VersionOut:
     )
 
 
-def _view(db: Session, principal: Principal, person: Person, day: date) -> TimesheetOut:
+def _view(
+    db: Session, principal: Principal, person: Person, day: date, version: int | None = None
+) -> TimesheetOut:
     start, end = timesheets.period_of(db, person, day)
     all_versions = timesheets.versions(db, person.id, start)
     current = all_versions[-1] if all_versions else None
+    shown = current
+    if version is not None:
+        shown = next((v for v in all_versions if v.version == version), None)
+        if shown is None:
+            raise HTTPException(
+                status.HTTP_404_NOT_FOUND,
+                detail={"code": "no_version", "message": "No such version of this timesheet"},
+            )
     lines: list[LineOut] = []
     differences: list[timesheets.Difference] = []
-    if current is not None and current.state != "open":
-        rows = timesheets.stored(db, current.id)
+    corrections: list[timesheets.Difference] = []
+    if shown is not None and shown.state != "open":
+        rows = timesheets.stored(db, shown.id)
         lines = [_line(timesheets.as_line(r), r.rounded_minutes) for r in rows]
         mine = [timesheets.as_line(r) for r in rows]
-        if current.state == "approved":
+        if shown.corrects_id is not None:
+            before = [timesheets.as_line(r) for r in timesheets.stored(db, shown.corrects_id)]
+            corrections = timesheets.differences(before, mine)
+        if shown is current and shown.state == "approved":
             differences = timesheets.differences(mine, timesheets.counted(db, person, start, end))
-        elif current.state == "submitted" and current.corrects_id is not None:
-            before = [timesheets.as_line(r) for r in timesheets.stored(db, current.corrects_id)]
-            differences = timesheets.differences(before, mine)
+        elif shown is current and shown.state == "submitted":
+            differences = corrections
     else:
+        # Nothing submitted yet, or the open version (only the latest can be open).
         unit = time_settings.load(db).timesheet_round_minutes
         lines = [
             _line(line, timesheets.round_minutes(line.minutes, unit))
@@ -206,6 +225,7 @@ def _view(db: Session, principal: Principal, person: Person, day: date) -> Times
         period_start=start,
         period_end=end,
         current=_version(current) if current else None,
+        shown=_version(shown) if shown else None,
         versions=[_version(v) for v in all_versions],
         lines=lines,
         minutes=sum(line.minutes for line in lines),
@@ -214,6 +234,10 @@ def _view(db: Session, principal: Principal, person: Person, day: date) -> Times
         differences=[
             DifferenceOut(change=d.change, before=_plain(d.before), after=_plain(d.after))
             for d in differences
+        ],
+        corrections=[
+            DifferenceOut(change=d.change, before=_plain(d.before), after=_plain(d.after))
+            for d in corrections
         ],
         decisions=[
             DecisionOut(
@@ -243,9 +267,10 @@ def get_timesheet(
     db: Db,
     person_id: Annotated[int | None, Query(gt=0)] = None,
     on: date | None = None,
+    version: Annotated[int | None, Query(gt=0)] = None,
 ) -> TimesheetOut:
     person = _readable(db, principal, person_id)
-    return _view(db, principal, person, on or people.today_in(person.time_zone))
+    return _view(db, principal, person, on or people.today_in(person.time_zone), version)
 
 
 @router.get("/queue", response_model=list[QueueItem], summary="Timesheets waiting for you")

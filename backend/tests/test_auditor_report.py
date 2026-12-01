@@ -498,7 +498,7 @@ def test_the_package_can_include_the_report(world: Changes, tmp_path: Path) -> N
     assert listed["report.pdf"]["bytes"] == len(pdf)
     assert f"{hashlib.sha256(pdf).hexdigest()}  report.pdf" in archive.read("SHA256SUMS").decode()
     assert manifest["scope"]["report"] == "soc2"
-    assert manifest["manifest_format"] == "baluarte.evidence-manifest/v7"
+    assert manifest["manifest_format"] == "baluarte.evidence-manifest/v8"
     assert "report.pdf" in archive.read("README.txt").decode()
     content = flat(pdf_text(pdf))
     assert f"Report ID {export_id}" in content

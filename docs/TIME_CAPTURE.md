@@ -15,7 +15,7 @@ Time is effort data and personal data. It is never mapped to a control, never ju
 | M16.3 | Native time: manual entries and timers, on an issue, an epic, a project or work outside them (meetings, support, training, administration, leave), with work categories (migration `0057`) | Done |
 | M16.4 | Timesheets: a person's period of counted time, submitted, approved or rejected by their approver, and corrected after approval as a new version with the approved one kept (migration `0058`) | Done |
 | M16.5 | Missing and unallocated time: submissions due and missing, time short of the schedule net of leave and holidays, and time not allocated to work, shown to approvers and managers and notified | Done |
-| M16.6 | Acceptance: a developer's week of mixed imported and native time submitted, approved, corrected and still traceable; timesheets in exports | Planned |
+| M16.6 | Acceptance: a developer's week of mixed imported and native time submitted, approved, corrected and still traceable; timesheets in exports | Done |
 
 ## People (M16.1)
 
@@ -214,3 +214,9 @@ As built (M16.1):
   - The developer submits it, their approver approves it, the developer corrects it, and it is approved again.
   - The first approved version stays readable, with the differences listed.
 - Timesheets join the time-per-person export: the version, state, approver and line digests, under the same access as time per person.
+
+### As built (M16.6)
+
+- **Acceptance test** (`tests/test_time_capture_acceptance.py`): a week of GitLab logs collected from a fake GitLab (an issue, a merge request, and another person's log that is not counted), a meeting outside issues, a timer from 23:30 to 01:15 split across midnight, and support time. Issue time recorded in Baluarte on a GitLab-sourced day is refused. The developer submits, the approver approves, the developer corrects Friday from support to training and it is approved again. Version 1 stays readable as submitted with its digest, and the approved correction lists what it changed. The export holds both versions, the verifier passes, and a changed line is caught.
+- **Earlier versions**: `GET /api/v1/time-capture/timesheets?version=N` lists that version's lines as submitted (`shown`); 404 `no_version`. `corrections` lists what a correction changed in the version it corrects, in any state after submission, so an approved correction stays explained. The timesheet panel shows **Earlier versions** and **What this correction changed**.
+- **Export** (evidence export with `include_people`, format v6, manifest v8): `timesheets` (every version past open whose period overlaps `since`/`until`: state, `corrects_id`, rounding, minutes, digest, `decided_by` as `user:<id>`, `decided_as`, reasons) and `timesheet_lines` (JSON lines in a ZIP: every field the line digest covers, and the digest). Administrators export everyone's; a manager exports the timesheets of the people they approve or back up, whole (decided 2026-12-01), and `time_people.timesheet_people` says which. `baluarte-verify-export` recomputes each line digest and each timesheet digest from its lines in order. A line whose text was redacted on export no longer matches its digest; the manifest says so.

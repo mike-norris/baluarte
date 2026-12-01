@@ -431,12 +431,19 @@ def test_exports_hold_tags_and_time_per_person_only_on_request(
         "included": True,
         "projects": "manager_scope",
         "entries": 3,
+        "timesheet_people": "approved_by_requester",
+        "timesheets": 0,
+        "timesheet_lines": 0,
     }
+    assert document["timesheets"] == [] and document["timesheet_lines"] == []
     exported = audit_actions(logged, "time.people_exported")
     assert len(exported) == 1 and (exported[0][1] or {})["projects"] == "manager_scope"
     admin = as_user(logged, user(logged, "admin"), Role.ADMIN)
+    # Read in pages of two, so paging continues past the first page.
+    monkeypatch.setattr("baluarte.evidence.export.PAGE", 2)
     everyone = admin.post("/api/v1/evidence/exports", json=body).json()
     assert len(everyone["time_entries"]) == 5
+    assert len({e["timelog_id"] for e in everyone["time_entries"]}) == 5
     monkeypatch.setenv("BALUARTE_TIME_PER_PERSON", "false")
     off = admin.post("/api/v1/evidence/exports", json=body)
     assert off.status_code == 403 and off.json()["detail"]["code"] == "per_person_disabled"

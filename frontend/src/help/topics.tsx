@@ -1579,6 +1579,11 @@ export const helpTopics: readonly HelpTopic[] = [
             silently.
           </li>
           <li>
+            <strong>Earlier versions</strong> stay readable under the timesheet, as submitted, with
+            what each correction changed. The evidence export with time per person includes every
+            submitted version and its lines, with digests the offline verifier checks.
+          </li>
+          <li>
             <strong>Missing and short:</strong> the same page lists, for the people you approve
             (everyone, for an administrator), ended periods not submitted a few days after they
             ended, time short of the schedule (holidays and leave count), entries without the work

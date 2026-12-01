@@ -9,6 +9,13 @@ the API or the database schema; the release notes say how to upgrade.
 
 ### Added
 
+- Time capture acceptance and exports (step M16.6): an end-to-end test of one developer's week
+  (GitLab logs, native entries, a timer across midnight, submit, approve, correct, approve
+  again). Earlier timesheet versions stay readable (`version` on
+  `GET /api/v1/time-capture/timesheets`), and an approved correction lists what it changed.
+  The evidence export with `include_people` adds `timesheets` and `timesheet_lines` (export
+  format v6, manifest v8): everyone's for administrators, the people they approve for a manager;
+  `baluarte-verify-export` recomputes the line and timesheet digests.
 - Missing and unallocated time (step M16.5): the Timesheets page lists, for the people you
   approve (everyone, for an administrator), ended periods not submitted after a grace period,
   time short of the schedule net of holidays and leave, entries without the work item their
@@ -352,6 +359,8 @@ the API or the database schema; the release notes say how to upgrade.
 
 ### Fixed
 
+- An evidence export with time per person failed once it held more than 500 GitLab time logs:
+  paging read the wrong column after the first page.
 - Saving the time tracking settings no longer resets the closed-issue rules (missing-time
   label, estimate rounding and issue types) to their defaults; fields a request leaves out keep
   their stored values.

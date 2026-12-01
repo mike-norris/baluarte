@@ -156,7 +156,7 @@ In the web interface, **Labels → Closed issue time** shows the rules, what a p
 
 ## Exports
 
-An evidence export (`POST /evidence/exports`) leaves time out unless its scope sets `include_people: true`. That needs `time:read_people` as well as `evidence:export`, the switch on and a manager scope (administrators: every project); the export then adds `time_entries` (no summaries), its manifest gains `time_people: {included, projects, entries}` and a limitation, and the request is audited as `time.people_exported` besides `evidence.exported`. Audit-period evidence packages never include time per person.
+An evidence export (`POST /evidence/exports`) leaves time out unless its scope sets `include_people: true`. That needs `time:read_people` as well as `evidence:export`, the switch on and a manager scope (administrators: every project); the export then adds `time_entries` (no summaries), its manifest gains `time_people: {included, projects, entries, timesheet_people, timesheets, timesheet_lines}` and a limitation; it also adds every submitted timesheet version and its lines (administrators: everyone's; a manager: the people they approve, whole) ([TIME_CAPTURE.md](TIME_CAPTURE.md#acceptance-m166)), and the request is audited as `time.people_exported` besides `evidence.exported`. Audit-period evidence packages never include time per person.
 
 ## Settings and retention
 

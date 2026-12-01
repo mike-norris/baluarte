@@ -41,6 +41,7 @@ const view: TimesheetView = {
     },
     submitted,
   ],
+  shown: submitted,
   lines: [
     {
       kind: "imported",
@@ -59,6 +60,7 @@ const view: TimesheetView = {
   rounded_minutes: 45,
   expected_minutes: 2400,
   differences: [],
+  corrections: [],
   decisions: [],
   can_submit: false,
   can_correct: false,
@@ -102,6 +104,8 @@ describe("TimesheetsPage", () => {
         ]),
       "GET /api/v1/time-capture/timesheets?on=2026-11-23&person_id=5": () => json(view),
       "GET /api/v1/time-capture/timesheets/missing": () => json(noneMissing),
+      "GET /api/v1/time-capture/timesheets?on=2026-11-23&person_id=5&version=1": () =>
+        json({ ...view, shown: view.versions[0], lines: [] }),
       "POST /api/v1/time-capture/timesheets/1/reject": (init) => {
         rejected = JSON.parse(String(init?.body));
         return json(view);
@@ -118,6 +122,10 @@ describe("TimesheetsPage", () => {
     expect(
       await screen.findByText(/Logged in GitLab, acme\/web#7 \(rounded to 45 min\)/),
     ).toBeInTheDocument();
+    // Earlier versions stay readable.
+    await user.click(screen.getByText("Earlier versions"));
+    await user.click(screen.getByRole("button", { name: "View version 1" }));
+    expect(await screen.findByText(/Digest aaaaaaaaaaaa…/)).toBeInTheDocument();
     // A rejection needs a reason.
     expect(screen.getByRole("button", { name: "Reject" })).toBeDisabled();
     await user.type(screen.getByLabelText("Reason"), "Wrong project");

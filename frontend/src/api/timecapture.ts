@@ -190,11 +190,15 @@ export interface TimesheetView {
   period_end: string;
   current: SheetVersion | null;
   versions: SheetVersion[];
+  /** The version whose lines are listed: the current one unless another was asked for. */
+  shown: SheetVersion | null;
   lines: SheetLine[];
   minutes: number;
   rounded_minutes: number;
   expected_minutes: number;
   differences: SheetDifference[];
+  /** What the shown version changed in the version it corrects, kept after approval. */
+  corrections: SheetDifference[];
   decisions: SheetDecision[];
   can_submit: boolean;
   can_correct: boolean;
@@ -227,8 +231,12 @@ export function getTimesheet(
   on: string,
   personId: number | null,
   signal?: AbortSignal,
+  version?: number,
 ): Promise<TimesheetView> {
-  return getJson(SHEETS, personId === null ? { on } : { on, person_id: String(personId) }, signal);
+  const params: Record<string, string> = { on };
+  if (personId !== null) params.person_id = String(personId);
+  if (version !== undefined) params.version = String(version);
+  return getJson(SHEETS, params, signal);
 }
 
 export function getTimesheetQueue(signal?: AbortSignal): Promise<QueueItem[]> {
