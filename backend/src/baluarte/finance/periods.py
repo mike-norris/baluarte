@@ -274,7 +274,7 @@ def _digest(rows: Sequence[dict[str, Any]]) -> str:
     return hashlib.sha256(text.encode()).hexdigest()
 
 
-def _frozen_row(line: costs.CostLine) -> dict[str, Any]:
+def frozen_row(line: costs.CostLine) -> dict[str, Any]:
     a = line.applied
     return {
         "line_key": line.line_key,
@@ -370,7 +370,7 @@ def close(db: Session, month: date, note: str | None, by: Actor, today: date) ->
         )
     lines, _ = costs.calculate(db, month, month_end(month))
     adjustments = pending_adjustments(db, month)
-    frozen = [_frozen_row(line) for line in lines]
+    frozen = [frozen_row(line) for line in lines]
     totals = totals_json(costs.totals(lines))
     totals["adjustments"] = adjustment_totals(adjustments)
     totals["outstanding"] = outstanding(db, month, today)

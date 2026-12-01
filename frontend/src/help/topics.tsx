@@ -1635,6 +1635,43 @@ export const helpTopics: readonly HelpTopic[] = [
     ),
   },
   {
+    slug: "reconciliation",
+    title: "Reconciliation and finance exports",
+    summary:
+      "A month's labor cost by person and by project and epic, which agree, and a download for accounting.",
+    group: "Finance",
+    paths: ["/reconciliation"],
+    body: (
+      <>
+        <p>
+          <Link to="/reconciliation">Reconciliation</Link> sums a month's cost lines twice: by
+          person, and by project and epic (time with no project is grouped by its category). Both
+          views sum the same lines, so they agree; the page says so, or asks you to report it.
+        </p>
+        <ul>
+          <li>
+            A closed month shows the figures it closed with and counts the adjustments later closes
+            posted to it. An open month is worked out from today's records.
+          </li>
+          <li>
+            Choose a row to see its lines and the records each came from: timesheet and version,
+            rate, classification and policy version.
+          </li>
+          <li>
+            The page also counts timesheets waiting for approval, periods left out because they are
+            not approved, and periods with time missing.
+          </li>
+          <li>
+            <strong>Download</strong> (finance) gives a zip of CSV and JSON Lines with the lines,
+            both views, the adjustments, the timesheet decisions behind the lines, a manifest and
+            SHA-256 digests. Each download is recorded in the audit log. It contains pay, so keep it
+            with finance records; it is never part of audit evidence packages.
+          </li>
+        </ul>
+      </>
+    ),
+  },
+  {
     slug: "closing",
     title: "Closing months",
     summary:

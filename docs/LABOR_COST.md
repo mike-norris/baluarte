@@ -14,7 +14,7 @@ Baluarte calculates and records; it does not decide accounting treatment. No wor
 | M17.2 | Capitalization policies with versions and effective dates; classifications by project, epic, issue and work category, with percentages and rationale, proposed by engineering and approved by finance; project phases (migration `0061`) | Done |
 | M17.3 | Cost calculation: approved timesheet lines priced and classified, as actual, provisional, estimated or unpriced, with missing rates and conversions flagged; decimal arithmetic and documented rounding | Done |
 | M17.4 | Period closing: monthly close that freezes the calculation, audited reopening, and dated adjustments for time approved or corrected after close (migration `0062`) | Done |
-| M17.5 | Reconciliation and finance exports: hours and costs by developer and by project and epic, which reconcile to the same total without double counting; CSV and JSON exports traceable to entries, rates, classifications and approvals | Planned |
+| M17.5 | Reconciliation and finance exports: hours and costs by developer and by project and epic, which reconcile to the same total without double counting; CSV and JSON exports traceable to entries, rates, classifications and approvals | Done |
 | M17.6 | Acceptance: the requirements' time and finance workflow end to end, reproducible after the period closes | Planned |
 
 ## Finance role and rates (M17.1)
@@ -208,6 +208,21 @@ Baluarte calculates and records; it does not decide accounting treatment. No wor
 - **Drill-down:** every total opens to its cost records, and each record to its timesheet line, rate, exchange rate, classification, policy version and approvals.
 - **Exports** (`costs:export`, audited) as CSV and JSON Lines, with a manifest and digests in the style of evidence exports, suitable for finance review and accounting import. They are never part of audit-period evidence packages, because they contain pay.
 - Fuller reporting comes in M19: cost centers, departments, budgets, capitalization schedules, fiscal calendars and dashboards.
+
+### As built (M17.5)
+
+- **Computed, no migration.** A closed month reconciles its frozen lines and lists the adjustments later closes posted to it; an open month is calculated from today's records.
+- **Two views of the same lines.** By person, and by work: project and epic, or project with no epic, or the category for time with no project. Each line falls in exactly one group of each view, so both sum to the month's total. The response carries the difference per measure (lines, hours, amount, CapEx, OpEx, provisional, unpriced hours), which is zero; the page says so, or asks for it to be reported.
+- **Not settled:** provisional amounts and unpriced hours in each group; timesheet periods not approved (left out); periods with time missing (M16.5); timesheets waiting for approval.
+- **Drill-down:** each group lists its line keys; each line carries its timesheet line and version, rate, exchange rate, classification and policy version ids.
+- **Exports** (`costs:export`, finance only): a zip with `README.txt`, `lines.csv` and `lines.jsonl`, `by_person.csv`, `by_work.csv`, `adjustments.csv` and `adjustments.jsonl`, `approvals.csv` (the decisions on each timesheet behind the lines), `manifest.json` (`finance-manifest/v1`, export `finance-export/v1`: each file's SHA-256, bytes and rows, the totals and the difference) and `SHA256SUMS`. Audited as `costs.exported` with the month, export id, line count and the zip's SHA-256. Never part of evidence packages.
+- Reading the reconciliation is audited as `costs.viewed` with the month.
+- **The Reconciliation page** (Finance in the sidebar) shows both views side by side, the open items, a group's lines, and the download.
+
+| Endpoint | Needs | Notes |
+|---|---|---|
+| `GET /api/v1/finance/reconciliation` | `costs:read` | `month` (`YYYY-MM`): totals, both views, the difference, lines, adjustments, outstanding and missing periods, timesheets waiting |
+| `GET /api/v1/finance/exports` | `costs:export` | `month`: the zip |
 
 ## Acceptance (M17.6)
 

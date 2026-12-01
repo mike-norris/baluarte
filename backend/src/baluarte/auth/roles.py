@@ -86,6 +86,8 @@ class Permission(StrEnum):
     COSTS_READ = "costs:read"
     # Close and reopen calendar months, freezing their cost (roadmap M17.4).
     PERIODS_CLOSE = "periods:close"
+    # Download a month's cost lines and reconciliation as CSV and JSON Lines (roadmap M17.5).
+    COSTS_EXPORT = "costs:export"
 
 
 _READ = frozenset({Permission.INVENTORY_READ, Permission.FINDINGS_READ, Permission.EVIDENCE_READ})
@@ -98,6 +100,7 @@ FINANCE_ONLY = frozenset(
         Permission.CAPITALIZATION_MANAGE,
         Permission.COSTS_READ,
         Permission.PERIODS_CLOSE,
+        Permission.COSTS_EXPORT,
     }
 )
 
