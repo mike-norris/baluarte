@@ -51,6 +51,7 @@ REQUIRED = {
     "baluarte.evidence-export/v3": {"zip": "exceptions.csv", "json": "exceptions"},
     "baluarte.evidence-export/v4": {"zip": "exceptions.csv", "json": "exceptions"},
     "baluarte.evidence-export/v5": {"zip": "exceptions.csv", "json": "exceptions"},
+    "baluarte.evidence-export/v6": {"zip": "exceptions.csv", "json": "exceptions"},
     "baluarte.evidence-package/v1": {"zip": "exceptions.csv"},
     "baluarte.evidence-package/v2": {"zip": "exceptions.csv"},
     "baluarte.evidence-package/v3": {"zip": "exceptions.csv"},
@@ -193,6 +194,12 @@ def verify_zip(archive: zipfile.ZipFile, report: Report) -> tuple[dict[str, Any]
         verify_evidence(contents, observations, member.get("evidence_management") or {}, report)
     if isinstance(manifest.get("release_export"), dict):
         verify_release(contents, observations, report)
+    if "timesheets.csv" in contents:
+        verify_timesheets(
+            _csv_rows(contents["timesheets.csv"]),
+            _jsonl(contents.get("timesheet_lines.jsonl", b"")),
+            report,
+        )
     return manifest, observations
 
 
@@ -210,6 +217,58 @@ def _jsonl(data: bytes) -> list[Any]:
 
 def _csv_rows(data: bytes) -> list[dict[str, str]]:
     return list(csv.DictReader(io.StringIO(data.decode("utf-8"), newline="")))
+
+
+# The fields of a timesheet line its digest covers (baluarte.timecapture.timesheets.Line).
+LINE_FIELDS = (
+    "kind",
+    "source_id",
+    "work_date",
+    "minutes",
+    "category",
+    "leave_type",
+    "target_kind",
+    "reference",
+    "description",
+    "timelog_id",
+    "summary_sha256",
+)
+
+
+def _plain_sha(value: Any) -> str:
+    """As timesheets are hashed: JSON with keys sorted and no insignificant whitespace."""
+    text = json.dumps(value, sort_keys=True, separators=(",", ":"), default=str)
+    return hashlib.sha256(text.encode()).hexdigest()
+
+
+def verify_timesheets(
+    sheets: list[dict[str, Any]], lines: list[dict[str, Any]], report: Report
+) -> None:
+    """Recompute each line's digest, and each timesheet's digest from its lines in order."""
+    by_sheet: dict[int, list[str]] = {}
+    for line in sorted(lines, key=lambda row: int(row["id"])):
+        content = {name: line.get(name) for name in LINE_FIELDS}
+        expected = _plain_sha({**content, "rounded_minutes": line.get("rounded_minutes")})
+        report.check(
+            expected == line.get("digest"),
+            f"timesheet line {line.get('id')}: does not match its digest",
+        )
+        by_sheet.setdefault(int(line["timesheet_id"]), []).append(str(line.get("digest")))
+    for sheet in sheets:
+        ident = int(sheet["id"])
+        expected = _plain_sha(
+            {
+                "person_id": int(sheet["person_id"]),
+                "period_start": sheet["period_start"],
+                "period_end": sheet["period_end"],
+                "version": int(sheet["version"]),
+                "round_minutes": int(sheet["round_minutes"]),
+                "lines": by_sheet.get(ident, []),
+            }
+        )
+        report.check(
+            expected == sheet.get("digest"), f"timesheet {ident}: does not match its lines"
+        )
 
 
 def verify_change_sets(contents: dict[str, bytes], report: Report) -> None:
@@ -495,6 +554,9 @@ def verify_json(document: dict[str, Any], report: Report) -> tuple[dict[str, Any
     report.check(
         document.get("counts") == manifest.get("counts"), "counts: differ from the manifest"
     )
+    sheets, lines = document.get("timesheets"), document.get("timesheet_lines")
+    if isinstance(sheets, list) and isinstance(lines, list):
+        verify_timesheets(sheets, lines, report)
     observations = document.get("observations")
     return manifest, observations if isinstance(observations, list) else []
 

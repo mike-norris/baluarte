@@ -73,6 +73,8 @@ from baluarte.db.models import (
     PolicyException,
     ScopeExclusion,
     TimeEntry,
+    Timesheet,
+    TimesheetLine,
 )
 from baluarte.evidence import manifest
 from baluarte.evidence.observations import verify
@@ -90,7 +92,8 @@ from baluarte.workspaces import scoped_session
 # projects out of monitoring scope are left out of every other section.
 # v4 (change evidence): adds observation_ids and evidence_digest to evaluations.
 # v5 (manager space): adds tags to inventory, and the time_entries section with include_people.
-FORMAT = "baluarte.evidence-export/v5"
+# v6 (time capture): adds the timesheets and timesheet_lines sections with include_people.
+FORMAT = "baluarte.evidence-export/v6"
 MAX_ROWS = 100_000
 PAGE = 500
 
@@ -140,6 +143,14 @@ collection_errors.csv  Projects and groups in scope that are missing, inaccessib
 collection_runs.csv    Collection and evaluation runs for the window (or the latest of each).
 time_entries.csv       Only when requested with include_people: time logged in GitLab per
                        person. Effort data, not evidence of compliance.
+timesheets.csv         Only with include_people: every submitted version of the timesheets
+                       in reach (every person for an administrator, else the people the
+                       requester approves) whose period overlaps the window: its state, who
+                       decided it and as what, and its digest. People appear as user:<id>
+                       or by person_id.
+timesheet_lines.jsonl  Only with include_people: each version's lines as submitted, each with
+                       its digest; baluarte-verify-export recomputes the line digests and each
+                       timesheet's digest from them.
 manifest.json          Every file above with its SHA-256 and row count, the policy versions,
                        observation digest results, collection errors, freshness and these
                        limitations. Its own SHA-256 (of its canonical JSON) is in the
@@ -271,7 +282,7 @@ class EvidenceExport:
 
     FORMAT = FORMAT
     # Sections written as JSON lines in a ZIP; the others are CSV files.
-    JSONL: tuple[str, ...] = ("observations",)
+    JSONL: tuple[str, ...] = ("observations", "timesheet_lines")
     PREFIX = "baluarte-evidence"
 
     def __init__(
@@ -284,8 +295,12 @@ class EvidenceExport:
         requested_by: str | None = None,
         people_projects: frozenset[int] | None = None,
         workspace: Mapping[str, Any] | None = None,
+        timesheet_people: frozenset[int] = frozenset(),
     ) -> None:
         self.settings = settings
+        # With include_people and a manager scope: the people whose timesheets may be exported
+        # (those the requester approves). Every person's when people_projects is None.
+        self.timesheet_people = timesheet_people
         # With include_people: the project row IDs whose time per person may be exported; None
         # for every project.
         self.people_projects = people_projects
@@ -620,6 +635,69 @@ class EvidenceExport:
                     "summary_sha256": entry.summary_sha256,
                     "observation_id": entry.observation_id,
                     "removed_at": _ts(entry.removed_at),
+                }
+            )
+
+    def _timesheet_conditions(self) -> list[ColumnElement[bool]]:
+        conditions: list[ColumnElement[bool]] = [Timesheet.state != "open"]
+        if self.people_projects is not None:
+            conditions.append(Timesheet.person_id.in_(sorted(self.timesheet_people)))
+        if self.scope.since is not None:
+            conditions.append(Timesheet.period_end >= self.scope.since.astimezone(UTC).date())
+        if self.scope.until is not None:
+            conditions.append(Timesheet.period_start <= self.scope.until.astimezone(UTC).date())
+        return conditions
+
+    def timesheets(self) -> Iterator[dict[str, Any]]:
+        statement = select(Timesheet, Timesheet.id).where(*self._timesheet_conditions())
+        for sheet, _ in self._pages(statement, Timesheet.id):
+            yield _safe(
+                {
+                    "id": sheet.id,
+                    "person_id": sheet.person_id,
+                    "period_start": sheet.period_start.isoformat(),
+                    "period_end": sheet.period_end.isoformat(),
+                    "version": sheet.version,
+                    "state": sheet.state,
+                    "corrects_id": sheet.corrects_id,
+                    "correction_reason": sheet.correction_reason,
+                    "round_minutes": sheet.round_minutes,
+                    "minutes": sheet.minutes,
+                    "digest": sheet.digest,
+                    "submitted_at": _ts(sheet.submitted_at),
+                    "decided_at": _ts(sheet.decided_at),
+                    "decided_by": _user(sheet.decided_by_user_id),
+                    "decided_as": sheet.decided_as,
+                    "decision_reason": sheet.decision_reason,
+                    "superseded_at": _ts(sheet.superseded_at),
+                }
+            )
+
+    def timesheet_lines(self) -> Iterator[dict[str, Any]]:
+        statement = (
+            select(TimesheetLine, TimesheetLine.id)
+            .join(Timesheet, Timesheet.id == TimesheetLine.timesheet_id)
+            .where(*self._timesheet_conditions())
+        )
+        for line, _ in self._pages(statement, TimesheetLine.id):
+            # Every field the line's digest covers, as baluarte.timecapture.timesheets hashes it.
+            yield _safe(
+                {
+                    "id": line.id,
+                    "timesheet_id": line.timesheet_id,
+                    "kind": line.kind,
+                    "source_id": line.record_id if line.kind == "native" else line.time_entry_id,
+                    "work_date": line.work_date.isoformat(),
+                    "minutes": line.minutes,
+                    "rounded_minutes": line.rounded_minutes,
+                    "category": line.category,
+                    "leave_type": line.leave_type,
+                    "target_kind": line.target_kind,
+                    "reference": line.reference,
+                    "description": line.description,
+                    "timelog_id": line.timelog_id,
+                    "summary_sha256": line.summary_sha256,
+                    "digest": line.digest,
                 }
             )
 
@@ -962,6 +1040,9 @@ class EvidenceExport:
             "included": True,
             "projects": "all" if self.people_projects is None else "manager_scope",
             "entries": self.result.rows.get("time_entries", 0),
+            "timesheet_people": "all" if self.people_projects is None else "approved_by_requester",
+            "timesheets": self.result.rows.get("timesheets", 0),
+            "timesheet_lines": self.result.rows.get("timesheet_lines", 0),
         }
 
     def _package(self) -> dict[str, Any] | None:
@@ -995,7 +1076,15 @@ class EvidenceExport:
             ("exceptions", self.exceptions),
             ("collection_errors", self.collection_errors),
             ("collection_runs", self.collection_runs),
-            *([("time_entries", self.time_entries)] if self.scope.include_people else []),
+            *(
+                [
+                    ("time_entries", self.time_entries),
+                    ("timesheets", self.timesheets),
+                    ("timesheet_lines", self.timesheet_lines),
+                ]
+                if self.scope.include_people
+                else []
+            ),
         ]
 
     # Output ---------------------------------------------------------------------------------
@@ -1142,6 +1231,42 @@ COLUMNS: dict[str, tuple[str, ...]] = {
         "summary_sha256",
         "observation_id",
         "removed_at",
+    ),
+    "timesheets": (
+        "id",
+        "person_id",
+        "period_start",
+        "period_end",
+        "version",
+        "state",
+        "corrects_id",
+        "correction_reason",
+        "round_minutes",
+        "minutes",
+        "digest",
+        "submitted_at",
+        "decided_at",
+        "decided_by",
+        "decided_as",
+        "decision_reason",
+        "superseded_at",
+    ),
+    "timesheet_lines": (
+        "id",
+        "timesheet_id",
+        "kind",
+        "source_id",
+        "work_date",
+        "minutes",
+        "rounded_minutes",
+        "category",
+        "leave_type",
+        "target_kind",
+        "reference",
+        "description",
+        "timelog_id",
+        "summary_sha256",
+        "digest",
     ),
     "evaluations": (
         "id",

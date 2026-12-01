@@ -46,6 +46,7 @@ from baluarte.evidence.report import ReportBuilder, ReportRequest
 from baluarte.integrations.gitlab.instances import instance_id_for
 from baluarte.integrations.gitlab.settings import GitLabSettings
 from baluarte.manager.scopes import people_scope
+from baluarte.people import approves
 from baluarte.settings import ConfigurationError
 from baluarte.timetracking.settings import per_person_enabled
 from baluarte.workspaces import current_settings, request_scope, scoped_session
@@ -148,6 +149,13 @@ def export_evidence(
         if request.scope.include_people
         else None
     )
+    # A manager's export holds the timesheets of the people they approve; an administrator's,
+    # everyone's (people is None).
+    timesheet_people = (
+        frozenset(approves(db, principal.user_id))
+        if people is not None and principal.user_id is not None
+        else frozenset()
+    )
     export_id = uuid.uuid4().hex
     export = EvidenceExport(
         engine,
@@ -158,6 +166,7 @@ def export_evidence(
         requested_by=principal.actor,
         people_projects=people,
         workspace=workspace,
+        timesheet_people=timesheet_people,
     )
     try:
         if export.instance_id is None:

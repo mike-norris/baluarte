@@ -155,7 +155,7 @@ Acceptance: a control assessed by a person, with uploaded and collected evidence
 
 ### M16 — Time capture and engineering approval
 
-Decided 2026-11-30 ([ADR-0019](architecture/ADR-0019-time-capture.md)); six steps (M16.1 to M16.6), with steps and status in [TIME_CAPTURE.md](TIME_CAPTURE.md).
+Decided 2026-11-30 ([ADR-0019](architecture/ADR-0019-time-capture.md)); delivered in six steps (M16.1 to M16.6), with steps and status in [TIME_CAPTURE.md](TIME_CAPTURE.md). All are done: M16 is done, its acceptance an automated test of one developer's week from entry to a verified export.
 
 - Manual entries and timers, for issues and for work outside them (meetings, support, training, administration), alongside imported GitLab and GitHub time, without double counting.
 - Work date, duration, description, source and approval state; submission, review, approval, rejection and correction, with approved history kept.

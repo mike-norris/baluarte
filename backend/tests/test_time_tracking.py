@@ -431,7 +431,11 @@ def test_exports_hold_tags_and_time_per_person_only_on_request(
         "included": True,
         "projects": "manager_scope",
         "entries": 3,
+        "timesheet_people": "approved_by_requester",
+        "timesheets": 0,
+        "timesheet_lines": 0,
     }
+    assert document["timesheets"] == [] and document["timesheet_lines"] == []
     exported = audit_actions(logged, "time.people_exported")
     assert len(exported) == 1 and (exported[0][1] or {})["projects"] == "manager_scope"
     admin = as_user(logged, user(logged, "admin"), Role.ADMIN)
