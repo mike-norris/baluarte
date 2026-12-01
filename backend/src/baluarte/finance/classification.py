@@ -42,6 +42,7 @@ from baluarte.db.models import (
     TimesheetLine,
     WorkCategory,
 )
+from baluarte.finance import locks
 from baluarte.people import PeopleRefused
 from baluarte.policy.changes import Actor
 from baluarte.settings import development_mode
@@ -200,6 +201,7 @@ def set_phase(
         raise ClassificationRefused(
             "reference", "Name a project, such as group/project", invalid=True
         )
+    locks.check_open(db, effective_from, "A phase")
     if db.scalar(
         select(ProjectPhase.id).where(
             ProjectPhase.project_id == target.project_id,
@@ -308,6 +310,7 @@ def propose(
     by: Actor,
 ) -> CostClassification:
     percent = _percent(treatment, capex_percent)
+    locks.check_open(db, effective_from, "A classification")
     if always_opex and (target.kind != "category" or treatment != "opex"):
         raise ClassificationRefused(
             "always_opex", "Only a work category can be always OpEx", invalid=True

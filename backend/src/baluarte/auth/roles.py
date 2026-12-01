@@ -84,6 +84,8 @@ class Permission(StrEnum):
     # Labor cost per line, person and total (roadmap M17.3). Costs per person reveal rates, so
     # finance only.
     COSTS_READ = "costs:read"
+    # Close and reopen calendar months, freezing their cost (roadmap M17.4).
+    PERIODS_CLOSE = "periods:close"
 
 
 _READ = frozenset({Permission.INVENTORY_READ, Permission.FINDINGS_READ, Permission.EVIDENCE_READ})
@@ -95,6 +97,7 @@ FINANCE_ONLY = frozenset(
         Permission.CLASSIFICATIONS_APPROVE,
         Permission.CAPITALIZATION_MANAGE,
         Permission.COSTS_READ,
+        Permission.PERIODS_CLOSE,
     }
 )
 

@@ -1,0 +1,92 @@
+import { render, screen, within } from "@testing-library/react";
+import { RouterProvider, createMemoryRouter } from "react-router";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import type { Periods } from "../api/periods";
+import type { CurrentUser } from "../auth/session";
+import { routes } from "../routes";
+import { analyst, json, mockApi } from "../test/api";
+import { EVALUATION_FRESHNESS, evaluationFreshness, freshness } from "../test/freshness";
+
+const finance: CurrentUser = {
+  ...analyst,
+  roles: ["finance"],
+  permissions: [...analyst.permissions, "costs:read", "periods:close"],
+};
+
+const actor = { actor: "user:2", user_id: 2, display_name: "Money" };
+
+const periods: Periods = {
+  next_month: "2026-12",
+  closes: [
+    {
+      id: 1,
+      month: "2026-11",
+      reporting_currency: "USD",
+      totals: {
+        hours: "3.5000",
+        actual: "300.00",
+        capex: "200.00",
+        opex: "100.00",
+        provisional: "50.00",
+        unpriced_hours: "0",
+        outstanding: [],
+      },
+      lines: 3,
+      adjustments: 0,
+      digest: "a".repeat(64),
+      note: null,
+      closed_by: actor,
+      closed_at: "2026-12-01T10:00:00Z",
+      reopened_by: null,
+      reopened_at: null,
+      reopen_reason: null,
+    },
+  ],
+  pending_adjustments: [
+    {
+      id: null,
+      close_id: null,
+      month: "2026-11",
+      line_key: "1:native:1:2026-11-23",
+      kind: "changed",
+      person_id: 1,
+      work_date: "2026-11-23",
+      reference: "acme/ops",
+      category: "development",
+      previous_line_id: 2,
+      previous_state: "provisional",
+      state: "actual",
+      hours_delta: "0",
+      amount_delta: "0",
+      capex_delta: "0",
+      opex_delta: "100.00",
+      provisional_delta: "-100.00",
+    },
+  ],
+};
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
+describe("PeriodsPage", () => {
+  it("shows closes, the next month to close and changes waiting to be posted", async () => {
+    mockApi({
+      "GET /api/v1/auth/me": () => json(finance),
+      "GET /api/v1/gitlab/freshness": () => json(freshness()),
+      [EVALUATION_FRESHNESS]: () => json(evaluationFreshness()),
+      "GET /api/v1/finance/periods": () => json(periods),
+    });
+    const router = createMemoryRouter(routes, { initialEntries: ["/closing"] });
+    render(<RouterProvider router={router} />);
+
+    expect(await screen.findByRole("heading", { name: "Closing", level: 1 })).toBeInTheDocument();
+    expect(await screen.findByLabelText("Month")).toHaveValue("2026-12");
+    const pending = screen.getByRole("region", { name: "Waiting to be posted" });
+    expect(within(pending).getByText("Changed (provisional to actual)")).toBeInTheDocument();
+    const closes = screen.getByRole("region", { name: "Closes" });
+    expect(within(closes).getByText(/300 USD \(CapEx 200, OpEx 100\)/)).toBeInTheDocument();
+    expect(within(closes).getByLabelText("Why reopen 2026-11")).toBeInTheDocument();
+  });
+});

@@ -28,6 +28,7 @@ from sqlalchemy.orm import Session
 
 from baluarte import audit
 from baluarte.db.models import ExchangeRate, LaborRate, Person, ReportingCurrency
+from baluarte.finance import locks
 from baluarte.people import PeopleRefused
 from baluarte.policy.changes import Actor
 
@@ -97,6 +98,10 @@ def set_reporting_currency(
     current = reporting_currency(db)
     if current == code:
         raise RatesRefused("unchanged", f"Costs are already reported in {code}")
+    if locks.any_closed(db):
+        raise RatesRefused(
+            "periods_closed", "The reporting currency cannot change once a month is closed"
+        )
     if current is not None:
         open_rates = db.scalar(
             select(ExchangeRate.id)
@@ -155,6 +160,7 @@ def add_exchange_rate(
         )
     if rate <= 0:
         raise RatesRefused("rate", "An exchange rate is more than zero", invalid=True)
+    locks.check_open(db, effective_from, "An exchange rate")
     taken = db.scalar(
         select(ExchangeRate.id).where(
             ExchangeRate.currency == code,
@@ -288,6 +294,7 @@ def add_rate(
             invalid=True,
         )
     code = _currency(currency)
+    locks.check_open(db, effective_from, "A rate")
     taken = db.scalar(
         select(LaborRate.id).where(
             LaborRate.person_id == person_id,

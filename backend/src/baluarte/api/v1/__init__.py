@@ -35,6 +35,7 @@ from baluarte.api.v1 import (
     notifications,
     observations,
     people,
+    periods,
     policies,
     policy_assignments,
     policy_changes,
@@ -116,6 +117,7 @@ protected.include_router(timesheets.router)
 protected.include_router(finance.router)
 protected.include_router(classifications.router)
 protected.include_router(costs.router)
+protected.include_router(periods.router)
 protected.include_router(tags.router)
 protected.include_router(time.router)
 protected.include_router(issue_plans.router)

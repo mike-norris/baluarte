@@ -29,6 +29,7 @@ import {
   IconCoin,
   IconReceipt,
   IconCash,
+  IconCalendarCheck,
   type Icon,
 } from "@tabler/icons-react";
 
@@ -251,6 +252,14 @@ export const navItems: readonly NavItem[] = [
     group: "Evidence",
     icon: IconCertificate,
     permission: "compliance:read",
+  },
+  {
+    path: "/closing",
+    label: "Closing",
+    description: "Close each month's labor cost; later changes are posted as adjustments.",
+    group: "Finance",
+    icon: IconCalendarCheck,
+    permission: "costs:read",
   },
   {
     path: "/costs",

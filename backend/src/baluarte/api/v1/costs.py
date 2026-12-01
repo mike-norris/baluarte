@@ -17,7 +17,7 @@ from baluarte import audit
 from baluarte.auth.dependencies import Principal, database, require_deployment
 from baluarte.auth.roles import Permission
 from baluarte.finance import classification as cls
-from baluarte.finance import costs, rates
+from baluarte.finance import costs, locks, rates
 
 router = APIRouter(prefix="/finance", tags=["finance"])
 
@@ -82,6 +82,8 @@ class CostsOut(BaseModel):
     since: date
     until: date
     reporting_currency: str | None
+    # Months up to this day are closed: their frozen figures are under /finance/periods.
+    closed_through: date | None
     leave_hours: Decimal
     totals: TotalsOut
     people: list[PersonTotals]
@@ -174,6 +176,7 @@ def get_costs(
         since=start,
         until=end,
         reporting_currency=rates.reporting_currency(db),
+        closed_through=locks.closed_through(db),
         leave_hours=leave,
         totals=_totals(costs.totals(lines)),
         people=sorted(

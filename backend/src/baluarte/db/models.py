@@ -4439,3 +4439,135 @@ class ProjectPhase(Base):
     set_by: Mapped[str] = mapped_column(Text)
     set_by_user_id: Mapped[int | None] = mapped_column(ForeignKey("app_user.id"))
     set_at: Mapped[datetime] = utc_now()
+
+
+COST_STATES = ("actual", "provisional", "unpriced")
+ADJUSTMENT_KINDS = ("added", "changed", "removed")
+
+
+class PeriodClose(Base):
+    """A calendar month closed by finance (roadmap M17.4), with its totals and the digest of its
+    frozen cost lines. Reopening sets ``reopened_*`` once; the close stays readable and a later
+    close is a new row. One close in force (not reopened) per month. Otherwise never changed or
+    deleted (trigger)."""
+
+    __tablename__ = "period_close"
+    __table_args__ = (
+        Index(
+            "uq_period_close_in_force",
+            "month",
+            unique=True,
+            postgresql_where=text("reopened_at IS NULL"),
+        ),
+        CheckConstraint("extract(day FROM month) = 1", name="month_first_day"),
+        CheckConstraint("digest ~ '^[0-9a-f]{64}$'", name="digest_hex"),
+        CheckConstraint("note IS NULL OR length(note) <= 2000", name="note_length"),
+        CheckConstraint(
+            "(reopened_at IS NULL) = (reopened_by IS NULL)"
+            " AND (reopened_at IS NULL) = (reopen_reason IS NULL)",
+            name="reopened_by_whom",
+        ),
+        CheckConstraint(
+            "reopen_reason IS NULL OR length(reopen_reason) BETWEEN 1 AND 2000",
+            name="reopen_reason_length",
+        ),
+    )
+
+    id: Mapped[int] = pk()
+    month: Mapped[date] = mapped_column(Date, index=True)
+    reporting_currency: Mapped[str | None] = mapped_column(Text)
+    totals: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    lines: Mapped[int] = mapped_column(Integer)
+    adjustments: Mapped[int] = mapped_column(Integer)
+    digest: Mapped[str] = mapped_column(Text)
+    note: Mapped[str | None] = mapped_column(Text)
+    closed_by: Mapped[str] = mapped_column(Text)
+    closed_by_user_id: Mapped[int | None] = mapped_column(ForeignKey("app_user.id"))
+    closed_at: Mapped[datetime] = utc_now()
+    reopened_by: Mapped[str | None] = mapped_column(Text)
+    reopened_by_user_id: Mapped[int | None] = mapped_column(ForeignKey("app_user.id"))
+    reopened_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    reopen_reason: Mapped[str | None] = mapped_column(Text)
+
+
+class PeriodCostLine(Base):
+    """A cost line as it stood when its month closed (roadmap M17.4): the approved timesheet line,
+    the rate, exchange rate and classification used, and the amounts. ``line_key`` names the
+    work across timesheet versions (person, source record and day). Never changed or deleted
+    (trigger)."""
+
+    __tablename__ = "period_cost_line"
+    __table_args__ = (
+        UniqueConstraint("close_id", "line_key"),
+        one_of("state", COST_STATES),
+    )
+
+    id: Mapped[int] = pk()
+    close_id: Mapped[int] = mapped_column(ForeignKey("period_close.id"), index=True)
+    line_key: Mapped[str] = mapped_column(Text)
+    timesheet_line_id: Mapped[int] = mapped_column(ForeignKey("timesheet_line.id"))
+    timesheet_id: Mapped[int] = mapped_column(ForeignKey("timesheet.id"))
+    timesheet_version: Mapped[int] = mapped_column(Integer)
+    line_digest: Mapped[str] = mapped_column(Text)
+    person_id: Mapped[int] = mapped_column(ForeignKey("person.id"))
+    work_date: Mapped[date] = mapped_column(Date)
+    minutes: Mapped[int] = mapped_column(Integer)
+    hours: Mapped[Decimal] = mapped_column(Numeric(12, 4))
+    category: Mapped[str | None] = mapped_column(Text)
+    reference: Mapped[str | None] = mapped_column(Text)
+    state: Mapped[str] = mapped_column(Text)
+    reason: Mapped[str | None] = mapped_column(Text)
+    rate_id: Mapped[int | None] = mapped_column(ForeignKey("labor_rate.id"))
+    hourly_amount: Mapped[Decimal | None] = mapped_column(Numeric(14, 4))
+    rate_currency: Mapped[str | None] = mapped_column(Text)
+    loaded_factor: Mapped[Decimal | None] = mapped_column(Numeric(6, 4))
+    amount: Mapped[Decimal | None] = mapped_column(Numeric(18, 4))
+    exchange_rate_id: Mapped[int | None] = mapped_column(ForeignKey("exchange_rate.id"))
+    exchange_rate: Mapped[Decimal | None] = mapped_column(Numeric(20, 10))
+    reporting_amount: Mapped[Decimal | None] = mapped_column(Numeric(18, 4))
+    treatment: Mapped[str | None] = mapped_column(Text)
+    capex_percent: Mapped[int] = mapped_column(SmallInteger)
+    classified_by: Mapped[str | None] = mapped_column(Text)
+    classification_id: Mapped[int | None] = mapped_column(ForeignKey("cost_classification.id"))
+    policy_version_id: Mapped[int | None] = mapped_column(
+        ForeignKey("capitalization_policy_version.id")
+    )
+    phase: Mapped[str | None] = mapped_column(Text)
+    capex: Mapped[Decimal | None] = mapped_column(Numeric(18, 4))
+    opex: Mapped[Decimal | None] = mapped_column(Numeric(18, 4))
+
+
+class CostAdjustment(Base):
+    """A change to a closed month's cost, posted when a later month closes (roadmap M17.4): time
+    approved late (``added``), a correction or a changed rate or classification (``changed``), or
+    time no longer approved (``removed``). Deltas are in the reporting currency; ``month`` is the
+    month it adjusts and ``close_id`` the close it was posted in. Never changed or deleted
+    (trigger)."""
+
+    __tablename__ = "cost_adjustment"
+    __table_args__ = (
+        one_of("kind", ADJUSTMENT_KINDS),
+        CheckConstraint("extract(day FROM month) = 1", name="month_first_day"),
+    )
+
+    id: Mapped[int] = pk()
+    close_id: Mapped[int] = mapped_column(ForeignKey("period_close.id"), index=True)
+    month: Mapped[date] = mapped_column(Date, index=True)
+    line_key: Mapped[str] = mapped_column(Text)
+    kind: Mapped[str] = mapped_column(Text)
+    person_id: Mapped[int] = mapped_column(ForeignKey("person.id"))
+    work_date: Mapped[date] = mapped_column(Date)
+    reference: Mapped[str | None] = mapped_column(Text)
+    category: Mapped[str | None] = mapped_column(Text)
+    # The frozen line it adjusts, when the month closed with one.
+    previous_line_id: Mapped[int | None] = mapped_column(ForeignKey("period_cost_line.id"))
+    # The approved timesheet line it reflects, unless the time was removed.
+    timesheet_line_id: Mapped[int | None] = mapped_column(ForeignKey("timesheet_line.id"))
+    timesheet_version: Mapped[int | None] = mapped_column(Integer)
+    previous_state: Mapped[str | None] = mapped_column(Text)
+    state: Mapped[str | None] = mapped_column(Text)
+    hours_delta: Mapped[Decimal] = mapped_column(Numeric(12, 4))
+    amount_delta: Mapped[Decimal] = mapped_column(Numeric(18, 4))
+    capex_delta: Mapped[Decimal] = mapped_column(Numeric(18, 4))
+    opex_delta: Mapped[Decimal] = mapped_column(Numeric(18, 4))
+    provisional_delta: Mapped[Decimal] = mapped_column(Numeric(18, 4))

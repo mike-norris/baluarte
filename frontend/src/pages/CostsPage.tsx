@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Link } from "react-router";
 
 import { treatmentLabel } from "../api/classifications";
 import { REASONS, getCosts, monthOf, type CostState, type CostTotals } from "../api/costs";
@@ -84,6 +85,14 @@ export function CostsPage() {
                 No reporting currency is set, so nothing can be priced. Set one on the Rates page.
               </p>
             )}
+            {found.data.closed_through !== null &&
+              found.data.until <= found.data.closed_through && (
+                <p className="text-secondary">
+                  This month is closed. These figures are worked out from today's records; the
+                  figures it closed with, and any adjustments, are on{" "}
+                  <Link to="/closing">Closing</Link>.
+                </p>
+              )}
             <Summary totals={found.data.totals} currency={found.data.reporting_currency ?? ""} />
             <p className="text-secondary mt-2 mb-0">
               Only approved timesheets are priced. Leave ({plain(found.data.leave_hours)} h) is not

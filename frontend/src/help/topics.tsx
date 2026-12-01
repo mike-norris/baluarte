@@ -1635,6 +1635,42 @@ export const helpTopics: readonly HelpTopic[] = [
     ),
   },
   {
+    slug: "closing",
+    title: "Closing months",
+    summary:
+      "Finance closes each month's labor cost in order; a closed month never changes, and later changes are posted as adjustments.",
+    group: "Finance",
+    paths: ["/closing"],
+    body: (
+      <>
+        <p>
+          <Link to="/closing">Closing</Link> freezes a calendar month's cost lines with the
+          timesheet versions, rates, exchange rates and classifications they used.
+        </p>
+        <ul>
+          <li>
+            Months close in order, once they have ended. Only approved time is included; periods not
+            yet approved are listed in the close.
+          </li>
+          <li>
+            Nothing new can take effect inside a closed month: rates, exchange rates, phases and new
+            classification proposals take effect from the first open day. The reporting currency
+            cannot change once a month is closed.
+          </li>
+          <li>
+            Time approved late, corrections, ended rates and classifications approved after the
+            close are shown as <strong>waiting to be posted</strong>, and posted as adjustments to
+            the month they belong to when the next month closes.
+          </li>
+          <li>
+            Only the latest closed month can be reopened, with a reason. The earlier close stays
+            readable; closing again records a new close.
+          </li>
+        </ul>
+      </>
+    ),
+  },
+  {
     slug: "labor-cost",
     title: "Labor cost",
     summary:
