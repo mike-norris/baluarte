@@ -157,6 +157,7 @@ def _oidc_out(settings: AuthSettings, secret: bool) -> OidcConfig:
         analyst_groups=sorted(settings.group_roles.get(Role.ANALYST, ())),
         auditor_groups=sorted(settings.group_roles.get(Role.AUDITOR, ())),
         manager_groups=sorted(settings.group_roles.get(Role.MANAGER, ())),
+        finance_groups=sorted(settings.group_roles.get(Role.FINANCE, ())),
         redirect_uri=settings.redirect_uri,
         preset=settings.mfa.preset,
         require_mfa=settings.mfa.required,
@@ -197,6 +198,7 @@ def update_oidc(db: Session, update: OidcUpdate, actor: str, via: Via) -> OidcCo
         "analyst": sorted({group.strip() for group in update.analyst_groups if group.strip()}),
         "auditor": sorted({group.strip() for group in update.auditor_groups if group.strip()}),
         "manager": sorted({group.strip() for group in update.manager_groups if group.strip()}),
+        "finance": sorted({group.strip() for group in update.finance_groups if group.strip()}),
     }
     try:
         checked = stored_auth_settings(
@@ -272,6 +274,7 @@ def update_oidc(db: Session, update: OidcUpdate, actor: str, via: Via) -> OidcCo
             "analyst_groups": groups["analyst"],
             "auditor_groups": groups["auditor"],
             "manager_groups": groups["manager"],
+            "finance_groups": groups["finance"],
             "client_secret_replaced": update.client_secret is not None,
             "client_secret_cleared": update.clear_client_secret,
         },

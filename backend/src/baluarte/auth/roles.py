@@ -14,6 +14,9 @@ class Role(StrEnum):
     # Follows posture, consistency and effort across the groups they own; changes no baseline
     # or setting.
     MANAGER = "manager"
+    # Rates, labor cost, capitalization and period closing (roadmap M17). Pay is never visible to
+    # administrators unless they are also in a finance group (ADR-0020).
+    FINANCE = "finance"
 
 
 class Permission(StrEnum):
@@ -66,12 +69,19 @@ class Permission(StrEnum):
     # Change the auditable issue register: selection rules, and including or excluding an issue
     # with a reason. Reading it needs only evidence:read.
     REGISTER_WRITE = "register:write"
+    # Read rates per person, exchange rates and the reporting currency (roadmap M17.1). Finance
+    # only: never granted to administrators by being administrators.
+    RATES_READ = "rates:read"
+    # Set the reporting currency, add and end rates and exchange rates.
+    RATES_MANAGE = "rates:manage"
 
 
 _READ = frozenset({Permission.INVENTORY_READ, Permission.FINDINGS_READ, Permission.EVIDENCE_READ})
+# Pay: held by the finance role alone (ADR-0020).
+FINANCE_ONLY = frozenset({Permission.RATES_READ, Permission.RATES_MANAGE})
 
 ROLE_PERMISSIONS: Mapping[Role, frozenset[Permission]] = {
-    Role.ADMIN: frozenset(Permission),
+    Role.ADMIN: frozenset(Permission) - FINANCE_ONLY,
     Role.ANALYST: _READ
     | {
         Permission.POLICY_WRITE,
@@ -108,6 +118,8 @@ ROLE_PERMISSIONS: Mapping[Role, frozenset[Permission]] = {
         Permission.TIME_READ_PEOPLE,
         Permission.TAGS_WRITE,
     },
+    # The common read permissions, so the rest of the app works for them, plus pay.
+    Role.FINANCE: _READ | FINANCE_ONLY | {Permission.TIME_READ},
 }
 
 

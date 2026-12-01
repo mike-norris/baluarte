@@ -40,6 +40,8 @@ export interface OidcConfig {
   auditor_groups: string[];
   /** Absent from older servers. */
   manager_groups?: string[];
+  /** Absent from older servers. */
+  finance_groups?: string[];
   redirect_uri: string;
   /** MFA at sign-in; absent from older servers. */
   preset?: OidcPreset;
@@ -67,6 +69,7 @@ export interface OidcUpdate {
   analyst_groups: string[];
   auditor_groups: string[];
   manager_groups: string[];
+  finance_groups: string[];
   preset: OidcPreset;
   require_mfa: boolean;
   /** Empty takes the preset's. */

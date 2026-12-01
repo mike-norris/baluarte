@@ -10,7 +10,7 @@ Baluarte calculates and records; it does not decide accounting treatment. No wor
 
 | Step | Delivers | Status |
 |---|---|---|
-| M17.1 | The `finance` role; the reporting currency and dated exchange rates; effective-dated rates per person (employee or contractor, currency, loaded cost); rate visibility limited to finance (migration `0060`) | Planned |
+| M17.1 | The `finance` role; the reporting currency and dated exchange rates; effective-dated rates per person (employee or contractor, currency, loaded cost); rate visibility limited to finance (migration `0060`) | Done |
 | M17.2 | Capitalization policies with versions and effective dates; classifications by project, epic, issue and work category, with percentages and rationale, proposed by engineering and approved by finance; project phases (migration `0061`) | Planned |
 | M17.3 | Cost calculation: approved timesheet lines priced and classified, as actual, provisional, estimated or unpriced, with missing rates and conversions flagged; decimal arithmetic and documented rounding | Planned |
 | M17.4 | Period closing: monthly close that freezes the calculation, audited reopening, and dated adjustments for time approved or corrected after close (migration `0062`) | Planned |
@@ -33,7 +33,35 @@ Baluarte calculates and records; it does not decide accounting treatment. No wor
   A new rate supersedes the old one from its date. Rates are never edited or deleted, only superseded or ended. A rate cannot take effect inside a closed period (M17.4).
 - **The reporting currency** is one, deployment-wide, set by finance. It is chosen before the first rate and changes only when no period is closed.
 - **Exchange rates** (`exchange_rate`): from a currency to the reporting currency, effective from a date, entered by finance with a source note. A cost uses the latest rate on or before its work date, and records which one it used. With no rate, the cost is **unpriced** and flagged, never converted at a guess.
-- **Audited** as `rate.*` and `exchange_rate.*`, with amounts, which are visible only to finance in the audit log. Rates are personal data, covered by retention like time ([ADR-0010](architecture/ADR-0010-time-tracking-personal-data.md)).
+- **Audited** as `rate.*` and `exchange_rate.*`. Rates are personal data, covered by retention like time ([ADR-0010](architecture/ADR-0010-time-tracking-personal-data.md)).
+
+### As built (M17.1)
+
+- **The role:** `finance`, from `BALUARTE_OIDC_FINANCE_GROUPS` (Helm `auth.oidc.financeGroups`, or Finance groups in the stored sign-in settings). It holds the common read permissions, `time:read`, `rates:read` and `rates:manage`. Administrators hold every other permission, but not `rates:*`. Rates are deployment-wide, read and changed only while acting in the default workspace.
+- **Tables** (migration `0060`): `reporting_currency`, `exchange_rate` and `labor_rate` ([DATA_MODEL.md](DATA_MODEL.md)). Amounts are `numeric`: an hourly amount to 4 decimal places, a loaded factor from 1 to 10 to 4 places, and an exchange rate to 10 places. They travel as decimal strings in the API, never as floating point.
+- **What the database enforces:**
+  - The reporting currency's history is append-only.
+  - Rates and exchange rates are only ended, once, with who ended them and why. They are never rewritten or deleted.
+  - There is one open rate per person and date, and one open exchange rate per currency pair and date.
+- **The reporting currency** changes only while no open exchange rate is to it, so no recorded conversion is reinterpreted. The check against closed periods comes with closing (M17.4).
+- **The audit log never holds pay.**
+  - `rate.added` records the person, kind, currency and date; `rate.ended` records the person, date and reason. Neither carries an amount, because the audit log is read by administrators and auditors, who do not hold `rates:read`. The amounts are in `labor_rate`, whose rows record who added and who ended them.
+  - `exchange_rate.added` and `exchange_rate.ended` include the rate, since an exchange rate is not pay.
+  - `reporting_currency.set` records the new currency and the one it replaced.
+- **Missing rates are flagged:** `GET /finance/people?on=` lists everyone with the rate in force on a day, and counts the active people with no rate and those whose rate's currency has no exchange rate.
+- **The Rates page** (Finance in the sidebar, `rates:read`) shows the reporting currency, rates in force today with the missing ones flagged, rate history and exchange rates. With `rates:manage`, it also lets finance set the currency and add or end rates and exchange rates.
+
+| Endpoint | Needs | Notes |
+|---|---|---|
+| `GET /api/v1/finance/currency` | `rates:read` | The reporting currency (null until set) and its history |
+| `POST /api/v1/finance/currency` | `rates:manage` + CSRF | `currency` (ISO 4217), `reason`. 409 `unchanged` or `exchange_rates_open`; 422 `currency` |
+| `GET /api/v1/finance/exchange-rates` | `rates:read` | `currency`, `include_ended` |
+| `POST /api/v1/finance/exchange-rates` | `rates:manage` + CSRF | `currency`, `rate` (one unit in the reporting currency), `effective_from`, `source`. 409 `no_reporting_currency`, `same_currency` or `already_set` |
+| `POST /api/v1/finance/exchange-rates/{id}/end` | `rates:manage` + CSRF | `reason`. 409 `already_ended` |
+| `GET /api/v1/finance/rates` | `rates:read` | `person_id`, `include_ended`; newest first, with `loaded_hourly` |
+| `POST /api/v1/finance/rates` | `rates:manage` + CSRF | `person_id`, `kind`, `hourly_amount`, `currency`, `loaded_factor` (default 1), `effective_from`, `note`. 409 `already_set`; 422 `unknown_person`, `loaded_factor`, `hourly_amount` |
+| `POST /api/v1/finance/rates/{id}/end` | `rates:manage` + CSRF | `reason`. 409 `already_ended` |
+| `GET /api/v1/finance/people` | `rates:read` | `on` (default today): each person with the rate in force, `missing_rates` and `missing_conversions` |
 
 ## Classification (M17.2)
 

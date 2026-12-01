@@ -21,6 +21,7 @@ from baluarte.api.v1 import (
     evidence_items,
     exceptions,
     exports,
+    finance,
     frameworks,
     gitlab,
     health,
@@ -110,6 +111,7 @@ protected.include_router(people.router)
 protected.include_router(time_calendars.router)
 protected.include_router(time_records.router)
 protected.include_router(timesheets.router)
+protected.include_router(finance.router)
 protected.include_router(tags.router)
 protected.include_router(time.router)
 protected.include_router(issue_plans.router)

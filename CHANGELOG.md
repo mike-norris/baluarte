@@ -9,6 +9,13 @@ the API or the database schema; the release notes say how to upgrade.
 
 ### Added
 
+- Rates for labor cost (step M17.1): a `finance` role from its own identity provider groups
+  (`BALUARTE_OIDC_FINANCE_GROUPS`, Helm `auth.oidc.financeGroups`), with `rates:read` and
+  `rates:manage`, which administrators no longer hold by being administrators. Finance sets one
+  reporting currency, adds dated exchange rates, and keeps each person's hourly rate from a date
+  (employee or contractor, any currency, a loaded-cost factor); rates are never edited, only
+  superseded or ended with a reason. A new Rates page flags people without a rate and rates
+  without an exchange rate. Audit entries for rates never carry the amounts (migration `0060`).
 - Time capture acceptance and exports (step M16.6): an end-to-end test of one developer's week
   (GitLab logs, native entries, a timer across midnight, submit, approve, correct, approve
   again). Earlier timesheet versions stay readable (`version` on

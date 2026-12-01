@@ -162,6 +162,8 @@ auth:
     analystGroups: []
     auditorGroups: []
     managerGroups: []
+    # Finance: rates and labor cost (docs/LABOR_COST.md). Administrators do not see pay.
+    financeGroups: []
     # Multi-factor authentication (docs/SECURITY.md#multi-factor-authentication).
     mfa:
       # generic, okta or auth0: how to ask the provider for MFA and read it from amr.

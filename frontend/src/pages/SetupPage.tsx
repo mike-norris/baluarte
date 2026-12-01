@@ -287,6 +287,7 @@ function oidcRows(config: OidcConfig): [string, ReactNode][] {
     ["Analyst groups", groupList(config.analyst_groups)],
     ["Auditor groups", groupList(config.auditor_groups)],
     ["Manager groups", groupList(config.manager_groups ?? [])],
+    ["Finance groups", groupList(config.finance_groups ?? [])],
   ];
 }
 

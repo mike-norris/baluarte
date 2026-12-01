@@ -266,6 +266,7 @@ function OidcCard({ csrf, secretKey }: { csrf: string; secretKey: boolean | null
                 ["Analyst groups", groupList(config.analyst_groups)],
                 ["Auditor groups", groupList(config.auditor_groups)],
                 ["Manager groups", groupList(config.manager_groups ?? [])],
+                ["Finance groups", groupList(config.finance_groups ?? [])],
                 ["MFA preset", PRESETS[config.preset ?? "generic"].label],
                 [
                   "Require MFA",

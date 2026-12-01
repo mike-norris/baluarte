@@ -20,33 +20,37 @@ Protect GitLab API tokens, OIDC sessions, organization policies, inventory, audi
 
 Implemented as described in [ADR-0006](architecture/ADR-0006-server-side-oidc-sessions.md): the API completes the OIDC authorization code flow with PKCE and gives the browser only an opaque `HttpOnly` session cookie. Sessions are stored as SHA-256 digests with idle (default 60 minutes) and absolute (default 8 hours) expiry. State-changing requests require the `X-CSRF-Token` header returned by `GET /api/v1/auth/me`. Every route requires a session except health, readiness, `/auth/login` and `/auth/callback`.
 
-Roles come from the identity provider's groups claim (`BALUARTE_OIDC_ADMIN_GROUPS`, `BALUARTE_OIDC_ANALYST_GROUPS`, `BALUARTE_OIDC_AUDITOR_GROUPS`, `BALUARTE_OIDC_MANAGER_GROUPS`, or the same lists in the stored OIDC settings); a user in no mapped group cannot sign in, and a user in several gets every matching role. These groups grant roles in the default workspace; every other workspace maps its own groups, and a user's roles are held per workspace ([WORKSPACES.md](WORKSPACES.md#several-workspaces)). Every request acts in one workspace, and its queries and exports see only that workspace's records. Settings shared by the deployment (`settings:manage` on the Settings page, notifications, audit shipping and compliance) need the permission in the default workspace. Endpoints check permissions:
+Roles come from the identity provider's groups claim (`BALUARTE_OIDC_ADMIN_GROUPS`, `BALUARTE_OIDC_ANALYST_GROUPS`, `BALUARTE_OIDC_AUDITOR_GROUPS`, `BALUARTE_OIDC_MANAGER_GROUPS`, `BALUARTE_OIDC_FINANCE_GROUPS`, or the same lists in the stored OIDC settings); a user in no mapped group cannot sign in, and a user in several gets every matching role. These groups grant roles in the default workspace; every other workspace maps its own groups, and a user's roles are held per workspace ([WORKSPACES.md](WORKSPACES.md#several-workspaces)). Every request acts in one workspace, and its queries and exports see only that workspace's records. Settings shared by the deployment (`settings:manage` on the Settings page, notifications, audit shipping and compliance) need the permission in the default workspace. Endpoints check permissions:
 
-| Permission | admin | analyst | auditor | manager |
-|---|---|---|---|---|
-| `inventory:read`, `findings:read`, `evidence:read` | yes | yes | yes | yes |
-| `findings:manage` (change any finding's owner or deadline with a reason; managers only for the projects of their groups; a finding's owner may change their own without it; [EVIDENCE_MANAGEMENT.md](EVIDENCE_MANAGEMENT.md#finding-owners-and-deadlines-m155)) | yes | no | no | yes |
-| `policy:write` (change baselines and where they apply; approve or reject others' proposed changes, never one's own) | yes | yes | no | no |
-| `exception:request` | yes | yes | no | no |
-| `exception:approve` (approve, reject, revoke; never one's own request) | yes | no | no | no |
-| `remediation:plan` (create and submit dry-run remediation plans) | yes | yes | no | no |
-| `remediation:approve` (approve or reject a plan; never one's own) | yes | no | no | no |
-| `changes:plan` (build template change sets and save selections; withdraw one's own set) | yes | yes | no | no |
-| `changes:approve` (approve or reject a change set, never one's own; apply, continue, cancel and roll back approved sets) | yes | no | no | no |
-| `evidence:export` | yes | no | yes | no |
-| `evidence:manage` (add evidence items, edit and submit one's own drafts, check references; [EVIDENCE_MANAGEMENT.md](EVIDENCE_MANAGEMENT.md#evidence-items-m152)) | yes | yes | yes | no |
-| `evidence:review` (accept or reject submitted evidence items, never one's own; read restricted items) | yes | no | yes | no |
-| `assessments:write` (assess a control: write and submit one's own assessments; [EVIDENCE_MANAGEMENT.md](EVIDENCE_MANAGEMENT.md#control-assessments-m153)) | yes | yes | yes | no |
-| `assessments:review` (approve or reject submitted assessments, never one's own) | yes | no | yes | no |
-| `audit_log:read` | yes | no | yes | no |
-| `settings:manage` (includes running GitLab diagnostics) | yes | no | no | no |
-| `jobs:read` | yes | no | no | no |
-| `compliance:read` (the operating profile, posture, compliance exceptions and attestations; changing them needs `settings:manage`) | yes | no | yes | no |
-| `manager:read` (the manager overview, trends and manager scopes) | yes | yes | yes | yes |
-| `time:read` (time summaries, never naming a person) | yes | yes | yes | yes |
-| `time:read_people` (time per person, within the manager's scope; administrators everywhere) | yes | no | no | yes |
-| `tags:write` (create, edit, assign and unassign tags) | yes | yes | no | yes |
-| `register:write` (selection rules, including or excluding an issue with a reason, proposing issue-to-control mappings and managing audit periods, in the [issue register](ISSUE_REGISTER.md)) | yes | yes | yes | no |
+| Permission | admin | analyst | auditor | manager | finance |
+|---|---|---|---|---|---|
+| `inventory:read`, `findings:read`, `evidence:read` | yes | yes | yes | yes | yes |
+| `findings:manage` (change any finding's owner or deadline with a reason; managers only for the projects of their groups; a finding's owner may change their own without it; [EVIDENCE_MANAGEMENT.md](EVIDENCE_MANAGEMENT.md#finding-owners-and-deadlines-m155)) | yes | no | no | yes | no |
+| `policy:write` (change baselines and where they apply; approve or reject others' proposed changes, never one's own) | yes | yes | no | no | no |
+| `exception:request` | yes | yes | no | no | no |
+| `exception:approve` (approve, reject, revoke; never one's own request) | yes | no | no | no | no |
+| `remediation:plan` (create and submit dry-run remediation plans) | yes | yes | no | no | no |
+| `remediation:approve` (approve or reject a plan; never one's own) | yes | no | no | no | no |
+| `changes:plan` (build template change sets and save selections; withdraw one's own set) | yes | yes | no | no | no |
+| `changes:approve` (approve or reject a change set, never one's own; apply, continue, cancel and roll back approved sets) | yes | no | no | no | no |
+| `evidence:export` | yes | no | yes | no | no |
+| `evidence:manage` (add evidence items, edit and submit one's own drafts, check references; [EVIDENCE_MANAGEMENT.md](EVIDENCE_MANAGEMENT.md#evidence-items-m152)) | yes | yes | yes | no | no |
+| `evidence:review` (accept or reject submitted evidence items, never one's own; read restricted items) | yes | no | yes | no | no |
+| `assessments:write` (assess a control: write and submit one's own assessments; [EVIDENCE_MANAGEMENT.md](EVIDENCE_MANAGEMENT.md#control-assessments-m153)) | yes | yes | yes | no | no |
+| `assessments:review` (approve or reject submitted assessments, never one's own) | yes | no | yes | no | no |
+| `audit_log:read` | yes | no | yes | no | no |
+| `settings:manage` (includes running GitLab diagnostics) | yes | no | no | no | no |
+| `jobs:read` | yes | no | no | no | no |
+| `compliance:read` (the operating profile, posture, compliance exceptions and attestations; changing them needs `settings:manage`) | yes | no | yes | no | no |
+| `manager:read` (the manager overview, trends and manager scopes) | yes | yes | yes | yes | no |
+| `time:read` (time summaries, never naming a person) | yes | yes | yes | yes | yes |
+| `time:read_people` (time per person, within the manager's scope; administrators everywhere) | yes | no | no | yes | no |
+| `tags:write` (create, edit, assign and unassign tags) | yes | yes | no | yes | no |
+| `register:write` (selection rules, including or excluding an issue with a reason, proposing issue-to-control mappings and managing audit periods, in the [issue register](ISSUE_REGISTER.md)) | yes | yes | yes | no | no |
+| `rates:read` (rates per person, the reporting currency and exchange rates; [LABOR_COST.md](LABOR_COST.md#finance-role-and-rates-m171)) | no | no | no | no | yes |
+| `rates:manage` (set the reporting currency, add and end rates and exchange rates) | no | no | no | no | yes |
+
+Pay is held apart from administration ([ADR-0020](architecture/ADR-0020-labor-cost.md)): `rates:*` belong to the `finance` role alone, so an administrator sees rates only when also in a finance group. Rates are read and changed only in the default workspace, and their audit entries never carry the amounts.
 
 Time per person is personal data ([ADR-0010](architecture/ADR-0010-time-tracking-personal-data.md)). Besides `time:read_people`, a manager sees it only for the groups an administrator assigned them ([MANAGER_SPACE.md](MANAGER_SPACE.md#manager-scopes)); `BALUARTE_TIME_PER_PERSON=false` turns it off for everyone; every read is audited as `time.people_viewed` with the filters only; and the text written with a time log is never stored ([TIME_TRACKING.md](TIME_TRACKING.md)).
 

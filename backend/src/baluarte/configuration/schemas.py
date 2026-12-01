@@ -53,6 +53,7 @@ class OidcUpdate(BaseModel):
     analyst_groups: list[GroupName] = Field(default=[], max_length=100)
     auditor_groups: list[GroupName] = Field(default=[], max_length=100)
     manager_groups: list[GroupName] = Field(default=[], max_length=100)
+    finance_groups: list[GroupName] = Field(default=[], max_length=100)
     # Multi-factor authentication (docs/SECURITY.md#multi-factor-authentication).
     preset: Preset = "generic"
     require_mfa: bool = False
@@ -75,6 +76,7 @@ class OidcConfig(BaseModel):
     analyst_groups: list[str]
     auditor_groups: list[str]
     manager_groups: list[str]
+    finance_groups: list[str]
     # Register this with the identity provider.
     redirect_uri: str
     preset: Preset

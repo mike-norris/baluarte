@@ -43,6 +43,7 @@ describe("navigation", () => {
         "audit_log:read",
         "compliance:read",
         "manager:read",
+        "rates:read",
       ],
     });
 
