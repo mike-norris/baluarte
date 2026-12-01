@@ -28,6 +28,7 @@ import {
   IconClock,
   IconCoin,
   IconReceipt,
+  IconCash,
   type Icon,
 } from "@tabler/icons-react";
 
@@ -250,6 +251,14 @@ export const navItems: readonly NavItem[] = [
     group: "Evidence",
     icon: IconCertificate,
     permission: "compliance:read",
+  },
+  {
+    path: "/costs",
+    label: "Labor cost",
+    description: "Approved time priced at each person's rate, split into CapEx and OpEx.",
+    group: "Finance",
+    icon: IconCash,
+    permission: "costs:read",
   },
   {
     path: "/classifications",

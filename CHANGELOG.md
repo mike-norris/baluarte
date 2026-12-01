@@ -9,6 +9,12 @@ the API or the database schema; the release notes say how to upgrade.
 
 ### Added
 
+- Labor cost (step M17.3): approved timesheet lines priced at each person's rate in force,
+  converted with the exchange rate of the work date and split into CapEx and OpEx by the
+  classification that applies, in decimal arithmetic rounded half-even once per line. Lines are
+  actual, provisional (classification pending) or unpriced (no rate or exchange rate, with the
+  reason); leave is never priced. `GET /api/v1/finance/costs` and a Labor cost page give a
+  month's totals, totals by person and the lines, for finance only (`costs:read`).
 - CapEx/OpEx classification (step M17.2): administrators, managers and finance propose how time
   on a project, epic, issue or work category is treated from a date (CapEx, OpEx, or mixed with
   a percentage), and finance approves or rejects citing a capitalization policy version, never
