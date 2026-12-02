@@ -33,6 +33,15 @@ class Measure:
 
 
 @dataclass(frozen=True)
+class Preset:
+    """A named grouping of a report, offered as a starting point."""
+
+    key: str
+    title: str
+    group_by: tuple[str, ...]
+
+
+@dataclass(frozen=True)
 class Definition:
     key: str
     title: str
@@ -41,6 +50,7 @@ class Definition:
     measures: tuple[Measure, ...]
     sources: tuple[str, ...]
     limitations: tuple[str, ...]
+    presets: tuple[Preset, ...] = ()
 
     def dimension(self, key: str) -> Dimension | None:
         return next((d for d in self.dimensions if d.key == key), None)
@@ -198,6 +208,71 @@ COST = Definition(
         "reports grouped differently can still narrow a withheld figure.",
         "A person in two teams counts in both: team groups may add up to more than the total.",
     ),
+    presets=(
+        Preset("labor_by_department", "Labor cost by department", ("department", "worker")),
+        Preset("labor_by_cost_center", "Labor cost by cost center", ("cost_center", "worker")),
+        Preset(
+            "labor_by_team", "Labor cost by team and classification", ("team", "classification")
+        ),
+        Preset("reconciliation", "Reconciliation by fiscal quarter", ("fiscal_quarter", "project")),
+    ),
 )
 
-DEFINITIONS = {d.key: d for d in (HOURS, COST)}
+ENTRY = Dimension(
+    "entry",
+    "Entry",
+    "Cost lines of the period, or adjustments to earlier, closed months posted by the period's "
+    "close.",
+)
+
+CAPITALIZATION = Definition(
+    key="capitalization",
+    title="Capitalization schedule",
+    description="CapEx and OpEx per period, with adjustments to closed months where posted.",
+    dimensions=(*COMMON, ENTRY),
+    measures=(
+        Measure("hours", "Hours", "hours", "Sum of line hours, plus adjustments' hour changes."),
+        Measure(
+            "capex",
+            "CapEx",
+            "money",
+            "Sum of actual line amounts x CapEx percentage, each rounded once, plus adjustments' "
+            "CapEx changes.",
+            money=True,
+        ),
+        Measure(
+            "opex",
+            "OpEx",
+            "money",
+            "Actual less CapEx, line by line, plus adjustments' OpEx changes.",
+            money=True,
+        ),
+        Measure(
+            "provisional",
+            "Provisional",
+            "money",
+            "Sum of amounts whose classification is pending, plus adjustments' changes to them.",
+            money=True,
+        ),
+        Measure("lines", "Entries", "count", "Number of cost lines and adjustments."),
+        Measure("people", "People", "count", "Number of distinct people with an entry."),
+    ),
+    sources=(
+        *COST.sources,
+        "Adjustments posted by each closed month's close, for earlier months (M17.4).",
+    ),
+    limitations=(
+        "Adjustments count in the period whose close posted them, not the month they adjust; "
+        "the lines list each one's adjusted month.",
+        *COST.limitations[1:],
+    ),
+    presets=(
+        Preset("by_project", "By project and month", ("project", "month")),
+        Preset(
+            "by_initiative", "By initiative and fiscal quarter", ("initiative", "fiscal_quarter")
+        ),
+        Preset("by_epic", "By epic and fiscal year", ("epic", "fiscal_year")),
+    ),
+)
+
+DEFINITIONS = {d.key: d for d in (HOURS, COST, CAPITALIZATION)}

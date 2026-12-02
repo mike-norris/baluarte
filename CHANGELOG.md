@@ -9,6 +9,12 @@ the API or the database schema; the release notes say how to upgrade.
 
 ### Added
 
+- Finance reports and exports (step M19.3): a capitalization schedule with adjustments to closed
+  months counted where posted; labor cost and fiscal reconciliation presets; department and cost
+  center budgets set by finance (migration `0069`) and budget versus actual for them and
+  initiatives; every report exports as CSV or an .xlsx workbook in a zip with its definition, a
+  manifest and SHA-256 digests (XlsxWriter added). The hours report now respects
+  `BALUARTE_TIME_PER_PERSON`.
 - Report engine (step M19.2): hours and labor cost reports by up to two of person, team,
   department, cost center, project, epic, category, initiative, program, portfolio, month and
   fiscal period (and classification or worker kind for cost). Each result carries its formulas,
