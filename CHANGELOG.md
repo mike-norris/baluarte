@@ -432,6 +432,9 @@ the API or the database schema; the release notes say how to upgrade.
 
 ### Fixed
 
+- Helm: the API's memory is now 256 MiB requested and 512 MiB limit (was 128 and 256 MiB). An
+  administrative command run in the API container, such as `baluarte-setup-code`, could be
+  killed for running out of memory.
 - An evidence export with time per person failed once it held more than 500 GitLab time logs:
   paging read the wrong column after the first page.
 - Saving the time tracking settings no longer resets the closed-issue rules (missing-time
