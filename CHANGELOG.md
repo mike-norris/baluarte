@@ -9,6 +9,12 @@ the API or the database schema; the release notes say how to upgrade.
 
 ### Added
 
+- Report engine (step M19.2): hours and labor cost reports by up to two of person, team,
+  department, cost center, project, epic, category, initiative, program, portfolio, month and
+  fiscal period (and classification or worker kind for cost). Each result carries its formulas,
+  sources, limitations and per-month coverage, and every figure drills down to the lines it sums
+  (`/api/v1/reports`, Reports page). People and pay follow the reader's access, with small
+  groups' money withheld below finance.
 - Organization and fiscal dimensions (step M19.1): departments and cost centers kept by
   administrators and set on people from dates, so past months keep the organization people had
   then; a fiscal year start month set by finance, with three-month quarters grouping whole months
