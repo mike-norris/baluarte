@@ -9,6 +9,11 @@ the API or the database schema; the release notes say how to upgrade.
 
 ### Added
 
+- Dependencies, risks, assumptions and delivery status (step M18.3, migration `0065`):
+  `blocks` and `relates` dependencies between initiatives and milestones with cycles refused and
+  late prerequisites flagged; risks with likelihood, impact, owner and review date (accepting
+  needs a reason); assumptions checked by a date and marked held or broken; and managers' status
+  reports shown beside provider delivery and milestone dates, never combined into a score.
 - Links to provider work (step M18.2, migration `0064`): initiatives and milestones link
   GitLab and GitHub projects, epics, issues and merge or pull requests, read-only and
   effective-dated. A work item belongs to one initiative at a time; the most specific link wins

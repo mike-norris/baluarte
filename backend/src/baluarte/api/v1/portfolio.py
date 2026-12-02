@@ -7,7 +7,7 @@ workspace.
 """
 
 from datetime import UTC, date, datetime
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Path, status
 from pydantic import BaseModel, ConfigDict, Field
@@ -17,10 +17,20 @@ from baluarte.api.v1.controls import Person as Actor
 from baluarte.api.v1.people import _by, _refused, actors
 from baluarte.auth.dependencies import Principal, database, require_deployment
 from baluarte.auth.roles import Permission
-from baluarte.db.models import PlanItem, PlanItemChange, PlanLink, Product
+from baluarte.db.models import (
+    PlanAssumption,
+    PlanDependency,
+    PlanItem,
+    PlanItemChange,
+    PlanLink,
+    PlanRecordChange,
+    PlanRisk,
+    PlanStatus,
+    Product,
+)
 from baluarte.people import PeopleRefused
 from baluarte.planning import items as plan
-from baluarte.planning import links
+from baluarte.planning import links, risks
 
 router = APIRouter(prefix="/portfolio", tags=["portfolio"])
 
@@ -433,4 +443,476 @@ def get_delivery(principal: Reader, db: Db, item_id: Id, on: date | None = None)
         merge_requests_unknown=found.merge_requests_unknown,
         read_at=found.read_at,
         notes=found.notes,
+    )
+
+
+# Dependencies, risks, assumptions and delivery status (M18.3) --------------------------------
+
+
+class DependencyOut(BaseModel):
+    id: int
+    item_id: int
+    item_name: str
+    depends_on_id: int
+    depends_on_name: str
+    depends_on_target_on: date | None
+    kind: risks.DependencyKind
+    late: bool
+    reason: str | None
+    created_by: Actor
+    created_at: datetime
+
+
+class DependencyIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    depends_on_id: int = Field(gt=0)
+    kind: risks.DependencyKind = "blocks"
+    reason: str | None = Field(default=None, max_length=2000)
+
+
+class ReasonIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    reason: str = Field(min_length=1, max_length=2000)
+
+
+class RecordChangeOut(BaseModel):
+    field: str
+    before: Any
+    after: Any
+    reason: str | None
+    changed_by: Actor
+    changed_at: datetime
+
+
+class RiskOut(BaseModel):
+    id: int
+    item_id: int
+    title: str
+    owner: Actor | None
+    likelihood: risks.RiskLevel
+    impact: risks.RiskLevel
+    mitigation: str | None
+    state: risks.RiskState
+    state_reason: str | None
+    review_on: date | None
+    review_due: bool
+    created_by: Actor
+    created_at: datetime
+    updated_at: datetime
+    history: list[RecordChangeOut]
+
+
+class RiskIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    title: str = Field(min_length=1, max_length=200)
+    owner_user_id: int | None = Field(default=None, gt=0)
+    likelihood: risks.RiskLevel
+    impact: risks.RiskLevel
+    mitigation: str | None = Field(default=None, max_length=10000)
+    review_on: date | None = None
+
+
+class RiskPatch(BaseModel):
+    """Only the fields sent change; send ``null`` to clear an owner, mitigation or review date."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    title: str | None = Field(default=None, min_length=1, max_length=200)
+    owner_user_id: int | None = Field(default=None, gt=0)
+    likelihood: risks.RiskLevel | None = None
+    impact: risks.RiskLevel | None = None
+    mitigation: str | None = Field(default=None, max_length=10000)
+    state: risks.RiskState | None = None
+    state_reason: str | None = Field(default=None, max_length=2000)
+    review_on: date | None = None
+    reason: str | None = Field(default=None, max_length=2000)
+
+
+class AssumptionOut(BaseModel):
+    id: int
+    item_id: int
+    statement: str
+    owner: Actor | None
+    check_by: date | None
+    check_due: bool
+    state: risks.AssumptionState
+    created_by: Actor
+    created_at: datetime
+    updated_at: datetime
+    history: list[RecordChangeOut]
+
+
+class AssumptionIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    statement: str = Field(min_length=1, max_length=2000)
+    owner_user_id: int | None = Field(default=None, gt=0)
+    check_by: date | None = None
+
+
+class AssumptionPatch(BaseModel):
+    """Only the fields sent change; send ``null`` to clear an owner or check-by date."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    statement: str | None = Field(default=None, min_length=1, max_length=2000)
+    owner_user_id: int | None = Field(default=None, gt=0)
+    check_by: date | None = None
+    state: risks.AssumptionState | None = None
+    reason: str | None = Field(default=None, max_length=2000)
+
+
+class StatusOut(BaseModel):
+    id: int
+    status: risks.Status
+    note: str | None
+    reported_by: Actor
+    reported_at: datetime
+
+
+class StatusIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    status: risks.Status
+    note: str | None = Field(default=None, max_length=2000)
+
+
+class MilestoneDate(BaseModel):
+    id: int
+    name: str
+    state: plan.State
+    target_on: date | None
+    late: bool
+
+
+class StandingOut(BaseModel):
+    """An initiative's standing: the manager's reports, what the providers report and its
+    milestones' dates, side by side. Never combined into a score."""
+
+    on: date
+    statuses: list[StatusOut]
+    delivery: DeliveryOut
+    milestones: list[MilestoneDate]
+    dependencies: list[DependencyOut]
+    open_risks: int
+    broken_assumptions: int
+
+
+def _today() -> date:
+    return datetime.now(UTC).date()
+
+
+def _dependencies(db: Session, rows: list[PlanDependency]) -> list[DependencyOut]:
+    named = actors(db, [(r.created_by, r.created_by_user_id) for r in rows])
+    ids = {r.item_id for r in rows} | {r.depends_on_id for r in rows}
+    found = {i.id: i for i in (db.get(PlanItem, i) for i in ids) if i is not None}
+    today = _today()
+    return [
+        DependencyOut(
+            id=r.id,
+            item_id=r.item_id,
+            item_name=found[r.item_id].name,
+            depends_on_id=r.depends_on_id,
+            depends_on_name=found[r.depends_on_id].name,
+            depends_on_target_on=found[r.depends_on_id].target_on,
+            kind=r.kind,  # type: ignore[arg-type]
+            late=risks.late(found[r.depends_on_id], r.kind, today),
+            reason=r.reason,
+            created_by=named[(r.created_by, r.created_by_user_id)],
+            created_at=r.created_at,
+        )
+        for r in rows
+    ]
+
+
+def _owners(
+    db: Session, rows: list[Any], kind: Literal["risk", "assumption"]
+) -> tuple[dict[tuple[str, int | None], Actor], dict[int, list[PlanRecordChange]]]:
+    history = {r.id: list(risks.record_history(db, kind, r.id)) for r in rows}
+    named = actors(
+        db,
+        [(r.created_by, r.created_by_user_id) for r in rows]
+        + [(f"user:{r.owner_user_id}", r.owner_user_id) for r in rows if r.owner_user_id]
+        + [(c.changed_by, c.changed_by_user_id) for cs in history.values() for c in cs],
+    )
+    return named, history
+
+
+def _changes(
+    named: dict[tuple[str, int | None], Actor], rows: list[PlanRecordChange]
+) -> list[RecordChangeOut]:
+    return [
+        RecordChangeOut(
+            field=c.field,
+            before=c.before,
+            after=c.after,
+            reason=c.reason,
+            changed_by=named[(c.changed_by, c.changed_by_user_id)],
+            changed_at=c.changed_at,
+        )
+        for c in rows
+    ]
+
+
+def _owner_of(named: dict[tuple[str, int | None], Actor], user_id: int | None) -> Actor | None:
+    return named.get((f"user:{user_id}", user_id)) if user_id else None
+
+
+def _risks(db: Session, rows: list[PlanRisk]) -> list[RiskOut]:
+    named, history = _owners(db, rows, "risk")
+    today = _today()
+    return [
+        RiskOut(
+            id=r.id,
+            item_id=r.item_id,
+            title=r.title,
+            owner=_owner_of(named, r.owner_user_id),
+            likelihood=r.likelihood,  # type: ignore[arg-type]
+            impact=r.impact,  # type: ignore[arg-type]
+            mitigation=r.mitigation,
+            state=r.state,  # type: ignore[arg-type]
+            state_reason=r.state_reason,
+            review_on=r.review_on,
+            review_due=r.state in ("open", "accepted")
+            and r.review_on is not None
+            and r.review_on <= today,
+            created_by=named[(r.created_by, r.created_by_user_id)],
+            created_at=r.created_at,
+            updated_at=r.updated_at,
+            history=_changes(named, history[r.id]),
+        )
+        for r in rows
+    ]
+
+
+def _assumptions(db: Session, rows: list[PlanAssumption]) -> list[AssumptionOut]:
+    named, history = _owners(db, rows, "assumption")
+    today = _today()
+    return [
+        AssumptionOut(
+            id=r.id,
+            item_id=r.item_id,
+            statement=r.statement,
+            owner=_owner_of(named, r.owner_user_id),
+            check_by=r.check_by,
+            check_due=r.state == "open" and r.check_by is not None and r.check_by <= today,
+            state=r.state,  # type: ignore[arg-type]
+            created_by=named[(r.created_by, r.created_by_user_id)],
+            created_at=r.created_at,
+            updated_at=r.updated_at,
+            history=_changes(named, history[r.id]),
+        )
+        for r in rows
+    ]
+
+
+def _statuses(db: Session, rows: list[PlanStatus]) -> list[StatusOut]:
+    named = actors(db, [(r.reported_by, r.reported_by_user_id) for r in rows])
+    return [
+        StatusOut(
+            id=r.id,
+            status=r.status,  # type: ignore[arg-type]
+            note=r.note,
+            reported_by=named[(r.reported_by, r.reported_by_user_id)],
+            reported_at=r.reported_at,
+        )
+        for r in rows
+    ]
+
+
+def _patch(body: BaseModel) -> tuple[dict[str, Any], frozenset[str]]:
+    sent = body.model_fields_set - {"reason"}
+    values = {f: getattr(body, f) for f in sent}
+    return (
+        {f: v for f, v in values.items() if v is not None},
+        frozenset(f for f, v in values.items() if v is None),
+    )
+
+
+def _write(db: Session, action: Any) -> Any:
+    try:
+        row = action()
+    except (plan.UnknownItem, risks.UnknownRecord) as error:
+        raise _not_found() from error
+    except PeopleRefused as error:
+        db.rollback()
+        raise _refused(error) from error
+    db.commit()
+    return row
+
+
+@router.get(
+    "/items/{item_id}/dependencies",
+    response_model=list[DependencyOut],
+    summary="An item's open dependencies, both ways",
+)
+def list_dependencies(principal: Reader, db: Db, item_id: Id) -> list[DependencyOut]:
+    if db.get(PlanItem, item_id) is None:
+        raise _not_found()
+    return _dependencies(db, list(risks.dependencies(db, item_id)))
+
+
+@router.post(
+    "/items/{item_id}/dependencies",
+    response_model=DependencyOut,
+    status_code=status.HTTP_201_CREATED,
+    summary="Record that an item depends on another",
+)
+def add_dependency(principal: Manager, db: Db, item_id: Id, body: DependencyIn) -> DependencyOut:
+    row = _write(
+        db,
+        lambda: risks.add_dependency(
+            db, item_id, body.depends_on_id, body.kind, body.reason, _by(principal)
+        ),
+    )
+    return _dependencies(db, [row])[0]
+
+
+@router.post(
+    "/dependencies/{dependency_id}/end", response_model=DependencyOut, summary="End a dependency"
+)
+def end_dependency(principal: Manager, db: Db, dependency_id: Id, body: ReasonIn) -> DependencyOut:
+    row = _write(db, lambda: risks.end_dependency(db, dependency_id, body.reason, _by(principal)))
+    return _dependencies(db, [row])[0]
+
+
+@router.get("/items/{item_id}/risks", response_model=list[RiskOut], summary="An item's risks")
+def list_risks(principal: Reader, db: Db, item_id: Id) -> list[RiskOut]:
+    if db.get(PlanItem, item_id) is None:
+        raise _not_found()
+    return _risks(db, list(risks.risks(db, item_id)))
+
+
+@router.post(
+    "/items/{item_id}/risks",
+    response_model=RiskOut,
+    status_code=status.HTTP_201_CREATED,
+    summary="Record a risk",
+)
+def add_risk(principal: Manager, db: Db, item_id: Id, body: RiskIn) -> RiskOut:
+    row = _write(
+        db,
+        lambda: risks.add_risk(
+            db,
+            item_id,
+            body.title,
+            body.likelihood,
+            body.impact,
+            _by(principal),
+            owner_user_id=body.owner_user_id,
+            mitigation=body.mitigation,
+            review_on=body.review_on,
+        ),
+    )
+    return _risks(db, [row])[0]
+
+
+@router.patch("/risks/{risk_id}", response_model=RiskOut, summary="Change a risk")
+def change_risk(principal: Manager, db: Db, risk_id: Id, body: RiskPatch) -> RiskOut:
+    values, clear = _patch(body)
+    row = _write(
+        db,
+        lambda: risks.change_risk(
+            db, risk_id, risks.RiskChanges(**values, clear=clear), body.reason, _by(principal)
+        ),
+    )
+    return _risks(db, [row])[0]
+
+
+@router.get(
+    "/items/{item_id}/assumptions",
+    response_model=list[AssumptionOut],
+    summary="An initiative's assumptions",
+)
+def list_assumptions(principal: Reader, db: Db, item_id: Id) -> list[AssumptionOut]:
+    if db.get(PlanItem, item_id) is None:
+        raise _not_found()
+    return _assumptions(db, list(risks.assumptions(db, item_id)))
+
+
+@router.post(
+    "/items/{item_id}/assumptions",
+    response_model=AssumptionOut,
+    status_code=status.HTTP_201_CREATED,
+    summary="State an assumption",
+)
+def add_assumption(principal: Manager, db: Db, item_id: Id, body: AssumptionIn) -> AssumptionOut:
+    row = _write(
+        db,
+        lambda: risks.add_assumption(
+            db,
+            item_id,
+            body.statement,
+            _by(principal),
+            owner_user_id=body.owner_user_id,
+            check_by=body.check_by,
+        ),
+    )
+    return _assumptions(db, [row])[0]
+
+
+@router.patch(
+    "/assumptions/{assumption_id}", response_model=AssumptionOut, summary="Change an assumption"
+)
+def change_assumption(
+    principal: Manager, db: Db, assumption_id: Id, body: AssumptionPatch
+) -> AssumptionOut:
+    values, clear = _patch(body)
+    row = _write(
+        db,
+        lambda: risks.change_assumption(
+            db,
+            assumption_id,
+            risks.AssumptionChanges(**values, clear=clear),
+            body.reason,
+            _by(principal),
+        ),
+    )
+    return _assumptions(db, [row])[0]
+
+
+@router.post(
+    "/items/{item_id}/status",
+    response_model=StatusOut,
+    status_code=status.HTTP_201_CREATED,
+    summary="Report an initiative's delivery status",
+)
+def report_status(principal: Manager, db: Db, item_id: Id, body: StatusIn) -> StatusOut:
+    row = _write(
+        db, lambda: risks.report_status(db, item_id, body.status, body.note, _by(principal))
+    )
+    return _statuses(db, [row])[0]
+
+
+@router.get(
+    "/items/{item_id}/standing",
+    response_model=StandingOut,
+    summary="An initiative's status reports, delivery, milestones and dependencies",
+)
+def get_standing(principal: Reader, db: Db, item_id: Id) -> StandingOut:
+    item = db.get(PlanItem, item_id)
+    if item is None or item.level != "initiative":
+        raise _not_found()
+    today = _today()
+    milestones = [
+        MilestoneDate(
+            id=m.id,
+            name=m.name,
+            state=m.state,  # type: ignore[arg-type]
+            target_on=m.target_on,
+            late=m.state not in risks.FINISHED and m.target_on is not None and m.target_on < today,
+        )
+        for m in plan.children(db, item_id)
+    ]
+    return StandingOut(
+        on=today,
+        statuses=_statuses(db, list(risks.statuses(db, item_id))),
+        delivery=get_delivery(principal, db, item_id, today),
+        milestones=milestones,
+        dependencies=_dependencies(db, list(risks.dependencies(db, item_id))),
+        open_risks=sum(1 for r in risks.risks(db, item_id) if r.state == "open"),
+        broken_assumptions=sum(1 for a in risks.assumptions(db, item_id) if a.state == "broken"),
     )

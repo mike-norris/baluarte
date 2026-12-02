@@ -90,6 +90,63 @@ describe("PortfolioPage", () => {
             end_reason: null,
           },
         ]),
+      "GET /api/v1/portfolio/items/3/standing": () =>
+        json({
+          on: "2026-12-02",
+          statuses: [
+            {
+              id: 1,
+              status: "at_risk",
+              note: "PSP v3",
+              reported_by: lead,
+              reported_at: "2026-12-01T10:00:00Z",
+            },
+          ],
+          delivery: {},
+          milestones: [
+            { id: 4, name: "Beta", state: "active", target_on: "2026-11-30", late: true },
+          ],
+          dependencies: [],
+          open_risks: 1,
+          broken_assumptions: 0,
+        }),
+      "GET /api/v1/portfolio/items/3/dependencies": () =>
+        json([
+          {
+            id: 1,
+            item_id: 3,
+            item_name: "Checkout rewrite",
+            depends_on_id: 5,
+            depends_on_name: "Ledger",
+            depends_on_target_on: "2026-11-01",
+            kind: "blocks",
+            late: true,
+            reason: null,
+            created_by: lead,
+            created_at: "2026-12-01T10:00:00Z",
+          },
+        ]),
+      "GET /api/v1/portfolio/items/3/risks": () =>
+        json([
+          {
+            id: 1,
+            item_id: 3,
+            title: "Card network delay",
+            owner: lead,
+            likelihood: "medium",
+            impact: "high",
+            mitigation: null,
+            state: "open",
+            state_reason: null,
+            review_on: "2026-12-01",
+            review_due: true,
+            created_by: lead,
+            created_at: "2026-12-01T10:00:00Z",
+            updated_at: "2026-12-01T10:00:00Z",
+            history: [],
+          },
+        ]),
+      "GET /api/v1/portfolio/items/3/assumptions": () => json([]),
       "GET /api/v1/portfolio/items/3/delivery": () =>
         json({
           on: "2026-12-02",
@@ -118,5 +175,14 @@ describe("PortfolioPage", () => {
     expect(
       await within(panel).findByText(/Issues: 4 open, 6 closed, 1 not read\. Merged: 9/),
     ).toBeInTheDocument();
+    expect(await within(panel).findByText(/(PSP v3)/)).toBeInTheDocument();
+    expect(within(panel).getByText("Past target")).toBeInTheDocument();
+    expect(await within(panel).findByText(/Needs Ledger/)).toBeInTheDocument();
+    expect(within(panel).getByText("Late")).toBeInTheDocument();
+    expect(
+      await within(panel).findByText(/Card network delay: likelihood medium, impact high, Open/),
+    ).toBeInTheDocument();
+    expect(within(panel).getByText("Review due")).toBeInTheDocument();
+    expect(await within(panel).findByText("None stated.")).toBeInTheDocument();
   });
 });

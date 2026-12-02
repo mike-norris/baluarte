@@ -4723,3 +4723,147 @@ class PlanLink(Base):
     ended_by_user_id: Mapped[int | None] = mapped_column(ForeignKey("app_user.id"))
     ended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     end_reason: Mapped[str | None] = mapped_column(Text)
+
+
+PLAN_DEPENDENCY_KINDS = ("blocks", "relates")
+PLAN_RISK_LEVELS = ("low", "medium", "high")
+PLAN_RISK_STATES = ("open", "mitigated", "accepted", "closed")
+PLAN_ASSUMPTION_STATES = ("open", "held", "broken")
+PLAN_STATUSES = ("on_track", "at_risk", "off_track")
+
+
+class PlanDependency(Base):
+    """``item_id`` depends on ``depends_on_id`` (roadmap M18.3). ``blocks`` dependencies never form
+    a cycle (checked on adding). One open dependency per pair; ended once, never deleted."""
+
+    __tablename__ = "plan_dependency"
+    __table_args__ = (
+        Index(
+            "uq_plan_dependency_open",
+            "item_id",
+            "depends_on_id",
+            unique=True,
+            postgresql_where=text("ended_at IS NULL"),
+        ),
+        one_of("kind", PLAN_DEPENDENCY_KINDS),
+        CheckConstraint("item_id <> depends_on_id", name="not_itself"),
+        CheckConstraint("(ended_at IS NULL) = (ended_by IS NULL)", name="ended_by_whom"),
+        CheckConstraint("reason IS NULL OR length(reason) <= 2000", name="reason_length"),
+        CheckConstraint(
+            "end_reason IS NULL OR length(end_reason) <= 2000", name="end_reason_length"
+        ),
+    )
+
+    id: Mapped[int] = pk()
+    item_id: Mapped[int] = mapped_column(ForeignKey("plan_item.id"), index=True)
+    depends_on_id: Mapped[int] = mapped_column(ForeignKey("plan_item.id"), index=True)
+    kind: Mapped[str] = mapped_column(Text)
+    reason: Mapped[str | None] = mapped_column(Text)
+    created_by: Mapped[str] = mapped_column(Text)
+    created_by_user_id: Mapped[int | None] = mapped_column(ForeignKey("app_user.id"))
+    created_at: Mapped[datetime] = utc_now()
+    ended_by: Mapped[str | None] = mapped_column(Text)
+    ended_by_user_id: Mapped[int | None] = mapped_column(ForeignKey("app_user.id"))
+    ended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    end_reason: Mapped[str | None] = mapped_column(Text)
+
+
+class PlanRisk(Base):
+    """A risk to an initiative or milestone (roadmap M18.3). Accepting needs ``state_reason``.
+    Changes are kept in ``plan_record_change``; never deleted (trigger)."""
+
+    __tablename__ = "plan_risk"
+    __table_args__ = (
+        one_of("likelihood", PLAN_RISK_LEVELS),
+        one_of("impact", PLAN_RISK_LEVELS),
+        one_of("state", PLAN_RISK_STATES),
+        CheckConstraint("length(title) BETWEEN 1 AND 200", name="title_length"),
+        CheckConstraint(
+            "mitigation IS NULL OR length(mitigation) <= 10000", name="mitigation_length"
+        ),
+        CheckConstraint(
+            "state <> 'accepted' OR state_reason IS NOT NULL", name="accepted_with_reason"
+        ),
+        CheckConstraint(
+            "state_reason IS NULL OR length(state_reason) <= 2000", name="state_reason_length"
+        ),
+    )
+
+    id: Mapped[int] = pk()
+    item_id: Mapped[int] = mapped_column(ForeignKey("plan_item.id"), index=True)
+    title: Mapped[str] = mapped_column(Text)
+    owner_user_id: Mapped[int | None] = mapped_column(ForeignKey("app_user.id"))
+    likelihood: Mapped[str] = mapped_column(Text)
+    impact: Mapped[str] = mapped_column(Text)
+    mitigation: Mapped[str | None] = mapped_column(Text)
+    state: Mapped[str] = mapped_column(Text, server_default="open")
+    state_reason: Mapped[str | None] = mapped_column(Text)
+    review_on: Mapped[date | None] = mapped_column(Date)
+    created_by: Mapped[str] = mapped_column(Text)
+    created_by_user_id: Mapped[int | None] = mapped_column(ForeignKey("app_user.id"))
+    created_at: Mapped[datetime] = utc_now()
+    updated_at: Mapped[datetime] = utc_now()
+
+
+class PlanAssumption(Base):
+    """An assumption an initiative rests on (roadmap M18.3), checked by a date and marked held or
+    broken. Changes are kept in ``plan_record_change``; never deleted (trigger)."""
+
+    __tablename__ = "plan_assumption"
+    __table_args__ = (
+        one_of("state", PLAN_ASSUMPTION_STATES),
+        CheckConstraint("length(statement) BETWEEN 1 AND 2000", name="statement_length"),
+    )
+
+    id: Mapped[int] = pk()
+    item_id: Mapped[int] = mapped_column(ForeignKey("plan_item.id"), index=True)
+    statement: Mapped[str] = mapped_column(Text)
+    owner_user_id: Mapped[int | None] = mapped_column(ForeignKey("app_user.id"))
+    check_by: Mapped[date | None] = mapped_column(Date)
+    state: Mapped[str] = mapped_column(Text, server_default="open")
+    created_by: Mapped[str] = mapped_column(Text)
+    created_by_user_id: Mapped[int | None] = mapped_column(ForeignKey("app_user.id"))
+    created_at: Mapped[datetime] = utc_now()
+    updated_at: Mapped[datetime] = utc_now()
+
+
+class PlanRecordChange(Base):
+    """A field changed on a risk or assumption, with who, when and why. Append-only."""
+
+    __tablename__ = "plan_record_change"
+    __table_args__ = (
+        Index("ix_plan_record_change_record", "record_type", "record_id"),
+        one_of("record_type", ("risk", "assumption")),
+        CheckConstraint("reason IS NULL OR length(reason) <= 2000", name="reason_length"),
+    )
+
+    id: Mapped[int] = pk()
+    record_type: Mapped[str] = mapped_column(Text)
+    record_id: Mapped[int] = mapped_column(BigInteger)
+    field: Mapped[str] = mapped_column(Text)
+    before: Mapped[Any] = mapped_column(JSONB, nullable=True)
+    after: Mapped[Any] = mapped_column(JSONB, nullable=True)
+    reason: Mapped[str | None] = mapped_column(Text)
+    changed_by: Mapped[str] = mapped_column(Text)
+    changed_by_user_id: Mapped[int | None] = mapped_column(ForeignKey("app_user.id"))
+    changed_at: Mapped[datetime] = utc_now()
+
+
+class PlanStatus(Base):
+    """A manager's delivery status for an initiative, as reported (roadmap M18.3). The latest is
+    current; earlier reports stay. Append-only."""
+
+    __tablename__ = "plan_status"
+    __table_args__ = (
+        Index("ix_plan_status_item_reported", "item_id", "reported_at"),
+        one_of("status", PLAN_STATUSES),
+        CheckConstraint("note IS NULL OR length(note) <= 2000", name="note_length"),
+    )
+
+    id: Mapped[int] = pk()
+    item_id: Mapped[int] = mapped_column(ForeignKey("plan_item.id"))
+    status: Mapped[str] = mapped_column(Text)
+    note: Mapped[str | None] = mapped_column(Text)
+    reported_by: Mapped[str] = mapped_column(Text)
+    reported_by_user_id: Mapped[int | None] = mapped_column(ForeignKey("app_user.id"))
+    reported_at: Mapped[datetime] = utc_now()
