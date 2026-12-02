@@ -54,8 +54,9 @@ Roles come from the identity provider's groups claim (`BALUARTE_OIDC_ADMIN_GROUP
 | `capitalization:manage` (capitalization policies and their versions, project phases) | no | no | no | no | yes |
 | `costs:read` (labor cost per line, person and total, which reveals rates; reads audited as `costs.viewed`; [LABOR_COST.md](LABOR_COST.md#cost-calculation-m173)) | no | no | no | no | yes |
 | `periods:close` (close and reopen months of labor cost; [LABOR_COST.md](LABOR_COST.md#period-closing-m174)) | no | no | no | no | yes |
+| `costs:export` (download a month's cost lines and reconciliation, which hold pay; audited as `costs.exported`; [LABOR_COST.md](LABOR_COST.md#reconciliation-and-exports-m175)) | no | no | no | no | yes |
 
-Pay is held apart from administration ([ADR-0020](architecture/ADR-0020-labor-cost.md)): `rates:*`, `classifications:approve`, `capitalization:manage`, `costs:read` and `periods:close` belong to the `finance` role alone, so an administrator sees rates or makes accounting decisions only when also in a finance group. Rates are read and changed only in the default workspace, and their audit entries never carry the amounts.
+Pay is held apart from administration ([ADR-0020](architecture/ADR-0020-labor-cost.md)): `rates:*`, `classifications:approve`, `capitalization:manage`, `costs:read`, `periods:close` and `costs:export` belong to the `finance` role alone, so an administrator sees rates or makes accounting decisions only when also in a finance group. Rates are read and changed only in the default workspace, and their audit entries never carry the amounts.
 
 Time per person is personal data ([ADR-0010](architecture/ADR-0010-time-tracking-personal-data.md)). Besides `time:read_people`, a manager sees it only for the groups an administrator assigned them ([MANAGER_SPACE.md](MANAGER_SPACE.md#manager-scopes)); `BALUARTE_TIME_PER_PERSON=false` turns it off for everyone; every read is audited as `time.people_viewed` with the filters only; and the text written with a time log is never stored ([TIME_TRACKING.md](TIME_TRACKING.md)).
 

@@ -9,6 +9,12 @@ the API or the database schema; the release notes say how to upgrade.
 
 ### Added
 
+- Reconciliation and finance exports (step M17.5): a month's labor cost by person and by
+  project and epic over the same lines, which agree to the same total, with provisional and
+  unpriced amounts, periods not approved, missing time and timesheets waiting for approval.
+  A closed month shows its frozen lines and the adjustments posted to it. Finance can download
+  the month (`costs:export`, audited) as CSV and JSON Lines with the timesheet decisions behind
+  the lines, a manifest and SHA-256 digests. A Reconciliation page shows both views side by side.
 - Period closing (step M17.4, migration `0062`): finance closes calendar months in order
   (`periods:close`), freezing their cost lines with the rates, exchange rates and
   classifications used, and listing time not yet approved. Nothing new takes effect inside a
