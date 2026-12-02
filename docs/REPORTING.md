@@ -22,7 +22,7 @@ The rules for every report:
 |---|---|---|
 | M19.1 | Organization and fiscal dimensions: effective-dated department and cost center on people; a deployment-wide fiscal year start month, with fiscal quarters and years (migration `0068`) | Done |
 | M19.2 | Report engine: dimensions, measures with formulas, windows, coverage and limitations, drill-down to source records, and the M18.5 withholding rule, shared by every report; hours and cost reports by every dimension | Done |
-| M19.3 | Finance reports and exports: capitalization schedules, labor cost summaries, and budget versus actual by department, cost center and fiscal period (migration `0069`); reconciliation in fiscal periods; CSV and .xlsx exports with a checksummed manifest | Planned |
+| M19.3 | Finance reports and exports: capitalization schedules, labor cost summaries, and budget versus actual by department, cost center and fiscal period (migration `0069`); reconciliation in fiscal periods; CSV and .xlsx exports with a checksummed manifest | Done |
 | M19.4 | Engineering and security dashboards: the four DORA metrics where source data exists, review and pipeline pass rates, and findings, rule coverage, exceptions and evidence gaps over time; per project, team or initiative, never per engineer | Planned |
 | M19.5 | Navigation by product area, with a Reports area and in-app help for each report | Planned |
 | M19.6 | Acceptance: every report total drills down to its source records and calculation | Planned |
@@ -121,6 +121,34 @@ The rules for every report:
   - Exports carry typed numbers and dates, the report definition, and a manifest with SHA-256 checksums, like M17.5 exports.
   - The .xlsx writer is a new pinned, hashed backend dependency.
   - Exports are audited.
+
+### As built (M19.3)
+
+- **Capitalization schedule** (report `capitalization`):
+  - It reads the cost report's lines, plus the adjustments posted by each closed month's close.
+  - Each adjustment counts in the month whose close posted it, not the month it adjusts, since closed months never change. Its lines name the month adjusted (`adjusts`) and the month posted (`posted_in`).
+  - An Entry dimension separates cost lines from adjustments.
+  - Presets: by project and month, by initiative and fiscal quarter, and by epic and fiscal year.
+- **Labor cost summaries and reconciliation in fiscal periods** are presets of the cost report: by department or cost center and worker kind, by team and classification, and by fiscal quarter and project.
+  - The reconciliation's two views sum the same lines (M17.5), so grouping by fiscal quarter and person, or by fiscal quarter and project, gives the same totals.
+  - Each report definition lists its `presets`.
+- **Budgets** (`org_budget`, migration `0069`):
+  - Finance (`budgets:manage`) sets department and cost center budgets for periods of whole months, usually a fiscal quarter or year. They are versioned, with a reason for each change.
+  - A unit's periods never overlap, and archived units take no budget.
+  - `POST /api/v1/reports/budgets` sets one.
+  - `GET /api/v1/reports/budgets?since=&until=` lists every current department, cost center and initiative budget overlapping the months, with three figures:
+    - the cost report's hours, actual and provisional over the budget's whole period;
+    - what remains;
+    - the period named as a fiscal quarter or year when it is one.
+  - The actual is withheld exactly where the cost report, grouped by the same kind, withholds it.
+- **Exports:**
+  - `GET /api/v1/reports/{key}/export?format=csv|xlsx` takes the report's own query.
+  - It returns a zip holding either `summary.csv`, `lines.csv` and `coverage.csv`, or `report.xlsx` with Summary, Lines, Coverage and Definition sheets with typed numbers and dates.
+  - Both also hold `definition.json`, `README.txt`, `manifest.json` (`report-manifest/v1`: the query, the total, and each file's SHA-256, bytes and rows) and `SHA256SUMS`.
+  - Lines are every line behind the result, with no 5,000 cap, as far as the reader may see them. Withheld money is left empty.
+  - Exports are audited as `report.exported`, with the first file's digest.
+- **New dependency:** XlsxWriter 3.3.5, pinned with hashes in `requirements*.txt`.
+- **Fix:** the hours report now respects `BALUARTE_TIME_PER_PERSON=false`. With it off, nobody groups hours by person.
 
 ## Engineering and security dashboards (M19.4)
 

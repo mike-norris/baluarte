@@ -1,21 +1,261 @@
 import { useState } from "react";
 
+import { listUnits, unitLabel } from "../api/organization";
 import {
+  exportUrl,
+  listBudgets,
   listReports,
   reportLines,
   runReport,
+  setUnitBudget,
   type ReportCell,
   type ReportDefinition,
   type ReportKey,
   type ReportMeasure,
   type ReportQuery,
 } from "../api/reporting";
+import { errorReasons } from "../api/send";
 import { useLoad } from "../api/useLoad";
+import { useAuth } from "../auth/context";
 import { ErrorMessage } from "../components/ErrorMessage";
-import { cardClass } from "../settings/parts";
+import { asApiError, cardClass, Problems } from "../settings/parts";
 import { Badge } from "../ui/Badge";
 import { Loading } from "../ui/Loading";
 import { PageHeader } from "../ui/PageHeader";
+
+function amount(value: string | null, currency: string | null): string {
+  if (value === null) return "Withheld";
+  return `${Number(value).toFixed(2)}${currency ? ` ${currency}` : ""}`;
+}
+
+const KINDS: Record<string, string> = {
+  department: "Department",
+  cost_center: "Cost center",
+  initiative: "Initiative",
+};
+
+/** Department, cost center and initiative budgets beside their actual; finance sets the first
+ * two here (initiatives on Portfolio costs). */
+function Budgets({ since, until }: { since: string; until: string }) {
+  const { session } = useAuth();
+  const signedIn = session.status === "signed_in" ? session.user : null;
+  const canSet = signedIn?.permissions.includes("budgets:manage") ?? false;
+  const csrf = signedIn?.csrf_token ?? "";
+  const [version, setVersion] = useState(0);
+  const found = useLoad(`report-budgets-${since}-${until}#${String(version)}`, (signal) =>
+    listBudgets(since, until, signal),
+  );
+  const units = useLoad("report-units", (signal) => listUnits("active", signal));
+  const [unitId, setUnitId] = useState("");
+  const [from, setFrom] = useState(since.slice(0, 7));
+  const [to, setTo] = useState(until.slice(0, 7));
+  const [hours, setHours] = useState("");
+  const [money, setMoney] = useState("");
+  const [reason, setReason] = useState("");
+  const [problems, setProblems] = useState<string[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState<string | null>(null);
+
+  async function save() {
+    setBusy(true);
+    setProblems([]);
+    try {
+      await setUnitBudget(
+        {
+          org_unit_id: Number(unitId),
+          start_month: `${from}-01`,
+          end_month: `${to}-01`,
+          hours: hours.trim() || null,
+          amount: money.trim() || null,
+          reason: reason.trim() || null,
+        },
+        csrf,
+      );
+      setMessage("The budget was set.");
+      setReason("");
+      setVersion((value) => value + 1);
+    } catch (error) {
+      const apiError = asApiError(error);
+      setProblems([apiError.message, ...errorReasons(apiError)]);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <section aria-labelledby="budgets-title" className={cardClass}>
+      <h2 id="budgets-title" className="card-title">
+        Budget versus actual
+      </h2>
+      <p className="text-secondary">
+        Each budget overlapping these months, beside the cost report&apos;s actual over the
+        budget&apos;s whole period. Actual is withheld where the cost report withholds it.
+      </p>
+      {found.error ? (
+        <ErrorMessage error={found.error} retry={found.retry} />
+      ) : !found.data ? (
+        <Loading label="Loading budgets…" rows={2} />
+      ) : found.data.lines.length === 0 ? (
+        <p className="text-secondary">No budgets overlap these months.</p>
+      ) : (
+        <div className="table-responsive">
+          <table className="table table-sm">
+            <thead>
+              <tr>
+                <th>Budget for</th>
+                <th>Period</th>
+                <th className="text-end">Hours</th>
+                <th className="text-end">Budget hours</th>
+                <th className="text-end">Spent</th>
+                <th className="text-end">Budget</th>
+                <th className="text-end">Remaining</th>
+              </tr>
+            </thead>
+            <tbody>
+              {found.data.lines.map((line) => (
+                <tr key={`${line.kind}-${String(line.budget_id)}`}>
+                  <td>
+                    {KINDS[line.kind] ?? line.kind}: {line.label}
+                    {line.withheld && (
+                      <>
+                        {" "}
+                        <Badge tone="secondary">Withheld</Badge>
+                      </>
+                    )}
+                  </td>
+                  <td>
+                    {line.period}
+                    {line.version > 1 ? ` (version ${String(line.version)})` : ""}
+                  </td>
+                  <td className="text-end">{Number(line.hours).toFixed(2)}</td>
+                  <td className="text-end">
+                    {line.budget_hours === null ? "—" : Number(line.budget_hours).toFixed(2)}
+                  </td>
+                  <td className="text-end">
+                    {line.actual === null || line.provisional === null
+                      ? "Withheld"
+                      : amount(
+                          String(Number(line.actual) + Number(line.provisional)),
+                          line.currency,
+                        )}
+                  </td>
+                  <td className="text-end">
+                    {line.budget_amount === null ? "—" : amount(line.budget_amount, line.currency)}
+                  </td>
+                  <td className="text-end">
+                    {line.budget_amount === null
+                      ? line.remaining_hours === null
+                        ? "—"
+                        : `${Number(line.remaining_hours).toFixed(2)} h`
+                      : amount(line.remaining_amount, line.currency)}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      {canSet && (
+        <>
+          <p role="status" className="text-success-emphasis">
+            {message ?? ""}
+          </p>
+          <Problems messages={problems} />
+          <form
+            className="d-flex flex-wrap align-items-end gap-2"
+            onSubmit={(event) => {
+              event.preventDefault();
+              void save();
+            }}
+          >
+            <label className="fw-medium">
+              Department or cost center
+              <select
+                required
+                value={unitId}
+                onChange={(event) => {
+                  setUnitId(event.currentTarget.value);
+                }}
+                className="form-select mt-1"
+              >
+                <option value="">Choose one</option>
+                {(units.data?.items ?? []).map((unit) => (
+                  <option key={unit.id} value={String(unit.id)}>
+                    {KINDS[unit.kind]}: {unitLabel(unit)}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="fw-medium">
+              First month
+              <input
+                type="month"
+                required
+                value={from}
+                onChange={(event) => {
+                  setFrom(event.currentTarget.value);
+                }}
+                className="form-control mt-1"
+              />
+            </label>
+            <label className="fw-medium">
+              Last month
+              <input
+                type="month"
+                required
+                value={to}
+                onChange={(event) => {
+                  setTo(event.currentTarget.value);
+                }}
+                className="form-control mt-1"
+              />
+            </label>
+            <label className="fw-medium">
+              Budget hours
+              <input
+                inputMode="decimal"
+                value={hours}
+                onChange={(event) => {
+                  setHours(event.currentTarget.value);
+                }}
+                className="form-control mt-1"
+              />
+            </label>
+            <label className="fw-medium">
+              Budget amount
+              <input
+                inputMode="decimal"
+                value={money}
+                onChange={(event) => {
+                  setMoney(event.currentTarget.value);
+                }}
+                className="form-control mt-1"
+              />
+            </label>
+            <label className="fw-medium">
+              Reason for a change
+              <input
+                value={reason}
+                maxLength={2000}
+                onChange={(event) => {
+                  setReason(event.currentTarget.value);
+                }}
+                className="form-control mt-1"
+              />
+            </label>
+            <button
+              type="submit"
+              className="btn"
+              disabled={busy || !unitId || (!hours.trim() && !money.trim())}
+            >
+              Set budget
+            </button>
+          </form>
+        </>
+      )}
+    </section>
+  );
+}
 
 function thisMonth(): string {
   return new Date().toISOString().slice(0, 7);
@@ -183,6 +423,14 @@ function Result({
       <h2 id="report-result-title" className="card-title">
         {result.definition.title}, {result.since.slice(0, 7)} to {result.until.slice(0, 7)}
       </h2>
+      <div className="d-flex flex-wrap gap-2 mb-2">
+        <a className="btn btn-sm" href={exportUrl(definition.key, query, "csv")} download>
+          Export CSV
+        </a>
+        <a className="btn btn-sm" href={exportUrl(definition.key, query, "xlsx")} download>
+          Export .xlsx
+        </a>
+      </div>
       <ul className="list-unstyled stack-1 text-secondary">
         {result.coverage.map((month) => (
           <li key={month.month}>
@@ -288,7 +536,7 @@ export function ReportsPage() {
     <div className="stack-3">
       <PageHeader
         title="Reports"
-        subtitle="Hours and cost by any dimension. Every figure shows how it is calculated and lists the lines it sums."
+        subtitle="Hours, cost and the capitalization schedule by any dimension, with budgets. Every figure shows how it is calculated, lists the lines it sums and exports with a manifest."
       />
       {reports.error ? (
         <ErrorMessage error={reports.error} retry={reports.retry} />
@@ -373,6 +621,25 @@ export function ReportsPage() {
               </label>
             ))}
           </form>
+          {definition.presets.length > 0 && (
+            <div className="d-flex flex-wrap align-items-center gap-2">
+              <span className="text-secondary">Start from:</span>
+              {definition.presets.map((preset) => (
+                <button
+                  key={preset.key}
+                  type="button"
+                  className="btn btn-sm"
+                  onClick={() => {
+                    setFirst(preset.group_by[0] ?? "");
+                    setSecond(preset.group_by[1] ?? "");
+                    setDrill(null);
+                  }}
+                >
+                  {preset.title}
+                </button>
+              ))}
+            </div>
+          )}
           {since && until && (
             <Result
               definition={definition}
@@ -395,6 +662,9 @@ export function ReportsPage() {
                 setDrill(null);
               }}
             />
+          )}
+          {definition.key !== "hours" && since && until && (
+            <Budgets since={query.since} until={query.until} />
           )}
         </>
       )}

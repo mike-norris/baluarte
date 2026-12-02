@@ -1693,7 +1693,8 @@ export const helpTopics: readonly HelpTopic[] = [
   {
     slug: "reports",
     title: "Reports",
-    summary: "Hours and cost by any dimension; every figure lists the lines it sums.",
+    summary:
+      "Hours, cost, the capitalization schedule and budgets by any dimension; every figure lists the lines it sums.",
     group: "Observe",
     paths: ["/reports"],
     body: (
@@ -1721,6 +1722,26 @@ export const helpTopics: readonly HelpTopic[] = [
           <li>
             <strong>Lines:</strong> every figure, totals included, lists the lines it sums. Finance
             sees how each was priced.
+          </li>
+          <li>
+            <strong>Capitalization schedule:</strong> CapEx and OpEx per period. Adjustments to a
+            closed month count in the period whose close posted them, never back in the closed
+            month, and their lines name the month they adjust.
+          </li>
+          <li>
+            <strong>Presets</strong> start a report from a common grouping, such as labor cost by
+            department or the reconciliation by fiscal quarter.
+          </li>
+          <li>
+            <strong>Budget versus actual:</strong> finance sets department and cost center budgets
+            for whole months, usually a fiscal quarter or year, versioned with a reason. Each budget
+            shows the cost report&apos;s actual over its whole period, withheld where the report
+            withholds it. Initiative budgets are set on Portfolio costs.
+          </li>
+          <li>
+            <strong>Export</strong> downloads the report as CSV or an .xlsx workbook in a zip, with
+            its formulas, every line behind it as far as you may see them, and a manifest of SHA-256
+            digests (<code>sha256sum -c SHA256SUMS</code> checks them).
           </li>
           <li>
             <strong>Access:</strong> grouping hours by person needs permission to see time per

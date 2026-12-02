@@ -19,10 +19,13 @@ from sqlalchemy.orm import Session
 
 from baluarte import organization
 from baluarte.db.models import (
+    CostAdjustment,
     GitLabGroup,
     GitLabProject,
     LaborRate,
     OrgUnit,
+    PeriodClose,
+    PeriodCostLine,
     PlanItem,
     Team,
     TeamMember,
@@ -361,3 +364,89 @@ def cost(db: Session, months: Sequence[date]) -> Read:
             )
         )
     return Read(facts, coverage, rates.reporting_currency(db))
+
+
+# --- capitalization ---------------------------------------------------------------------------
+
+
+def capitalization(db: Session, months: Sequence[date]) -> Read:
+    """The cost report's lines, plus the adjustments posted by each month's close (to earlier,
+    already closed months), counted in the month that posted them: a closed month never changes,
+    so a late approval or a correction lands in the period that closes after it."""
+    read = cost(db, months)
+    for fact in read.facts:
+        fact.values["entry"] = [("line", "Cost lines")]
+    found = db.execute(
+        select(CostAdjustment, PeriodClose.month)
+        .join(PeriodClose, PeriodClose.id == CostAdjustment.close_id)
+        .where(PeriodClose.month.in_(list(months)), PeriodClose.reopened_at.is_(None))
+        .order_by(CostAdjustment.id)
+    ).all()
+    if not found:
+        return read
+    previous = {
+        row.id: row.timesheet_line_id
+        for row in db.scalars(
+            select(PeriodCostLine).where(
+                PeriodCostLine.id.in_(
+                    [a.previous_line_id for a, _ in found if a.previous_line_id is not None]
+                )
+            )
+        )
+    }
+    line_ids = {a.timesheet_line_id or previous.get(a.previous_line_id or 0) for a, _ in found} - {
+        None
+    }
+    lines = {
+        line.id: line
+        for line in db.scalars(select(TimesheetLine).where(TimesheetLine.id.in_(line_ids)))
+    }
+    context = _Context(db, {a.person_id for a, _ in found}, list(lines.values()))
+    for adjustment, posted in found:
+        line = lines.get(
+            adjustment.timesheet_line_id or previous.get(adjustment.previous_line_id or 0) or 0
+        )
+        if line is None:  # pragma: no cover - an adjustment always names a line
+            continue
+        values = context.values(line, adjustment.person_id, context.initiative(line))
+        fiscal = organization.fiscal_period(context.fiscal, posted)
+        values["month"] = [(f"{posted:%Y-%m}", f"{posted:%Y-%m}")]
+        values["fiscal_quarter"] = [(f"{fiscal.quarter_start:%Y-%m}", fiscal.quarter_label)]
+        values["fiscal_year"] = [(f"{fiscal.year_start:%Y-%m}", fiscal.year_label)]
+        values["entry"] = [("adjustment", "Adjustments to earlier months")]
+        read.facts.append(
+            Fact(
+                line_key=f"adjustment:{adjustment.id}",
+                timesheet_line_id=line.id,
+                timesheet_id=line.timesheet_id,
+                person_id=adjustment.person_id,
+                work_date=adjustment.work_date,
+                hours=adjustment.hours_delta,
+                measures={
+                    "hours": adjustment.hours_delta,
+                    "actual": adjustment.capex_delta + adjustment.opex_delta,
+                    "provisional": adjustment.provisional_delta,
+                    "capex": adjustment.capex_delta,
+                    "opex": adjustment.opex_delta,
+                    "lines": Decimal(1),
+                },
+                values=values,
+                detail={
+                    "adjustment_id": adjustment.id,
+                    "adjusts": f"{adjustment.month:%Y-%m}",
+                    "posted_in": f"{posted:%Y-%m}",
+                    "kind": adjustment.kind,
+                    "state": adjustment.state,
+                    "previous_state": adjustment.previous_state,
+                    "reference": adjustment.reference,
+                    **_work(values),
+                    "money": {
+                        "amount_delta": adjustment.amount_delta,
+                        "capex_delta": adjustment.capex_delta,
+                        "opex_delta": adjustment.opex_delta,
+                        "provisional_delta": adjustment.provisional_delta,
+                    },
+                },
+            )
+        )
+    return read

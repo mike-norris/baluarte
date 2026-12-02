@@ -24,11 +24,17 @@ REPORTS = "/api/v1/reports"
 
 
 def report(
-    api: TestClient, key: str, month: Any, *group_by: str, expected: int = 200, **f: str
+    api: TestClient,
+    key: str,
+    month: Any,
+    *group_by: str,
+    expected: int = 200,
+    until: Any = None,
+    **f: str,
 ) -> Any:
     params: dict[str, Any] = {
         "since": str(month),
-        "until": str(month),
+        "until": str(until or month),
         "group_by": list(group_by),
         "filter": [f"{k}:{v}" for k, v in f.items()],
     }

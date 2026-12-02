@@ -160,7 +160,11 @@ def run(
 
 
 def lines(
-    definition: Definition, facts: Sequence[Fact], filters: dict[str, str], access: Access
+    definition: Definition,
+    facts: Sequence[Fact],
+    filters: dict[str, str],
+    access: Access,
+    limit: int | None = MAX_LINES,
 ) -> tuple[list[dict[str, Any]], bool]:
     """The lines behind a figure: every fact matching ``filters`` (a group's keys), with how it
     counted, as far as the reader may see. Also whether the list was cut at ``MAX_LINES``."""
@@ -170,7 +174,7 @@ def lines(
     for fact in facts:
         if not _matches(fact, filters, access):
             continue
-        if len(out) == MAX_LINES:
+        if limit is not None and len(out) == limit:
             return out, True
         named = access.people and (
             access.person_scope is None or fact.person_id in access.person_scope
