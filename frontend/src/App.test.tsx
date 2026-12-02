@@ -50,6 +50,7 @@ describe("navigation", () => {
         "costs:export",
         "portfolio:read",
         "portfolio:manage",
+        "portfolio:costs",
       ],
     });
 

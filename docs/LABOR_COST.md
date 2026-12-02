@@ -152,7 +152,7 @@ Baluarte calculates and records; it does not decide accounting treatment. No wor
   - `actual`: priced and classified.
   - `provisional`: priced, with the classification pending. Its amount counts towards neither CapEx nor OpEx.
   - `unpriced`, with a `reason`: `no_rate`, `no_reporting_currency` or `no_exchange_rate`. Its hours still count.
-  - `estimated` is not produced, and is reserved for M18 plans ([PORTFOLIO.md](PORTFOLIO.md#time-budgets-and-cost-m185)).
+  - `estimated` is not produced from time. M18.5 uses it for planned hours priced at the rates in force, kept apart from actuals ([PORTFOLIO.md](PORTFOLIO.md#time-budgets-and-cost-m185)).
 - **Totals** add up lines: hours, unpriced hours, actual (CapEx and OpEx) and provisional, with unpriced lines counted by reason. Totals per person sum to the overall totals.
 - **Each line carries its sources:** the timesheet and version, the line digest, the rate and exchange rate ids, and the classification, policy version and phase that applied.
 - **`costs:read`** is finance only, and deployment-wide from the default workspace. Each read is audited as `costs.viewed` with the filters only.

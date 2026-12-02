@@ -4952,3 +4952,37 @@ class PlanAllocation(Base):
     withdrawn_by: Mapped[str | None] = mapped_column(Text)
     withdrawn_by_user_id: Mapped[int | None] = mapped_column(ForeignKey("app_user.id"))
     withdrawn_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class PlanBudget(Base):
+    """An initiative's budget for a period of months, in hours, in the reporting currency, or
+    both (roadmap M18.5). Set by finance. A change is a new version of the same period with a
+    reason; the latest version is current and earlier ones stay. Append-only (trigger)."""
+
+    __tablename__ = "plan_budget"
+    __table_args__ = (
+        UniqueConstraint("item_id", "start_month", "end_month", "version"),
+        CheckConstraint("extract(day FROM start_month) = 1", name="start_first_of_month"),
+        CheckConstraint("extract(day FROM end_month) = 1", name="end_first_of_month"),
+        CheckConstraint("end_month >= start_month", name="months_in_order"),
+        CheckConstraint("version >= 1", name="version_positive"),
+        CheckConstraint("hours IS NOT NULL OR amount IS NOT NULL", name="hours_or_amount"),
+        CheckConstraint("hours IS NULL OR hours >= 0", name="hours_not_negative"),
+        CheckConstraint("amount IS NULL OR amount >= 0", name="amount_not_negative"),
+        CheckConstraint("(amount IS NULL) = (currency IS NULL)", name="amount_currency"),
+        CheckConstraint("version = 1 OR reason IS NOT NULL", name="change_has_reason"),
+        CheckConstraint("reason IS NULL OR length(reason) <= 2000", name="reason_length"),
+    )
+
+    id: Mapped[int] = pk()
+    item_id: Mapped[int] = mapped_column(ForeignKey("plan_item.id"), index=True)
+    start_month: Mapped[date] = mapped_column(Date)
+    end_month: Mapped[date] = mapped_column(Date)
+    version: Mapped[int] = mapped_column(Integer)
+    hours: Mapped[Decimal | None] = mapped_column(Numeric(12, 2))
+    amount: Mapped[Decimal | None] = mapped_column(Numeric(18, 4))
+    currency: Mapped[str | None] = mapped_column(Text)
+    reason: Mapped[str | None] = mapped_column(Text)
+    created_by: Mapped[str] = mapped_column(Text)
+    created_by_user_id: Mapped[int | None] = mapped_column(ForeignKey("app_user.id"))
+    created_at: Mapped[datetime] = utc_now()

@@ -136,6 +136,11 @@ def _frozen(db: Session, close_id: int, currency: str | None) -> list[dict[str, 
     return out
 
 
+def frozen_rows(db: Session, close_id: int, currency: str | None) -> list[dict[str, Any]]:
+    """A close's frozen lines as rows, as the reconciliation reads them."""
+    return _frozen(db, close_id, currency)
+
+
 def _work_labels(db: Session, rows: Sequence[dict[str, Any]]) -> dict[str, tuple[str, str]]:
     """Each line's work group (key, label): its project and epic, or its category when the time
     names no project."""

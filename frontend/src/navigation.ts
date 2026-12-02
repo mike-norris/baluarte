@@ -33,6 +33,7 @@ import {
   IconReportMoney,
   IconHierarchy2,
   IconUsersGroup,
+  IconCoins,
   type Icon,
 } from "@tabler/icons-react";
 
@@ -281,6 +282,14 @@ export const navItems: readonly NavItem[] = [
     group: "Planning",
     icon: IconUsersGroup,
     permission: "portfolio:manage",
+  },
+  {
+    path: "/portfolio-costs",
+    label: "Portfolio costs",
+    description: "Approved time and cost per initiative, budgets and estimates, as aggregates.",
+    group: "Planning",
+    icon: IconCoins,
+    permission: "portfolio:costs",
   },
   {
     path: "/reconciliation",

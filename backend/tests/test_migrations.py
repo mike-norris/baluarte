@@ -118,6 +118,7 @@ TABLES = {
     "team",
     "team_member",
     "plan_allocation",
+    "plan_budget",
     "time_record",
     "time_timer",
     "work_category",
