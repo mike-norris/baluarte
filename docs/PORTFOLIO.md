@@ -12,7 +12,7 @@ Provider data is read, never written. GitLab and GitHub remain the systems of re
 |---|---|---|
 | M18.1 | Planning structure: portfolios, programs and initiatives (fixed levels), milestones, owners, priorities, target dates and product labels; `portfolio:read` and `portfolio:manage` (migration `0063`) | Done |
 | M18.2 | Links to provider work: GitLab and GitHub projects, epics, issues and merge or pull requests linked to initiatives and milestones, one initiative per work item; delivery status read from the providers (migration `0064`) | Done |
-| M18.3 | Dependencies, risks and assumptions: between initiatives and milestones, with cycle checks, owners and status; delivery status per initiative (migration `0065`) | Planned |
+| M18.3 | Dependencies, risks and assumptions: between initiatives and milestones, with cycle checks, owners and status; delivery status per initiative (migration `0065`) | Done |
 | M18.4 | Teams, capacity and allocations: teams as dated sets of people; capacity from calendars and leave; allocations per person or team, initiative and month, with over-allocation shown (migration `0066`) | Planned |
 | M18.5 | Time, budgets and cost: approved time attributed to initiatives through their links; versioned initiative budgets set by finance; estimated cost from allocations; budget versus actual; cost aggregates for managers (migration `0067`) | Planned |
 | M18.6 | Acceptance: the requirements' portfolio workflow end to end | Planned |
@@ -113,6 +113,38 @@ Provider data is read, never written. GitLab and GitHub remain the systems of re
   - a manager's own status (`on_track`, `at_risk` or `off_track`) with a note;
   - shown beside what the providers report and the milestones' dates;
   - never computed into a single score.
+
+### As built (M18.3)
+
+- **Migration `0065`:**
+  - `plan_dependency`: an initiative or milestone depends on another, `blocks` or `relates`. There is one open dependency per pair. It is ended once with a reason and never deleted (trigger).
+  - `plan_risk` and `plan_assumption` are never deleted, and keep their item and creator (trigger).
+  - Each field changed on a risk or assumption is kept in `plan_record_change` with who, when and an optional reason (append-only).
+  - `plan_status`: a manager's status reports on an initiative (append-only). The latest is current.
+- **Dependencies:**
+  - Adding a `blocks` dependency that closes a cycle is refused (409 `cycle`). Additions are serialized by an advisory lock, so two at once cannot form one.
+  - A `blocks` dependency is flagged `late` when the work it needs is neither done nor cancelled and its target date has passed. This is computed when read.
+- **Risks** belong to initiatives and milestones.
+  - Accepting a risk needs `state_reason` (422), and an accepted risk keeps it.
+  - `review_due` is set when an open or accepted risk's review date has come.
+- **Assumptions** belong to initiatives. `check_due` is set when an open assumption's check-by date has come.
+- **Standing** (`GET …/items/{id}/standing`, initiatives only) shows these side by side, never combined into a score:
+  - the status reports, latest first;
+  - delivery as the providers report it (M18.2);
+  - the milestones' target dates, with any past target flagged;
+  - open dependencies;
+  - the count of open risks and broken assumptions.
+- **Audited:** `plan_dependency.added`/`.ended`, `plan_risk.created`/`.changed`, `plan_assumption.created`/`.changed` and `plan_status.reported`.
+- **The Portfolio page** shows and manages status, dependencies, risks and assumptions on an initiative's or milestone's panel.
+
+| Endpoint | Needs | Notes |
+|---|---|---|
+| `GET`/`POST /api/v1/portfolio/items/{id}/dependencies` | read / manage | `depends_on_id`, `kind`, `reason`. 409 `exists`, `cycle`; 422 `level`, `depends_on` |
+| `POST /api/v1/portfolio/dependencies/{id}/end` | `portfolio:manage` | `reason`. 409 `ended` |
+| `GET`/`POST /api/v1/portfolio/items/{id}/risks`, `PATCH /api/v1/portfolio/risks/{id}` | read / manage | Only the fields sent change; 422 `state_reason` |
+| `GET`/`POST /api/v1/portfolio/items/{id}/assumptions`, `PATCH /api/v1/portfolio/assumptions/{id}` | read / manage | Initiatives only |
+| `POST /api/v1/portfolio/items/{id}/status` | `portfolio:manage` | `status`, `note`. Initiatives only |
+| `GET /api/v1/portfolio/items/{id}/standing` | `portfolio:read` | Initiatives only |
 
 ## Teams, capacity and allocations (M18.4)
 

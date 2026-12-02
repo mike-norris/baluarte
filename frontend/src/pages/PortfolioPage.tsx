@@ -23,14 +23,15 @@ import {
   type PlanState,
   type Priority,
 } from "../api/portfolio";
-import { errorReasons } from "../api/send";
 import { useLoad } from "../api/useLoad";
 import { useAuth } from "../auth/context";
 import { ErrorMessage } from "../components/ErrorMessage";
-import { asApiError, cardClass, Problems } from "../settings/parts";
+import { cardClass, Problems } from "../settings/parts";
 import { Badge, type Tone } from "../ui/Badge";
 import { Loading } from "../ui/Loading";
 import { PageHeader } from "../ui/PageHeader";
+import { Standing } from "./PortfolioStanding";
+import { usePlanChange } from "./usePlanChange";
 
 const STATE_TONES: Record<PlanState, Tone> = {
   proposed: "secondary",
@@ -40,25 +41,7 @@ const STATE_TONES: Record<PlanState, Tone> = {
   cancelled: "secondary",
 };
 
-function useChange() {
-  const [problems, setProblems] = useState<string[]>([]);
-  const [busy, setBusy] = useState(false);
-  async function run(change: () => Promise<unknown>): Promise<boolean> {
-    setBusy(true);
-    setProblems([]);
-    try {
-      await change();
-      return true;
-    } catch (error) {
-      const apiError = asApiError(error);
-      setProblems([apiError.message, ...errorReasons(apiError)]);
-      return false;
-    } finally {
-      setBusy(false);
-    }
-  }
-  return { problems, busy, run };
-}
+const useChange = usePlanChange;
 
 function dates(item: PlanItem): string {
   if (item.start_on && item.target_on) return `${item.start_on} to ${item.target_on}`;
@@ -591,6 +574,16 @@ function Detail({
       {(item.level === "initiative" || item.level === "milestone") && (
         <Work
           id={item.id}
+          version={version}
+          canManage={canManage}
+          csrf={csrf}
+          onChanged={onChanged}
+        />
+      )}
+      {(item.level === "initiative" || item.level === "milestone") && (
+        <Standing
+          id={item.id}
+          level={item.level}
           version={version}
           canManage={canManage}
           csrf={csrf}
