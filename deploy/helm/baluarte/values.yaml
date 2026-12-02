@@ -39,12 +39,14 @@ api:
   runAsUser: 10001
   service:
     port: 8000
+  # The API process holds about 180 MiB once loaded; administrative commands run in the same
+  # container (baluarte-setup-code, baluarte-reencrypt-secrets) need about 90 MiB more.
   resources:
     requests:
       cpu: 100m
-      memory: 128Mi
-    limits:
       memory: 256Mi
+    limits:
+      memory: 512Mi
   podAnnotations: {}
   nodeSelector: {}
   tolerations: []
