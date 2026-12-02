@@ -49,6 +49,7 @@ from baluarte.api.v1 import (
     release_exports,
     release_practices,
     remediation,
+    reports,
     reviews,
     scope,
     security_policies,
@@ -133,6 +134,7 @@ protected.include_router(release_exports.router)
 protected.include_router(template_drift.router)
 protected.include_router(change_sets.router)
 protected.include_router(organization.router)
+protected.include_router(reports.router)
 
 router = APIRouter(prefix="/api/v1")
 router.include_router(public)

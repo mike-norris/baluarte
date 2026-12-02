@@ -51,6 +51,7 @@ describe("navigation", () => {
         "portfolio:read",
         "portfolio:manage",
         "portfolio:costs",
+        "time:read",
       ],
     });
 

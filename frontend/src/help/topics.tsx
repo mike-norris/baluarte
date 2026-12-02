@@ -1691,6 +1691,49 @@ export const helpTopics: readonly HelpTopic[] = [
     ),
   },
   {
+    slug: "reports",
+    title: "Reports",
+    summary: "Hours and cost by any dimension; every figure lists the lines it sums.",
+    group: "Observe",
+    paths: ["/reports"],
+    body: (
+      <>
+        <p>
+          <Link to="/reports">Reports</Link> sums timesheet lines over whole months, grouped by up
+          to two dimensions: person, team, department, cost center, project, epic, work category,
+          initiative, program, portfolio, month, fiscal quarter and fiscal year, and for cost also
+          the classification and whether the person is an employee or a contractor.
+        </p>
+        <ul>
+          <li>
+            <strong>Hours</strong> counts lines of submitted and approved timesheets, by approval
+            state. Time not yet submitted is not included.
+          </li>
+          <li>
+            <strong>Labor cost</strong> reads closed months from their frozen lines and open months
+            as calculated today, labelled provisional, so its totals agree with the reconciliation.
+          </li>
+          <li>
+            <strong>How it is calculated:</strong> each report shows its formulas, sources and
+            limitations, and for each month where its lines came from, how many timesheets still
+            wait for approval and how many lines are unpriced.
+          </li>
+          <li>
+            <strong>Lines:</strong> every figure, totals included, lists the lines it sums. Finance
+            sees how each was priced.
+          </li>
+          <li>
+            <strong>Access:</strong> grouping hours by person needs permission to see time per
+            person and names only the people you approve (administrators and finance: everyone); the
+            rest are grouped as Other people. Below finance, cost is shown as aggregates: money from
+            fewer than three people is withheld, along with enough other groups that the withheld
+            ones always cover at least three people, and lines show no person or amount.
+          </li>
+        </ul>
+      </>
+    ),
+  },
+  {
     slug: "portfolio-costs",
     title: "Portfolio costs",
     summary: "Approved time and cost per initiative, beside budgets and estimates.",
