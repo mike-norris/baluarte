@@ -400,10 +400,11 @@ describe("ChangeSetsPage", () => {
 
     await screen.findByRole("table", { name: "Change sets" });
     expect(screen.queryByRole("form", { name: "Build a change set" })).not.toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Change sets" })).toHaveAttribute(
-      "aria-current",
-      "page",
-    );
+    expect(
+      within(screen.getByRole("navigation", { name: "Governance views" })).getByRole("link", {
+        name: "Change sets",
+      }),
+    ).toHaveAttribute("aria-current", "page");
   });
 
   it("shows why an approved set cannot be applied while writes are off", async () => {

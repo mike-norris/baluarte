@@ -286,7 +286,7 @@ export function ChangesPage() {
   return (
     <section aria-labelledby="page-title">
       <PageHeader
-        pretitle="Observe"
+        pretitle="Policies and findings"
         title="Changes"
         subtitle="Merge requests merged into each monitored project’s default branch, and commits pushed to it directly, with who approved them, their pipeline and tests, and where they were deployed. Anything that could not be read is unknown, never counted as reviewed or passed."
       />

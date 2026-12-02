@@ -325,3 +325,16 @@ def test_security_shows_findings_and_rule_results_by_week(migrated_engine: Engin
         ).status_code
         == 422
     )
+
+
+def test_the_dashboards_list_their_figures_and_formulas(migrated_engine: Engine) -> None:
+    reader = client_as(migrated_engine, user(migrated_engine, "reader"), Role.ANALYST)
+    listed = reader.get(DASH)
+    assert listed.status_code == 200
+    found = {d["name"]: {m["key"]: m for m in d["metrics"]} for d in listed.json()}
+    assert set(found) == {"delivery", "security"}
+    assert {"deployment_frequency", "lead_time", "change_failure_rate", "time_to_restore"} <= set(
+        found["delivery"]
+    )
+    assert "Revert" in found["delivery"]["change_failure_rate"]["formula"]
+    assert found["security"]["rule_pass_rate"]["unit"] == "percent"

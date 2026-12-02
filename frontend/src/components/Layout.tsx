@@ -1,6 +1,6 @@
 import { IconDots, IconMenu2, IconMoon, IconShieldLock, IconSun, IconX } from "@tabler/icons-react";
 import { useId, useMemo, useState } from "react";
-import { NavLink, Outlet } from "react-router";
+import { Link, NavLink, Outlet, useLocation } from "react-router";
 
 import { AsOfBanner } from "../asof/AsOfBanner";
 import { AsOfPicker } from "../asof/AsOfPicker";
@@ -10,7 +10,7 @@ import { ComplianceAlertBanner } from "../compliance/ComplianceAlertBanner";
 import { CollectionAlertBanner } from "../freshness/CollectionAlertBanner";
 import { FreshnessIndicator } from "../freshness/FreshnessIndicator";
 import { FreshnessProvider } from "../freshness/FreshnessProvider";
-import { navGroups, visibleNavItems, type NavItem } from "../navigation";
+import { activeNavPath, navGroups, visibleNavItems, type NavItem } from "../navigation";
 import { useDeviceClass } from "../ui/device";
 import { useTheme } from "../ui/theme";
 import { ThemeProvider } from "../ui/ThemeProvider";
@@ -22,6 +22,8 @@ import { JumpSearch } from "./JumpSearch";
 import { Shortcuts } from "./Shortcuts";
 
 function NavItems({ items, onNavigate }: { items: readonly NavItem[]; onNavigate?: () => void }) {
+  const { pathname } = useLocation();
+  const current = activeNavPath(pathname, items);
   return navGroups.map((group) => {
     const inGroup = items.filter((item) => item.group === group);
     if (inGroup.length === 0) return null;
@@ -33,17 +35,17 @@ function NavItems({ items, onNavigate }: { items: readonly NavItem[]; onNavigate
         const Icon = item.icon;
         return (
           <li key={item.path} className="nav-item">
-            <NavLink
+            <Link
               to={item.path}
-              end={item.path === "/"}
-              className="nav-link"
+              className={`nav-link${item.path === current ? " active" : ""}`}
+              aria-current={item.path === current ? "page" : undefined}
               onClick={onNavigate}
             >
               <span className="nav-link-icon d-inline-block" aria-hidden="true">
                 <Icon size={20} className="icon" />
               </span>
               <span className="nav-link-title">{item.label}</span>
-            </NavLink>
+            </Link>
           </li>
         );
       }),

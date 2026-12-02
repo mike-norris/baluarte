@@ -9,6 +9,12 @@ the API or the database schema; the release notes say how to upgrade.
 
 ### Added
 
+- Navigation by product area (step M19.5): the sidebar and the help guide group pages into
+  overview, connections and inventory, templates and bulk changes, policies and findings,
+  compliance and evidence, portfolios, time and approvals, finance and closing, reports and
+  administration, with Templates and Change sets in the sidebar; paths and permissions are
+  unchanged. Each report and dashboard has a help topic showing its definitions as the API states
+  them (new `GET /api/v1/reports/dashboards`).
 - Engineering and security dashboards (step M19.4): deployment frequency, lead time, change
   failure rate (rollbacks and reverts) and time to restore, each only where its source data
   exists and otherwise unavailable with the reason, beside review coverage and pipeline pass

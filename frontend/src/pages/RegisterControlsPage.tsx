@@ -321,7 +321,7 @@ export function RegisterControlsPage() {
   return (
     <div className="stack-3">
       <PageHeader
-        pretitle="Evidence"
+        pretitle="Compliance and evidence"
         title="Issue register"
         subtitle="Controls with auditable issues mapped to them, what each cites, and the gaps."
       />

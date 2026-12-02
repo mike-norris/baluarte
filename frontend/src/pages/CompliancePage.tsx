@@ -602,7 +602,7 @@ export function CompliancePage() {
     <section aria-labelledby="page-title">
       <div>
         <PageHeader
-          pretitle="Evidence"
+          pretitle="Compliance and evidence"
           title="Compliance"
           subtitle="How Baluarte itself meets the frameworks in its operating profile: retention, sessions, change review, encryption and the attestations an administrator records. Findings, by contrast, check your GitLab projects."
         />

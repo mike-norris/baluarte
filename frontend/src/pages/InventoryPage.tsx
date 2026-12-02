@@ -655,7 +655,7 @@ export function InventoryPage() {
   return (
     <section aria-labelledby="page-title">
       <PageHeader
-        pretitle="Observe"
+        pretitle="Connections and inventory"
         title="Inventory"
         subtitle="GitLab groups, subgroups and projects visible to Baluarte's read-only token."
       />
