@@ -56,7 +56,7 @@ Roles come from the identity provider's groups claim (`BALUARTE_OIDC_ADMIN_GROUP
 | `periods:close` (close and reopen months of labor cost; [LABOR_COST.md](LABOR_COST.md#period-closing-m174)) | no | no | no | no | yes |
 | `costs:export` (download a month's cost lines and reconciliation, which hold pay; audited as `costs.exported`; [LABOR_COST.md](LABOR_COST.md#reconciliation-and-exports-m175)) | no | no | no | no | yes |
 | `portfolio:read` (portfolios, programs, initiatives and milestones; [PORTFOLIO.md](PORTFOLIO.md#planning-structure-m181)) | yes | yes | no | yes | yes |
-| `portfolio:manage` (create and change plan items, product labels, links to work, dependencies, risks, assumptions and status reports) | yes | no | no | yes | no |
+| `portfolio:manage` (create and change plan items, product labels, links to work, dependencies, risks, assumptions, status reports, teams and allocations; see capacity) | yes | no | no | yes | no |
 
 Pay is held apart from administration ([ADR-0020](architecture/ADR-0020-labor-cost.md)): `rates:*`, `classifications:approve`, `capitalization:manage`, `costs:read`, `periods:close` and `costs:export` belong to the `finance` role alone, so an administrator sees rates or makes accounting decisions only when also in a finance group. Rates are read and changed only in the default workspace, and their audit entries never carry the amounts.
 

@@ -32,6 +32,7 @@ import {
   IconCalendarCheck,
   IconReportMoney,
   IconHierarchy2,
+  IconUsersGroup,
   type Icon,
 } from "@tabler/icons-react";
 
@@ -272,6 +273,14 @@ export const navItems: readonly NavItem[] = [
     group: "Planning",
     icon: IconHierarchy2,
     permission: "portfolio:read",
+  },
+  {
+    path: "/capacity",
+    label: "Capacity",
+    description: "Teams, monthly capacity and allocations to initiatives, beside approved time.",
+    group: "Planning",
+    icon: IconUsersGroup,
+    permission: "portfolio:manage",
   },
   {
     path: "/reconciliation",

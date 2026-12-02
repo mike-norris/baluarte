@@ -1663,7 +1663,52 @@ export const helpTopics: readonly HelpTopic[] = [
             to move. Items are never deleted: mark them done or cancelled.
           </li>
           <li>
+            Initiatives and milestones link to GitLab and GitHub projects, epics, issues and merge
+            or pull requests. A piece of work counts towards one initiative at a time; the most
+            specific link wins (issue, then epic, then project). Delivery is shown as last read,
+            with anything not read counted as unknown.
+          </li>
+          <li>
+            Dependencies, risks and assumptions are kept with owners and dates. A dependency cycle
+            is refused, and a dependency on late work is flagged. Accepting a risk needs a reason.
+          </li>
+          <li>
+            Managers report each initiative&apos;s status. It is shown beside what GitLab and GitHub
+            report and the milestones&apos; dates, never turned into a score.
+          </li>
+          <li>
             Administrators and managers change the plan. Everyone else except auditors can read it.
+          </li>
+        </ul>
+      </>
+    ),
+  },
+  {
+    slug: "capacity",
+    title: "Capacity",
+    summary: "Teams, what people can give in a month, and allocations to initiatives.",
+    group: "Planning",
+    paths: ["/capacity"],
+    body: (
+      <>
+        <p>
+          <Link to="/capacity">Capacity</Link> is for administrators and managers.
+        </p>
+        <ul>
+          <li>
+            <strong>Teams</strong> are named sets of people with dated membership and a lead.
+          </li>
+          <li>
+            <strong>Capacity</strong> is a person&apos;s work schedule less holidays and approved
+            leave. A team&apos;s capacity counts its members only on the days they are members.
+          </li>
+          <li>
+            <strong>Allocations</strong> give a person or a team a share of an initiative for a
+            month. Over 100 % is shown as over-allocated, not refused. Changing an allocation keeps
+            the earlier one.
+          </li>
+          <li>
+            Planned hours are estimates. Approved time is the only actual and is shown beside them.
           </li>
         </ul>
       </>

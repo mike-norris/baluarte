@@ -13,7 +13,7 @@ Provider data is read, never written. GitLab and GitHub remain the systems of re
 | M18.1 | Planning structure: portfolios, programs and initiatives (fixed levels), milestones, owners, priorities, target dates and product labels; `portfolio:read` and `portfolio:manage` (migration `0063`) | Done |
 | M18.2 | Links to provider work: GitLab and GitHub projects, epics, issues and merge or pull requests linked to initiatives and milestones, one initiative per work item; delivery status read from the providers (migration `0064`) | Done |
 | M18.3 | Dependencies, risks and assumptions: between initiatives and milestones, with cycle checks, owners and status; delivery status per initiative (migration `0065`) | Done |
-| M18.4 | Teams, capacity and allocations: teams as dated sets of people; capacity from calendars and leave; allocations per person or team, initiative and month, with over-allocation shown (migration `0066`) | Planned |
+| M18.4 | Teams, capacity and allocations: teams as dated sets of people; capacity from calendars and leave; allocations per person or team, initiative and month, with over-allocation shown (migration `0066`) | Done |
 | M18.5 | Time, budgets and cost: approved time attributed to initiatives through their links; versioned initiative budgets set by finance; estimated cost from allocations; budget versus actual; cost aggregates for managers (migration `0067`) | Planned |
 | M18.6 | Acceptance: the requirements' portfolio workflow end to end | Planned |
 
@@ -159,6 +159,40 @@ Provider data is read, never written. GitLab and GitHub remain the systems of re
   - Allocations and the hours derived from them are labeled as plans.
   - Approved time is the only actual.
   - Each report shows both, side by side.
+
+### As built (M18.4)
+
+- **Migration `0066`:**
+  - `team`: unique name (case-insensitive) and an optional lead. Archived, never deleted (trigger).
+  - `team_member`: a person on a team from `start_on` to `end_on`, inclusive. A person's memberships of one team never overlap. Ended once, never deleted (trigger).
+  - `plan_allocation`: a share of a person or a team (exactly one) for an initiative in a month (`month` is the first day), from 1 to 100 percent.
+    - There is one current allocation per initiative, month and person or team.
+    - Setting another share withdraws the current one and adds the new one; withdrawn rows stay.
+    - Rows are never rewritten or deleted (trigger).
+- **Capacity** per person per day:
+  - the work schedule's minutes, less holidays of the calendar followed (M16.2), less approved leave, never below zero;
+  - summed per month;
+  - for a team, summed over each member's days of membership.
+- **Planned minutes:**
+  - a person allocation is its percent of the person's capacity;
+  - a team allocation is its percent of each member's capacity on their member days.
+  - A person is over-allocated when their planned minutes exceed their capacity. This is shown, never refused.
+- **Approved minutes** are the person's approved time worked in the month (leave excluded). They are shown beside the plan as the actual.
+- **Access:**
+  - Teams and allocations are readable with `portfolio:read`.
+  - The month plan (capacity, planned and approved minutes per person) and the people picker need `portfolio:manage`, because they show people's leave and time.
+- **Audited:** `team.created`/`.changed`/`.archived`, `team_member.added`/`.ended` and `plan_allocation.set`/`.withdrawn`.
+- **The Capacity page** (Planning, administrators and managers) shows the month plan, sets and withdraws allocations, and manages teams.
+
+| Endpoint | Needs | Notes |
+|---|---|---|
+| `GET /api/v1/portfolio/teams` | `portfolio:read` | `include_archived` |
+| `POST /api/v1/portfolio/teams`, `PATCH …/teams/{id}`, `POST …/teams/{id}/archive` | `portfolio:manage` | 409 `name`, `archived` |
+| `POST …/teams/{id}/members`, `POST …/members/{id}/end` | `portfolio:manage` | 409 `member`, `ended` |
+| `GET /api/v1/portfolio/allocations` | `portfolio:read` | `month`, `item_id`; current allocations |
+| `POST …/items/{id}/allocations`, `POST …/allocations/{id}/withdraw` | `portfolio:manage` | 422 `level`, `whom`, `percent`; 409 `closed`, `archived`, `withdrawn` |
+| `GET /api/v1/portfolio/capacity?month=` | `portfolio:manage` | The month plan |
+| `GET /api/v1/portfolio/people` | `portfolio:manage` | Active people, for teams and allocations |
 
 ## Time, budgets and cost (M18.5)
 

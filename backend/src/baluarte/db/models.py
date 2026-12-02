@@ -4867,3 +4867,88 @@ class PlanStatus(Base):
     reported_by: Mapped[str] = mapped_column(Text)
     reported_by_user_id: Mapped[int | None] = mapped_column(ForeignKey("app_user.id"))
     reported_at: Mapped[datetime] = utc_now()
+
+
+class Team(Base):
+    """A named set of people with dated membership and a lead (roadmap M18.4). Archived, never
+    deleted (trigger)."""
+
+    __tablename__ = "team"
+    __table_args__ = (
+        Index("uq_team_name", text("lower(name)"), unique=True),
+        CheckConstraint("length(name) BETWEEN 1 AND 100", name="name_length"),
+    )
+
+    id: Mapped[int] = pk()
+    name: Mapped[str] = mapped_column(Text)
+    lead_person_id: Mapped[int | None] = mapped_column(ForeignKey("person.id"))
+    archived_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_by: Mapped[str] = mapped_column(Text)
+    created_by_user_id: Mapped[int | None] = mapped_column(ForeignKey("app_user.id"))
+    created_at: Mapped[datetime] = utc_now()
+    updated_at: Mapped[datetime] = utc_now()
+
+
+class TeamMember(Base):
+    """A person on a team from ``start_on`` to ``end_on`` (inclusive; open when null). A person's
+    memberships of one team never overlap. Ended once, never deleted (trigger)."""
+
+    __tablename__ = "team_member"
+    __table_args__ = (
+        Index("ix_team_member_team_person", "team_id", "person_id"),
+        Index("ix_team_member_person", "person_id"),
+        CheckConstraint("end_on IS NULL OR end_on >= start_on - 1", name="dates_in_order"),
+    )
+
+    id: Mapped[int] = pk()
+    team_id: Mapped[int] = mapped_column(ForeignKey("team.id"))
+    person_id: Mapped[int] = mapped_column(ForeignKey("person.id"))
+    start_on: Mapped[date] = mapped_column(Date)
+    end_on: Mapped[date | None] = mapped_column(Date)
+    created_by: Mapped[str] = mapped_column(Text)
+    created_by_user_id: Mapped[int | None] = mapped_column(ForeignKey("app_user.id"))
+    created_at: Mapped[datetime] = utc_now()
+    ended_by: Mapped[str | None] = mapped_column(Text)
+    ended_by_user_id: Mapped[int | None] = mapped_column(ForeignKey("app_user.id"))
+    ended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class PlanAllocation(Base):
+    """A planned share of a person or a team for an initiative in a month (roadmap M18.4). A plan,
+    never an actual. Changing one withdraws it and adds the new share; withdrawn rows stay. One
+    current allocation per initiative, month and person or team."""
+
+    __tablename__ = "plan_allocation"
+    __table_args__ = (
+        Index(
+            "uq_plan_allocation_current",
+            "item_id",
+            "month",
+            text("coalesce(person_id, 0)"),
+            text("coalesce(team_id, 0)"),
+            unique=True,
+            postgresql_where=text("withdrawn_at IS NULL"),
+        ),
+        Index("ix_plan_allocation_month", "month"),
+        CheckConstraint("(person_id IS NULL) <> (team_id IS NULL)", name="person_or_team"),
+        CheckConstraint("percent > 0 AND percent <= 100", name="percent_range"),
+        CheckConstraint("extract(day FROM month) = 1", name="first_of_month"),
+        CheckConstraint(
+            "(withdrawn_at IS NULL) = (withdrawn_by IS NULL)", name="withdrawn_by_whom"
+        ),
+        CheckConstraint("reason IS NULL OR length(reason) <= 2000", name="reason_length"),
+    )
+
+    id: Mapped[int] = pk()
+    item_id: Mapped[int] = mapped_column(ForeignKey("plan_item.id"), index=True)
+    month: Mapped[date] = mapped_column(Date)
+    person_id: Mapped[int | None] = mapped_column(ForeignKey("person.id"))
+    team_id: Mapped[int | None] = mapped_column(ForeignKey("team.id"))
+    percent: Mapped[int] = mapped_column(Integer)
+    reason: Mapped[str | None] = mapped_column(Text)
+    created_by: Mapped[str] = mapped_column(Text)
+    created_by_user_id: Mapped[int | None] = mapped_column(ForeignKey("app_user.id"))
+    created_at: Mapped[datetime] = utc_now()
+    withdrawn_by: Mapped[str | None] = mapped_column(Text)
+    withdrawn_by_user_id: Mapped[int | None] = mapped_column(ForeignKey("app_user.id"))
+    withdrawn_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

@@ -11,6 +11,7 @@ from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Path, status
 from pydantic import BaseModel, ConfigDict, Field
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from baluarte.api.v1.controls import Person as Actor
@@ -18,6 +19,8 @@ from baluarte.api.v1.people import _by, _refused, actors
 from baluarte.auth.dependencies import Principal, database, require_deployment
 from baluarte.auth.roles import Permission
 from baluarte.db.models import (
+    Person,
+    PlanAllocation,
     PlanAssumption,
     PlanDependency,
     PlanItem,
@@ -27,10 +30,11 @@ from baluarte.db.models import (
     PlanRisk,
     PlanStatus,
     Product,
+    Team,
 )
 from baluarte.people import PeopleRefused
+from baluarte.planning import capacity, links, risks
 from baluarte.planning import items as plan
-from baluarte.planning import links, risks
 
 router = APIRouter(prefix="/portfolio", tags=["portfolio"])
 
@@ -916,3 +920,345 @@ def get_standing(principal: Reader, db: Db, item_id: Id) -> StandingOut:
         open_risks=sum(1 for r in risks.risks(db, item_id) if r.state == "open"),
         broken_assumptions=sum(1 for a in risks.assumptions(db, item_id) if a.state == "broken"),
     )
+
+
+# Teams, capacity and allocations (M18.4) ------------------------------------------------------
+
+
+class MemberOut(BaseModel):
+    id: int
+    person_id: int
+    name: str
+    start_on: date
+    end_on: date | None
+
+
+class TeamOut(BaseModel):
+    id: int
+    name: str
+    lead_person_id: int | None
+    lead_name: str | None
+    archived_at: datetime | None
+    members: list[MemberOut]
+
+
+class TeamIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    name: str = Field(min_length=1, max_length=100)
+    lead_person_id: int | None = Field(default=None, gt=0)
+
+
+class TeamPatch(BaseModel):
+    """Only the fields sent change; send ``null`` to clear the lead."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    name: str | None = Field(default=None, min_length=1, max_length=100)
+    lead_person_id: int | None = Field(default=None, gt=0)
+
+
+class MemberIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    person_id: int = Field(gt=0)
+    start_on: date
+
+
+class MemberEnd(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    end_on: date
+
+
+class AllocationOut(BaseModel):
+    id: int
+    item_id: int
+    month: date
+    person_id: int | None
+    team_id: int | None
+    percent: int
+    reason: str | None
+    created_by: Actor
+    created_at: datetime
+
+
+class AllocationIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    month: date
+    person_id: int | None = Field(default=None, gt=0)
+    team_id: int | None = Field(default=None, gt=0)
+    percent: int = Field(gt=0, le=100)
+    reason: str | None = Field(default=None, max_length=2000)
+
+
+class ShareOut(BaseModel):
+    item_id: int
+    item_name: str
+    percent: int
+    planned_minutes: int
+    team_id: int | None
+
+
+class PersonMonthOut(BaseModel):
+    person_id: int
+    name: str
+    capacity_minutes: int
+    planned_minutes: int
+    over_allocated: bool
+    approved_minutes: int
+    shares: list[ShareOut]
+
+
+class TeamMonthOut(BaseModel):
+    team_id: int
+    name: str
+    members: int
+    capacity_minutes: int
+    planned_minutes: int
+
+
+class InitiativeMonthOut(BaseModel):
+    item_id: int
+    name: str
+    planned_minutes: int
+
+
+class MonthPlanOut(BaseModel):
+    """Planned minutes are estimates from allocations; approved minutes are the actuals."""
+
+    month: date
+    people: list[PersonMonthOut]
+    teams: list[TeamMonthOut]
+    initiatives: list[InitiativeMonthOut]
+
+
+def _teams(db: Session, rows: list[Team]) -> list[TeamOut]:
+    found = capacity.members(db, [t.id for t in rows])
+    ids = {m.person_id for ms in found.values() for m in ms} | {
+        t.lead_person_id for t in rows if t.lead_person_id is not None
+    }
+    names = dict(db.execute(select(Person.id, Person.display_name).where(Person.id.in_(ids))).all())
+    return [
+        TeamOut(
+            id=t.id,
+            name=t.name,
+            lead_person_id=t.lead_person_id,
+            lead_name=names.get(t.lead_person_id) if t.lead_person_id else None,
+            archived_at=t.archived_at,
+            members=[
+                MemberOut(
+                    id=m.id,
+                    person_id=m.person_id,
+                    name=names.get(m.person_id, ""),
+                    start_on=m.start_on,
+                    end_on=m.end_on,
+                )
+                for m in found[t.id]
+            ],
+        )
+        for t in rows
+    ]
+
+
+def _allocations(db: Session, rows: list[PlanAllocation]) -> list[AllocationOut]:
+    named = actors(db, [(r.created_by, r.created_by_user_id) for r in rows])
+    return [
+        AllocationOut(
+            id=r.id,
+            item_id=r.item_id,
+            month=r.month,
+            person_id=r.person_id,
+            team_id=r.team_id,
+            percent=r.percent,
+            reason=r.reason,
+            created_by=named[(r.created_by, r.created_by_user_id)],
+            created_at=r.created_at,
+        )
+        for r in rows
+    ]
+
+
+def _team_write(db: Session, action: Any) -> Any:
+    try:
+        row = action()
+    except capacity.UnknownTeam as error:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "No such team") from error
+    except (capacity.UnknownRecord, plan.UnknownItem) as error:
+        raise _not_found() from error
+    except PeopleRefused as error:
+        db.rollback()
+        raise _refused(error) from error
+    db.commit()
+    return row
+
+
+@router.get("/teams", response_model=list[TeamOut], summary="Teams and their members")
+def list_teams(principal: Reader, db: Db, include_archived: bool = False) -> list[TeamOut]:
+    return _teams(db, list(capacity.teams(db, archived=include_archived)))
+
+
+@router.post(
+    "/teams", response_model=TeamOut, status_code=status.HTTP_201_CREATED, summary="Add a team"
+)
+def create_team(principal: Manager, db: Db, body: TeamIn) -> TeamOut:
+    row = _team_write(
+        db, lambda: capacity.create_team(db, body.name, body.lead_person_id, _by(principal))
+    )
+    return _teams(db, [row])[0]
+
+
+@router.patch(
+    "/teams/{team_id}", response_model=TeamOut, summary="Rename a team or change its lead"
+)
+def change_team(principal: Manager, db: Db, team_id: Id, body: TeamPatch) -> TeamOut:
+    sent = body.model_fields_set
+    row = _team_write(
+        db,
+        lambda: capacity.change_team(
+            db,
+            team_id,
+            _by(principal),
+            name=body.name,
+            lead_person_id=body.lead_person_id,
+            clear_lead="lead_person_id" in sent and body.lead_person_id is None,
+        ),
+    )
+    return _teams(db, [row])[0]
+
+
+@router.post("/teams/{team_id}/archive", response_model=TeamOut, summary="Archive a team")
+def archive_team(principal: Manager, db: Db, team_id: Id) -> TeamOut:
+    row = _team_write(db, lambda: capacity.archive_team(db, team_id, _by(principal)))
+    return _teams(db, [row])[0]
+
+
+@router.post(
+    "/teams/{team_id}/members",
+    response_model=TeamOut,
+    status_code=status.HTTP_201_CREATED,
+    summary="Add a person to a team from a date",
+)
+def add_member(principal: Manager, db: Db, team_id: Id, body: MemberIn) -> TeamOut:
+    _team_write(
+        db,
+        lambda: capacity.add_member(db, team_id, body.person_id, body.start_on, _by(principal)),
+    )
+    team = db.get(Team, team_id)
+    assert team is not None  # noqa: S101 - just added to
+    return _teams(db, [team])[0]
+
+
+@router.post("/members/{member_id}/end", response_model=TeamOut, summary="End a membership")
+def end_member(principal: Manager, db: Db, member_id: Id, body: MemberEnd) -> TeamOut:
+    row = _team_write(db, lambda: capacity.end_member(db, member_id, body.end_on, _by(principal)))
+    team = db.get(Team, row.team_id)
+    assert team is not None  # noqa: S101 - membership's team
+    return _teams(db, [team])[0]
+
+
+@router.get(
+    "/allocations", response_model=list[AllocationOut], summary="Current allocations (plans)"
+)
+def list_allocations(
+    principal: Reader, db: Db, month: date | None = None, item_id: int | None = None
+) -> list[AllocationOut]:
+    return _allocations(db, list(capacity.allocations(db, month=month, item_id=item_id)))
+
+
+@router.post(
+    "/items/{item_id}/allocations",
+    response_model=AllocationOut,
+    status_code=status.HTTP_201_CREATED,
+    summary="Set a person's or team's share of an initiative for a month",
+)
+def allocate(principal: Manager, db: Db, item_id: Id, body: AllocationIn) -> AllocationOut:
+    row = _team_write(
+        db,
+        lambda: capacity.allocate(
+            db,
+            item_id,
+            body.month,
+            body.percent,
+            _by(principal),
+            person_id=body.person_id,
+            team_id=body.team_id,
+            reason=body.reason,
+        ),
+    )
+    return _allocations(db, [row])[0]
+
+
+@router.post(
+    "/allocations/{allocation_id}/withdraw",
+    response_model=AllocationOut,
+    summary="Withdraw an allocation",
+)
+def withdraw_allocation(principal: Manager, db: Db, allocation_id: Id) -> AllocationOut:
+    row = _team_write(db, lambda: capacity.withdraw(db, allocation_id, _by(principal)))
+    return _allocations(db, [row])[0]
+
+
+@router.get(
+    "/capacity",
+    response_model=MonthPlanOut,
+    summary="Capacity, planned and approved minutes per person, team and initiative for a month",
+)
+def month_capacity(principal: Manager, db: Db, month: date) -> MonthPlanOut:
+    found = capacity.month_plan(db, month)
+    return MonthPlanOut(
+        month=found.month,
+        people=[
+            PersonMonthOut(
+                person_id=p.person_id,
+                name=p.name,
+                capacity_minutes=p.capacity_minutes,
+                planned_minutes=p.planned_minutes,
+                over_allocated=p.over_allocated,
+                approved_minutes=p.approved_minutes,
+                shares=[
+                    ShareOut(
+                        item_id=s.item_id,
+                        item_name=s.item_name,
+                        percent=s.percent,
+                        planned_minutes=s.minutes,
+                        team_id=s.team_id,
+                    )
+                    for s in p.shares
+                ],
+            )
+            for p in found.people
+        ],
+        teams=[
+            TeamMonthOut(
+                team_id=t.team_id,
+                name=t.name,
+                members=t.members,
+                capacity_minutes=t.capacity_minutes,
+                planned_minutes=t.planned_minutes,
+            )
+            for t in found.teams
+        ],
+        initiatives=[
+            InitiativeMonthOut(item_id=i.item_id, name=i.name, planned_minutes=i.planned_minutes)
+            for i in found.initiatives
+        ],
+    )
+
+
+class PersonRef(BaseModel):
+    id: int
+    name: str
+
+
+@router.get(
+    "/people", response_model=list[PersonRef], summary="Active people, to put on teams and allocate"
+)
+def list_people(principal: Manager, db: Db) -> list[PersonRef]:
+    rows = db.execute(
+        select(Person.id, Person.display_name)
+        .where(Person.active.is_(True))
+        .order_by(Person.display_name)
+    ).all()
+    return [PersonRef(id=i, name=n) for i, n in rows]
