@@ -1,0 +1,87 @@
+import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { RouterProvider, createMemoryRouter } from "react-router";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import type { PlanItem, PlanItemDetail } from "../api/portfolio";
+import type { CurrentUser } from "../auth/session";
+import { routes } from "../routes";
+import { analyst, json, mockApi } from "../test/api";
+import { EVALUATION_FRESHNESS, evaluationFreshness, freshness } from "../test/freshness";
+
+const manager: CurrentUser = {
+  ...analyst,
+  roles: ["manager"],
+  permissions: [...analyst.permissions, "portfolio:read", "portfolio:manage"],
+};
+const lead = { actor: "user:2", user_id: 2, display_name: "Lead" };
+
+function item(id: number, level: PlanItem["level"], name: string, parent: number | null): PlanItem {
+  return {
+    id,
+    level,
+    parent_id: parent,
+    name,
+    description: null,
+    owner: null,
+    state: "active",
+    priority: "medium",
+    start_on: null,
+    target_on: "2027-03-31",
+    products: [],
+    created_by: lead,
+    created_at: "2026-12-01T10:00:00Z",
+    updated_at: "2026-12-01T10:00:00Z",
+  };
+}
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
+describe("PortfolioPage", () => {
+  it("shows the tree and an item's history", async () => {
+    const initiative = item(3, "initiative", "Checkout rewrite", 2);
+    const items = [
+      item(1, "portfolio", "Platform", null),
+      item(2, "program", "Payments", 1),
+      initiative,
+    ];
+    const detail: PlanItemDetail = {
+      ...initiative,
+      products: [{ id: 1, name: "Web store", archived_at: null }],
+      children: [],
+      history: [
+        {
+          id: 1,
+          field: "target_on",
+          before: "2027-02-28",
+          after: "2027-03-31",
+          reason: "Vendor delay",
+          changed_by: lead,
+          changed_at: "2026-12-02T09:00:00Z",
+        },
+      ],
+    };
+    mockApi({
+      "GET /api/v1/auth/me": () => json(manager),
+      "GET /api/v1/gitlab/freshness": () => json(freshness()),
+      [EVALUATION_FRESHNESS]: () => json(evaluationFreshness()),
+      "GET /api/v1/portfolio/items": () => json(items),
+      "GET /api/v1/portfolio/items/3": () => json(detail),
+      "GET /api/v1/portfolio/products": () => json(detail.products),
+    });
+    const router = createMemoryRouter(routes, { initialEntries: ["/portfolio"] });
+    render(<RouterProvider router={router} />);
+
+    const tree = await screen.findByRole("region", { name: "Plan" });
+    expect(within(tree).getByText("Payments")).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Add to the plan" })).toBeInTheDocument();
+    await userEvent.click(within(tree).getByRole("button", { name: /Checkout rewrite/ }));
+    const panel = await screen.findByRole("region", { name: "Initiative: Checkout rewrite" });
+    expect(within(panel).getByText("Web store")).toBeInTheDocument();
+    expect(
+      within(panel).getByText(/target on from 2027-02-28 to 2027-03-31 \(Vendor delay\)/),
+    ).toBeInTheDocument();
+  });
+});

@@ -114,7 +114,7 @@ export function changeFailure(status: number, detail: string | null): string {
   }
 }
 
-type Method = "POST" | "PUT" | "PATCH" | "DELETE";
+export type Method = "POST" | "PUT" | "PATCH" | "DELETE";
 
 /** Send ``body`` as JSON with a CSRF token; resolves to the JSON response, or null for 204. */
 export async function sendJson<T>(

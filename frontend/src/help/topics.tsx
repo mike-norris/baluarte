@@ -8,6 +8,7 @@ export type HelpGroup =
   | "Govern"
   | "Act"
   | "Evidence and audits"
+  | "Planning"
   | "Finance"
   | "Administration"
   | "GitLab and Baluarte";
@@ -19,6 +20,7 @@ export const helpGroups: readonly HelpGroup[] = [
   "Govern",
   "Act",
   "Evidence and audits",
+  "Planning",
   "Finance",
   "Administration",
 ];
@@ -1629,6 +1631,39 @@ export const helpTopics: readonly HelpTopic[] = [
           <li>
             <strong>Leave types:</strong> the kinds of leave people record, such as vacation and
             sick leave, each paid or unpaid.
+          </li>
+        </ul>
+      </>
+    ),
+  },
+  {
+    slug: "portfolio",
+    title: "Portfolio",
+    summary: "Portfolios, programs, initiatives and milestones, with every change to a plan kept.",
+    group: "Planning",
+    paths: ["/portfolio"],
+    body: (
+      <>
+        <p>
+          <Link to="/portfolio">Portfolio</Link> holds the plan. The work itself stays in GitLab and
+          GitHub; Baluarte never writes plans back to them.
+        </p>
+        <ul>
+          <li>
+            <strong>Fixed levels:</strong> a portfolio holds programs, a program holds initiatives,
+            and an initiative holds milestones. Each item has one parent, so totals add up without
+            counting anything twice.
+          </li>
+          <li>
+            Each item has a state, priority, owner and dates. Products are labels on initiatives for
+            filtering; they never add up money.
+          </li>
+          <li>
+            Every change is kept with who made it, when and why, so a target date that moves is seen
+            to move. Items are never deleted: mark them done or cancelled.
+          </li>
+          <li>
+            Administrators and managers change the plan. Everyone else except auditors can read it.
           </li>
         </ul>
       </>

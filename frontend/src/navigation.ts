@@ -31,11 +31,20 @@ import {
   IconCash,
   IconCalendarCheck,
   IconReportMoney,
+  IconHierarchy2,
   type Icon,
 } from "@tabler/icons-react";
 
 export type NavGroup =
-  "Overview" | "Observe" | "Act" | "Govern" | "Evidence" | "Finance" | "Admin" | "Help";
+  | "Overview"
+  | "Observe"
+  | "Act"
+  | "Govern"
+  | "Evidence"
+  | "Planning"
+  | "Finance"
+  | "Admin"
+  | "Help";
 
 export interface NavItem {
   path: string;
@@ -61,6 +70,7 @@ export const navGroups: readonly NavGroup[] = [
   "Act",
   "Govern",
   "Evidence",
+  "Planning",
   "Finance",
   "Admin",
   "Help",
@@ -253,6 +263,15 @@ export const navItems: readonly NavItem[] = [
     group: "Evidence",
     icon: IconCertificate,
     permission: "compliance:read",
+  },
+  {
+    path: "/portfolio",
+    label: "Portfolio",
+    description:
+      "Portfolios, programs, initiatives and milestones, linked to the work in GitLab and GitHub.",
+    group: "Planning",
+    icon: IconHierarchy2,
+    permission: "portfolio:read",
   },
   {
     path: "/reconciliation",
