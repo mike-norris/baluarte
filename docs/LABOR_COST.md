@@ -15,7 +15,7 @@ Baluarte calculates and records; it does not decide accounting treatment. No wor
 | M17.3 | Cost calculation: approved timesheet lines priced and classified, as actual, provisional, estimated or unpriced, with missing rates and conversions flagged; decimal arithmetic and documented rounding | Done |
 | M17.4 | Period closing: monthly close that freezes the calculation, audited reopening, and dated adjustments for time approved or corrected after close (migration `0062`) | Done |
 | M17.5 | Reconciliation and finance exports: hours and costs by developer and by project and epic, which reconcile to the same total without double counting; CSV and JSON exports traceable to entries, rates, classifications and approvals | Done |
-| M17.6 | Acceptance: the requirements' time and finance workflow end to end, reproducible after the period closes | Planned |
+| M17.6 | Acceptance: the requirements' time and finance workflow end to end, reproducible after the period closes | Done |
 
 ## Finance role and rates (M17.1)
 
@@ -235,3 +235,15 @@ The requirements' workflow, as an automated test:
 5. Finance closes the month.
 6. A later correction is posted as a traceable adjustment.
 7. The closed month's figures are reproduced unchanged from the export.
+
+### As built (M17.6)
+
+`backend/tests/test_labor_cost_acceptance.py` runs the workflow through the API:
+
+- **Time.** A developer's approved week (2 h on an issue under an epic, 1 h on another project, 30 minutes in a meeting) and a contractor's 4 h on the same issue, approved by the engineering lead.
+- **Classification.** Engineering proposes, and finance approves against a policy version: the epic as CapEx, the other project as OpEx, and meetings as always OpEx.
+- **Costs.** The developer is priced at 100 USD loaded 1.2, and the contractor at 80 EUR converted at 1.10. Every line is actual. CapEx is 592 and OpEx is 180.
+- **Reconciliation.** By person (420 and 352) and by project and epic (592, 120 and 60) both sum to 772, with a zero difference.
+- **Close.** Finance closes the month and exports it.
+- **Correction.** After the close, the developer corrects the timesheet (1 h becomes 3 h on the OpEx project), and engineering approves the new version. The closed month is unchanged. One `changed` adjustment of 240 OpEx waits, and closing the next month posts it with the new timesheet version and the frozen line it adjusts.
+- **Reproduced.** A second export of the closed month has the same lines, views and totals as the first, with the adjustment beside them.
