@@ -4571,3 +4571,95 @@ class CostAdjustment(Base):
     capex_delta: Mapped[Decimal] = mapped_column(Numeric(18, 4))
     opex_delta: Mapped[Decimal] = mapped_column(Numeric(18, 4))
     provisional_delta: Mapped[Decimal] = mapped_column(Numeric(18, 4))
+
+
+PLAN_ITEM_LEVELS = ("portfolio", "program", "initiative", "milestone")
+PLAN_ITEM_STATES = ("proposed", "active", "on_hold", "done", "cancelled")
+PLAN_ITEM_PRIORITIES = ("critical", "high", "medium", "low")
+
+
+class PlanItem(Base):
+    """A portfolio, program, initiative or milestone (roadmap M18.1, docs/PORTFOLIO.md).
+
+    Fixed levels: a portfolio has no parent, and every other item's parent is the level above
+    (trigger). Never deleted (trigger): done or cancelled instead. Every change after creation is
+    kept in ``plan_item_change``."""
+
+    __tablename__ = "plan_item"
+    __table_args__ = (
+        one_of("level", PLAN_ITEM_LEVELS),
+        one_of("state", PLAN_ITEM_STATES),
+        one_of("priority", PLAN_ITEM_PRIORITIES),
+        CheckConstraint("length(name) BETWEEN 1 AND 200", name="name_length"),
+        CheckConstraint(
+            "description IS NULL OR length(description) <= 10000", name="description_length"
+        ),
+        CheckConstraint("(level = 'portfolio') = (parent_id IS NULL)", name="parent_by_level"),
+        CheckConstraint(
+            "start_on IS NULL OR target_on IS NULL OR start_on <= target_on",
+            name="dates_in_order",
+        ),
+    )
+
+    id: Mapped[int] = pk()
+    level: Mapped[str] = mapped_column(Text)
+    parent_id: Mapped[int | None] = mapped_column(ForeignKey("plan_item.id"), index=True)
+    name: Mapped[str] = mapped_column(Text)
+    description: Mapped[str | None] = mapped_column(Text)
+    owner_user_id: Mapped[int | None] = mapped_column(ForeignKey("app_user.id"))
+    state: Mapped[str] = mapped_column(Text, server_default="proposed")
+    priority: Mapped[str] = mapped_column(Text, server_default="medium")
+    start_on: Mapped[date | None] = mapped_column(Date)
+    target_on: Mapped[date | None] = mapped_column(Date)
+    created_by: Mapped[str] = mapped_column(Text)
+    created_by_user_id: Mapped[int | None] = mapped_column(ForeignKey("app_user.id"))
+    created_at: Mapped[datetime] = utc_now()
+    updated_at: Mapped[datetime] = utc_now()
+
+
+class PlanItemChange(Base):
+    """One field of a plan item changed (roadmap M18.1): the values before and after, who changed
+    it, when and why. A moved target date stays visible as moved. Append-only (trigger)."""
+
+    __tablename__ = "plan_item_change"
+    __table_args__ = (
+        CheckConstraint("reason IS NULL OR length(reason) <= 2000", name="reason_length"),
+    )
+
+    id: Mapped[int] = pk()
+    item_id: Mapped[int] = mapped_column(ForeignKey("plan_item.id"), index=True)
+    field: Mapped[str] = mapped_column(Text)
+    before: Mapped[Any] = mapped_column(JSONB, nullable=True)
+    after: Mapped[Any] = mapped_column(JSONB, nullable=True)
+    reason: Mapped[str | None] = mapped_column(Text)
+    changed_by: Mapped[str] = mapped_column(Text)
+    changed_by_user_id: Mapped[int | None] = mapped_column(ForeignKey("app_user.id"))
+    changed_at: Mapped[datetime] = utc_now()
+
+
+class Product(Base):
+    """A product label for initiatives (roadmap M18.1): for filtering and grouping, never for
+    rolling up money. Archived, never deleted."""
+
+    __tablename__ = "product"
+    __table_args__ = (
+        Index("uq_product_name", text("lower(name)"), unique=True),
+        CheckConstraint("length(name) BETWEEN 1 AND 100", name="name_length"),
+    )
+
+    id: Mapped[int] = pk()
+    name: Mapped[str] = mapped_column(Text)
+    archived_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_by: Mapped[str] = mapped_column(Text)
+    created_by_user_id: Mapped[int | None] = mapped_column(ForeignKey("app_user.id"))
+    created_at: Mapped[datetime] = utc_now()
+
+
+class PlanItemProduct(Base):
+    """An initiative labeled with a product (roadmap M18.1). Changes are kept as plan item
+    changes of the ``products`` field."""
+
+    __tablename__ = "plan_item_product"
+
+    item_id: Mapped[int] = mapped_column(ForeignKey("plan_item.id"), primary_key=True)
+    product_id: Mapped[int] = mapped_column(ForeignKey("product.id"), primary_key=True)

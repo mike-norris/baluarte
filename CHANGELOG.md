@@ -9,6 +9,11 @@ the API or the database schema; the release notes say how to upgrade.
 
 ### Added
 
+- Portfolio planning structure (step M18.1, migration `0063`): portfolios, programs,
+  initiatives and milestones at fixed levels, with owners, states, priorities, dates and
+  product labels on initiatives. Every change is kept field by field with who, when and why;
+  items are never deleted. `portfolio:read` (every role but auditor) and `portfolio:manage`
+  (administrators and managers). A Portfolio page under a new Planning group.
 - Labor cost acceptance (step M17.6): an automated test of the time and finance workflow, from
   approved time and finance-approved classifications to costs for an employee and a contractor
   in another currency, a reconciled month, a close, a later correction posted as an adjustment,

@@ -10,7 +10,7 @@ Provider data is read, never written. GitLab and GitHub remain the systems of re
 
 | Step | Delivers | Status |
 |---|---|---|
-| M18.1 | Planning structure: portfolios, programs and initiatives (fixed levels), milestones, owners, priorities, target dates and product labels; `portfolio:read` and `portfolio:manage` (migration `0063`) | Planned |
+| M18.1 | Planning structure: portfolios, programs and initiatives (fixed levels), milestones, owners, priorities, target dates and product labels; `portfolio:read` and `portfolio:manage` (migration `0063`) | Done |
 | M18.2 | Links to provider work: GitLab and GitHub projects, epics, issues and merge or pull requests linked to initiatives and milestones, one initiative per work item; delivery status read from the providers (migration `0064`) | Planned |
 | M18.3 | Dependencies, risks and assumptions: between initiatives and milestones, with cycle checks, owners and status; delivery status per initiative (migration `0065`) | Planned |
 | M18.4 | Teams, capacity and allocations: teams as dated sets of people; capacity from calendars and leave; allocations per person or team, initiative and month, with over-allocation shown (migration `0066`) | Planned |
@@ -34,6 +34,28 @@ Provider data is read, never written. GitLab and GitHub remain the systems of re
   - `portfolio:manage`: admin and manager.
   - Deployment-wide, from the default workspace, like people and time.
 - **Pages:** a Portfolio page under a new Planning group in the sidebar, with the tree and each initiative's detail.
+
+### As built (M18.1)
+
+- **Tables (migration `0063`):**
+  - `plan_item` holds every level, with `level` and `parent_id`. A trigger checks that the parent is the level above, refuses deletes, and keeps an item's level and creator.
+  - `plan_item_change` keeps each changed field's value before and after, the reason, who and when. It is append-only.
+  - `product` labels have case-insensitive unique names and are archived, never deleted.
+  - `plan_item_product` attaches products to initiatives.
+- **Moving:** an item can move to another parent of the same level above (an initiative to another program). The move is kept as a `parent_id` change.
+- **Changing:** only the fields sent change, each recorded with the optional reason. A description, owner or date can be cleared, but a name, state, priority or parent cannot. Sending what is already there is refused as `unchanged`.
+- **Products:** label initiatives only. An archived product cannot be added, and a change of labels is kept as a `products` change.
+- **Audited:** `plan_item.created`, `plan_item.changed`, `product.created` and `product.archived`.
+- **The Portfolio page** (Planning in the sidebar) shows the tree, adds items, changes state and target dates with a reason, labels initiatives and shows each item's history.
+
+| Endpoint | Needs | Notes |
+|---|---|---|
+| `GET /api/v1/portfolio/items` | `portfolio:read` | Every item, for the tree; `include_closed=false` leaves out done and cancelled |
+| `GET /api/v1/portfolio/items/{id}` | `portfolio:read` | The item, its children and its history |
+| `POST /api/v1/portfolio/items` | `portfolio:manage` | `level`, `parent_id`, `name`, `description`, `owner_user_id`, `state`, `priority`, `start_on`, `target_on`. 422 `parent`, `dates`, `owner` |
+| `PATCH /api/v1/portfolio/items/{id}` | `portfolio:manage` | Any of the fields, and `reason`. 409 `unchanged` |
+| `PUT /api/v1/portfolio/items/{id}/products` | `portfolio:manage` | `product_ids`, `reason`. 422 `level`; 409 `archived`, `unchanged` |
+| `GET`, `POST /api/v1/portfolio/products`; `POST .../{id}/archive` | read, manage | Product labels. 409 `taken` |
 
 ## Links to provider work (M18.2)
 

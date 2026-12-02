@@ -88,6 +88,10 @@ class Permission(StrEnum):
     PERIODS_CLOSE = "periods:close"
     # Download a month's cost lines and reconciliation as CSV and JSON Lines (roadmap M17.5).
     COSTS_EXPORT = "costs:export"
+    # Portfolios, programs, initiatives and milestones (roadmap M18.1). Auditors keep their
+    # evidence-only view.
+    PORTFOLIO_READ = "portfolio:read"
+    PORTFOLIO_MANAGE = "portfolio:manage"
 
 
 _READ = frozenset({Permission.INVENTORY_READ, Permission.FINDINGS_READ, Permission.EVIDENCE_READ})
@@ -119,6 +123,7 @@ ROLE_PERMISSIONS: Mapping[Role, frozenset[Permission]] = {
         Permission.REGISTER_WRITE,
         Permission.EVIDENCE_MANAGE,
         Permission.ASSESSMENTS_WRITE,
+        Permission.PORTFOLIO_READ,
     },
     Role.AUDITOR: _READ
     | {
@@ -142,9 +147,13 @@ ROLE_PERMISSIONS: Mapping[Role, frozenset[Permission]] = {
         Permission.TIME_READ_PEOPLE,
         Permission.TAGS_WRITE,
         Permission.CLASSIFICATIONS_PROPOSE,
+        Permission.PORTFOLIO_READ,
+        Permission.PORTFOLIO_MANAGE,
     },
     # The common read permissions, so the rest of the app works for them, plus pay.
-    Role.FINANCE: _READ | FINANCE_ONLY | {Permission.TIME_READ, Permission.CLASSIFICATIONS_PROPOSE},
+    Role.FINANCE: _READ
+    | FINANCE_ONLY
+    | {Permission.TIME_READ, Permission.CLASSIFICATIONS_PROPOSE, Permission.PORTFOLIO_READ},
 }
 
 

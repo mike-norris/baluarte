@@ -1,0 +1,488 @@
+import { useState } from "react";
+
+import { personName } from "../api/manager";
+import {
+  LEVELS,
+  PARENT,
+  PRIORITIES,
+  STATES,
+  addProduct,
+  changeItem,
+  createItem,
+  getItem,
+  labelItem,
+  listItems,
+  listProducts,
+  type Level,
+  type PlanItem,
+  type PlanState,
+  type Priority,
+} from "../api/portfolio";
+import { errorReasons } from "../api/send";
+import { useLoad } from "../api/useLoad";
+import { useAuth } from "../auth/context";
+import { ErrorMessage } from "../components/ErrorMessage";
+import { asApiError, cardClass, Problems } from "../settings/parts";
+import { Badge, type Tone } from "../ui/Badge";
+import { Loading } from "../ui/Loading";
+import { PageHeader } from "../ui/PageHeader";
+
+const STATE_TONES: Record<PlanState, Tone> = {
+  proposed: "secondary",
+  active: "primary",
+  on_hold: "warning",
+  done: "success",
+  cancelled: "secondary",
+};
+
+function useChange() {
+  const [problems, setProblems] = useState<string[]>([]);
+  const [busy, setBusy] = useState(false);
+  async function run(change: () => Promise<unknown>): Promise<boolean> {
+    setBusy(true);
+    setProblems([]);
+    try {
+      await change();
+      return true;
+    } catch (error) {
+      const apiError = asApiError(error);
+      setProblems([apiError.message, ...errorReasons(apiError)]);
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  }
+  return { problems, busy, run };
+}
+
+function dates(item: PlanItem): string {
+  if (item.start_on && item.target_on) return `${item.start_on} to ${item.target_on}`;
+  if (item.target_on) return `by ${item.target_on}`;
+  return item.start_on ? `from ${item.start_on}` : "";
+}
+
+function Tree({
+  items,
+  parent,
+  selected,
+  onSelect,
+}: {
+  items: PlanItem[];
+  parent: number | null;
+  selected: number | null;
+  onSelect: (id: number) => void;
+}) {
+  const here = items.filter((i) => i.parent_id === parent);
+  if (here.length === 0) return null;
+  return (
+    <ul className={parent === null ? "list-unstyled mb-0" : "list-unstyled ms-4"}>
+      {here.map((item) => (
+        <li key={item.id} className="py-1">
+          <button
+            type="button"
+            className={`btn btn-link p-0 text-start ${selected === item.id ? "fw-bold" : ""}`}
+            aria-current={selected === item.id ? "true" : undefined}
+            onClick={() => {
+              onSelect(item.id);
+            }}
+          >
+            <span className="text-secondary">{LEVELS[item.level]}:</span> {item.name}
+          </button>{" "}
+          <Badge tone={STATE_TONES[item.state]}>{STATES[item.state]}</Badge>{" "}
+          <span className="text-secondary small">{dates(item)}</span>
+          <Tree items={items} parent={item.id} selected={selected} onSelect={onSelect} />
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function NewItem({
+  items,
+  csrf,
+  onCreated,
+}: {
+  items: PlanItem[];
+  csrf: string;
+  onCreated: (id: number) => void;
+}) {
+  const { problems, busy, run } = useChange();
+  const [level, setLevel] = useState<Level>("portfolio");
+  const [parent, setParent] = useState("");
+  const [name, setName] = useState("");
+  const [priority, setPriority] = useState<Priority>("medium");
+  const [start, setStart] = useState("");
+  const [target, setTarget] = useState("");
+  const parentLevel = PARENT[level];
+  const parents = parentLevel ? items.filter((i) => i.level === parentLevel) : [];
+  return (
+    <section aria-labelledby="new-title" className={cardClass}>
+      <h2 id="new-title" className="card-title">
+        Add to the plan
+      </h2>
+      <Problems messages={problems} />
+      <form
+        className="row g-2 align-items-end"
+        onSubmit={(event) => {
+          event.preventDefault();
+          void run(async () => {
+            const made = await createItem(
+              {
+                level,
+                parent_id: parentLevel ? Number(parent) : null,
+                name: name.trim(),
+                priority,
+                start_on: start || null,
+                target_on: target || null,
+              },
+              csrf,
+            );
+            setName("");
+            onCreated(made.id);
+          });
+        }}
+      >
+        <label className="col-sm-2 fw-medium">
+          Level
+          <select
+            value={level}
+            onChange={(event) => {
+              setLevel(event.currentTarget.value as Level);
+              setParent("");
+            }}
+            className="form-select mt-1"
+          >
+            {(Object.keys(LEVELS) as Level[]).map((l) => (
+              <option key={l} value={l}>
+                {LEVELS[l]}
+              </option>
+            ))}
+          </select>
+        </label>
+        {parentLevel && (
+          <label className="col-sm-3 fw-medium">
+            {LEVELS[parentLevel]}
+            <select
+              required
+              value={parent}
+              onChange={(event) => {
+                setParent(event.currentTarget.value);
+              }}
+              className="form-select mt-1"
+            >
+              <option value="">Choose…</option>
+              {parents.map((p) => (
+                <option key={p.id} value={String(p.id)}>
+                  {p.name}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+        <label className="col-sm-3 fw-medium">
+          Name
+          <input
+            required
+            maxLength={200}
+            value={name}
+            onChange={(event) => {
+              setName(event.currentTarget.value);
+            }}
+            className="form-control mt-1"
+          />
+        </label>
+        <label className="col-sm-2 fw-medium">
+          Priority
+          <select
+            value={priority}
+            onChange={(event) => {
+              setPriority(event.currentTarget.value as Priority);
+            }}
+            className="form-select mt-1"
+          >
+            {(Object.keys(PRIORITIES) as Priority[]).map((p) => (
+              <option key={p} value={p}>
+                {PRIORITIES[p]}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="col-sm-2 fw-medium">
+          Start
+          <input
+            type="date"
+            value={start}
+            onChange={(event) => {
+              setStart(event.currentTarget.value);
+            }}
+            className="form-control mt-1"
+          />
+        </label>
+        <label className="col-sm-2 fw-medium">
+          Target
+          <input
+            type="date"
+            value={target}
+            onChange={(event) => {
+              setTarget(event.currentTarget.value);
+            }}
+            className="form-control mt-1"
+          />
+        </label>
+        <div className="col-sm-2">
+          <button type="submit" className="btn btn-primary" disabled={busy || !name.trim()}>
+            Add
+          </button>
+        </div>
+      </form>
+    </section>
+  );
+}
+
+function shown(value: unknown): string {
+  if (value === null || value === undefined || value === "") return "none";
+  if (Array.isArray(value)) return value.map(String).join(", ") || "none";
+  return typeof value === "string" ? value : JSON.stringify(value);
+}
+
+function Detail({
+  id,
+  version,
+  canManage,
+  csrf,
+  onChanged,
+}: {
+  id: number;
+  version: number;
+  canManage: boolean;
+  csrf: string;
+  onChanged: () => void;
+}) {
+  const found = useLoad(`plan-item-${String(id)}#${String(version)}`, (signal) =>
+    getItem(id, signal),
+  );
+  const products = useLoad(`plan-products#${String(version)}`, (signal) => listProducts(signal));
+  const { problems, busy, run } = useChange();
+  const [state, setState] = useState<PlanState | "">("");
+  const [target, setTarget] = useState("");
+  const [reason, setReason] = useState("");
+  const [product, setProduct] = useState("");
+  if (found.error) return <ErrorMessage error={found.error} retry={found.retry} />;
+  if (!found.data) return <Loading label="Loading…" rows={3} />;
+  const item = found.data;
+  return (
+    <section aria-labelledby="detail-title" className={cardClass}>
+      <h2 id="detail-title" className="card-title">
+        {LEVELS[item.level]}: {item.name}
+      </h2>
+      <dl className="row mb-2">
+        <dt className="col-sm-3">State</dt>
+        <dd className="col-sm-9">
+          <Badge tone={STATE_TONES[item.state]}>{STATES[item.state]}</Badge>
+        </dd>
+        <dt className="col-sm-3">Priority</dt>
+        <dd className="col-sm-9">{PRIORITIES[item.priority]}</dd>
+        <dt className="col-sm-3">Dates</dt>
+        <dd className="col-sm-9">{dates(item) || "None set"}</dd>
+        <dt className="col-sm-3">Owner</dt>
+        <dd className="col-sm-9">{item.owner ? personName(item.owner) : "Nobody"}</dd>
+        {item.level === "initiative" && (
+          <>
+            <dt className="col-sm-3">Products</dt>
+            <dd className="col-sm-9">{item.products.map((p) => p.name).join(", ") || "None"}</dd>
+          </>
+        )}
+        {item.description && (
+          <>
+            <dt className="col-sm-3">Description</dt>
+            <dd className="col-sm-9">{item.description}</dd>
+          </>
+        )}
+      </dl>
+      <Problems messages={problems} />
+      {canManage && (
+        <form
+          className="row g-2 align-items-end mb-3"
+          onSubmit={(event) => {
+            event.preventDefault();
+            void run(async () => {
+              await changeItem(
+                item.id,
+                {
+                  ...(state ? { state } : {}),
+                  ...(target ? { target_on: target } : {}),
+                  reason: reason.trim() || null,
+                },
+                csrf,
+              );
+              setState("");
+              setTarget("");
+              setReason("");
+              onChanged();
+            });
+          }}
+        >
+          <label className="col-sm-3 fw-medium">
+            New state
+            <select
+              value={state}
+              onChange={(event) => {
+                setState(event.currentTarget.value as PlanState | "");
+              }}
+              className="form-select mt-1"
+            >
+              <option value="">Unchanged</option>
+              {(Object.keys(STATES) as PlanState[]).map((s) => (
+                <option key={s} value={s}>
+                  {STATES[s]}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="col-sm-3 fw-medium">
+            New target
+            <input
+              type="date"
+              value={target}
+              onChange={(event) => {
+                setTarget(event.currentTarget.value);
+              }}
+              className="form-control mt-1"
+            />
+          </label>
+          <label className="col-sm-4 fw-medium">
+            Reason
+            <input
+              maxLength={2000}
+              value={reason}
+              onChange={(event) => {
+                setReason(event.currentTarget.value);
+              }}
+              className="form-control mt-1"
+            />
+          </label>
+          <div className="col-sm-2">
+            <button type="submit" className="btn" disabled={busy || (!state && !target)}>
+              Change
+            </button>
+          </div>
+        </form>
+      )}
+      {canManage && item.level === "initiative" && products.data && (
+        <form
+          className="d-flex gap-2 align-items-end mb-3"
+          onSubmit={(event) => {
+            event.preventDefault();
+            void run(async () => {
+              const name = product.trim();
+              const existing = products.data?.find(
+                (p) => p.name.toLowerCase() === name.toLowerCase(),
+              );
+              const chosen = existing ?? (await addProduct(name, csrf));
+              await labelItem(item.id, [...item.products.map((p) => p.id), chosen.id], csrf);
+              setProduct("");
+              onChanged();
+            });
+          }}
+        >
+          <label className="fw-medium">
+            Add a product label
+            <input
+              list="product-names"
+              maxLength={100}
+              value={product}
+              onChange={(event) => {
+                setProduct(event.currentTarget.value);
+              }}
+              className="form-control mt-1"
+            />
+            <datalist id="product-names">
+              {products.data.map((p) => (
+                <option key={p.id} value={p.name} />
+              ))}
+            </datalist>
+          </label>
+          <button type="submit" className="btn" disabled={busy || !product.trim()}>
+            Label
+          </button>
+        </form>
+      )}
+      <h3 className="h4">History</h3>
+      {item.history.length === 0 ? (
+        <p className="mb-0">
+          Created {item.created_at.slice(0, 10)} by {personName(item.created_by)}; not changed
+          since.
+        </p>
+      ) : (
+        <ul className="mb-0">
+          {item.history.map((c) => (
+            <li key={c.id}>
+              {c.changed_at.slice(0, 10)}, {personName(c.changed_by)}: {c.field.replace("_", " ")}{" "}
+              from {shown(c.before)} to {shown(c.after)}
+              {c.reason ? ` (${c.reason})` : ""}
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+/** Portfolios, programs, initiatives and milestones (M18.1). */
+export function PortfolioPage() {
+  const { session } = useAuth();
+  const csrf = session.status === "signed_in" ? session.user.csrf_token : "";
+  const canManage =
+    session.status === "signed_in" && session.user.permissions.includes("portfolio:manage");
+  const [version, setVersion] = useState(0);
+  const [selected, setSelected] = useState<number | null>(null);
+  const found = useLoad(`plan-items#${String(version)}`, (signal) => listItems(signal));
+
+  return (
+    <div className="stack-3">
+      <PageHeader
+        title="Portfolio"
+        subtitle="Portfolios, programs, initiatives and milestones. Plans live here; the work stays in GitLab and GitHub."
+      />
+      {found.error ? (
+        <ErrorMessage error={found.error} retry={found.retry} />
+      ) : !found.data ? (
+        <Loading label="Loading the plan…" rows={4} />
+      ) : (
+        <>
+          {canManage && (
+            <NewItem
+              items={found.data}
+              csrf={csrf}
+              onCreated={(id) => {
+                setSelected(id);
+                setVersion((v) => v + 1);
+              }}
+            />
+          )}
+          <section aria-labelledby="tree-title" className={cardClass}>
+            <h2 id="tree-title" className="card-title">
+              Plan
+            </h2>
+            {found.data.length === 0 ? (
+              <p className="mb-0">Nothing planned yet.</p>
+            ) : (
+              <Tree items={found.data} parent={null} selected={selected} onSelect={setSelected} />
+            )}
+          </section>
+          {selected !== null && (
+            <Detail
+              id={selected}
+              version={version}
+              canManage={canManage}
+              csrf={csrf}
+              onChanged={() => {
+                setVersion((v) => v + 1);
+              }}
+            />
+          )}
+        </>
+      )}
+    </div>
+  );
+}

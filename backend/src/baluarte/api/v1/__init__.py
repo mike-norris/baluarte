@@ -39,6 +39,7 @@ from baluarte.api.v1 import (
     policies,
     policy_assignments,
     policy_changes,
+    portfolio,
     ready,
     reconciliation,
     register,
@@ -120,6 +121,7 @@ protected.include_router(classifications.router)
 protected.include_router(costs.router)
 protected.include_router(periods.router)
 protected.include_router(reconciliation.router)
+protected.include_router(portfolio.router)
 protected.include_router(tags.router)
 protected.include_router(time.router)
 protected.include_router(issue_plans.router)
