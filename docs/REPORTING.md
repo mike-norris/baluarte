@@ -23,7 +23,7 @@ The rules for every report:
 | M19.1 | Organization and fiscal dimensions: effective-dated department and cost center on people; a deployment-wide fiscal year start month, with fiscal quarters and years (migration `0068`) | Done |
 | M19.2 | Report engine: dimensions, measures with formulas, windows, coverage and limitations, drill-down to source records, and the M18.5 withholding rule, shared by every report; hours and cost reports by every dimension | Done |
 | M19.3 | Finance reports and exports: capitalization schedules, labor cost summaries, and budget versus actual by department, cost center and fiscal period (migration `0069`); reconciliation in fiscal periods; CSV and .xlsx exports with a checksummed manifest | Done |
-| M19.4 | Engineering and security dashboards: the four DORA metrics where source data exists, review and pipeline pass rates, and findings, rule coverage, exceptions and evidence gaps over time; per project, team or initiative, never per engineer | Planned |
+| M19.4 | Engineering and security dashboards: the four DORA metrics where source data exists, review and pipeline pass rates, and findings, rule coverage, exceptions and evidence gaps over time; per project, team or initiative, never per engineer | Done |
 | M19.5 | Navigation by product area, with a Reports area and in-app help for each report | Planned |
 | M19.6 | Acceptance: every report total drills down to its source records and calculation | Planned |
 
@@ -161,6 +161,32 @@ The rules for every report:
 - **Already collected:** review coverage and pipeline pass rates on changes.
 - **Security and compliance over time:** findings opened and closed, by severity; rule coverage; exceptions active and expiring; evidence gaps; and overdue findings, from the evaluation history.
 - **Drill-down:** every point lists its changes, deployments, issues or findings.
+
+### As built (M19.4)
+
+- **Endpoints:** `GET /api/v1/reports/dashboards/delivery` and `/security`, with `since`, `until` and `group_by` (`project`, `team` or `initiative`; anything else, including person, is refused). `GET /api/v1/reports/dashboards/{name}/items?metric=&group=&week=` lists what one figure counts, up to 500 items.
+- **Access:**
+  - Both dashboards need `findings:read`, which every role holds.
+  - Grouping by team or initiative reads the deployment's people and plans, so only the default workspace offers it.
+  - Views and drill-downs are audited as `report.viewed` and `report.lines_viewed`.
+- **Window:** whole weeks, Monday to Sunday, at most a year. A week that has not started is left out, and the current week counts so far. Projects excluded from monitoring are left out.
+- **Grouping:**
+  - Team: the projects the team's members logged approved or submitted time on in the window. A project worked on by two teams counts in both.
+  - Initiative: the most specific plan link in force on the day of each item.
+  - Groups are listed by name, never ranked.
+- **Delivery:**
+  - *Deployment frequency:* successful production deployments recorded as change evidence, over the weeks in the window.
+  - *Lead time:* from a merge request's creation, or a direct push's commit time, to the first production deployment of its commit. Shown as the median and the 85th percentile, in hours. Commits are not read, so the merge request's creation stands in for the first commit. A deployment of a tag, or of a commit older than the change history, matches no change.
+  - *Change failure rate:* a deployment counts as failed when its environment later redeploys a commit it ran before it (a rollback), or when its change is reverted by a change titled `Revert "<title>"`. Incidents are not linked to deployments, so they do not count.
+  - *Time to restore:* opening to closing of incidents closed in the window. An incident is a register issue of type incident, or one carrying a label listed in the new `incident_labels` change evidence setting.
+  - Each metric is unavailable, with the reason, when its source (production deployments, incidents or changes) is absent.
+  - *Review coverage and pipeline pass rate:* the existing checks on changes. Unknown results are counted apart, never as passes.
+- **Security:**
+  - Findings opened and resolved, by severity.
+  - Unresolved findings, overdue findings (past the due date and without an exception), active and expiring exceptions (within 14 days), and the rule pass rate of the latest evaluation run, each taken at the end of every week. The window's figure is the last week's.
+  - Rule coverage and evidence gaps, per framework's current version over the window, are shown once for the deployment, not grouped.
+- **Page:** Observe → Dashboards, open to every role.
+- **No migration.**
 
 ## Navigation and help (M19.5)
 

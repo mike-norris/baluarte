@@ -32,6 +32,7 @@ import {
   IconCalendarCheck,
   IconReportMoney,
   IconChartBar,
+  IconGauge,
   IconHierarchy2,
   IconUsersGroup,
   IconCoins,
@@ -140,6 +141,14 @@ export const navItems: readonly NavItem[] = [
     group: "Observe",
     icon: IconChartBar,
     permission: "time:read",
+  },
+  {
+    path: "/dashboards",
+    label: "Dashboards",
+    description:
+      "Delivery (DORA where data exists) and security over time, by project, team or initiative.",
+    group: "Observe",
+    icon: IconGauge,
   },
   {
     path: "/inventory",

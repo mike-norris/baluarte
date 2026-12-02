@@ -1691,6 +1691,50 @@ export const helpTopics: readonly HelpTopic[] = [
     ),
   },
   {
+    slug: "dashboards",
+    title: "Dashboards",
+    summary:
+      "Delivery and security over whole weeks, by project, team or initiative; never by person.",
+    group: "Observe",
+    paths: ["/dashboards"],
+    body: (
+      <>
+        <p>
+          <Link to="/dashboards">Dashboards</Link> show two views over whole weeks, Monday to
+          Sunday, for up to a year. Group them by project, by team (the projects its members logged
+          time on in the window) or by initiative (through plan links). Groups are listed by name.
+          No figure names or ranks a person.
+        </p>
+        <ul>
+          <li>
+            <strong>Delivery:</strong> deployment frequency, lead time for changes, change failure
+            rate and time to restore. Each appears only where its source data exists; otherwise it
+            shows as unavailable, with the reason. Review coverage and pipeline pass rate come from
+            the checks already run on every change.
+          </li>
+          <li>
+            <strong>Change failure rate</strong> counts a deployment as failed when the environment
+            later goes back to an earlier commit, or when its change is reverted. Incidents are not
+            linked to deployments.
+          </li>
+          <li>
+            <strong>Time to restore</strong> reads incidents from the issue register: issues of type
+            incident, or with an incident label set in the change evidence settings.
+          </li>
+          <li>
+            <strong>Security and compliance:</strong> findings opened and resolved by severity;
+            unresolved and overdue findings, exceptions active and expiring, and the rule pass rate
+            at the end of each week. Rule coverage and evidence gaps apply to the whole deployment.
+          </li>
+          <li>
+            Every figure lists what it counts: changes, deployments, incidents, findings or
+            exceptions.
+          </li>
+        </ul>
+      </>
+    ),
+  },
+  {
     slug: "reports",
     title: "Reports",
     summary:
