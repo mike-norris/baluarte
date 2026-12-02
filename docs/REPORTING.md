@@ -25,7 +25,7 @@ The rules for every report:
 | M19.3 | Finance reports and exports: capitalization schedules, labor cost summaries, and budget versus actual by department, cost center and fiscal period (migration `0069`); reconciliation in fiscal periods; CSV and .xlsx exports with a checksummed manifest | Done |
 | M19.4 | Engineering and security dashboards: the four DORA metrics where source data exists, review and pipeline pass rates, and findings, rule coverage, exceptions and evidence gaps over time; per project, team or initiative, never per engineer | Done |
 | M19.5 | Navigation by product area, with a Reports area and in-app help for each report | Done |
-| M19.6 | Acceptance: every report total drills down to its source records and calculation | Planned |
+| M19.6 | Acceptance: every report total drills down to its source records and calculation | Done |
 
 ## Organization and fiscal dimensions (M19.1)
 
@@ -238,3 +238,34 @@ The requirements' reporting workflow, as an automated test:
 5. CSV and .xlsx exports hold the same figures, and their manifests verify.
 6. DORA metrics are shown where deployment and incident data exists and marked unavailable where it does not, each drilling to its records. No engineer is ranked.
 7. A manager sees aggregates only; a total from too few people is withheld in the report, its drill-down and its exports.
+
+### As built (M19.6)
+
+`backend/tests/test_reporting_acceptance.py` runs the workflow above against the API:
+
+- **Step 1:** an administrator puts four people in two departments and two cost centers from a date. Finance starts the fiscal year in February.
+- **Step 2:**
+  - Hours and cost are reported by person, team, department, cost center, project, epic, initiative, program, month, fiscal quarter, fiscal year, approval state, classification and worker kind.
+  - Every grouping sums to the same 6.5 hours, except teams, where a person in two teams counts in both.
+  - Team, initiative and cost center groups match the plan, and the fiscal quarter is labelled from the February start.
+- **Step 3:**
+  - Every person-and-project group drills down to lines whose hours and amounts sum to it.
+  - Each line's amount is recalculated from its rate and loaded factor, its reporting amount from the exchange rate, and its CapEx and OpEx from the approved classification.
+- **Step 4:**
+  - The capitalization schedule's CapEx, OpEx and provisional amounts sum to the reconciliation total.
+  - The department budget shows the cost report's actual and provisional amounts, and what remains.
+  - After the month closes, the schedule reads the frozen lines and matches the close's totals.
+- **Step 5:** the CSV and .xlsx exports carry the same total, and every digest in both manifests and in SHA256SUMS verifies.
+- **Step 6:**
+  - With a deployment recorded, deployment frequency and lead time are shown by initiative and drill down to the change.
+  - Time to restore is unavailable, with the reason, because there are no incidents.
+  - Grouping by person is refused.
+- **Step 7:**
+  - A manager's department report withholds the one-person department, and the other department so the first cannot be derived.
+  - The manager's drill-down shows no person or amount.
+  - The manager's export leaves withheld amounts empty, names no one and still verifies.
+  - Withheld budget lines show no actual.
+- **Audit:** each step is audited.
+- **Definitions:** a second test checks that every report and dashboard states its formulas, sources and limitations, as help shows them.
+
+M19 is done.
