@@ -6,6 +6,8 @@
   so a deployment that comes later is recorded (1-30, default 7).
 - ``production_environments``: the environments whose successful deployments are recorded
   (1-20 names, default ``["production"]``).
+- ``incident_labels``: labels that make an issue an incident for the delivery dashboards' time
+  to restore (0-20, default none); issues of type incident always are.
 
 Changing them is audited as ``settings.change_evidence_updated``. A shorter look-back does not
 remove history already collected.
@@ -32,6 +34,7 @@ class ChangeEvidenceSettings(BaseModel):
     production_environments: Annotated[
         list[EnvironmentName], Field(min_length=1, max_length=20)
     ] = ["production"]
+    incident_labels: Annotated[list[EnvironmentName], Field(max_length=20)] = []
 
     @field_validator("production_environments")
     @classmethod
@@ -41,6 +44,16 @@ class ChangeEvidenceSettings(BaseModel):
             raise ValueError("environment names cannot be blank")
         if len(set(names)) != len(names):
             raise ValueError("environment names must be distinct")
+        return names
+
+    @field_validator("incident_labels")
+    @classmethod
+    def _labels(cls, value: list[str]) -> list[str]:
+        names = [name.strip() for name in value]
+        if any(not name for name in names):
+            raise ValueError("labels cannot be blank")
+        if len(set(names)) != len(names):
+            raise ValueError("labels must be distinct")
         return names
 
 

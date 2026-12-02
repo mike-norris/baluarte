@@ -17,6 +17,7 @@ function fieldsOf(settings: ChangeEvidenceSettings): ChangeEvidenceFields {
     lookback_days: String(settings.lookback_days),
     redeploy_days: String(settings.redeploy_days),
     production_environments: settings.production_environments.join("\n"),
+    incident_labels: (settings.incident_labels ?? []).join("\n"),
   };
 }
 
@@ -52,6 +53,7 @@ function ChangeEvidenceForm({
             lookback_days: Number(fields.lookback_days.trim()),
             redeploy_days: Number(fields.redeploy_days.trim()),
             production_environments: parseGroups(fields.production_environments),
+            incident_labels: parseGroups(fields.incident_labels),
           },
           csrf,
         ),
@@ -130,6 +132,23 @@ function ChangeEvidenceForm({
         <p id="environments-help" className="mt-1 small text-secondary">
           One per line or separated by commas, at most 20. Only successful deployments to these
           GitLab environments are recorded.
+        </p>
+      </div>
+      <div>
+        <label className="d-block fw-medium">
+          Incident labels
+          <textarea
+            name="incident_labels"
+            rows={2}
+            value={fields.incident_labels}
+            onChange={change}
+            aria-describedby="incident-labels-help"
+            className="form-control mt-1"
+          />
+        </label>
+        <p id="incident-labels-help" className="mt-1 small text-secondary">
+          Optional. Issues with any of these labels count as incidents for the delivery
+          dashboard&apos;s time to restore, as issues of type incident always do.
         </p>
       </div>
       <button type="submit" disabled={saving} className="btn btn-primary">

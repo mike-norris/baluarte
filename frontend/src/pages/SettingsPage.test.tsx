@@ -380,6 +380,7 @@ describe("change evidence settings", () => {
       lookback_days: 180,
       redeploy_days: 7,
       production_environments: ["production", "production-eu"],
+      incident_labels: [],
     });
   });
 

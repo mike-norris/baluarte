@@ -140,6 +140,7 @@ export interface ChangeEvidenceFields {
   lookback_days: string;
   redeploy_days: string;
   production_environments: string;
+  incident_labels: string;
 }
 
 export const MAX_ENVIRONMENTS = 20;
@@ -167,6 +168,13 @@ export function changeEvidenceProblems(fields: ChangeEvidenceFields): string[] {
   }
   if (environments.some((name) => name.length > MAX_ENVIRONMENT)) {
     problems.push("An environment name is at most 255 characters.");
+  }
+  const labels = parseGroups(fields.incident_labels);
+  if (labels.length > MAX_ENVIRONMENTS) {
+    problems.push(`Name at most ${String(MAX_ENVIRONMENTS)} incident labels.`);
+  }
+  if (labels.some((name) => name.length > MAX_ENVIRONMENT)) {
+    problems.push("An incident label is at most 255 characters.");
   }
   return problems;
 }

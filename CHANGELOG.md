@@ -9,6 +9,12 @@ the API or the database schema; the release notes say how to upgrade.
 
 ### Added
 
+- Engineering and security dashboards (step M19.4): deployment frequency, lead time, change
+  failure rate (rollbacks and reverts) and time to restore, each only where its source data
+  exists and otherwise unavailable with the reason, beside review coverage and pipeline pass
+  rate; findings, exceptions and rule results by week, with rule coverage and evidence gaps; by
+  project, team or initiative, never by person, and every figure lists what it counts
+  (`/api/v1/reports/dashboards`). New `incident_labels` change evidence setting. No migration.
 - Finance reports and exports (step M19.3): a capitalization schedule with adjustments to closed
   months counted where posted; labor cost and fiscal reconciliation presets; department and cost
   center budgets set by finance (migration `0069`) and budget versus actual for them and

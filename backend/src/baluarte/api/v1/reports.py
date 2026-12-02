@@ -16,6 +16,11 @@ default workspace:
 Every report exports (``/export``) as a zip of CSV or of an .xlsx workbook, with its definition,
 a manifest and SHA-256 digests, holding what the reader may see.
 
+The engineering and security dashboards (``/dashboards/delivery`` and ``/dashboards/security``)
+need ``findings:read``; they group by project, team or initiative, never by person, and every
+figure lists the items behind it (``/dashboards/{name}/items``). Team and initiative grouping
+read the deployment's people and plans, so only the default workspace has them.
+
 Every view and export is audited (``report.viewed``, ``report.lines_viewed``,
 ``report.exported``) with what was asked for.
 """
@@ -40,7 +45,7 @@ from baluarte.auth.roles import Permission, Role
 from baluarte.planning import money
 from baluarte.planning.items import PlanRefused
 from baluarte.policy.changes import Actor
-from baluarte.reports import budgets, engine, facts
+from baluarte.reports import budgets, dashboards, engine, facts
 from baluarte.reports import export as report_export
 from baluarte.reports.definitions import DEFINITIONS, Definition
 from baluarte.settings import ConfigurationError
@@ -394,6 +399,161 @@ def set_budget(
         "currency": row.currency,
         "reason": row.reason,
     }
+
+
+class DashboardMetricOut(BaseModel):
+    key: str
+    label: str
+    unit: str
+    formula: str
+    # Null when unavailable, or when nothing was there to measure.
+    value: float | None
+    detail: dict[str, float]
+    available: bool
+    reason: str | None
+
+
+class DashboardGroupOut(BaseModel):
+    key: str
+    label: str
+    metrics: list[DashboardMetricOut]
+    weeks: list[dict[str, Any]]
+
+
+class DashboardOut(BaseModel):
+    name: str
+    since: date
+    until: date
+    weeks: list[date]
+    group_by: str | None
+    total: DashboardGroupOut
+    groups: list[DashboardGroupOut]
+    notes: list[str]
+    extra: dict[str, Any]
+
+
+class DashboardItemsOut(BaseModel):
+    items: list[dict[str, Any]]
+    truncated: bool
+
+
+DashboardName = Literal["delivery", "security"]
+DashboardGrouping = Literal["project", "team", "initiative"]
+
+
+def _dashboard(
+    db: Session,
+    principal: Principal,
+    name: str,
+    since: date,
+    until: date,
+    group_by: str | None,
+) -> dashboards.Dashboard:
+    if Permission.FINDINGS_READ not in principal.permissions:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Dashboards need findings:read")
+    if group_by in ("team", "initiative") and not principal.in_default_workspace:
+        raise HTTPException(
+            status.HTTP_403_FORBIDDEN,
+            "Teams and initiatives belong to the default workspace",
+        )
+    build = dashboards.delivery if name == "delivery" else dashboards.security
+    try:
+        return build(db, since, until, group_by)
+    except engine.ReportRefused as error:
+        raise _refused(error) from error
+
+
+def _group_out(group: dashboards.Group) -> DashboardGroupOut:
+    return DashboardGroupOut(
+        key=group.key,
+        label=group.label,
+        metrics=[
+            DashboardMetricOut(
+                key=m.key,
+                label=m.label,
+                unit=m.unit,
+                formula=m.formula,
+                value=m.value,
+                detail=m.detail,
+                available=m.available,
+                reason=m.reason,
+            )
+            for m in group.metrics
+        ],
+        weeks=group.weeks,
+    )
+
+
+@router.get(
+    "/dashboards/{name}",
+    response_model=DashboardOut,
+    summary="The delivery (DORA) or security and compliance dashboard over whole weeks",
+)
+def read_dashboard(
+    name: DashboardName,
+    principal: Signed,
+    db: Db,
+    since: date,
+    until: date,
+    group_by: DashboardGrouping | None = None,
+) -> DashboardOut:
+    found = _dashboard(db, principal, name, since, until, group_by)
+    _audit(
+        db,
+        principal,
+        "report.viewed",
+        f"dashboard.{name}",
+        found.window.since,
+        found.window.until,
+        group_by=group_by,
+    )
+    return DashboardOut(
+        name=found.name,
+        since=found.window.since,
+        until=found.window.until,
+        weeks=list(found.window.weeks),
+        group_by=found.group_by,
+        total=_group_out(found.total),
+        groups=[_group_out(g) for g in found.groups],
+        notes=found.notes,
+        extra=found.extra,
+    )
+
+
+@router.get(
+    "/dashboards/{name}/items",
+    response_model=DashboardItemsOut,
+    summary="The changes, deployments, incidents, findings or exceptions behind one figure",
+)
+def dashboard_items(
+    name: DashboardName,
+    principal: Signed,
+    db: Db,
+    since: date,
+    until: date,
+    metric: Annotated[str, Query(pattern="^[a-z_]{1,40}$")],
+    group: Annotated[str, Query(pattern="^[a-z_]+(:[0-9]+)?$")] = "all",
+    group_by: DashboardGrouping | None = None,
+    week: date | None = None,
+) -> DashboardItemsOut:
+    found = _dashboard(db, principal, name, since, until, group_by)
+    try:
+        listed = dashboards.items(found, group, metric, week)
+    except engine.ReportRefused as error:
+        raise _refused(error) from error
+    _audit(
+        db,
+        principal,
+        "report.lines_viewed",
+        f"dashboard.{name}",
+        found.window.since,
+        found.window.until,
+        group_by=group_by,
+        group=group,
+        metric=metric,
+        week=week.isoformat() if week else None,
+    )
+    return DashboardItemsOut(items=listed, truncated=len(listed) == dashboards.MAX_ITEMS)
 
 
 @router.get("", response_model=list[DefinitionOut], summary="The reports the reader may run")
