@@ -9,6 +9,11 @@ the API or the database schema; the release notes say how to upgrade.
 
 ### Added
 
+- Portfolio planning acceptance (step M18.6): an automated test of the portfolio workflow, from
+  an initiative linked to GitLab and GitHub work, with a dependency, risk, assumption and two
+  allocated teams, through approved time and a finance budget, to a manager's aggregate view
+  with a one-person total withheld and figures that agree with the M17 reconciliation. M18 is
+  done.
 - Time, budgets and cost per initiative (step M18.5, migration `0067`): approved time placed on
   initiatives by their links, its cost read as the reconciliation reads it and rolled up to
   programs and portfolios; estimates from allocations kept apart; versioned budgets set by
