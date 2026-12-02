@@ -24,6 +24,7 @@ Record a decision here when it changes or establishes a foundational choice: run
 | [ADR-0018](ADR-0018-assessments-and-evidence.md) | Assessments and evidence management: framework versions as data, evidence items stored in the database, assessor and reviewer, finding deadlines | Accepted |
 | [ADR-0019](ADR-0019-time-capture.md) | Time capture and engineering approval: people linked by administrators, one source of record per person, assigned approvers, deployment-wide periods, corrections as versions | Accepted |
 | [ADR-0020](ADR-0020-labor-cost.md) | CapEx/OpEx and labor cost: a finance role, one reporting currency, engineering proposes and finance approves, most specific classification wins, monthly closing with adjustments | Accepted |
+| [ADR-0021](ADR-0021-portfolio-planning.md) | Portfolio planning: plans in Baluarte with read-only provider links, fixed levels, one initiative per work item, estimates kept apart, initiative budgets set by finance, cost aggregates for managers | Accepted |
 
 ## Template
 
