@@ -21,7 +21,7 @@ The rules for every report:
 | Step | Delivers | Status |
 |---|---|---|
 | M19.1 | Organization and fiscal dimensions: effective-dated department and cost center on people; a deployment-wide fiscal year start month, with fiscal quarters and years (migration `0068`) | Done |
-| M19.2 | Report engine: dimensions, measures with formulas, windows, coverage and limitations, drill-down to source records, and the M18.5 withholding rule, shared by every report; hours and cost reports by every dimension | Planned |
+| M19.2 | Report engine: dimensions, measures with formulas, windows, coverage and limitations, drill-down to source records, and the M18.5 withholding rule, shared by every report; hours and cost reports by every dimension | Done |
 | M19.3 | Finance reports and exports: capitalization schedules, labor cost summaries, and budget versus actual by department, cost center and fiscal period (migration `0069`); reconciliation in fiscal periods; CSV and .xlsx exports with a checksummed manifest | Planned |
 | M19.4 | Engineering and security dashboards: the four DORA metrics where source data exists, review and pipeline pass rates, and findings, rule coverage, exceptions and evidence gaps over time; per project, team or initiative, never per engineer | Planned |
 | M19.5 | Navigation by product area, with a Reports area and in-app help for each report | Planned |
@@ -80,6 +80,33 @@ The rules for every report:
   - Money needs `costs:read` (finance) for lines and people, or `portfolio:costs` for aggregates. Below finance, the M18.5 withholding applies to every money figure and drill: totals from fewer than three people, or totals that would reveal one, are withheld.
   - Every report view and export is audited.
 - **Hours and cost reports** by any of the dimensions above, with approval state shown: approved time only for cost; submitted and draft hours where the reader may see them, labelled.
+
+### As built (M19.2)
+
+- **Code:** `baluarte.reports`.
+  - `definitions`: the reports, with dimensions, measures and their formulas, sources and limitations.
+  - `facts`: one fact per line, with its value on every dimension as of its work date.
+  - `engine`: grouping, access, withholding and drill-down.
+- **Reports:**
+  - `hours`: lines of the current timesheet version of each period, approved or submitted, with an approval state dimension.
+  - `cost`: the reconciliation's lines (`planning.money.month_rows`): a closed month's frozen lines, or an open month's lines calculated today. It adds the classification (CapEx, OpEx, a split, Pending or Unpriced) and the worker kind from the rate's kind.
+- **Dimensions:** person, team, department, cost center, project, epic, work category, initiative, program, portfolio, month, fiscal quarter and fiscal year.
+  - A person in two teams counts in both, so team groups may add up to more than the total.
+- **Time not yet submitted** is left out of the hours report, a narrowing of the plan above. The Timesheets page already lists missing time (M16.5).
+- **Withholding below finance:**
+  - Money from fewer than three people is withheld.
+  - Under each parent (the total, or the first dimension's value when grouping by two), further groups are withheld, smallest first, until the withheld ones cover at least three people or none.
+  - Comparing reports grouped in different orders can still narrow a withheld figure, which the definition states.
+- **API:**
+  - `GET /api/v1/reports`: the definitions the reader may run.
+  - `GET /api/v1/reports/{key}?since=&until=&group_by=&filter=dimension:key`: whole months, up to 36, and up to two dimensions. Returns the definition, per-month coverage (source, lines, timesheets waiting, unpriced lines), the groups and the total.
+  - `GET /api/v1/reports/{key}/lines`: the lines behind a figure, using the figure's keys as filters (at most 5,000).
+  - Views are audited as `report.viewed` and `report.lines_viewed`.
+- **Access:**
+  - `hours` needs `time:read`.
+  - Grouping by person needs `time:read_people` and names only the people the reader approves; administrators and finance see everyone.
+  - `cost` needs `costs:read` (finance: amounts, people and how each line was priced) or `portfolio:costs` (aggregates; lines without person or amount).
+- **Page:** Reports, under Observe, until M19.5 regroups navigation.
 
 ## Finance reports and exports (M19.3)
 

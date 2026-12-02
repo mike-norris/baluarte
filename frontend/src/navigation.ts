@@ -31,6 +31,7 @@ import {
   IconCash,
   IconCalendarCheck,
   IconReportMoney,
+  IconChartBar,
   IconHierarchy2,
   IconUsersGroup,
   IconCoins,
@@ -131,6 +132,14 @@ export const navItems: readonly NavItem[] = [
     icon: IconChartHistogram,
     permission: "manager:read",
     phoneBar: true,
+  },
+  {
+    path: "/reports",
+    label: "Reports",
+    description: "Hours and cost by any dimension, each figure drilling down to its lines.",
+    group: "Observe",
+    icon: IconChartBar,
+    permission: "time:read",
   },
   {
     path: "/inventory",
