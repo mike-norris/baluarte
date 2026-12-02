@@ -4986,3 +4986,78 @@ class PlanBudget(Base):
     created_by: Mapped[str] = mapped_column(Text)
     created_by_user_id: Mapped[int | None] = mapped_column(ForeignKey("app_user.id"))
     created_at: Mapped[datetime] = utc_now()
+
+
+ORG_UNIT_KINDS = ("department", "cost_center")
+
+
+class OrgUnit(Base):
+    """A department or cost center (roadmap M19.1): a short code and a name, kept by
+    administrators. Archived once, never deleted; kind and code never change (trigger)."""
+
+    __tablename__ = "org_unit"
+    __table_args__ = (
+        Index("uq_org_unit_kind_code", "kind", text("lower(code)"), unique=True),
+        one_of("kind", ORG_UNIT_KINDS),
+        CheckConstraint("code ~ '^[A-Za-z0-9][A-Za-z0-9._-]{0,31}$'", name="code_format"),
+        CheckConstraint("char_length(name) BETWEEN 1 AND 200", name="name_length"),
+        CheckConstraint("(archived_at IS NULL) = (archived_by IS NULL)", name="archived_by_whom"),
+    )
+
+    id: Mapped[int] = pk()
+    kind: Mapped[str] = mapped_column(Text)
+    code: Mapped[str] = mapped_column(Text)
+    name: Mapped[str] = mapped_column(Text)
+    created_by: Mapped[str] = mapped_column(Text)
+    created_by_user_id: Mapped[int | None] = mapped_column(ForeignKey("app_user.id"))
+    created_at: Mapped[datetime] = utc_now()
+    archived_by: Mapped[str | None] = mapped_column(Text)
+    archived_by_user_id: Mapped[int | None] = mapped_column(ForeignKey("app_user.id"))
+    archived_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class PersonOrgUnit(Base):
+    """A person's department or cost center from a date (roadmap M19.1); no unit means none from
+    that date. Append-only (trigger); the latest row per kind on or before a date is in force."""
+
+    __tablename__ = "person_org_unit"
+    __table_args__ = (
+        Index("ix_person_org_unit_person_id", "person_id", "kind", "effective_from"),
+        one_of("kind", ORG_UNIT_KINDS),
+        CheckConstraint("reason IS NULL OR char_length(reason) <= 1000", name="reason_length"),
+    )
+
+    id: Mapped[int] = pk()
+    person_id: Mapped[int] = mapped_column(ForeignKey("person.id"))
+    kind: Mapped[str] = mapped_column(Text)
+    org_unit_id: Mapped[int | None] = mapped_column(ForeignKey("org_unit.id"), index=True)
+    effective_from: Mapped[date] = mapped_column(Date)
+    reason: Mapped[str | None] = mapped_column(Text)
+    set_by: Mapped[str] = mapped_column(Text)
+    set_by_user_id: Mapped[int | None] = mapped_column(ForeignKey("app_user.id"))
+    set_at: Mapped[datetime] = utc_now()
+
+
+class FiscalCalendar(Base):
+    """The month the fiscal year starts in, from the first month of a fiscal year (roadmap
+    M19.1). Append-only (trigger); the latest row on or before a month is in force, January
+    before any row."""
+
+    __tablename__ = "fiscal_calendar"
+    __table_args__ = (
+        CheckConstraint("start_month BETWEEN 1 AND 12", name="start_month_range"),
+        CheckConstraint(
+            "extract(day FROM effective_from) = 1 "
+            "AND extract(month FROM effective_from) = start_month",
+            name="starts_a_year",
+        ),
+        CheckConstraint("reason IS NULL OR char_length(reason) <= 1000", name="reason_length"),
+    )
+
+    id: Mapped[int] = pk()
+    start_month: Mapped[int] = mapped_column(SmallInteger)
+    effective_from: Mapped[date] = mapped_column(Date, unique=True)
+    reason: Mapped[str | None] = mapped_column(Text)
+    set_by: Mapped[str] = mapped_column(Text)
+    set_by_user_id: Mapped[int | None] = mapped_column(ForeignKey("app_user.id"))
+    set_at: Mapped[datetime] = utc_now()

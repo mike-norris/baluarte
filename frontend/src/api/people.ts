@@ -4,6 +4,7 @@
  */
 
 import { ApiError, getJson } from "./client";
+import type { OrgAssignment, OrgKind, OrgUnitRef } from "./organization";
 import type { Person as Actor } from "./policies";
 import { sendJson } from "./send";
 
@@ -74,6 +75,10 @@ export interface PersonRecord {
   calendar: Assignment | null;
   schedules: Assignment[];
   calendars: Assignment[];
+  /** The department and cost center today, and their history (M19.1). */
+  department: OrgUnitRef | null;
+  cost_center: OrgUnitRef | null;
+  organization: OrgAssignment[];
   created_by: Actor;
   created_at: string;
   updated_at: string;
@@ -229,6 +234,27 @@ export function assignCalendar(
     "POST",
     `/${String(id)}/calendars`,
     { calendar_id: calendarId, effective_from: effectiveFrom },
+    csrf,
+  );
+}
+
+export function assignOrganization(
+  id: number,
+  kind: OrgKind,
+  unitId: number | null,
+  effectiveFrom: string,
+  reason: string,
+  csrf: string,
+): Promise<PersonRecord> {
+  return send(
+    "POST",
+    `/${String(id)}/organization`,
+    {
+      kind,
+      org_unit_id: unitId,
+      effective_from: effectiveFrom,
+      reason: reason.trim() || null,
+    },
     csrf,
   );
 }

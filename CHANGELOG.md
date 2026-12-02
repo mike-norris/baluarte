@@ -9,6 +9,10 @@ the API or the database schema; the release notes say how to upgrade.
 
 ### Added
 
+- Organization and fiscal dimensions (step M19.1): departments and cost centers kept by
+  administrators and set on people from dates, so past months keep the organization people had
+  then; a fiscal year start month set by finance, with three-month quarters grouping whole months
+  (migration `0068`, `/api/v1/organization`). Both are refused inside closed months.
 - Time, budgets and cost per initiative (step M18.5, migration `0067`): approved time placed on
   initiatives by their links, its cost read as the reconciliation reads it and rolled up to
   programs and portfolios; estimates from allocations kept apart; versioned budgets set by

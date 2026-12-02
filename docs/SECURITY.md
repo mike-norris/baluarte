@@ -39,7 +39,7 @@ Roles come from the identity provider's groups claim (`BALUARTE_OIDC_ADMIN_GROUP
 | `assessments:write` (assess a control: write and submit one's own assessments; [EVIDENCE_MANAGEMENT.md](EVIDENCE_MANAGEMENT.md#control-assessments-m153)) | yes | yes | yes | no | no |
 | `assessments:review` (approve or reject submitted assessments, never one's own) | yes | no | yes | no | no |
 | `audit_log:read` | yes | no | yes | no | no |
-| `settings:manage` (includes running GitLab diagnostics) | yes | no | no | no | no |
+| `settings:manage` (includes running GitLab diagnostics, and keeping people, departments and cost centers) | yes | no | no | no | no |
 | `jobs:read` | yes | no | no | no | no |
 | `compliance:read` (the operating profile, posture, compliance exceptions and attestations; changing them needs `settings:manage`) | yes | no | yes | no | no |
 | `manager:read` (the manager overview, trends and manager scopes) | yes | yes | yes | yes | no |
@@ -48,7 +48,7 @@ Roles come from the identity provider's groups claim (`BALUARTE_OIDC_ADMIN_GROUP
 | `tags:write` (create, edit, assign and unassign tags) | yes | yes | no | yes | no |
 | `register:write` (selection rules, including or excluding an issue with a reason, proposing issue-to-control mappings and managing audit periods, in the [issue register](ISSUE_REGISTER.md)) | yes | yes | yes | no | no |
 | `rates:read` (rates per person, the reporting currency and exchange rates; [LABOR_COST.md](LABOR_COST.md#finance-role-and-rates-m171)) | no | no | no | no | yes |
-| `rates:manage` (set the reporting currency, add and end rates and exchange rates) | no | no | no | no | yes |
+| `rates:manage` (set the reporting currency and the fiscal year start, add and end rates and exchange rates) | no | no | no | no | yes |
 | `classifications:propose` (propose CapEx/OpEx classifications, withdraw one's own, read classifications, the review queue, policies and phases; [LABOR_COST.md](LABOR_COST.md#classification-m172)) | yes | no | no | yes | yes |
 | `classifications:approve` (approve or reject proposals citing a policy version, never one's own) | no | no | no | no | yes |
 | `capitalization:manage` (capitalization policies and their versions, project phases) | no | no | no | no | yes |
