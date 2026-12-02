@@ -14,7 +14,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from baluarte import people
+from baluarte import organization, people
 from baluarte.api.v1.controls import Person as Actor
 from baluarte.auth.dependencies import Principal, current_principal, database, require_deployment
 from baluarte.auth.roles import Permission
@@ -22,10 +22,12 @@ from baluarte.db.models import (
     AppUser,
     GitLabInstance,
     HolidayCalendar,
+    OrgUnit,
     Person,
     PersonApprover,
     PersonCalendar,
     PersonIdentity,
+    PersonOrgUnit,
     PersonSchedule,
     WorkSchedule,
 )
@@ -61,6 +63,25 @@ class IdentityOut(BaseModel):
 class SourceOut(BaseModel):
     id: int
     source: people.Source
+    effective_from: date
+    reason: str | None
+    set_by: Actor
+    set_at: datetime
+
+
+class OrgUnitRef(BaseModel):
+    id: int
+    kind: organization.Kind
+    code: str
+    name: str
+    archived: bool
+
+
+class OrgAssignmentOut(BaseModel):
+    id: int
+    kind: organization.Kind
+    # None: no department or cost center from this date.
+    unit: OrgUnitRef | None
     effective_from: date
     reason: str | None
     set_by: Actor
@@ -103,6 +124,10 @@ class PersonOut(BaseModel):
     calendar: AssignmentOut | None
     schedules: list[AssignmentOut]
     calendars: list[AssignmentOut]
+    # The department and cost center today, and their history (M19.1).
+    department: OrgUnitRef | None
+    cost_center: OrgUnitRef | None
+    organization: list[OrgAssignmentOut]
     created_by: Actor
     created_at: datetime
     updated_at: datetime
@@ -149,6 +174,16 @@ class SourceIn(BaseModel):
     source: people.Source
     effective_from: date
     reason: str | None = Field(None, max_length=people.MAX_REASON)
+
+
+class OrgIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    kind: organization.Kind
+    # None ends the person's department or cost center from ``effective_from``.
+    org_unit_id: int | None = Field(None, gt=0)
+    effective_from: date
+    reason: str | None = Field(None, max_length=organization.MAX_REASON)
 
 
 class ApproverIn(BaseModel):
@@ -251,6 +286,23 @@ def _views(db: Session, rows: Sequence[Person]) -> list[PersonOut]:
     assigned = people.approvers(db, ids)
     schedule_rows = calendars.schedule_history(db, ids)
     calendar_rows = calendars.calendar_history(db, ids)
+    org_rows = organization.assignments(db, ids)
+    org_units = {
+        u.id: OrgUnitRef(
+            id=u.id,
+            kind="department" if u.kind == "department" else "cost_center",
+            code=u.code,
+            name=u.name,
+            archived=u.archived_at is not None,
+        )
+        for u in db.scalars(
+            select(OrgUnit).where(
+                OrgUnit.id.in_(
+                    {r.org_unit_id for g in org_rows.values() for r in g if r.org_unit_id}
+                )
+            )
+        )
+    }
     schedule_names = dict(
         db.execute(
             select(WorkSchedule.id, WorkSchedule.name).where(
@@ -280,6 +332,7 @@ def _views(db: Session, rows: Sequence[Person]) -> list[PersonOut]:
     for pid in ids:
         actor_ids |= {h.set_by_user_id or 0 for h in schedule_rows[pid]}
         actor_ids |= {h.set_by_user_id or 0 for h in calendar_rows[pid]}
+        actor_ids |= {h.set_by_user_id or 0 for h in org_rows[pid]}
     for agroup in assigned.values():
         for a in agroup:
             actor_ids |= {a.assigned_by_user_id or 0, a.ended_by_user_id or 0}
@@ -355,6 +408,10 @@ def _views(db: Session, rows: Sequence[Person]) -> list[PersonOut]:
             set_at=row.set_at,
         )
 
+    def org_unit(history: list[PersonOrgUnit], kind: str, day: date) -> OrgUnitRef | None:
+        found = organization.unit_on(history, kind, day)
+        return org_units.get(found) if found is not None else None
+
     out = []
     for p in rows:
         today = people.today_in(p.time_zone)
@@ -385,6 +442,20 @@ def _views(db: Session, rows: Sequence[Person]) -> list[PersonOut]:
                 calendar=assignment(on_calendar) if on_calendar else None,
                 schedules=[assignment(a) for a in schedule_rows[p.id]],
                 calendars=[assignment(a) for a in calendar_rows[p.id]],
+                department=org_unit(org_rows[p.id], "department", today),
+                cost_center=org_unit(org_rows[p.id], "cost_center", today),
+                organization=[
+                    OrgAssignmentOut(
+                        id=r.id,
+                        kind="department" if r.kind == "department" else "cost_center",
+                        unit=org_units.get(r.org_unit_id) if r.org_unit_id else None,
+                        effective_from=r.effective_from,
+                        reason=r.reason,
+                        set_by=actor(r.set_by, r.set_by_user_id),  # type: ignore[arg-type]
+                        set_at=r.set_at,
+                    )
+                    for r in org_rows[p.id]
+                ],
                 created_by=actor(p.created_by, p.created_by_user_id),  # type: ignore[arg-type]
                 created_at=p.created_at,
                 updated_at=p.updated_at,
@@ -624,6 +695,38 @@ def set_source(
     try:
         person = people.get(db, person_id)
         people.set_source(db, person, body.source, body.effective_from, body.reason, _by(principal))
+    except people.UnknownPerson as error:
+        raise _not_found() from error
+    except people.PeopleRefused as error:
+        db.rollback()
+        raise _refused(error) from error
+    db.commit()
+    return _view(db, person)
+
+
+@router.post(
+    "/{person_id}/organization",
+    response_model=PersonOut,
+    status_code=status.HTTP_201_CREATED,
+    summary="Set the person's department or cost center from a date",
+)
+def set_organization(
+    person_id: PersonId,
+    body: OrgIn,
+    principal: Admin,
+    db: Annotated[Session, Depends(database)],
+) -> PersonOut:
+    try:
+        person = people.get(db, person_id)
+        organization.assign(
+            db,
+            person,
+            body.kind,
+            body.org_unit_id,
+            body.effective_from,
+            body.reason,
+            _by(principal),
+        )
     except people.UnknownPerson as error:
         raise _not_found() from error
     except people.PeopleRefused as error:

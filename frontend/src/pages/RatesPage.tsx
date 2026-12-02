@@ -15,6 +15,7 @@ import {
   type RateKind,
 } from "../api/finance";
 import { personName } from "../api/manager";
+import { getFiscalCalendar, monthNames, setFiscalCalendar } from "../api/organization";
 import { errorReasons } from "../api/send";
 import { useLoad } from "../api/useLoad";
 import { useAuth } from "../auth/context";
@@ -191,6 +192,119 @@ function CurrencySection({ csrf, version, canManage, onChanged }: Section) {
             </label>
             <button type="submit" className="btn" disabled={busy || code.trim().length !== 3}>
               {current.currency ? "Change the currency" : "Set the currency"}
+            </button>
+          </form>
+        </>
+      )}
+    </section>
+  );
+}
+
+/** The first day of the next year starting in ``month`` (1–12), as YYYY-MM-DD. */
+function nextStart(month: number): string {
+  const now = new Date();
+  const year = month > now.getMonth() + 1 ? now.getFullYear() : now.getFullYear() + 1;
+  return `${String(year)}-${String(month).padStart(2, "0")}-01`;
+}
+
+function FiscalSection({ csrf, version, canManage, onChanged }: Section) {
+  const found = useLoad(`finance-fiscal#${String(version)}`, (signal) =>
+    getFiscalCalendar(undefined, signal),
+  );
+  const { problems, busy, run } = useChange();
+  const [start, setStart] = useState(7);
+  const [from, setFrom] = useState(nextStart(7));
+  const [reason, setReason] = useState("");
+
+  if (found.error) return <ErrorMessage error={found.error} retry={found.retry} />;
+  if (!found.data) return <Loading label="Loading the fiscal calendar…" rows={2} />;
+  const current = found.data;
+  const period = current.period;
+  return (
+    <section aria-labelledby="fiscal-title" className={cardClass}>
+      <h2 id="fiscal-title" className="card-title">
+        Fiscal year
+      </h2>
+      <p>
+        Fiscal years start in <strong>{monthNames[current.start_month - 1]}</strong>, with
+        three-month quarters, and are named by the calendar year they end in. This month is in{" "}
+        <strong>{period.quarter_label}</strong> ({period.year_start.slice(0, 7)} to{" "}
+        {period.year_end.slice(0, 7)}
+        {period.short ? ", a short year" : ""}). Reports group whole months, so a month&apos;s
+        figures never change by being regrouped.
+      </p>
+      {current.history.length > 0 && (
+        <ul className="list-unstyled stack-1 text-secondary">
+          {current.history.map((row) => (
+            <li key={row.id}>
+              {monthNames[row.start_month - 1]} from {row.effective_from}
+              {row.reason ? `, ${row.reason}` : ""} (set by {personName(row.set_by)})
+            </li>
+          ))}
+        </ul>
+      )}
+      {canManage && (
+        <>
+          <Problems messages={problems} />
+          <form
+            className="d-flex flex-wrap align-items-end gap-2"
+            onSubmit={(event) => {
+              event.preventDefault();
+              void run(() =>
+                setFiscalCalendar(
+                  { start_month: start, effective_from: from, reason: reason.trim() || null },
+                  csrf,
+                ),
+              ).then((ok) => {
+                if (!ok) return;
+                setReason("");
+                onChanged(`Fiscal years start in ${monthNames[start - 1]} from ${from}.`);
+              });
+            }}
+          >
+            <label className="fw-medium">
+              Start month
+              <select
+                value={String(start)}
+                onChange={(event) => {
+                  const month = Number(event.currentTarget.value);
+                  setStart(month);
+                  setFrom(nextStart(month));
+                }}
+                className="form-select mt-1"
+              >
+                {monthNames.map((name, index) => (
+                  <option key={name} value={String(index + 1)}>
+                    {name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="fw-medium">
+              First fiscal year from
+              <input
+                type="date"
+                required
+                value={from}
+                onChange={(event) => {
+                  setFrom(event.currentTarget.value);
+                }}
+                className="form-control mt-1"
+              />
+            </label>
+            <label className="fw-medium">
+              Reason
+              <input
+                value={reason}
+                maxLength={1000}
+                onChange={(event) => {
+                  setReason(event.currentTarget.value);
+                }}
+                className="form-control mt-1"
+              />
+            </label>
+            <button type="submit" className="btn" disabled={busy || !from}>
+              Change the fiscal year
             </button>
           </form>
         </>
@@ -700,12 +814,13 @@ export function RatesPage() {
     <div className="stack-3">
       <PageHeader
         title="Rates"
-        subtitle="Hourly rates per person, the reporting currency and exchange rates. Only finance sees this page."
+        subtitle="Hourly rates per person, the reporting currency, the fiscal year and exchange rates. Only finance sees this page."
       />
       <p role="status" className="text-success-emphasis">
         {message ?? ""}
       </p>
       <CurrencySection {...section} />
+      <FiscalSection {...section} />
       <PeopleSection {...section} />
       <HistorySection {...section} />
       <ExchangeSection {...section} />

@@ -9,6 +9,10 @@ the API or the database schema; the release notes say how to upgrade.
 
 ### Added
 
+- Organization and fiscal dimensions (step M19.1): departments and cost centers kept by
+  administrators and set on people from dates, so past months keep the organization people had
+  then; a fiscal year start month set by finance, with three-month quarters grouping whole months
+  (migration `0068`, `/api/v1/organization`). Both are refused inside closed months.
 - Portfolio planning acceptance (step M18.6): an automated test of the portfolio workflow, from
   an initiative linked to GitLab and GitHub work, with a dependency, risk, assumption and two
   allocated teams, through approved time and a finance budget, to a manager's aggregate view

@@ -20,7 +20,7 @@ The rules for every report:
 
 | Step | Delivers | Status |
 |---|---|---|
-| M19.1 | Organization and fiscal dimensions: effective-dated department and cost center on people; a deployment-wide fiscal year start month, with fiscal quarters and years (migration `0068`) | Planned |
+| M19.1 | Organization and fiscal dimensions: effective-dated department and cost center on people; a deployment-wide fiscal year start month, with fiscal quarters and years (migration `0068`) | Done |
 | M19.2 | Report engine: dimensions, measures with formulas, windows, coverage and limitations, drill-down to source records, and the M18.5 withholding rule, shared by every report; hours and cost reports by every dimension | Planned |
 | M19.3 | Finance reports and exports: capitalization schedules, labor cost summaries, and budget versus actual by department, cost center and fiscal period (migration `0069`); reconciliation in fiscal periods; CSV and .xlsx exports with a checksummed manifest | Planned |
 | M19.4 | Engineering and security dashboards: the four DORA metrics where source data exists, review and pipeline pass rates, and findings, rule coverage, exceptions and evidence gaps over time; per project, team or initiative, never per engineer | Planned |
@@ -36,8 +36,29 @@ The rules for every report:
   - Administrators set them (`settings:manage`), as they keep people (M16.1). Reports group by them under the reader's own access.
 - **Fiscal year:**
   - One deployment-wide setting holds the month the fiscal year starts in (default January), with three-month quarters. Finance sets it, and changes are kept with effective dates.
-  - The fiscal year is named by the calendar year it ends in. Reports can choose to name it by the year it starts in.
+  - The fiscal year is named by the calendar year it ends in.
   - Months stay the unit for timesheets, costs and closing (M16, M17). Fiscal quarters and years only group whole months, so a closed month's figures never change by being regrouped.
+
+### As built (M19.1)
+
+- **Tables (migration `0068`):**
+  - `org_unit`: a department or cost center. The code is up to 32 letters, digits, dots, dashes or underscores, unique per kind in any case. Kind and code never change, and a unit is archived once, never deleted.
+  - `person_org_unit`: a person's department or cost center from a date. No unit means none from that date. Append-only.
+  - `fiscal_calendar`: the start month from the first month of a fiscal year under it. Append-only, with January before any row.
+- **Rules:**
+  - A department or cost center cannot take effect inside a closed month, and neither can a fiscal year start.
+  - A unit is archived only when nobody is in it today or later.
+  - Fiscal calendar changes go forward only, from a later date than the latest change.
+  - The year before a change is cut short and flagged `short`. Fiscal years are named by the calendar year they end in; reports carry each year's first and last months, which tell a short year apart.
+  - Naming a fiscal year by the year it starts in is left out.
+- **API:**
+  - `/api/v1/organization/units`: list for anyone signed in; add, rename (`PATCH`) and archive with `settings:manage`.
+  - `POST /api/v1/people/{id}/organization`: set a department or cost center, with `settings:manage`. A person's record gains `department`, `cost_center` and `organization` (history).
+  - `/api/v1/organization/fiscal-calendar`: read for anyone signed in, with `?month=` giving that month's fiscal year and quarter; set with `rates:manage` (finance).
+  - Every change is audited: `org_unit.*`, `person.department_set`, `person.cost_center_set` and `fiscal_calendar.set`.
+- **Pages:**
+  - People gains each person's department and cost center, and a card for keeping the lists.
+  - Rates gains a Fiscal year card.
 
 ## Report engine (M19.2)
 
