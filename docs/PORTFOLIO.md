@@ -11,7 +11,7 @@ Provider data is read, never written. GitLab and GitHub remain the systems of re
 | Step | Delivers | Status |
 |---|---|---|
 | M18.1 | Planning structure: portfolios, programs and initiatives (fixed levels), milestones, owners, priorities, target dates and product labels; `portfolio:read` and `portfolio:manage` (migration `0063`) | Done |
-| M18.2 | Links to provider work: GitLab and GitHub projects, epics, issues and merge or pull requests linked to initiatives and milestones, one initiative per work item; delivery status read from the providers (migration `0064`) | Planned |
+| M18.2 | Links to provider work: GitLab and GitHub projects, epics, issues and merge or pull requests linked to initiatives and milestones, one initiative per work item; delivery status read from the providers (migration `0064`) | Done |
 | M18.3 | Dependencies, risks and assumptions: between initiatives and milestones, with cycle checks, owners and status; delivery status per initiative (migration `0065`) | Planned |
 | M18.4 | Teams, capacity and allocations: teams as dated sets of people; capacity from calendars and leave; allocations per person or team, initiative and month, with over-allocation shown (migration `0066`) | Planned |
 | M18.5 | Time, budgets and cost: approved time attributed to initiatives through their links; versioned initiative budgets set by finance; estimated cost from allocations; budget versus actual; cost aggregates for managers (migration `0067`) | Planned |
@@ -72,6 +72,37 @@ Provider data is read, never written. GitLab and GitHub remain the systems of re
   - each figure with its observation time.
   - Unknown and stale stay unknown and stale (inaccessible projects, connections not yet collected).
 - **Field ownership is explicit:** Baluarte owns plans (dates, owners, priorities, states); providers own work (titles, states, assignees). Nothing is synchronized back.
+
+### As built (M18.2)
+
+- **`plan_link` (migration `0064`):**
+  - Each link holds the work's key (`project:<id>`, `epic:<group id>:<iid>`, `issue:<project id>:<iid>` or `merge_request:<project id>:<iid>`), its connection, the reference as entered, and the dates it is in force (`effective_from` to `effective_to`, inclusive).
+  - A partial unique index allows one open link per key and scope (initiative or milestone).
+  - A trigger lets an open link be ended once, and refuses rewrites and deletes.
+- **References** resolve against the inventory as time records do, on GitLab and GitHub alike: `group/project`, `group&5`, `group/project#12` and `group/project!3` (pull requests use `!` too). A path on more than one connection needs `connection_id`.
+- **Adding a link:**
+  - The work must not be linked already (409 `linked`, naming where it is).
+  - A new link for work linked before starts after the earlier link ended (409 `overlap`).
+  - A milestone links only work its initiative holds on that date (409 `outside_initiative`).
+- **Ending a link** needs a reason and the last day it counts. The day before it started withdraws it.
+- **Placement** (`initiative_for`, used by M18.5 for time):
+  - the most specific link in force on the day: the issue, then the issue's epic as last read, then the project;
+  - for merge requests, the merge request, then its project.
+- **Delivery** counts each issue and merge request only where it is placed:
+  - open and closed issues from the issue register;
+  - merged merge or pull requests from change evidence (for a linked project, those merged since the link started);
+  - issues never read and linked merge requests not seen merged, as unknown;
+  - the latest read time;
+  - notes where coverage is partial: a linked project with no issues read, and an epic's issues, which are known only once time is logged on them.
+- **Audited:** `plan_link.added` and `plan_link.ended`.
+- **The Portfolio page** lists an initiative's or milestone's links, links and ends work, and shows delivery.
+
+| Endpoint | Needs | Notes |
+|---|---|---|
+| `GET /api/v1/portfolio/items/{id}/links` | `portfolio:read` | `include_ended` |
+| `POST /api/v1/portfolio/items/{id}/links` | `portfolio:manage` | `reference`, `connection_id`, `effective_from` (default today), `reason`. 422 `level`, `reference`; 409 `unknown_item`, `ambiguous`, `linked`, `overlap`, `outside_initiative` |
+| `POST /api/v1/portfolio/links/{id}/end` | `portfolio:manage` | `effective_to`, `reason`. 409 `ended`; 422 `dates` |
+| `GET /api/v1/portfolio/items/{id}/delivery` | `portfolio:read` | `on` (default today) |
 
 ## Dependencies, risks and assumptions (M18.3)
 

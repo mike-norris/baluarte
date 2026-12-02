@@ -129,3 +129,63 @@ export function listProducts(signal?: AbortSignal): Promise<Product[]> {
 export function addProduct(name: string, csrf: string): Promise<Product> {
   return send("POST", "/products", { name }, csrf);
 }
+
+export interface PlanLink {
+  id: number;
+  item_id: number;
+  scope: "initiative" | "milestone";
+  target_kind: "project" | "epic" | "issue" | "merge_request";
+  target_key: string;
+  connection_id: number;
+  reference: string;
+  effective_from: string;
+  effective_to: string | null;
+  reason: string | null;
+  created_by: Actor;
+  created_at: string;
+  ended_by: Actor | null;
+  ended_at: string | null;
+  end_reason: string | null;
+}
+
+export interface Delivery {
+  on: string;
+  issues_open: number;
+  issues_closed: number;
+  issues_unknown: number;
+  merged: number;
+  merge_requests_unknown: number;
+  read_at: string | null;
+  notes: string[];
+}
+
+export const LINK_KINDS: Record<PlanLink["target_kind"], string> = {
+  project: "Project",
+  epic: "Epic",
+  issue: "Issue",
+  merge_request: "Merge or pull request",
+};
+
+export function listLinks(id: number, signal?: AbortSignal): Promise<PlanLink[]> {
+  return getJson(`${BASE}/items/${String(id)}/links`, undefined, signal);
+}
+
+export function addLink(
+  id: number,
+  body: { reference: string; effective_from: string | null; reason: string | null },
+  csrf: string,
+): Promise<PlanLink> {
+  return send("POST", `/items/${String(id)}/links`, body, csrf);
+}
+
+export function endLink(
+  id: number,
+  body: { effective_to: string; reason: string },
+  csrf: string,
+): Promise<PlanLink> {
+  return send("POST", `/links/${String(id)}/end`, body, csrf);
+}
+
+export function getDelivery(id: number, signal?: AbortSignal): Promise<Delivery> {
+  return getJson(`${BASE}/items/${String(id)}/delivery`, undefined, signal);
+}

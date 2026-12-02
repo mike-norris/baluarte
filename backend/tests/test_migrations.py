@@ -109,6 +109,7 @@ TABLES = {
     "plan_item_change",
     "product",
     "plan_item_product",
+    "plan_link",
     "time_record",
     "time_timer",
     "work_category",

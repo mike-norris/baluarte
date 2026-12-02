@@ -615,7 +615,7 @@ def context_of(db: Session, reference: str | None, category: str | None) -> Work
                 IssueContext.top_type.ilike("epic"),
             )
         )
-        epic = _epic_of(db, top)
+        epic = epic_of(db, top)
     return WorkContext(
         project_id=target.project_id,
         issue_iid=target.iid if target.kind == "issue" else None,
@@ -625,7 +625,8 @@ def context_of(db: Session, reference: str | None, category: str | None) -> Work
     )
 
 
-def _epic_of(db: Session, reference: str | None) -> tuple[int, int] | None:
+def epic_of(db: Session, reference: str | None) -> tuple[int, int] | None:
+    """The (group id, iid) of an epic reference such as ``group&5``, when the group is known."""
     match = _EPIC_REFERENCE.match((reference or "").strip())
     if match is None:
         return None
@@ -668,7 +669,7 @@ def contexts(db: Session, lines: Sequence[TimesheetLine]) -> dict[int, WorkConte
             )
         ):
             if (ctx.project_id, ctx.issue_iid) in issues:
-                epics[(ctx.project_id, ctx.issue_iid)] = _epic_of(db, ctx.top_reference)
+                epics[(ctx.project_id, ctx.issue_iid)] = epic_of(db, ctx.top_reference)
     out: dict[int, WorkContext] = {}
     for line in lines:
         category_id = categories.get(line.category) if line.category else None
