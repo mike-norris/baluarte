@@ -358,3 +358,120 @@ export function reportStatus(
 export function getStanding(id: number, signal?: AbortSignal): Promise<Standing> {
   return getJson(`${BASE}${item(id, "standing")}`, undefined, signal);
 }
+
+// Teams, capacity and allocations (M18.4) ------------------------------------------------------
+
+export interface TeamMember {
+  id: number;
+  person_id: number;
+  name: string;
+  start_on: string;
+  end_on: string | null;
+}
+
+export interface Team {
+  id: number;
+  name: string;
+  lead_person_id: number | null;
+  lead_name: string | null;
+  archived_at: string | null;
+  members: TeamMember[];
+}
+
+export interface Allocation {
+  id: number;
+  item_id: number;
+  month: string;
+  person_id: number | null;
+  team_id: number | null;
+  percent: number;
+  reason: string | null;
+  created_by: Actor;
+  created_at: string;
+}
+
+export interface PersonMonth {
+  person_id: number;
+  name: string;
+  capacity_minutes: number;
+  planned_minutes: number;
+  over_allocated: boolean;
+  approved_minutes: number;
+  shares: {
+    item_id: number;
+    item_name: string;
+    percent: number;
+    planned_minutes: number;
+    team_id: number | null;
+  }[];
+}
+
+export interface MonthPlan {
+  month: string;
+  people: PersonMonth[];
+  teams: {
+    team_id: number;
+    name: string;
+    members: number;
+    capacity_minutes: number;
+    planned_minutes: number;
+  }[];
+  initiatives: { item_id: number; name: string; planned_minutes: number }[];
+}
+
+export function listTeams(signal?: AbortSignal): Promise<Team[]> {
+  return getJson(`${BASE}/teams`, undefined, signal);
+}
+
+export function createTeam(
+  body: { name: string; lead_person_id: number | null },
+  csrf: string,
+): Promise<Team> {
+  return send("POST", "/teams", body, csrf);
+}
+
+export function archiveTeam(id: number, csrf: string): Promise<Team> {
+  return send("POST", `/teams/${String(id)}/archive`, {}, csrf);
+}
+
+export function addMember(
+  id: number,
+  body: { person_id: number; start_on: string },
+  csrf: string,
+): Promise<Team> {
+  return send("POST", `/teams/${String(id)}/members`, body, csrf);
+}
+
+export function endMember(id: number, endOn: string, csrf: string): Promise<Team> {
+  return send("POST", `/members/${String(id)}/end`, { end_on: endOn }, csrf);
+}
+
+export function listPlanPeople(signal?: AbortSignal): Promise<{ id: number; name: string }[]> {
+  return getJson(`${BASE}/people`, undefined, signal);
+}
+
+export function listAllocations(month: string, signal?: AbortSignal): Promise<Allocation[]> {
+  return getJson(`${BASE}/allocations`, { month }, signal);
+}
+
+export function allocate(
+  itemId: number,
+  body: {
+    month: string;
+    person_id: number | null;
+    team_id: number | null;
+    percent: number;
+    reason: string | null;
+  },
+  csrf: string,
+): Promise<Allocation> {
+  return send("POST", `/items/${String(itemId)}/allocations`, body, csrf);
+}
+
+export function withdrawAllocation(id: number, csrf: string): Promise<Allocation> {
+  return send("POST", `/allocations/${String(id)}/withdraw`, {}, csrf);
+}
+
+export function getCapacity(month: string, signal?: AbortSignal): Promise<MonthPlan> {
+  return getJson(`${BASE}/capacity`, { month }, signal);
+}

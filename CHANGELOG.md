@@ -9,6 +9,11 @@ the API or the database schema; the release notes say how to upgrade.
 
 ### Added
 
+- Teams, capacity and allocations (step M18.4, migration `0066`): teams with dated membership
+  and a lead; monthly capacity from work schedules less holidays and approved leave; allocations
+  of people and teams to initiatives by month, with over-allocation shown, not refused; planned
+  hours labeled as estimates beside approved time. A Capacity page under Planning for
+  administrators and managers.
 - Dependencies, risks, assumptions and delivery status (step M18.3, migration `0065`):
   `blocks` and `relates` dependencies between initiatives and milestones with cycles refused and
   late prerequisites flagged; risks with likelihood, impact, owner and review date (accepting
