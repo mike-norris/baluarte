@@ -24,7 +24,7 @@ The rules for every report:
 | M19.2 | Report engine: dimensions, measures with formulas, windows, coverage and limitations, drill-down to source records, and the M18.5 withholding rule, shared by every report; hours and cost reports by every dimension | Done |
 | M19.3 | Finance reports and exports: capitalization schedules, labor cost summaries, and budget versus actual by department, cost center and fiscal period (migration `0069`); reconciliation in fiscal periods; CSV and .xlsx exports with a checksummed manifest | Done |
 | M19.4 | Engineering and security dashboards: the four DORA metrics where source data exists, review and pipeline pass rates, and findings, rule coverage, exceptions and evidence gaps over time; per project, team or initiative, never per engineer | Done |
-| M19.5 | Navigation by product area, with a Reports area and in-app help for each report | Planned |
+| M19.5 | Navigation by product area, with a Reports area and in-app help for each report | Done |
 | M19.6 | Acceptance: every report total drills down to its source records and calculation | Planned |
 
 ## Organization and fiscal dimensions (M19.1)
@@ -106,7 +106,7 @@ The rules for every report:
   - `hours` needs `time:read`.
   - Grouping by person needs `time:read_people` and names only the people the reader approves; administrators and finance see everyone.
   - `cost` needs `costs:read` (finance: amounts, people and how each line was priced) or `portfolio:costs` (aggregates; lines without person or amount).
-- **Page:** Reports, under Observe, until M19.5 regroups navigation.
+- **Page:** Reports, in the Reports area (M19.5).
 
 ## Finance reports and exports (M19.3)
 
@@ -185,7 +185,7 @@ The rules for every report:
   - Findings opened and resolved, by severity.
   - Unresolved findings, overdue findings (past the due date and without an exception), active and expiring exceptions (within 14 days), and the rule pass rate of the latest evaluation run, each taken at the end of every week. The window's figure is the last week's.
   - Rule coverage and evidence gaps, per framework's current version over the window, are shown once for the deployment, not grouped.
-- **Page:** Observe → Dashboards, open to every role.
+- **Page:** Reports → Dashboards, open to every role.
 - **No migration.**
 
 ## Navigation and help (M19.5)
@@ -203,6 +203,29 @@ The rules for every report:
   - administration.
 - **Pages and access:** existing pages keep their paths, and pages a reader cannot use stay hidden as today.
 - **Help:** each report has a help topic with its definitions.
+
+### As built (M19.5)
+
+- **Sidebar:** one group per product area, in this order:
+  - **Overview:** Dashboard, Review queue, Manager.
+  - **Connections and inventory:** Connections, Inventory.
+  - **Templates and bulk changes:** Templates, Label taxonomy, Label plans, Remediation plans, Change sets.
+  - **Policies and findings:** Baselines, Findings, Code changes, Controls, Exceptions.
+  - **Compliance and evidence:** Issue register, Evidence items, Assessments, Evidence gaps, Evidence exports, Audit log, Baluarte compliance.
+  - **Portfolios:** Portfolio, Capacity, Portfolio costs.
+  - **Time and approvals:** My time, Timesheets, Issue time plans.
+  - **Finance and closing:** Labor cost, Classifications, Rates, Reconciliation, Closing.
+  - **Reports:** Reports, Dashboards.
+  - **Administration:** Workspaces, People, Calendars, Settings.
+  - **Help.**
+- **Templates and Change sets** are new sidebar entries for views that were reachable only as Governance tabs. They keep their paths (`/governance/templates`, `/governance/change-sets`), and their page heading names the product area they sit in.
+- **Paths and access:** every page keeps its path and its permission. Pages a reader cannot use stay hidden.
+- **Current item:** the sidebar marks only the most specific matching entry, so Label plans no longer also highlights Label taxonomy. Page pretitles name the new areas.
+- **Help:**
+  - The guide's table of contents follows the same areas.
+  - Each report and dashboard has its own topic: hours report, labor cost report, capitalization schedule, budget versus actual, delivery dashboard and security dashboard.
+  - Each topic shows the definition as Baluarte states it: measures and formulas, dimensions, sources and limitations for reports, and each figure's formula for dashboards. They come from `GET /api/v1/reports` and the new `GET /api/v1/reports/dashboards`, so help never drifts from the calculation.
+- **No migration.**
 
 ## Acceptance (M19.6)
 

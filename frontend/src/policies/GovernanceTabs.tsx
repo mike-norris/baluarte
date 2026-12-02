@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { Link, NavLink } from "react-router";
+import { Link, NavLink, useLocation } from "react-router";
 
 import { listPolicyChanges } from "../api/policies";
 import { useLoad } from "../api/useLoad";
@@ -13,6 +13,7 @@ import {
   SECURITY_POLICIES_VIEW,
   TEMPLATES_VIEW,
 } from "./format";
+import { navItems, activeNavPath } from "../navigation";
 import { PageHeader } from "../ui/PageHeader";
 
 const tabs = [
@@ -64,9 +65,13 @@ export function ReviewStatus() {
 
 /** The Governance heading, its tabs and an optional action, shared by the three views. */
 export function GovernanceHeader({ intro, action }: { intro: ReactNode; action?: ReactNode }) {
+  // Templates and change sets belong to their own product area; the other views to policies.
+  const { pathname } = useLocation();
+  const current = activeNavPath(pathname);
+  const area = navItems.find((item) => item.path === current)?.group ?? "Policies and findings";
   return (
     <>
-      <PageHeader pretitle="Govern" title="Governance" subtitle={intro} actions={action} />
+      <PageHeader pretitle={area} title="Governance" subtitle={intro} actions={action} />
       <ReviewStatus />
       <nav aria-label="Governance views" className="mb-3">
         <ul className="nav nav-tabs flex-nowrap overflow-auto">

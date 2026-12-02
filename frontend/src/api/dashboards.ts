@@ -92,3 +92,13 @@ export function dashboardItems(
     signal,
   );
 }
+
+export interface DashboardDefinition {
+  name: DashboardName;
+  metrics: { key: string; label: string; unit: string; formula: string }[];
+}
+
+/** Each dashboard's figures and how each is calculated, without any data. */
+export function listDashboardDefinitions(signal?: AbortSignal): Promise<DashboardDefinition[]> {
+  return getJson("/api/v1/reports/dashboards", undefined, signal);
+}

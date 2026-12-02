@@ -322,7 +322,7 @@ export function IssuePlansPage() {
   return (
     <section aria-labelledby="page-title">
       <PageHeader
-        pretitle="Act"
+        pretitle="Time and approvals"
         title="Closed issue time"
         subtitle="Closed issues should account for their time. A plan flags issues closed with commits but no time spent, and gives issues without an estimate one from their time spent. It is applied only after approval, with the separate write token, one issue at a time, each read back to verify it."
       />

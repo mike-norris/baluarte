@@ -484,6 +484,31 @@ def _group_out(group: dashboards.Group) -> DashboardGroupOut:
     )
 
 
+class DashboardDefinitionOut(BaseModel):
+    name: str
+    metrics: list[dict[str, str]]
+
+
+@router.get(
+    "/dashboards",
+    response_model=list[DashboardDefinitionOut],
+    summary="The dashboards' figures and how each is calculated",
+)
+def dashboard_definitions(principal: Signed) -> list[DashboardDefinitionOut]:
+    if Permission.FINDINGS_READ not in principal.permissions:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Dashboards need findings:read")
+    return [
+        DashboardDefinitionOut(
+            name=name,
+            metrics=[
+                {"key": m.key, "label": m.label, "unit": m.unit, "formula": m.formula}
+                for m in specs
+            ],
+        )
+        for name, specs in (("delivery", dashboards.DELIVERY), ("security", dashboards.SECURITY))
+    ]
+
+
 @router.get(
     "/dashboards/{name}",
     response_model=DashboardOut,

@@ -235,7 +235,7 @@ export function ExceptionsPage() {
   return (
     <section aria-labelledby="page-title">
       <PageHeader
-        pretitle="Act"
+        pretitle="Policies and findings"
         title="Exceptions"
         subtitle={`Time-limited waivers of one rule for one project. An approved exception records a known failure as excepted, never as passing, and never covers unknown or unsupported results. Someone other than the requester must approve it, and every step is audited. "Expired" includes any exception past its expiry, even before the next evaluation records it.`}
       />

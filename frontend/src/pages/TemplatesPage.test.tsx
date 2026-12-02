@@ -229,7 +229,11 @@ describe("TemplatesPage", () => {
     const matrix = await screen.findByRole("table", { name: "Settings a template can hold" });
     expect(within(matrix).getByText("No equivalent")).toBeInTheDocument();
     expect(within(matrix).getByText("Depends on the plan")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Templates" })).toHaveAttribute("aria-current", "page");
+    expect(
+      within(screen.getByRole("navigation", { name: "Governance views" })).getByRole("link", {
+        name: "Templates",
+      }),
+    ).toHaveAttribute("aria-current", "page");
   });
 
   it("offers no saving, assigning or removing to readers", async () => {

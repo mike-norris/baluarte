@@ -194,7 +194,7 @@ export function ControlsPage() {
   return (
     <section aria-labelledby="page-title">
       <PageHeader
-        pretitle="Observe"
+        pretitle="Policies and findings"
         title="Controls"
         subtitle="Which baseline rules count toward each SOC 2, ISO 27001 and NIST 800-53 control, and how those rules are doing. The built-in mapping is guidance; your organization can adjust it with a justification. It is not a certification: your auditor decides whether a control is met."
       />
