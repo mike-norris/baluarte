@@ -70,6 +70,37 @@ describe("PortfolioPage", () => {
       "GET /api/v1/portfolio/items": () => json(items),
       "GET /api/v1/portfolio/items/3": () => json(detail),
       "GET /api/v1/portfolio/products": () => json(detail.products),
+      "GET /api/v1/portfolio/items/3/links": () =>
+        json([
+          {
+            id: 5,
+            item_id: 3,
+            scope: "initiative",
+            target_kind: "project",
+            target_key: "project:1",
+            connection_id: 1,
+            reference: "acme/web",
+            effective_from: "2026-11-01",
+            effective_to: null,
+            reason: null,
+            created_by: lead,
+            created_at: "2026-12-01T10:00:00Z",
+            ended_by: null,
+            ended_at: null,
+            end_reason: null,
+          },
+        ]),
+      "GET /api/v1/portfolio/items/3/delivery": () =>
+        json({
+          on: "2026-12-02",
+          issues_open: 4,
+          issues_closed: 6,
+          issues_unknown: 1,
+          merged: 9,
+          merge_requests_unknown: 0,
+          read_at: "2026-12-02T08:00:00Z",
+          notes: [],
+        }),
     });
     const router = createMemoryRouter(routes, { initialEntries: ["/portfolio"] });
     render(<RouterProvider router={router} />);
@@ -82,6 +113,10 @@ describe("PortfolioPage", () => {
     expect(within(panel).getByText("Web store")).toBeInTheDocument();
     expect(
       within(panel).getByText(/target on from 2027-02-28 to 2027-03-31 \(Vendor delay\)/),
+    ).toBeInTheDocument();
+    expect(within(panel).getByText("acme/web")).toBeInTheDocument();
+    expect(
+      await within(panel).findByText(/Issues: 4 open, 6 closed, 1 not read\. Merged: 9/),
     ).toBeInTheDocument();
   });
 });

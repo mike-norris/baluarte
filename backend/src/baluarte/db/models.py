@@ -4663,3 +4663,63 @@ class PlanItemProduct(Base):
 
     item_id: Mapped[int] = mapped_column(ForeignKey("plan_item.id"), primary_key=True)
     product_id: Mapped[int] = mapped_column(ForeignKey("product.id"), primary_key=True)
+
+
+PLAN_LINK_KINDS = ("project", "epic", "issue", "merge_request")
+
+
+class PlanLink(Base):
+    """Provider work linked to an initiative or milestone (roadmap M18.2, docs/PORTFOLIO.md).
+
+    ``target_key`` names the work (``project:<id>``, ``epic:<group id>:<iid>``,
+    ``issue:<project id>:<iid>``, ``merge_request:<project id>:<iid>``); ``scope`` is the linked
+    item's level. A work item has at most one open link per scope, so it belongs to one initiative
+    at a time. Links are in force from ``effective_from`` to ``effective_to`` (inclusive, open
+    when null); ending sets ``effective_to`` and ``ended_*`` once (trigger). Never deleted."""
+
+    __tablename__ = "plan_link"
+    __table_args__ = (
+        Index(
+            "uq_plan_link_open",
+            "scope",
+            "target_key",
+            unique=True,
+            postgresql_where=text("ended_at IS NULL"),
+        ),
+        Index("ix_plan_link_target_key", "target_key"),
+        one_of("scope", ("initiative", "milestone")),
+        one_of("target_kind", PLAN_LINK_KINDS),
+        CheckConstraint(
+            "effective_to IS NULL OR effective_to >= effective_from - 1", name="dates_in_order"
+        ),
+        CheckConstraint(
+            "(ended_at IS NULL) = (ended_by IS NULL)"
+            " AND (ended_at IS NULL) = (effective_to IS NULL)",
+            name="ended_by_whom",
+        ),
+        CheckConstraint("reason IS NULL OR length(reason) <= 2000", name="reason_length"),
+        CheckConstraint(
+            "end_reason IS NULL OR length(end_reason) <= 2000", name="end_reason_length"
+        ),
+    )
+
+    id: Mapped[int] = pk()
+    item_id: Mapped[int] = mapped_column(ForeignKey("plan_item.id"), index=True)
+    scope: Mapped[str] = mapped_column(Text)
+    target_kind: Mapped[str] = mapped_column(Text)
+    target_key: Mapped[str] = mapped_column(Text)
+    instance_id: Mapped[int] = mapped_column(ForeignKey("gitlab_instance.id"))
+    project_id: Mapped[int | None] = mapped_column(ForeignKey("gitlab_project.id"))
+    group_id: Mapped[int | None] = mapped_column(ForeignKey("gitlab_group.id"))
+    iid: Mapped[int | None] = mapped_column(BigInteger)
+    reference: Mapped[str] = mapped_column(Text)
+    effective_from: Mapped[date] = mapped_column(Date)
+    effective_to: Mapped[date | None] = mapped_column(Date)
+    reason: Mapped[str | None] = mapped_column(Text)
+    created_by: Mapped[str] = mapped_column(Text)
+    created_by_user_id: Mapped[int | None] = mapped_column(ForeignKey("app_user.id"))
+    created_at: Mapped[datetime] = utc_now()
+    ended_by: Mapped[str | None] = mapped_column(Text)
+    ended_by_user_id: Mapped[int | None] = mapped_column(ForeignKey("app_user.id"))
+    ended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    end_reason: Mapped[str | None] = mapped_column(Text)

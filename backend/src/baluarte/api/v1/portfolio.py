@@ -6,7 +6,7 @@ initiatives. ``portfolio:read`` (every role but auditor) lists them; ``portfolio
 workspace.
 """
 
-from datetime import date, datetime
+from datetime import UTC, date, datetime
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, HTTPException, Path, status
@@ -17,9 +17,10 @@ from baluarte.api.v1.controls import Person as Actor
 from baluarte.api.v1.people import _by, _refused, actors
 from baluarte.auth.dependencies import Principal, database, require_deployment
 from baluarte.auth.roles import Permission
-from baluarte.db.models import PlanItem, PlanItemChange, Product
+from baluarte.db.models import PlanItem, PlanItemChange, PlanLink, Product
 from baluarte.people import PeopleRefused
 from baluarte.planning import items as plan
+from baluarte.planning import links
 
 router = APIRouter(prefix="/portfolio", tags=["portfolio"])
 
@@ -285,3 +286,151 @@ def archive_product(principal: Manager, db: Db, product_id: Id) -> ProductOut:
         raise _refused(error) from error
     db.commit()
     return _product(row)
+
+
+# Links to provider work (M18.2) -------------------------------------------------------------
+
+
+class LinkOut(BaseModel):
+    id: int
+    item_id: int
+    scope: str
+    target_kind: str
+    target_key: str
+    connection_id: int
+    reference: str
+    effective_from: date
+    effective_to: date | None
+    reason: str | None
+    created_by: Actor
+    created_at: datetime
+    ended_by: Actor | None
+    ended_at: datetime | None
+    end_reason: str | None
+
+
+class LinkIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    reference: str = Field(min_length=1, max_length=500)
+    # Needed only when the path exists on more than one connection.
+    connection_id: int | None = Field(default=None, gt=0)
+    effective_from: date | None = None
+    reason: str | None = Field(default=None, max_length=2000)
+
+
+class EndIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    effective_to: date
+    reason: str = Field(min_length=1, max_length=2000)
+
+
+class DeliveryOut(BaseModel):
+    on: date
+    issues_open: int
+    issues_closed: int
+    issues_unknown: int
+    merged: int
+    merge_requests_unknown: int
+    read_at: datetime | None
+    notes: list[str]
+
+
+def _links(db: Session, rows: list[PlanLink]) -> list[LinkOut]:
+    named = actors(
+        db,
+        [(r.created_by, r.created_by_user_id) for r in rows]
+        + [(r.ended_by, r.ended_by_user_id) for r in rows],
+    )
+    return [
+        LinkOut(
+            id=r.id,
+            item_id=r.item_id,
+            scope=r.scope,
+            target_kind=r.target_kind,
+            target_key=r.target_key,
+            connection_id=r.instance_id,
+            reference=r.reference,
+            effective_from=r.effective_from,
+            effective_to=r.effective_to,
+            reason=r.reason,
+            created_by=named[(r.created_by, r.created_by_user_id)],
+            created_at=r.created_at,
+            ended_by=named.get((r.ended_by, r.ended_by_user_id)) if r.ended_by else None,
+            ended_at=r.ended_at,
+            end_reason=r.end_reason,
+        )
+        for r in rows
+    ]
+
+
+@router.get("/items/{item_id}/links", response_model=list[LinkOut], summary="An item's links")
+def list_links(
+    principal: Reader, db: Db, item_id: Id, include_ended: bool = False
+) -> list[LinkOut]:
+    if db.get(PlanItem, item_id) is None:
+        raise _not_found()
+    return _links(db, list(links.links(db, item_id, include_ended=include_ended)))
+
+
+@router.post(
+    "/items/{item_id}/links",
+    response_model=LinkOut,
+    status_code=status.HTTP_201_CREATED,
+    summary="Link provider work to an initiative or milestone",
+)
+def add_link(principal: Manager, db: Db, item_id: Id, body: LinkIn) -> LinkOut:
+    try:
+        row = links.add(
+            db,
+            item_id,
+            body.reference,
+            body.effective_from or datetime.now(UTC).date(),
+            body.reason,
+            _by(principal),
+            body.connection_id,
+        )
+    except plan.UnknownItem as error:
+        raise _not_found() from error
+    except PeopleRefused as error:
+        db.rollback()
+        raise _refused(error) from error
+    db.commit()
+    return _links(db, [row])[0]
+
+
+@router.post("/links/{link_id}/end", response_model=LinkOut, summary="End a link")
+def end_link(principal: Manager, db: Db, link_id: Id, body: EndIn) -> LinkOut:
+    try:
+        row = links.end(db, link_id, body.effective_to, body.reason, _by(principal))
+    except links.UnknownLink as error:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "No such link") from error
+    except PeopleRefused as error:
+        db.rollback()
+        raise _refused(error) from error
+    db.commit()
+    return _links(db, [row])[0]
+
+
+@router.get(
+    "/items/{item_id}/delivery",
+    response_model=DeliveryOut,
+    summary="What the providers report for an item's linked work",
+)
+def get_delivery(principal: Reader, db: Db, item_id: Id, on: date | None = None) -> DeliveryOut:
+    day = on or datetime.now(UTC).date()
+    try:
+        found = links.delivery(db, item_id, day)
+    except plan.UnknownItem as error:
+        raise _not_found() from error
+    return DeliveryOut(
+        on=day,
+        issues_open=found.issues_open,
+        issues_closed=found.issues_closed,
+        issues_unknown=found.issues_unknown,
+        merged=found.merged,
+        merge_requests_unknown=found.merge_requests_unknown,
+        read_at=found.read_at,
+        notes=found.notes,
+    )

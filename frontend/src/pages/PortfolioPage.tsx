@@ -3,15 +3,20 @@ import { useState } from "react";
 import { personName } from "../api/manager";
 import {
   LEVELS,
+  LINK_KINDS,
   PARENT,
   PRIORITIES,
   STATES,
+  addLink,
   addProduct,
   changeItem,
   createItem,
+  endLink,
+  getDelivery,
   getItem,
   labelItem,
   listItems,
+  listLinks,
   listProducts,
   type Level,
   type PlanItem,
@@ -239,6 +244,182 @@ function NewItem({
   );
 }
 
+function Work({
+  id,
+  version,
+  canManage,
+  csrf,
+  onChanged,
+}: {
+  id: number;
+  version: number;
+  canManage: boolean;
+  csrf: string;
+  onChanged: () => void;
+}) {
+  const found = useLoad(`plan-links-${String(id)}#${String(version)}`, (signal) =>
+    listLinks(id, signal),
+  );
+  const delivery = useLoad(`plan-delivery-${String(id)}#${String(version)}`, (signal) =>
+    getDelivery(id, signal),
+  );
+  const { problems, busy, run } = useChange();
+  const [reference, setReference] = useState("");
+  const [from, setFrom] = useState("");
+  const [ending, setEnding] = useState<number | null>(null);
+  const [endOn, setEndOn] = useState("");
+  const [reason, setReason] = useState("");
+  return (
+    <div className="mb-3">
+      <h3 className="h4">Linked work</h3>
+      <Problems messages={problems} />
+      {found.error ? (
+        <ErrorMessage error={found.error} retry={found.retry} />
+      ) : !found.data ? (
+        <Loading label="Loading links…" rows={2} />
+      ) : found.data.length === 0 ? (
+        <p>No work linked yet.</p>
+      ) : (
+        <ul>
+          {found.data.map((link) => (
+            <li key={link.id}>
+              {LINK_KINDS[link.target_kind]} <code>{link.reference}</code> since{" "}
+              {link.effective_from}
+              {canManage && ending !== link.id && (
+                <>
+                  {" "}
+                  <button
+                    type="button"
+                    className="btn btn-sm"
+                    onClick={() => {
+                      setEnding(link.id);
+                    }}
+                  >
+                    End
+                  </button>
+                </>
+              )}
+              {ending === link.id && (
+                <form
+                  className="d-flex gap-1 mt-1"
+                  onSubmit={(event) => {
+                    event.preventDefault();
+                    void run(async () => {
+                      await endLink(link.id, { effective_to: endOn, reason: reason.trim() }, csrf);
+                      setEnding(null);
+                      setReason("");
+                      onChanged();
+                    });
+                  }}
+                >
+                  <input
+                    type="date"
+                    required
+                    aria-label={`Last day ${link.reference} counts here`}
+                    value={endOn}
+                    onChange={(event) => {
+                      setEndOn(event.currentTarget.value);
+                    }}
+                    className="form-control form-control-sm"
+                  />
+                  <input
+                    required
+                    aria-label={`Why end the link to ${link.reference}`}
+                    placeholder="Reason"
+                    maxLength={2000}
+                    value={reason}
+                    onChange={(event) => {
+                      setReason(event.currentTarget.value);
+                    }}
+                    className="form-control form-control-sm"
+                  />
+                  <button
+                    type="submit"
+                    className="btn btn-sm"
+                    disabled={busy || !endOn || !reason.trim()}
+                  >
+                    End link
+                  </button>
+                </form>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+      {canManage && (
+        <form
+          className="row g-2 align-items-end"
+          onSubmit={(event) => {
+            event.preventDefault();
+            void run(async () => {
+              await addLink(
+                id,
+                { reference: reference.trim(), effective_from: from || null, reason: null },
+                csrf,
+              );
+              setReference("");
+              onChanged();
+            });
+          }}
+        >
+          <label className="col-sm-5 fw-medium">
+            Link work
+            <input
+              required
+              placeholder="group/project, group&5, group/project#12 or !3"
+              maxLength={500}
+              value={reference}
+              onChange={(event) => {
+                setReference(event.currentTarget.value);
+              }}
+              className="form-control mt-1"
+            />
+          </label>
+          <label className="col-sm-3 fw-medium">
+            From
+            <input
+              type="date"
+              value={from}
+              onChange={(event) => {
+                setFrom(event.currentTarget.value);
+              }}
+              className="form-control mt-1"
+            />
+          </label>
+          <div className="col-sm-2">
+            <button type="submit" className="btn" disabled={busy || !reference.trim()}>
+              Link
+            </button>
+          </div>
+        </form>
+      )}
+      <h3 className="h4 mt-3">Delivery</h3>
+      {delivery.data ? (
+        <>
+          <p className="mb-1">
+            Issues: {String(delivery.data.issues_open)} open, {String(delivery.data.issues_closed)}{" "}
+            closed, {String(delivery.data.issues_unknown)} not read. Merged:{" "}
+            {String(delivery.data.merged)}
+            {delivery.data.merge_requests_unknown > 0
+              ? `, ${String(delivery.data.merge_requests_unknown)} not seen merged`
+              : ""}
+            .
+          </p>
+          <p className="text-secondary small mb-0">
+            As read from GitLab and GitHub
+            {delivery.data.read_at
+              ? ` up to ${delivery.data.read_at.slice(0, 16).replace("T", " ")}`
+              : ""}
+            .{delivery.data.notes.map((note) => ` ${note}`).join("")}
+          </p>
+        </>
+      ) : (
+        <Loading label="Reading delivery…" rows={1} />
+      )}
+    </div>
+  );
+}
+
 function shown(value: unknown): string {
   if (value === null || value === undefined || value === "") return "none";
   if (Array.isArray(value)) return value.map(String).join(", ") || "none";
@@ -406,6 +587,15 @@ function Detail({
             Label
           </button>
         </form>
+      )}
+      {(item.level === "initiative" || item.level === "milestone") && (
+        <Work
+          id={item.id}
+          version={version}
+          canManage={canManage}
+          csrf={csrf}
+          onChanged={onChanged}
+        />
       )}
       <h3 className="h4">History</h3>
       {item.history.length === 0 ? (

@@ -9,6 +9,11 @@ the API or the database schema; the release notes say how to upgrade.
 
 ### Added
 
+- Links to provider work (step M18.2, migration `0064`): initiatives and milestones link
+  GitLab and GitHub projects, epics, issues and merge or pull requests, read-only and
+  effective-dated. A work item belongs to one initiative at a time; the most specific link wins
+  (issue, then epic, then project). Delivery shows open and closed issues and merged merge
+  requests as last read, with unknown work and partial coverage stated, on the Portfolio page.
 - Portfolio planning structure (step M18.1, migration `0063`): portfolios, programs,
   initiatives and milestones at fixed levels, with owners, states, priorities, dates and
   product labels on initiatives. Every change is kept field by field with who, when and why;
