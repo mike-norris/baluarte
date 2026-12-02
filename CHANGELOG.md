@@ -9,6 +9,12 @@ the API or the database schema; the release notes say how to upgrade.
 
 ### Added
 
+- Time, budgets and cost per initiative (step M18.5, migration `0067`): approved time placed on
+  initiatives by their links, its cost read as the reconciliation reads it and rolled up to
+  programs and portfolios; estimates from allocations kept apart; versioned budgets set by
+  finance with budget versus actual. Managers see aggregates (`portfolio:costs`): money from
+  fewer than three people is withheld, as is any total it could be worked out from. A Portfolio
+  costs page under Planning.
 - Teams, capacity and allocations (step M18.4, migration `0066`): teams with dated membership
   and a lead; monthly capacity from work schedules less holidays and approved leave; allocations
   of people and teams to initiatives by month, with over-allocation shown, not refused; planned

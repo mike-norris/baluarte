@@ -7,6 +7,7 @@ workspace.
 """
 
 from datetime import UTC, date, datetime
+from decimal import Decimal
 from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Path, status
@@ -22,6 +23,7 @@ from baluarte.db.models import (
     Person,
     PlanAllocation,
     PlanAssumption,
+    PlanBudget,
     PlanDependency,
     PlanItem,
     PlanItemChange,
@@ -33,7 +35,7 @@ from baluarte.db.models import (
     Team,
 )
 from baluarte.people import PeopleRefused
-from baluarte.planning import capacity, links, risks
+from baluarte.planning import capacity, links, money, risks
 from baluarte.planning import items as plan
 
 router = APIRouter(prefix="/portfolio", tags=["portfolio"])
@@ -1262,3 +1264,228 @@ def list_people(principal: Manager, db: Db) -> list[PersonRef]:
         .order_by(Person.display_name)
     ).all()
     return [PersonRef(id=i, name=n) for i, n in rows]
+
+
+# Time, budgets and cost (M18.5) ---------------------------------------------------------------
+
+CostReader = Annotated[Principal, Depends(require_deployment(Permission.PORTFOLIO_COSTS))]
+BudgetSetter = Annotated[Principal, Depends(require_deployment(Permission.BUDGETS_MANAGE))]
+
+
+class BudgetOut(BaseModel):
+    id: int
+    item_id: int
+    start_month: date
+    end_month: date
+    version: int
+    hours: Decimal | None
+    amount: Decimal | None
+    currency: str | None
+    reason: str | None
+    created_by: Actor
+    created_at: datetime
+
+
+class BudgetIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    start_month: date
+    end_month: date
+    hours: Decimal | None = Field(default=None, ge=0, max_digits=12, decimal_places=2)
+    amount: Decimal | None = Field(default=None, ge=0, max_digits=18, decimal_places=4)
+    reason: str | None = Field(default=None, max_length=2000)
+
+
+class CostCell(BaseModel):
+    """Hours are always shown. Money is null where withheld: drawn from fewer than three people,
+    or a total from which such a figure could be worked out. Planned hours and estimated cost
+    are plans, never actuals."""
+
+    month: date | None
+    hours: Decimal
+    unpriced_hours: Decimal
+    actual: Decimal | None
+    provisional: Decimal | None
+    capex: Decimal | None
+    opex: Decimal | None
+    withheld: bool
+    planned_hours: Decimal
+    unpriced_planned_hours: Decimal
+    estimated: Decimal | None
+    estimate_withheld: bool
+    # Finance only: how many people and which cost lines the figures come from.
+    people: int | None
+    line_keys: list[str]
+
+
+class CostRow(BaseModel):
+    item_id: int | None
+    level: str | None
+    name: str
+    parent_id: int | None
+    months: list[CostCell]
+    total: CostCell
+
+
+class BudgetActual(BaseModel):
+    budget: BudgetOut
+    actual: CostCell
+    # False when the budget's period could not all be read (more than 36 months in all).
+    covered: bool
+    remaining_hours: Decimal | None
+    remaining_amount: Decimal | None
+
+
+class MonthSource(BaseModel):
+    month: date
+    source: str
+
+
+class CostReport(BaseModel):
+    since: date
+    until: date
+    currency: str | None
+    months: list[MonthSource]
+    rows: list[CostRow]
+    unassigned: CostRow
+    total: CostRow
+    budgets: list[BudgetActual]
+
+
+def _budgets(db: Session, rows: list[PlanBudget]) -> list[BudgetOut]:
+    named = actors(db, [(r.created_by, r.created_by_user_id) for r in rows])
+    return [
+        BudgetOut(
+            id=r.id,
+            item_id=r.item_id,
+            start_month=r.start_month,
+            end_month=r.end_month,
+            version=r.version,
+            hours=r.hours,
+            amount=r.amount,
+            currency=r.currency,
+            reason=r.reason,
+            created_by=named[(r.created_by, r.created_by_user_id)],
+            created_at=r.created_at,
+        )
+        for r in rows
+    ]
+
+
+def _cell(found: money.Report, key: Any, month: date | None, finance: bool) -> CostCell:
+    cell = found.cells.get(key, money.Cell())
+    shown = found.visible.get(key, True)
+    planned = found.planned_visible.get(key, True)
+    return CostCell(
+        month=month,
+        hours=cell.hours,
+        unpriced_hours=cell.unpriced_hours,
+        actual=cell.actual if shown else None,
+        provisional=cell.provisional if shown else None,
+        capex=cell.capex if shown else None,
+        opex=cell.opex if shown else None,
+        withheld=not shown,
+        planned_hours=cell.planned_hours,
+        unpriced_planned_hours=cell.unpriced_planned_hours,
+        estimated=cell.estimated if planned else None,
+        estimate_withheld=not planned,
+        people=len(cell.people) if finance else None,
+        line_keys=sorted(cell.line_keys) if finance else [],
+    )
+
+
+def _row(
+    found: money.Report,
+    key: int | str | None,
+    name: str,
+    finance: bool,
+    item: PlanItem | None = None,
+) -> CostRow:
+    return CostRow(
+        item_id=item.id if item else None,
+        level=item.level if item else None,
+        name=name,
+        parent_id=item.parent_id if item else None,
+        months=[_cell(found, (key, m), m, finance) for m in found.months],
+        total=_cell(found, (key, None), None, finance),
+    )
+
+
+@router.get(
+    "/items/{item_id}/budgets",
+    response_model=list[BudgetOut],
+    summary="An initiative's budgets, every version",
+)
+def list_budgets(principal: CostReader, db: Db, item_id: Id) -> list[BudgetOut]:
+    if db.get(PlanItem, item_id) is None:
+        raise _not_found()
+    return _budgets(db, list(money.budget_history(db, item_id)))
+
+
+@router.post(
+    "/items/{item_id}/budgets",
+    response_model=BudgetOut,
+    status_code=status.HTTP_201_CREATED,
+    summary="Set an initiative's budget for a period (finance)",
+)
+def set_budget(principal: BudgetSetter, db: Db, item_id: Id, body: BudgetIn) -> BudgetOut:
+    row = _write(
+        db,
+        lambda: money.set_budget(
+            db,
+            item_id,
+            body.start_month,
+            body.end_month,
+            _by(principal),
+            hours=body.hours,
+            amount=body.amount,
+            reason=body.reason,
+        ),
+    )
+    return _budgets(db, [row])[0]
+
+
+@router.get(
+    "/costs",
+    response_model=CostReport,
+    summary="Approved time, cost, estimates and budgets per initiative, rolled up",
+)
+def get_costs(principal: CostReader, db: Db, since: date, until: date) -> CostReport:
+    finance = Permission.COSTS_READ in principal.permissions
+    try:
+        found = money.report(db, since, until, finance=finance)
+    except PeopleRefused as error:
+        raise _refused(error) from error
+    money.record_view(db, _by(principal), since, until, finance)
+    db.commit()
+    present = {k[0] for k in found.cells}
+    rows = [_row(found, i.id, i.name, finance, i) for i in found.items if i.id in present]
+    budgets = []
+    for b in found.budgets:
+        actual = _cell(found, ("budget", b.id), None, finance)
+        spent = (
+            actual.actual + actual.provisional
+            if actual.actual is not None and actual.provisional is not None
+            else None
+        )
+        budgets.append(
+            BudgetActual(
+                budget=_budgets(db, [b])[0],
+                actual=actual,
+                covered=found.budget_covered[b.id],
+                remaining_hours=b.hours - actual.hours if b.hours is not None else None,
+                remaining_amount=b.amount - spent
+                if b.amount is not None and spent is not None
+                else None,
+            )
+        )
+    return CostReport(
+        since=found.months[0],
+        until=found.months[-1],
+        currency=found.currency,
+        months=[MonthSource(month=m, source=found.sources[m]) for m in found.months],
+        rows=rows,
+        unassigned=_row(found, None, "Unassigned", finance),
+        total=_row(found, "total", "Total", finance),
+        budgets=budgets,
+    )

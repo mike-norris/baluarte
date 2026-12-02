@@ -1684,6 +1684,40 @@ export const helpTopics: readonly HelpTopic[] = [
     ),
   },
   {
+    slug: "portfolio-costs",
+    title: "Portfolio costs",
+    summary: "Approved time and cost per initiative, beside budgets and estimates.",
+    group: "Planning",
+    paths: ["/portfolio-costs"],
+    body: (
+      <>
+        <p>
+          <Link to="/portfolio-costs">Portfolio costs</Link> places each approved timesheet line on
+          the initiative its work is linked to that day, the most specific link winning, so a line
+          counts once. Lines on unlinked work are unassigned.
+        </p>
+        <ul>
+          <li>
+            Cost is read as the reconciliation reads it: a closed month&apos;s frozen lines, an open
+            month&apos;s calculated ones. Initiatives and unassigned add up to the total.
+          </li>
+          <li>
+            Estimates price the hours planned by allocations at the rates in force. They are plans
+            and never added to actuals.
+          </li>
+          <li>
+            Finance sets budgets per initiative and period. A change is a new version with a reason.
+          </li>
+          <li>
+            Finance sees every figure. Managers see totals only: an amount drawn from fewer than
+            three people is withheld, as is any total it could be worked out from. Hours are always
+            shown. Every view is audited.
+          </li>
+        </ul>
+      </>
+    ),
+  },
+  {
     slug: "capacity",
     title: "Capacity",
     summary: "Teams, what people can give in a month, and allocations to initiatives.",

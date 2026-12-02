@@ -92,6 +92,11 @@ class Permission(StrEnum):
     # evidence-only view.
     PORTFOLIO_READ = "portfolio:read"
     PORTFOLIO_MANAGE = "portfolio:manage"
+    # Initiative cost as aggregates (roadmap M18.5): totals, CapEx and OpEx, budget versus actual,
+    # never lines, people or rates; totals from fewer than three people are withheld.
+    PORTFOLIO_COSTS = "portfolio:costs"
+    # Set initiative budgets (roadmap M18.5). Finance only.
+    BUDGETS_MANAGE = "budgets:manage"
 
 
 _READ = frozenset({Permission.INVENTORY_READ, Permission.FINDINGS_READ, Permission.EVIDENCE_READ})
@@ -105,6 +110,7 @@ FINANCE_ONLY = frozenset(
         Permission.COSTS_READ,
         Permission.PERIODS_CLOSE,
         Permission.COSTS_EXPORT,
+        Permission.BUDGETS_MANAGE,
     }
 )
 
@@ -149,11 +155,17 @@ ROLE_PERMISSIONS: Mapping[Role, frozenset[Permission]] = {
         Permission.CLASSIFICATIONS_PROPOSE,
         Permission.PORTFOLIO_READ,
         Permission.PORTFOLIO_MANAGE,
+        Permission.PORTFOLIO_COSTS,
     },
     # The common read permissions, so the rest of the app works for them, plus pay.
     Role.FINANCE: _READ
     | FINANCE_ONLY
-    | {Permission.TIME_READ, Permission.CLASSIFICATIONS_PROPOSE, Permission.PORTFOLIO_READ},
+    | {
+        Permission.TIME_READ,
+        Permission.CLASSIFICATIONS_PROPOSE,
+        Permission.PORTFOLIO_READ,
+        Permission.PORTFOLIO_COSTS,
+    },
 }
 
 

@@ -475,3 +475,88 @@ export function withdrawAllocation(id: number, csrf: string): Promise<Allocation
 export function getCapacity(month: string, signal?: AbortSignal): Promise<MonthPlan> {
   return getJson(`${BASE}/capacity`, { month }, signal);
 }
+
+// Time, budgets and cost (M18.5) ---------------------------------------------------------------
+
+export interface Budget {
+  id: number;
+  item_id: number;
+  start_month: string;
+  end_month: string;
+  version: number;
+  hours: string | null;
+  amount: string | null;
+  currency: string | null;
+  reason: string | null;
+  created_by: Actor;
+  created_at: string;
+}
+
+export interface CostCell {
+  month: string | null;
+  hours: string;
+  unpriced_hours: string;
+  actual: string | null;
+  provisional: string | null;
+  capex: string | null;
+  opex: string | null;
+  withheld: boolean;
+  planned_hours: string;
+  unpriced_planned_hours: string;
+  estimated: string | null;
+  estimate_withheld: boolean;
+  people: number | null;
+  line_keys: string[];
+}
+
+export interface CostRow {
+  item_id: number | null;
+  level: Level | null;
+  name: string;
+  parent_id: number | null;
+  months: CostCell[];
+  total: CostCell;
+}
+
+export interface CostReport {
+  since: string;
+  until: string;
+  currency: string | null;
+  months: { month: string; source: string }[];
+  rows: CostRow[];
+  unassigned: CostRow;
+  total: CostRow;
+  budgets: {
+    budget: Budget;
+    actual: CostCell;
+    covered: boolean;
+    remaining_hours: string | null;
+    remaining_amount: string | null;
+  }[];
+}
+
+export function getCostReport(
+  since: string,
+  until: string,
+  signal?: AbortSignal,
+): Promise<CostReport> {
+  return getJson(`${BASE}/costs`, { since, until }, signal);
+}
+
+export function listBudgets(id: number, signal?: AbortSignal): Promise<Budget[]> {
+  return getJson(`${BASE}/items/${String(id)}/budgets`, undefined, signal);
+}
+
+export function setBudget(
+  id: number,
+  body: {
+    start_month: string;
+    end_month: string;
+    hours: string | null;
+    amount: string | null;
+    reason: string | null;
+  },
+  csrf: string,
+): Promise<Budget> {
+  return send("POST", `/items/${String(id)}/budgets`, body, csrf);
+}
