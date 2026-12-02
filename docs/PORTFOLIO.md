@@ -15,7 +15,7 @@ Provider data is read, never written. GitLab and GitHub remain the systems of re
 | M18.3 | Dependencies, risks and assumptions: between initiatives and milestones, with cycle checks, owners and status; delivery status per initiative (migration `0065`) | Done |
 | M18.4 | Teams, capacity and allocations: teams as dated sets of people; capacity from calendars and leave; allocations per person or team, initiative and month, with over-allocation shown (migration `0066`) | Done |
 | M18.5 | Time, budgets and cost: approved time attributed to initiatives through their links; versioned initiative budgets set by finance; estimated cost from allocations; budget versus actual; cost aggregates for managers (migration `0067`) | Done |
-| M18.6 | Acceptance: the requirements' portfolio workflow end to end | Planned |
+| M18.6 | Acceptance: the requirements' portfolio workflow end to end | Done |
 
 ## Planning structure (M18.1)
 
@@ -251,3 +251,28 @@ The requirements' portfolio workflow, as an automated test:
 5. Finance sets the initiative's budget; costs are calculated (M17).
 6. The manager reviews delivery status, approved time, and budget versus actual as aggregates, without seeing anyone's pay. A total from too few people is withheld.
 7. The figures agree with the M17 reconciliation, and each traces back to its links, timesheet lines and cost lines.
+
+### As built (M18.6)
+
+`backend/tests/test_portfolio_acceptance.py` runs these steps against the API.
+
+- **Steps 1–3:**
+  - Work is linked on a GitLab connection (`acme/web`) and a GitHub one (`octo/api`).
+  - A `blocks` dependency on an initiative past its target date is flagged late.
+  - Two teams of two are allocated by percent. A developer also allocated to another initiative shows as over-allocated.
+- **Steps 4–5:**
+  - Four developers record approved time on the linked issues and repositories.
+  - Finance sets the reporting currency, rates and a budget.
+- **Step 6:** the manager sees:
+  - the initiative's status, dependency, risk, milestone and delivery;
+  - its four-person cost and budget remaining;
+  - planned hours beside the actuals;
+  - a one-person initiative's money withheld.
+  - No person, rate or line appears anywhere in the manager's view, and the finance endpoints refuse them.
+- **Step 7:**
+  - Finance's total equals the reconciliation's total in hours and amount.
+  - Every reconciliation line is placed on exactly one initiative or unassigned.
+  - The initiative's lines include the reconciliation's groups for both linked projects.
+  - Each step is audited.
+
+M18 is done.

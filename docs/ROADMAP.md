@@ -175,7 +175,7 @@ Acceptance: the time and finance workflow in the requirements, reconciled by dev
 
 ### M18 — Portfolio planning
 
-Decided 2026-12-02 ([ADR-0021](architecture/ADR-0021-portfolio-planning.md)); delivered in six steps (M18.1 to M18.6), with steps and status in [PORTFOLIO.md](PORTFOLIO.md).
+Decided 2026-12-02 ([ADR-0021](architecture/ADR-0021-portfolio-planning.md)); delivered in six steps (M18.1 to M18.6), with steps and status in [PORTFOLIO.md](PORTFOLIO.md). All are done: M18 is done, its acceptance an automated test of the portfolio workflow from linked GitLab and GitHub work to budget versus actual that agrees with the M17 reconciliation.
 
 - Portfolios, products, programs, initiatives, milestones and teams, linked to provider issues, epics and merge or pull requests across repositories and providers.
 - Priorities, owners, target dates, risks, dependencies, delivery status, capacity, allocations and assumptions; manual estimates kept apart from observed data; synchronization direction and field ownership explicit.
