@@ -13,7 +13,7 @@ M16 and M17 record approved time and price it ([ADR-0019](ADR-0019-time-capture.
 - **Fixed levels:** portfolio, program, initiative and milestone, each with one parent. Products are labels on initiatives.
 - **One initiative per work item at a time.** The most specific link wins (issue, then epic, then project), and links are effective-dated, so time and cost roll up without double counting.
 - **Estimates are kept apart from actuals.** Allocations and estimated cost are plans. Only approved time and M17 cost lines are actual.
-- **Budgets per initiative**, versioned and set by finance. Budgets by department, cost center and fiscal calendar come with M19.
+- **Budgets per initiative**, versioned and set by finance. Budgets by department, cost center and fiscal calendar come with M19 ([ADR-0022](ADR-0022-reporting.md)).
 - **Managers see cost aggregates only.** A `portfolio:costs` permission gives initiative totals, the CapEx/OpEx split and budget versus actual. It never gives lines, people or rates, and totals drawn from fewer than three people are withheld.
 
 ## Consequences

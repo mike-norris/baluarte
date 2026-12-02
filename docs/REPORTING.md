@@ -1,0 +1,115 @@
+# Reporting and navigation
+
+Roadmap M19. Decided in [ADR-0022](architecture/ADR-0022-reporting.md).
+
+By M18, Baluarte holds the data its reports need:
+- provider inventory, rules and findings (M11–M15);
+- approved time per person (M16);
+- its cost and capitalization (M17);
+- the plans it rolls up to (M18).
+
+Each area has its own pages today. M19 adds the reports that read across them, and regroups navigation around the product areas.
+
+The rules for every report:
+- **Traceable:** a report shows a figure only with its definition: formula, window, sources and how far they cover the period. Every total drills down to the records and the calculation behind it.
+- **Labelled:** estimates stay labelled as estimates, and data that does not exist is shown as unavailable, never as zero.
+- **No people ranking:** engineering reports never rank or score people.
+- **Pay restricted:** pay stays restricted as in M17 and M18.
+
+## Steps
+
+| Step | Delivers | Status |
+|---|---|---|
+| M19.1 | Organization and fiscal dimensions: effective-dated department and cost center on people; a deployment-wide fiscal year start month, with fiscal quarters and years (migration `0068`) | Planned |
+| M19.2 | Report engine: dimensions, measures with formulas, windows, coverage and limitations, drill-down to source records, and the M18.5 withholding rule, shared by every report; hours and cost reports by every dimension | Planned |
+| M19.3 | Finance reports and exports: capitalization schedules, labor cost summaries, and budget versus actual by department, cost center and fiscal period (migration `0069`); reconciliation in fiscal periods; CSV and .xlsx exports with a checksummed manifest | Planned |
+| M19.4 | Engineering and security dashboards: the four DORA metrics where source data exists, review and pipeline pass rates, and findings, rule coverage, exceptions and evidence gaps over time; per project, team or initiative, never per engineer | Planned |
+| M19.5 | Navigation by product area, with a Reports area and in-app help for each report | Planned |
+| M19.6 | Acceptance: every report total drills down to its source records and calculation | Planned |
+
+## Organization and fiscal dimensions (M19.1)
+
+- **Department and cost center:**
+  - Each is a short code and name, kept as lists that administrators maintain. Entries are archived, never deleted.
+  - A person has at most one of each at a time, effective-dated like schedules and approvers (M16). Past months keep the organization people had then.
+  - Each line of time is grouped by the person's department and cost center on its work date.
+  - Administrators set them (`settings:manage`), as they keep people (M16.1). Reports group by them under the reader's own access.
+- **Fiscal year:**
+  - One deployment-wide setting holds the month the fiscal year starts in (default January), with three-month quarters. Finance sets it, and changes are kept with effective dates.
+  - The fiscal year is named by the calendar year it ends in. Reports can choose to name it by the year it starts in.
+  - Months stay the unit for timesheets, costs and closing (M16, M17). Fiscal quarters and years only group whole months, so a closed month's figures never change by being regrouped.
+
+## Report engine (M19.2)
+
+- **Definitions:** each report is defined in code.
+  - **Dimensions:** person, team, department, cost center, project, epic, initiative, program, portfolio, classification (CapEx or OpEx), employee or contractor, approval state, and calendar or fiscal period.
+  - **Measures:** hours, amounts, counts, rates and durations, each with a formula written out.
+  - **Window and filters.**
+  - **Sources,** with coverage: how much of the window and scope each source covers, for example connections not collected, or months not closed.
+  - **Known limitations.**
+  - The API returns the definition with every result, and the page shows it.
+- **Drill-down:** every figure has a drill path.
+  - **Time:** the timesheet lines, with their entries and approvals.
+  - **Cost:** the M17 cost lines, with their rates, exchange rates and classifications.
+  - **Engineering:** the change records, deployments and issues.
+  - **Security:** the findings, evaluations and evidence.
+  - Drilling a total lists exactly the records it sums, with how each one counted.
+- **Access:**
+  - Time reports need `time:read` and follow its people scope (M16).
+  - Money needs `costs:read` (finance) for lines and people, or `portfolio:costs` for aggregates. Below finance, the M18.5 withholding applies to every money figure and drill: totals from fewer than three people, or totals that would reveal one, are withheld.
+  - Every report view and export is audited.
+- **Hours and cost reports** by any of the dimensions above, with approval state shown: approved time only for cost; submitted and draft hours where the reader may see them, labelled.
+
+## Finance reports and exports (M19.3)
+
+- **Capitalization schedule:** per month and fiscal period, CapEx and OpEx by project, epic and initiative. Closed months come from their frozen lines and adjustments; open months are labelled provisional.
+- **Labor cost summary:** by person (finance only), team, department, cost center, employee or contractor, and classification.
+- **Budgets by department and cost center:**
+  - per fiscal period, versioned and set by finance like initiative budgets (migration `0069`);
+  - budget versus actual for these and for initiatives, in fiscal periods.
+- **Reconciliation:** in fiscal periods as well as months, still from the same lines (M17.5).
+- **Exports:**
+  - Every report exports as CSV, and as an .xlsx workbook with one sheet per table: summary, lines, rates, classifications and approvals, as the reader may see them.
+  - Exports carry typed numbers and dates, the report definition, and a manifest with SHA-256 checksums, like M17.5 exports.
+  - The .xlsx writer is a new pinned, hashed backend dependency.
+  - Exports are audited.
+
+## Engineering and security dashboards (M19.4)
+
+- **Grouping:** per project, team (through its members' linked work) or initiative (through links), over a window. Never per engineer, and never ranked.
+- **DORA metrics,** each shown only where its source data exists, otherwise marked unavailable with the reason:
+  - **Deployment frequency:** successful production deployments from change evidence ([CHANGE_EVIDENCE.md](CHANGE_EVIDENCE.md)) on GitLab and GitHub, per week.
+  - **Lead time for changes:** first commit, or merge request creation where commits are not read, to production deployment of the change. The median and the 85th percentile are shown.
+  - **Change failure rate:** production deployments followed by an incident, rollback or revert linked to them, over all production deployments. It needs incident or revert data and is unavailable without it.
+  - **Time to restore:** from an incident opening to its closing. Incidents come from the issue register, by issue type or a configured label.
+- **Already collected:** review coverage and pipeline pass rates on changes.
+- **Security and compliance over time:** findings opened and closed, by severity; rule coverage; exceptions active and expiring; evidence gaps; and overdue findings, from the evaluation history.
+- **Drill-down:** every point lists its changes, deployments, issues or findings.
+
+## Navigation and help (M19.5)
+
+- **Sidebar groups** by product area, each listing what it holds today:
+  - overview;
+  - connections and inventory;
+  - templates and bulk changes;
+  - policies and findings;
+  - compliance and evidence;
+  - portfolios;
+  - time and approvals;
+  - finance and period closing;
+  - reports;
+  - administration.
+- **Pages and access:** existing pages keep their paths, and pages a reader cannot use stay hidden as today.
+- **Help:** each report has a help topic with its definitions.
+
+## Acceptance (M19.6)
+
+The requirements' reporting workflow, as an automated test:
+
+1. Administrators set departments and cost centers on people, and finance sets a fiscal year starting in a month other than January.
+2. Time, cost and plans from M16–M18 are reported by person, team, department, cost center, project, epic, initiative, classification and approval state, in months and fiscal quarters.
+3. Every total drills down to the lines it sums, and each line's figure is recalculated from its rate, exchange rate and classification.
+4. The capitalization schedule and the department budget versus actual agree with the M17 reconciliation and closed months.
+5. CSV and .xlsx exports hold the same figures, and their manifests verify.
+6. DORA metrics are shown where deployment and incident data exists and marked unavailable where it does not, each drilling to its records. No engineer is ranked.
+7. A manager sees aggregates only; a total from too few people is withheld in the report, its drill-down and its exports.

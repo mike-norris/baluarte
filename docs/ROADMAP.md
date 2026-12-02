@@ -185,6 +185,8 @@ Acceptance: the portfolio workflow in the requirements.
 
 ### M19 — Reporting and navigation
 
+Decided 2026-12-02 ([ADR-0022](architecture/ADR-0022-reporting.md)); delivered in six steps (M19.1 to M19.6), with steps and status in [REPORTING.md](REPORTING.md).
+
 - Engineering and security dashboards with drill-down, defined formulas, source coverage, windows and limitations; delivery metrics only where the source data exists; no ranking of engineers by activity.
 - Hours and costs by period, person, team, department, cost center, project, epic, portfolio, classification, employee or contractor, and approval state; monthly capitalization schedules, labor cost summaries, budget versus actual, reconciliation, fiscal calendars, and CSV and spreadsheet exports traceable to entries, rates and approvals.
 - Navigation regrouped around the product areas: overview, connections and inventory, templates and bulk changes, policies and findings, compliance and evidence, portfolios, time and approvals, finance and period closing, reports, administration.

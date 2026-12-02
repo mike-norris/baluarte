@@ -25,6 +25,7 @@ Record a decision here when it changes or establishes a foundational choice: run
 | [ADR-0019](ADR-0019-time-capture.md) | Time capture and engineering approval: people linked by administrators, one source of record per person, assigned approvers, deployment-wide periods, corrections as versions | Accepted |
 | [ADR-0020](ADR-0020-labor-cost.md) | CapEx/OpEx and labor cost: a finance role, one reporting currency, engineering proposes and finance approves, most specific classification wins, monthly closing with adjustments | Accepted |
 | [ADR-0021](ADR-0021-portfolio-planning.md) | Portfolio planning: plans in Baluarte with read-only provider links, fixed levels, one initiative per work item, estimates kept apart, initiative budgets set by finance, cost aggregates for managers | Accepted |
+| [ADR-0022](ADR-0022-reporting.md) | Reporting: every figure with its definition and drill-down, fiscal year by start month, dated department and cost center on people, .xlsx with CSV, DORA metrics only where data exists and never per engineer, pay withheld below three people | Accepted |
 
 ## Template
 
