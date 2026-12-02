@@ -43,9 +43,23 @@ const dev: PersonRecord = {
   calendar: null,
   schedules: [],
   calendars: [],
+  department: null,
+  cost_center: null,
+  organization: [],
   created_by: boss,
   created_at: "2026-11-30T10:00:00Z",
   updated_at: "2026-11-30T10:00:00Z",
+};
+
+const eng = {
+  id: 7,
+  kind: "department" as const,
+  code: "ENG",
+  name: "Engineering",
+  created_by: boss,
+  created_at: "2026-11-30T10:00:00Z",
+  archived_by: null,
+  archived_at: null,
 };
 
 const suggestions: Suggestions = {
@@ -116,6 +130,8 @@ describe("PeoplePage", () => {
     let approverBody: unknown = null;
     let created: unknown = null;
     let scheduleBody: unknown = null;
+    let orgBody: unknown = null;
+    let unitBody: unknown = null;
     const calls = mockApi({
       "GET /api/v1/auth/me": () => json(admin),
       "GET /api/v1/gitlab/freshness": () => json(freshness()),
@@ -126,6 +142,16 @@ describe("PeoplePage", () => {
       "GET /api/v1/connections": () => json(connections),
       "GET /api/v1/calendars/schedules?archived=false": () => json(schedules),
       "GET /api/v1/calendars/holidays?archived=false": () => json([]),
+      "GET /api/v1/organization/units?state=active": () => json({ items: [eng] }),
+      "GET /api/v1/organization/units?state=all": () => json({ items: [eng] }),
+      "POST /api/v1/organization/units": (init) => {
+        unitBody = JSON.parse(String(init?.body));
+        return json({ ...eng, id: 8, kind: "cost_center", code: "CC-1", name: "R&D" }, 201);
+      },
+      "POST /api/v1/people/5/organization": (init) => {
+        orgBody = JSON.parse(String(init?.body));
+        return json(dev, 201);
+      },
       "POST /api/v1/people/5/schedules": (init) => {
         scheduleBody = JSON.parse(String(init?.body));
         return json(dev, 201);
@@ -165,6 +191,28 @@ describe("PeoplePage", () => {
     await user.click(screen.getByRole("button", { name: "Set schedule" }));
     expect(scheduleBody).toEqual({ schedule_id: 4, effective_from: expect.any(String) as string });
     expect(await screen.findByText(/Dev One follows Full time from/)).toBeInTheDocument();
+
+    // A department from a date.
+    expect(screen.getByText(/Department today:/)).toBeInTheDocument();
+    await user.selectOptions(screen.getByLabelText("To"), "7");
+    await user.click(screen.getByRole("button", { name: "Set department" }));
+    expect(orgBody).toEqual({
+      kind: "department",
+      org_unit_id: 7,
+      effective_from: expect.any(String) as string,
+      reason: null,
+    });
+    expect(await screen.findByText(/Dev One is in ENG · Engineering from/)).toBeInTheDocument();
+
+    // Departments and cost centers are kept on the same page.
+    const units = screen.getByRole("region", { name: "Departments and cost centers" });
+    expect(within(units).getByText("ENG · Engineering")).toBeInTheDocument();
+    await user.selectOptions(within(units).getByLabelText("Kind"), "cost_center");
+    await user.type(within(units).getByLabelText("Code"), "CC-1");
+    await user.type(within(units).getByLabelText("Name"), "R&D");
+    await user.click(within(units).getByRole("button", { name: "Add" }));
+    expect(unitBody).toEqual({ kind: "cost_center", code: "CC-1", name: "R&D" });
+    expect(await screen.findByText("Cost center CC-1 added.")).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "Add as a person" }));
     expect(created).toEqual({ display_name: "Ghost Writer", time_zone: "UTC", user_id: null });

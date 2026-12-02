@@ -12,6 +12,7 @@ import { listUsers, personName, userName, type AppUser } from "../api/manager";
 import {
   assignApprover,
   assignCalendar,
+  assignOrganization,
   assignSchedule,
   createPerson,
   endApprover,
@@ -29,6 +30,16 @@ import {
   type PersonRecord,
   type TimeSource,
 } from "../api/people";
+import {
+  archiveUnit,
+  createUnit,
+  kindLabels,
+  listUnits,
+  renameUnit,
+  unitLabel,
+  type OrgKind,
+  type OrgUnit,
+} from "../api/organization";
 import { errorReasons } from "../api/send";
 import { useLoad } from "../api/useLoad";
 import { useAuth } from "../auth/context";
@@ -294,6 +305,303 @@ function AddPerson({
 interface Calendars {
   schedules: Schedule[];
   holidays: HolidayCalendar[];
+  /** Departments and cost centers not archived (M19.1). */
+  units: OrgUnit[];
+}
+
+/** The department and cost center a person is in, each from a date (M19.1). */
+function Organization({
+  person,
+  csrf,
+  units,
+  onChanged,
+}: {
+  person: PersonRecord;
+  csrf: string;
+  units: OrgUnit[];
+  onChanged: (message: string) => void;
+}) {
+  const { problems, busy, run } = useChange();
+  const [kind, setKind] = useState<OrgKind>("department");
+  const [unitId, setUnitId] = useState("");
+  const [from, setFrom] = useState(today());
+  const [reason, setReason] = useState("");
+  const name = person.display_name;
+  const choices = units.filter((unit) => unit.kind === kind);
+
+  return (
+    <div className="col-md-6 stack-2">
+      <h4 className="fw-medium">Department and cost center</h4>
+      <Problems messages={problems} />
+      <p>
+        Department today:{" "}
+        <strong>{person.department ? unitLabel(person.department) : "none"}</strong>. Cost center
+        today: <strong>{person.cost_center ? unitLabel(person.cost_center) : "none"}</strong>.
+      </p>
+      {person.organization.length > 0 && (
+        <ul className="list-unstyled stack-1 text-secondary">
+          {person.organization.map((item) => (
+            <li key={item.id}>
+              {kindLabels[item.kind]} from {item.effective_from}:{" "}
+              {item.unit ? unitLabel(item.unit) : "none"}
+              {item.reason ? `, ${item.reason}` : ""} (set by {personName(item.set_by)})
+            </li>
+          ))}
+        </ul>
+      )}
+      <form
+        className="d-flex flex-wrap align-items-end gap-2"
+        onSubmit={(event) => {
+          event.preventDefault();
+          const chosen = units.find((unit) => String(unit.id) === unitId);
+          void run(() =>
+            assignOrganization(person.id, kind, unitId ? Number(unitId) : null, from, reason, csrf),
+          ).then((ok) => {
+            if (!ok) return;
+            setReason("");
+            onChanged(
+              chosen
+                ? `${name} is in ${unitLabel(chosen)} from ${from}.`
+                : `${name} has no ${kindLabels[kind].toLowerCase()} from ${from}.`,
+            );
+          });
+        }}
+      >
+        <label className="fw-medium">
+          Set
+          <select
+            value={kind}
+            onChange={(event) => {
+              setKind(event.currentTarget.value === "cost_center" ? "cost_center" : "department");
+              setUnitId("");
+            }}
+            className="form-select mt-1"
+          >
+            <option value="department">Department</option>
+            <option value="cost_center">Cost center</option>
+          </select>
+        </label>
+        <label className="fw-medium">
+          To
+          <select
+            value={unitId}
+            onChange={(event) => {
+              setUnitId(event.currentTarget.value);
+            }}
+            className="form-select mt-1"
+          >
+            <option value="">None</option>
+            {choices.map((unit) => (
+              <option key={unit.id} value={String(unit.id)}>
+                {unitLabel(unit)}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="fw-medium">
+          From
+          <input
+            type="date"
+            required
+            value={from}
+            onChange={(event) => {
+              setFrom(event.currentTarget.value);
+            }}
+            className="form-control mt-1"
+          />
+        </label>
+        <label className="fw-medium">
+          Reason
+          <input
+            value={reason}
+            maxLength={1000}
+            onChange={(event) => {
+              setReason(event.currentTarget.value);
+            }}
+            className="form-control mt-1"
+          />
+        </label>
+        <button type="submit" className="btn" disabled={busy || !from}>
+          Set {kindLabels[kind].toLowerCase()}
+        </button>
+      </form>
+    </div>
+  );
+}
+
+/** Departments and cost centers: short codes and names, archived once nobody is in them. */
+function UnitsSection({
+  csrf,
+  version,
+  onChanged,
+}: {
+  csrf: string;
+  version: number;
+  onChanged: (message: string) => void;
+}) {
+  const found = useLoad(`org-units#${String(version)}`, (signal) => listUnits("all", signal));
+  const { problems, busy, run } = useChange();
+  const [kind, setKind] = useState<OrgKind>("department");
+  const [code, setCode] = useState("");
+  const [name, setName] = useState("");
+  const [renaming, setRenaming] = useState<number | null>(null);
+  const [newName, setNewName] = useState("");
+
+  return (
+    <section aria-labelledby="units-title" className={cardClass}>
+      <h2 id="units-title" className="card-title">
+        Departments and cost centers
+      </h2>
+      <p className="text-secondary">
+        Reports group time and cost by the department and cost center each person was in on the work
+        date.
+      </p>
+      <Problems messages={problems} />
+      {found.error ? (
+        <ErrorMessage error={found.error} retry={found.retry} />
+      ) : !found.data ? (
+        <Loading label="Loading departments and cost centers…" rows={2} />
+      ) : found.data.items.length === 0 ? (
+        <p className="text-secondary">None yet.</p>
+      ) : (
+        <ul className="list-unstyled stack-1">
+          {found.data.items.map((unit) => (
+            <li key={unit.id} className="d-flex flex-wrap align-items-center gap-2">
+              <Badge tone="secondary">{kindLabels[unit.kind]}</Badge>
+              {renaming === unit.id ? (
+                <form
+                  className="d-flex flex-wrap align-items-center gap-2"
+                  onSubmit={(event) => {
+                    event.preventDefault();
+                    void run(() => renameUnit(unit.id, newName, csrf)).then((ok) => {
+                      if (!ok) return;
+                      setRenaming(null);
+                      onChanged(`${unit.code} is now named ${newName.trim()}.`);
+                    });
+                  }}
+                >
+                  <label className="visually-hidden" htmlFor={`unit-name-${String(unit.id)}`}>
+                    New name for {unit.code}
+                  </label>
+                  <input
+                    id={`unit-name-${String(unit.id)}`}
+                    required
+                    maxLength={200}
+                    value={newName}
+                    onChange={(event) => {
+                      setNewName(event.currentTarget.value);
+                    }}
+                    className="form-control form-control-sm"
+                  />
+                  <button type="submit" className="btn btn-sm" disabled={busy || !newName.trim()}>
+                    Save
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-sm btn-ghost-secondary"
+                    onClick={() => {
+                      setRenaming(null);
+                    }}
+                  >
+                    Cancel
+                  </button>
+                </form>
+              ) : (
+                <span>{unitLabel(unit)}</span>
+              )}
+              {unit.archived_at ? (
+                <Badge tone="secondary">Archived</Badge>
+              ) : (
+                renaming !== unit.id && (
+                  <>
+                    <button
+                      type="button"
+                      className="btn btn-sm"
+                      onClick={() => {
+                        setRenaming(unit.id);
+                        setNewName(unit.name);
+                      }}
+                    >
+                      Rename
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-sm"
+                      disabled={busy}
+                      onClick={() => {
+                        void run(() => archiveUnit(unit.id, csrf)).then((ok) => {
+                          if (ok) onChanged(`${unit.code} is archived.`);
+                        });
+                      }}
+                    >
+                      Archive {unit.code}
+                    </button>
+                  </>
+                )
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+      <form
+        className="d-flex flex-wrap align-items-end gap-2 mt-3"
+        onSubmit={(event) => {
+          event.preventDefault();
+          void run(() => createUnit({ kind, code: code.trim(), name: name.trim() }, csrf)).then(
+            (ok) => {
+              if (!ok) return;
+              onChanged(`${kindLabels[kind]} ${code.trim()} added.`);
+              setCode("");
+              setName("");
+            },
+          );
+        }}
+      >
+        <label className="fw-medium">
+          Kind
+          <select
+            value={kind}
+            onChange={(event) => {
+              setKind(event.currentTarget.value === "cost_center" ? "cost_center" : "department");
+            }}
+            className="form-select mt-1"
+          >
+            <option value="department">Department</option>
+            <option value="cost_center">Cost center</option>
+          </select>
+        </label>
+        <label className="fw-medium">
+          Code
+          <input
+            required
+            value={code}
+            maxLength={32}
+            pattern="[A-Za-z0-9][A-Za-z0-9._\-]*"
+            title="Letters, digits, dots, dashes or underscores"
+            onChange={(event) => {
+              setCode(event.currentTarget.value);
+            }}
+            className="form-control mt-1"
+          />
+        </label>
+        <label className="fw-medium">
+          Name
+          <input
+            required
+            value={name}
+            maxLength={200}
+            onChange={(event) => {
+              setName(event.currentTarget.value);
+            }}
+            className="form-control mt-1"
+          />
+        </label>
+        <button type="submit" className="btn" disabled={busy || !code.trim() || !name.trim()}>
+          Add
+        </button>
+      </form>
+    </section>
+  );
 }
 
 /** The work schedule and holiday calendar a person follows, each from a date. */
@@ -701,6 +1009,8 @@ function PersonPanel({
 
         <WorkPattern person={person} csrf={csrf} calendars={calendars} onChanged={onChanged} />
 
+        <Organization person={person} csrf={csrf} units={calendars.units} onChanged={onChanged} />
+
         <div className="col-md-6 stack-2">
           <h4 className="fw-medium">Details</h4>
           <form
@@ -814,6 +1124,7 @@ function PeopleList({
                     {links.map((item) => item.username).join(", ") || "no links"} · issue time from{" "}
                     {person.source === "provider" ? "the provider" : "Baluarte"} ·{" "}
                     {approver ? `approved by ${userRefName(approver.approver)}` : "no approver"}
+                    {person.department ? ` · ${person.department.code}` : ""}
                   </span>
                   <button
                     type="button"
@@ -854,6 +1165,7 @@ export function PeoplePage() {
   const connections = useLoad("people-connections", (signal) => listConnections(signal));
   const schedules = useLoad("people-schedules", (signal) => listSchedules(false, signal));
   const holidays = useLoad("people-holidays", (signal) => listHolidayCalendars(false, signal));
+  const units = useLoad(`people-units#${String(version)}`, (signal) => listUnits("active", signal));
 
   function changed(text: string) {
     setMessage(text);
@@ -864,7 +1176,7 @@ export function PeoplePage() {
     <div className="stack-3">
       <PageHeader
         title="People"
-        subtitle="Whose time is recorded: their provider usernames, where their issue time comes from, and who approves it."
+        subtitle="Whose time is recorded: their provider usernames, where their issue time comes from, who approves it, and their department and cost center."
       />
       <p role="status" className="text-success-emphasis">
         {message ?? ""}
@@ -881,9 +1193,14 @@ export function PeoplePage() {
             version={version}
             users={users.data?.items ?? []}
             connections={connections.data?.connections ?? []}
-            calendars={{ schedules: schedules.data ?? [], holidays: holidays.data ?? [] }}
+            calendars={{
+              schedules: schedules.data ?? [],
+              holidays: holidays.data ?? [],
+              units: units.data?.items ?? [],
+            }}
             onChanged={changed}
           />
+          <UnitsSection csrf={csrf} version={version} onChanged={changed} />
           <section aria-labelledby="add-person-title" className={cardClass}>
             <h2 id="add-person-title" className="visually-hidden">
               Add a person

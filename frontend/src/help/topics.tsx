@@ -1463,7 +1463,7 @@ export const helpTopics: readonly HelpTopic[] = [
     slug: "people",
     title: "People",
     summary:
-      "Whose time is recorded: their provider usernames, where their issue time comes from, and who approves it.",
+      "Whose time is recorded: their provider usernames, where their issue time comes from, who approves it, and their department and cost center.",
     group: "Administration",
     paths: ["/people"],
     body: (
@@ -1493,6 +1493,13 @@ export const helpTopics: readonly HelpTopic[] = [
             <strong>Schedule and holidays:</strong> the work schedule and holiday calendar a person
             follows, each from a date, set what time is expected of them (
             <See topic="calendars">Calendars</See>).
+          </li>
+          <li>
+            <strong>Department and cost center:</strong> administrators keep both lists on the same
+            page, as short codes and names, and set each person&apos;s from a date. Reports group
+            time and cost by the ones a person was in on the work date, so a move never changes past
+            months. A date inside a closed month is refused. A department or cost center nobody is
+            in today or later can be archived; it stays in the history.
           </li>
           <li>
             <strong>People who never sign in</strong> can still be listed, so their imported time is
@@ -1929,6 +1936,13 @@ export const helpTopics: readonly HelpTopic[] = [
             <strong>Exchange rates:</strong> one unit of a currency in the reporting currency, from
             a date, with where it came from. A cost uses the latest rate on or before its work date;
             with none, the cost is unpriced, never converted at a guess.
+          </li>
+          <li>
+            <strong>Fiscal year:</strong> the month it starts in, January by default, with
+            three-month quarters, named by the calendar year it ends in. A change takes effect from
+            the first month of a fiscal year under the new start, never inside a closed month; the
+            year before it is cut short. Fiscal periods group whole months, so regrouping never
+            changes a month&apos;s figures.
           </li>
         </ul>
         <p>

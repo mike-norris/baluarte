@@ -70,16 +70,39 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+const fiscal = {
+  start_month: 1,
+  period: {
+    month: "2026-12-01",
+    year: 2026,
+    year_label: "FY2026",
+    year_start: "2026-01-01",
+    year_end: "2026-12-01",
+    quarter: 4,
+    quarter_label: "FY2026 Q4",
+    quarter_start: "2026-10-01",
+    quarter_end: "2026-12-01",
+    short: false,
+  },
+  history: [],
+};
+
 describe("RatesPage", () => {
   it("flags people without a rate, adds a rate and ends an exchange rate", async () => {
     const user = userEvent.setup();
     let rateBody: unknown = null;
     let endBody: unknown = null;
+    let fiscalBody: unknown = null;
     mockApi({
       "GET /api/v1/auth/me": () => json(finance),
       "GET /api/v1/gitlab/freshness": () => json(freshness()),
       [EVALUATION_FRESHNESS]: () => json(evaluationFreshness()),
       "GET /api/v1/finance/currency": () => json({ currency: "USD", history: [] }),
+      "GET /api/v1/organization/fiscal-calendar": () => json(fiscal),
+      "POST /api/v1/organization/fiscal-calendar": (init) => {
+        fiscalBody = JSON.parse(String(init?.body));
+        return json({ ...fiscal, start_month: 7 }, 201);
+      },
       "GET /api/v1/finance/people": () => json(people),
       "GET /api/v1/finance/rates?include_ended=false": () => json([anaRate]),
       "GET /api/v1/finance/exchange-rates?include_ended=false": () => json([eur]),
@@ -122,6 +145,18 @@ describe("RatesPage", () => {
     });
     expect(await screen.findByText("Ben has a rate from 2026-03-01.")).toBeInTheDocument();
 
+    // The fiscal year starts in another month from the first such year.
+    const year = screen.getByRole("region", { name: "Fiscal year" });
+    expect(within(year).getByText("FY2026 Q4")).toBeInTheDocument();
+    await user.selectOptions(within(year).getByLabelText("Start month"), "7");
+    await user.click(within(year).getByRole("button", { name: "Change the fiscal year" }));
+    expect(fiscalBody).toEqual({
+      start_month: 7,
+      effective_from: expect.stringMatching(/^\d{4}-07-01$/) as string,
+      reason: null,
+    });
+    expect(await screen.findByText(/Fiscal years start in July from/)).toBeInTheDocument();
+
     const exchange = screen.getByRole("region", { name: "Exchange rates" });
     await user.click(within(exchange).getByRole("button", { name: "End" }));
     await user.type(within(exchange).getByLabelText(/Why end the EUR rate/), "Typo");
@@ -136,6 +171,7 @@ describe("RatesPage", () => {
       "GET /api/v1/gitlab/freshness": () => json(freshness()),
       [EVALUATION_FRESHNESS]: () => json(evaluationFreshness()),
       "GET /api/v1/finance/currency": () => json({ currency: null, history: [] }),
+      "GET /api/v1/organization/fiscal-calendar": () => json(fiscal),
       "GET /api/v1/finance/people": () => json({ ...people, reporting_currency: null }),
       "GET /api/v1/finance/rates?include_ended=false": () => json([anaRate]),
       "GET /api/v1/finance/exchange-rates?include_ended=false": () => json([]),
@@ -147,5 +183,6 @@ describe("RatesPage", () => {
     expect(await screen.findByText("No exchange rates yet.")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Add rate" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Set the currency" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Change the fiscal year" })).toBeNull();
   });
 });
