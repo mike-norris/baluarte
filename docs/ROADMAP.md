@@ -193,6 +193,8 @@ Decided 2026-12-02 ([ADR-0022](architecture/ADR-0022-reporting.md)); delivered i
 
 Acceptance: every report total drills down to its source records and calculation.
 
+M19 is done ([REPORTING.md](REPORTING.md#as-built-m196)).
+
 ## Each milestone also
 
 - Tests the behaviour that matters for its area, including isolation, authorization, partial failures and provider capability gaps.

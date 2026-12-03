@@ -9,6 +9,11 @@ the API or the database schema; the release notes say how to upgrade.
 
 ### Added
 
+- Reporting acceptance (step M19.6): an automated test of the reporting workflow, from
+  departments, cost centers and a February fiscal year through every dimension, drill-downs
+  recalculated from rates, exchange rates and classifications, the capitalization schedule and
+  budgets against the reconciliation and a closed month, verified CSV and .xlsx exports and DORA
+  metrics, to a manager's withheld aggregates. M19 is done.
 - Navigation by product area (step M19.5): the sidebar and the help guide group pages into
   overview, connections and inventory, templates and bulk changes, policies and findings,
   compliance and evidence, portfolios, time and approvals, finance and closing, reports and
