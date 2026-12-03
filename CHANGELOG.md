@@ -9,6 +9,9 @@ the API or the database schema; the release notes say how to upgrade.
 
 ### Added
 
+- Plan for M20, the sandbox and v0.2.0 ([SANDBOX.md](docs/SANDBOX.md),
+  [ADR-0023](docs/architecture/ADR-0023-sandbox.md)): a separate, clearly labelled deployment of
+  fictional data that needs no provider or credentials, then the v0.2.0 release.
 - Reporting acceptance (step M19.6): an automated test of the reporting workflow, from
   departments, cost centers and a February fiscal year through every dimension, drill-downs
   recalculated from rates, exchange rates and classifications, the capitalization schedule and

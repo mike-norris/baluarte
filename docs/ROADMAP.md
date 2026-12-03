@@ -195,9 +195,19 @@ Acceptance: every report total drills down to its source records and calculation
 
 M19 is done ([REPORTING.md](REPORTING.md#as-built-m196)).
 
+### M20 — Sandbox and v0.2.0
+
+Decided 2026-12-03 ([ADR-0023](architecture/ADR-0023-sandbox.md)); delivered in five steps (M20.1 to M20.5), with steps and status in [SANDBOX.md](SANDBOX.md).
+
+- A sandbox: a separate deployment filled with fictional data, started with one command, needing no provider, identity provider or credentials. A setting and an unchangeable database mark keep it apart from live data. It makes no outbound calls, is labelled on every page and export, and offers sign-in as a persona per role.
+- Its data is generated through the domain code, so findings, costs, reports and dashboards show real behaviour in every area.
+- Release v0.2.0, with the roadmap's status brought up to date and upgrade notes from v0.1.1.
+
+Acceptance: a fresh checkout starts the sandbox with one command, and each persona can walk the audit, bulk governance, time and finance, and portfolio workflows on fictional data, while connections and outbound calls are refused and every export says it comes from the sandbox.
+
 ## Each milestone also
 
 - Tests the behaviour that matters for its area, including isolation, authorization, partial failures and provider capability gaps.
 - Updates setup instructions, architecture notes, provider permissions, environment examples, known limitations and in-app help.
 - Keeps existing workflows working, and marks a feature complete only when implementation and tests support it.
-- Keeps a clearly labelled demo that runs without provider credentials.
+- Keeps the sandbox ([SANDBOX.md](SANDBOX.md)) working: it runs without provider credentials and shows the milestone's area on fictional data.
