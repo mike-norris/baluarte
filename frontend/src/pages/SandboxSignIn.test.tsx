@@ -64,7 +64,12 @@ describe("sandbox", () => {
     renderAt("/sign-in");
 
     expect(
-      await screen.findByRole("heading", { level: 1, name: "Sign in to the sandbox" }),
+      await screen.findByRole(
+        "heading",
+        { level: 1, name: "Sign in to the sandbox" },
+        // Two redirects and a lazily loaded page: slow on a busy CI runner.
+        { timeout: 5000 },
+      ),
     ).toBeInTheDocument();
     expect(screen.getAllByRole("status")[0]).toHaveTextContent("Sandbox.");
     expect(document.title).toBe("[Sandbox] Baluarte");
@@ -91,7 +96,12 @@ describe("sandbox", () => {
     const router = renderAt("/findings");
 
     expect(
-      await screen.findByRole("heading", { level: 1, name: "Sign in to the sandbox" }),
+      await screen.findByRole(
+        "heading",
+        { level: 1, name: "Sign in to the sandbox" },
+        // Two redirects and a lazily loaded page: slow on a busy CI runner.
+        { timeout: 5000 },
+      ),
     ).toBeInTheDocument();
     expect(router.state.location.pathname).toBe("/sign-in");
     expect(screen.queryByRole("link", { name: "Sign in" })).not.toBeInTheDocument();

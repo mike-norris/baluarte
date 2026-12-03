@@ -15,17 +15,27 @@ from baluarte.db.models import (
     ChangeRecord,
     CollectionJob,
     ControlAssessment,
+    CostAdjustment,
+    CostClassification,
     EvidenceItem,
     Finding,
     GitLabProject,
+    PeriodClose,
+    Person,
+    PlanBudget,
+    PlanItem,
     PolicyException,
     RegisterIssue,
+    Team,
     TemplateChangeSet,
+    TimeEntry,
+    Timesheet,
 )
 from baluarte.sandbox.seed import seed
 from baluarte.settings import ConfigurationError
 
-NOW = datetime(2026, 12, 3, tzinfo=UTC)
+# The start of today: deadlines and timesheets are checked against the real date.
+NOW = datetime.now(UTC).replace(hour=0, minute=0, second=0, microsecond=0)
 
 
 @pytest.fixture
@@ -81,6 +91,23 @@ def test_the_seed_tells_a_whole_governance_story(sandbox_db: Engine) -> None:
             db.scalars(select(AuditEvent.actor).where(AuditEvent.action.like("%approved%")))
         )
         assert actors and all(actor.startswith("user:") for actor in actors)
+        # People and money (M20.3).
+        assert count(db, Person) == 11
+        assert count(db, TimeEntry) > 500  # the engineers' time logged in GitLab
+        sheets = dict(
+            db.execute(select(Timesheet.state, func.count()).group_by(Timesheet.state)).all()
+        )
+        assert sheets["approved"] > 50 and sheets["submitted"] == 1
+        assert sheets["rejected"] == 1 and sheets.get("superseded", 0) >= 1
+        assert count(db, PeriodClose) == 2
+        assert count(db, CostAdjustment) >= 1
+        classes = dict(
+            db.execute(
+                select(CostClassification.state, func.count()).group_by(CostClassification.state)
+            ).all()
+        )
+        assert classes == {"approved": 4, "proposed": 1}
+        assert count(db, PlanItem) == 7 and count(db, Team) == 3 and count(db, PlanBudget) == 1
     # Seeding again leaves it as it is.
     assert seed(sandbox_db, NOW) is None
 

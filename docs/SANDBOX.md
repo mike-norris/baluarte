@@ -18,7 +18,7 @@ After the sandbox, M20 releases v0.2.0.
 |---|---|---|
 | M20.1 | Sandbox mode: `BALUARTE_SANDBOX`, a database marked as sandbox or live that cannot be changed later (migration `0070`), the outbound refusals, the banner, sandbox marks on exports, and sign-in as a sandbox persona | Done |
 | M20.2 | Sandbox data for governance: two fictional connections (GitLab and GitHub) with inventory, observations evaluated by the rule engine into findings, change evidence, register issues, evidence items, assessments, exceptions, templates and change sets | Done |
-| M20.3 | Sandbox data for people and money: people, teams, calendars, three months of time with approvals and corrections, rates, classifications, a closed month with an adjustment, plans, budgets and capacity, so every report and dashboard has figures | Planned |
+| M20.3 | Sandbox data for people and money: people, teams, calendars, three months of time with approvals and corrections, rates, classifications, a closed month with an adjustment, plans, budgets and capacity, so every report and dashboard has figures | Done |
 | M20.4 | One command: a Compose overlay that starts and seeds the sandbox, a reset, a CI smoke test, in-app help, and the quickstart pointing to the sandbox first | Planned |
 | M20.5 | Release v0.2.0: the roadmap's status table brought up to date, upgrade notes from v0.1.1, then an rc, verification and the final release | Planned |
 
@@ -131,3 +131,30 @@ After the sandbox, M20 releases v0.2.0.
   - Sam assesses CC6.2 as partially effective, citing the accepted review and the control's status, and Avery approves it.
   - Alex writes the `payments-repository` template and assigns it to `tidewater/payments`. Sam proposes a change set for checkout, which is never approved or applied.
 - **Deadlines:** a deadline cannot be in the past, so none is overdue on the day of the seed; the one due that day is overdue from the next.
+
+## As built (M20.3)
+
+- **Time window:** three whole months before the current month, plus the current month up to yesterday, all relative to the day of the seed.
+- **Organization and people** (`baluarte.sandbox.workforce`): Alex sets these up through the API.
+  - Two departments (Engineering, Finance and operations) and two cost centers (Platform, Payments).
+  - A standard 8-hour, five-day week and a United States holiday calendar.
+  - Eleven people. The five personas who sign in are linked to their accounts, and each person has a department, a cost center where one applies, and a GitLab identity.
+  - Timesheets stay weekly from Monday, which is the default; a change to the period is never retroactive.
+- **Time from both sources:**
+  - Dana and Sam record their own time in Baluarte (source `baluarte`) through the API: development and review against projects, plus meetings, support and training. Dana takes two days of vacation.
+  - The six engineers log time in GitLab (source `provider`). The fictional GitLab serves their time logs, skipping weekends and holidays, through the same GraphQL query the time collection uses, and the real `gitlab.collect_time` job reads them.
+  - Omar logs nothing in the week two weeks before the seed, so that week shows as missing.
+- **Timesheets:**
+  - Every finished week is submitted. Dana and Sam submit through the API. The engineers are never offered on the sign-in page, so the seed gives each of them an account and submits through the timesheet service under that account.
+  - Morgan, their approver, decides through the API. Morgan rejects one of Dana's weeks for a missing Thursday; Dana adds the day and resubmits, and Morgan approves it. Sam's last week is left waiting.
+- **Money** (`baluarte.sandbox.money`):
+  - Fran reports in US dollars, adds a euro exchange rate for the contractor, and sets loaded hourly rates for everyone who records time.
+  - Fran writes the capitalization policy and the projects' phases.
+  - Morgan proposes classifications: the ledger is mixed (70% CapEx), the API and infrastructure are OpEx, and meetings are always OpEx. Fran approves them. Checkout's CapEx proposal stays pending, so its costs are provisional.
+- **Closing with an adjustment:** Fran closes the oldest month. Dana then corrects a week in it by adding two hours, and Morgan approves the correction. Closing the next month posts the difference as an adjustment to the closed month.
+- **Portfolio:** Morgan plans the portfolio through the API.
+  - One portfolio holds two programs, three initiatives and a milestone, with product labels and links to the GitLab projects.
+  - The plan also has a dependency, a risk, an assumption and status reports (the ledger is at risk).
+  - Three teams, with leads and members, are allocated over three months.
+  - Fran gives the ledger initiative a budget.
+

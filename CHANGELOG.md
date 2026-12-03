@@ -9,6 +9,14 @@ the API or the database schema; the release notes say how to upgrade.
 
 ### Added
 
+- Sandbox data for people and money (step M20.3,
+  [SANDBOX.md](docs/SANDBOX.md#as-built-m203)): the seed adds departments, cost centers, a work
+  schedule, holidays and eleven people. It records three months of time, both native and logged in
+  the fictional GitLab, and submits weekly timesheets, which the manager approves, rejects once and
+  leaves one waiting, with one week missing. Finance adds rates in two currencies, a
+  capitalization policy, phases and approved classifications (one left pending), and closes two
+  months with a correction posted as an adjustment. The manager plans a portfolio with links,
+  teams, allocations, risks, assumptions and a budget.
 - Sandbox data for governance (step M20.2, [SANDBOX.md](docs/SANDBOX.md#as-built-m202)):
   `baluarte-sandbox seed` fills a new sandbox with Tidewater Ledger, a fictional company with a
   GitLab instance and a GitHub organization that answer in-process. The real collection jobs and
