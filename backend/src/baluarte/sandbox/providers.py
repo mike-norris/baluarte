@@ -12,10 +12,11 @@ Some settings are deliberately weak, so evaluation finds something to show.
 
 import hashlib
 import json
+import random
 import re
 from collections.abc import Callable
 from dataclasses import dataclass, field
-from datetime import datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from typing import Any
 
 import httpx
@@ -328,6 +329,129 @@ def gitlab_projects() -> list[GitLabProjectData]:
     ]
 
 
+# Engineers whose time comes from GitLab (the person's source of record is the provider), and
+# the projects they log it on. Omar logs nothing for a week, so missing time has something to
+# show.
+ENGINEERS: dict[str, tuple[int, ...]] = {
+    "priya.nair": (101, 102),
+    "jonas.weber": (104, 101),
+    "li.wei": (103, 101),
+    "omar.haddad": (102,),
+    "grace.otieno": (103,),
+    "tomas.silva": (103, 102),
+}
+SUMMARIES = (
+    "Implementation",
+    "Code review",
+    "Fixing tests",
+    "Pairing on the design",
+    "Investigating a bug",
+    "Writing the migration",
+)
+
+
+def time_window(now: datetime) -> tuple[date, date]:
+    """The first day of the month three months back, and yesterday: three whole months and
+    the current month so far."""
+    first = now.date().replace(day=1)
+    for _ in range(3):
+        first = (first - timedelta(days=1)).replace(day=1)
+    return first, now.date() - timedelta(days=1)
+
+
+def _nth_weekday(year: int, month: int, weekday: int, nth: int) -> date:
+    """The ``nth`` given weekday of the month (0 is Monday); ``nth`` -1 is the last."""
+    if nth > 0:
+        first = date(year, month, 1)
+        return first + timedelta(days=(weekday - first.weekday()) % 7 + 7 * (nth - 1))
+    following = date(year + month // 12, month % 12 + 1, 1)
+    last = following - timedelta(days=1)
+    return last - timedelta(days=(last.weekday() - weekday) % 7)
+
+
+def holidays(start: date, end: date) -> list[tuple[date, str]]:
+    """United States federal holidays observed by Tidewater between ``start`` and ``end``."""
+    found = []
+    for year in range(start.year, end.year + 1):
+        thanksgiving = _nth_weekday(year, 11, 3, 4)
+        for day, name in (
+            (date(year, 1, 1), "New Year's Day"),
+            (_nth_weekday(year, 5, 0, -1), "Memorial Day"),
+            (date(year, 7, 4), "Independence Day"),
+            (_nth_weekday(year, 9, 0, 1), "Labor Day"),
+            (thanksgiving, "Thanksgiving"),
+            (thanksgiving + timedelta(days=1), "Day after Thanksgiving"),
+            (date(year, 12, 25), "Christmas Day"),
+        ):
+            if start <= day <= end and day.weekday() < 5:
+                found.append((day, name))
+    return sorted(found)
+
+
+def missing_week(now: datetime) -> date:
+    """The Monday of the week Omar logged nothing: two weeks before the current week."""
+    today = now.date()
+    return today - timedelta(days=today.weekday() + 14)
+
+
+def time_logs(projects: dict[int, "GitLabProjectData"], now: datetime) -> list[dict[str, Any]]:
+    start, end = time_window(now)
+    gap = missing_week(now)
+    off = {day for day, _ in holidays(start, end)}
+    logs: list[dict[str, Any]] = []
+    day = start
+    while day <= end:
+        if day.weekday() < 5 and day not in off:
+            for username, owned in ENGINEERS.items():
+                if username == "omar.haddad" and gap <= day < gap + timedelta(days=7):
+                    continue
+                pick = random.Random(f"{username}:{day.isoformat()}")  # noqa: S311 (fictional data)
+                total = pick.choice((480, 480, 480, 480, 480, 480, 420))
+                first = pick.randrange(150, total - 60, 30)
+                for index, minutes in enumerate((first, total - first)):
+                    p = projects[owned[index % len(owned)]]
+                    logs.append(_timelog(p, username, day, minutes, pick, len(logs) + 1))
+        day += timedelta(days=1)
+    return sorted(logs, key=lambda log: (log["spentAt"], log["id"]))
+
+
+def _timelog(
+    p: "GitLabProjectData",
+    username: str,
+    day: date,
+    minutes: int,
+    pick: random.Random,
+    number: int,
+) -> dict[str, Any]:
+    def work(iid: int, labels: list[str]) -> dict[str, Any]:
+        return {
+            "iid": str(iid),
+            "labels": {"nodes": [{"title": label} for label in labels]},
+            "milestone": None,
+        }
+
+    issue = None
+    merge_request = None
+    if p.issues and (not p.changes or pick.random() < 0.5):
+        chosen = pick.choice(p.issues)
+        issue = work(chosen["iid"], chosen["labels"])
+    elif p.changes:
+        merge_request = work(pick.choice(p.changes).iid, [])
+    else:
+        issue = work(1, [])
+    spent = datetime(day.year, day.month, day.day, 17, 0, tzinfo=UTC)
+    return {
+        "id": f"gid://gitlab/Timelog/{p.gitlab_id * 100000 + number}",
+        "spentAt": _iso(spent),
+        "timeSpent": minutes * 60,
+        "summary": pick.choice(SUMMARIES),
+        "user": {"username": username, "name": USERS[username]},
+        "issue": issue,
+        "mergeRequest": merge_request,
+        "_project": p.gitlab_id,
+    }
+
+
 class FictionalGitLab:
     """Tidewater Ledger's GitLab, read-only."""
 
@@ -335,6 +459,7 @@ class FictionalGitLab:
         self.now = now
         self.projects = {p.gitlab_id: p for p in gitlab_projects()}
         self.unanswered: list[str] = []
+        self._logs: list[dict[str, Any]] | None = None
 
     def at(self, days_ago: float) -> str:
         return _iso(self.now - timedelta(days=days_ago))
@@ -750,18 +875,50 @@ class FictionalGitLab:
             return _json(self.issue(p, data)) if data else None
         return None
 
+    def timelogs(self, path: str) -> list[dict[str, Any]]:
+        """Time the engineers logged in GitLab on this project, oldest first."""
+        p = next((p for p in self.projects.values() if p.path == path), None)
+        if p is None:
+            return []
+        return [log for log in self._timelogs() if log["_project"] == p.gitlab_id]
+
+    def _timelogs(self) -> list[dict[str, Any]]:
+        if self._logs is None:
+            self._logs = time_logs(self.projects, self.now)
+        return self._logs
+
     def graphql(self, request: httpx.Request) -> httpx.Response:
-        """Security policy and time queries: no policies, and no time logged (time is seeded
-        natively, roadmap M20.3)."""
+        """Security policy and time queries: no policies; time logged by the engineers who log
+        it in GitLab (``ENGINEERS``)."""
         from baluarte.integrations.gitlab.security_policies import FIELDS
 
         if request.method == "GET":
             query = request.url.params.get("query", "")
+            variables = json.loads(request.url.params.get("variables", "{}"))
         else:
-            query = str(json.loads(request.content or b"{}").get("query", ""))
+            body = json.loads(request.content or b"{}")
+            query = str(body.get("query", ""))
+            variables = body.get("variables") or {}
         empty = {"nodes": [], "pageInfo": {"hasNextPage": False, "endCursor": None}}
         if "project(fullPath" in query and "timelogs" in query:
-            return _json({"data": {"project": {"timelogs": empty}}})
+            start, end = variables.get("start"), variables.get("end")
+            nodes = [
+                {k: v for k, v in log.items() if not k.startswith("_")}
+                for log in self.timelogs(str(variables.get("path")))
+                if (start is None or log["spentAt"] >= start)
+                and (end is None or log["spentAt"] <= end)
+            ]
+            offset = int(variables.get("after") or 0)
+            size = 1 if "first: 1)" in query else 100
+            more = offset + size < len(nodes)
+            page = {
+                "nodes": nodes[offset : offset + size],
+                "pageInfo": {
+                    "hasNextPage": more,
+                    "endCursor": str(offset + size) if more else None,
+                },
+            }
+            return _json({"data": {"project": {"timelogs": page}}})
         if "project(fullPath" in query and "workItems" in query:
             return _json({"data": {"project": {"workItems": empty}}})
         root = "target" if "target:" in query else "group"

@@ -50,7 +50,14 @@ from baluarte.jobs.worker import Worker
 from baluarte.policy.assignments import Target, assign
 from baluarte.policy.evaluation.runner import EVALUATE, evaluate
 from baluarte.policy.store import save_version
-from baluarte.sandbox import SANDBOX, database_environment, governance, sandbox_mode
+from baluarte.sandbox import (
+    SANDBOX,
+    database_environment,
+    governance,
+    money,
+    sandbox_mode,
+    workforce,
+)
 from baluarte.sandbox.acting import Acting
 from baluarte.sandbox.personas import PERSONAS, auth_settings
 from baluarte.sandbox.providers import (
@@ -277,9 +284,21 @@ def seed_governance(engine: Engine, now: datetime) -> Seeded:
     items = governance.evidence(acting, now.date())
     governance.assessment(acting, now.date(), items)
     governance.templates(acting, result.gitlab_id)
+    run_jobs(engine, jobs)
+    seed_people_and_money(engine, acting, result.gitlab_id, now)
     result.jobs = run_jobs(engine, jobs)
     result.unanswered = sorted(set(gitlab.unanswered + github.unanswered))
     return result
+
+
+def seed_people_and_money(engine: Engine, acting: Acting, gitlab_id: int, now: datetime) -> None:
+    """People, time, rates, classifications, closing and the portfolio (M20.3)."""
+    people = workforce.organize(acting, gitlab_id, now)
+    workforce.record_time(acting, people)
+    workforce.submit_weeks(acting, engine, people, now)
+    money.finance(acting, people)
+    money.close_with_adjustment(acting, people)
+    money.portfolio(acting, people, gitlab_id, now)
 
 
 def seed(engine: Engine, now: datetime) -> Seeded | None:
