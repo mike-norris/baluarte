@@ -9,6 +9,24 @@ the API or the database schema; the release notes say how to upgrade.
 
 ### Added
 
+- Navigation by product area (step M19.5): the sidebar and the help guide group pages into
+  overview, connections and inventory, templates and bulk changes, policies and findings,
+  compliance and evidence, portfolios, time and approvals, finance and closing, reports and
+  administration, with Templates and Change sets in the sidebar; paths and permissions are
+  unchanged. Each report and dashboard has a help topic showing its definitions as the API states
+  them (new `GET /api/v1/reports/dashboards`).
+- Engineering and security dashboards (step M19.4): deployment frequency, lead time, change
+  failure rate (rollbacks and reverts) and time to restore, each only where its source data
+  exists and otherwise unavailable with the reason, beside review coverage and pipeline pass
+  rate; findings, exceptions and rule results by week, with rule coverage and evidence gaps; by
+  project, team or initiative, never by person, and every figure lists what it counts
+  (`/api/v1/reports/dashboards`). New `incident_labels` change evidence setting. No migration.
+- Finance reports and exports (step M19.3): a capitalization schedule with adjustments to closed
+  months counted where posted; labor cost and fiscal reconciliation presets; department and cost
+  center budgets set by finance (migration `0069`) and budget versus actual for them and
+  initiatives; every report exports as CSV or an .xlsx workbook in a zip with its definition, a
+  manifest and SHA-256 digests (XlsxWriter added). The hours report now respects
+  `BALUARTE_TIME_PER_PERSON`.
 - Report engine (step M19.2): hours and labor cost reports by up to two of person, team,
   department, cost center, project, epic, category, initiative, program, portfolio, month and
   fiscal period (and classification or worker kind for cost). Each result carries its formulas,

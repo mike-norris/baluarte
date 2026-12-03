@@ -385,7 +385,7 @@ export function LabelsPage() {
     <section aria-labelledby="page-title">
       <div>
         <PageHeader
-          pretitle="Govern"
+          pretitle="Templates and bulk changes"
           title="Labels"
           subtitle="One set of labels for every group: the taxonomy in force, and where groups and projects differ from it. Labels that could not be read are unknown, never counted as missing or matching. Fixes are made through reviewed plans, which never delete a label."
         />

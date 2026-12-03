@@ -122,6 +122,7 @@ TABLES = {
     "org_unit",
     "person_org_unit",
     "fiscal_calendar",
+    "org_budget",
     "time_record",
     "time_timer",
     "work_category",

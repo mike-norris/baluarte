@@ -280,7 +280,7 @@ export function WorkspacesPage() {
   return (
     <div className="stack-3">
       <PageHeader
-        pretitle="Admin"
+        pretitle="Administration"
         title="Workspaces"
         subtitle="Each workspace keeps its own connections, inventory, baselines, findings, evidence and audit trail. Identity provider groups decide who works in which."
       />

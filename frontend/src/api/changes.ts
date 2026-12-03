@@ -169,6 +169,8 @@ export interface ChangeEvidenceSettings {
   redeploy_days: number;
   /** The environments whose successful deployments are recorded. */
   production_environments: string[];
+  /** Labels that make an issue an incident for time to restore; type incident always does. */
+  incident_labels?: string[];
 }
 
 const CHANGE_SETTINGS = "/api/v1/settings/change-evidence";

@@ -128,7 +128,7 @@ The default control mapping pairs the change rules with SOC 2 CC8.1, ISO/IEC 270
 {"lookback_days": 90, "redeploy_days": 7, "production_environments": ["production"]}
 ```
 
-`lookback_days` is 1-730, `redeploy_days` 1-30, and `production_environments` 1-20 distinct names. A change is audited as `settings.change_evidence_updated` with the previous values. A shorter look-back keeps the history already collected; a longer one applies only to projects collected for the first time.
+`lookback_days` is 1-730, `redeploy_days` 1-30, and `production_environments` 1-20 distinct names. `incident_labels` (0-20 distinct labels, default none) marks issues with any of those labels as incidents for the delivery dashboard's time to restore ([REPORTING.md](REPORTING.md#as-built-m194)); issues of type incident always count. A change is audited as `settings.change_evidence_updated` with the previous values. A shorter look-back keeps the history already collected; a longer one applies only to projects collected for the first time.
 
 ## Changes API
 

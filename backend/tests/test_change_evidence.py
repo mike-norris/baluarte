@@ -564,26 +564,35 @@ def test_every_role_may_build_a_package(world: Changes, role: Role) -> None:
 def test_change_evidence_settings_are_admin_only_and_audited(world: Changes) -> None:
     admin = client_as(world.engine, Role.ADMIN)
     analyst = client_as(world.engine, Role.ANALYST)
-    body = {"lookback_days": 30, "redeploy_days": 3, "production_environments": ["prod", "live"]}
+    body = {
+        "lookback_days": 30,
+        "redeploy_days": 3,
+        "production_environments": ["prod", "live"],
+        "incident_labels": ["incident::sev1"],
+    }
 
     assert analyst.get("/api/v1/settings/change-evidence").status_code == 403
     assert admin.get("/api/v1/settings/change-evidence").json() == {
         "lookback_days": 90,
         "redeploy_days": 7,
         "production_environments": ["production"],
+        "incident_labels": [],
     }
     saved = admin.put(
         "/api/v1/settings/change-evidence", json=body, headers={"X-CSRF-Token": "csrf"}
     )
     assert saved.status_code == 200, saved.text
     assert saved.json() == body
-    duplicate = body | {"production_environments": ["prod", "prod"]}
-    assert (
-        admin.put(
-            "/api/v1/settings/change-evidence", json=duplicate, headers={"X-CSRF-Token": "csrf"}
-        ).status_code
-        == 422
-    )
+    for duplicate in (
+        body | {"production_environments": ["prod", "prod"]},
+        body | {"incident_labels": ["sev1", " sev1 "]},
+    ):
+        assert (
+            admin.put(
+                "/api/v1/settings/change-evidence", json=duplicate, headers={"X-CSRF-Token": "csrf"}
+            ).status_code
+            == 422
+        )
     with Session(world.engine) as db:
         event = db.scalars(
             select(AuditEvent).where(AuditEvent.action == "settings.change_evidence_updated")

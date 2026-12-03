@@ -200,7 +200,7 @@ export function RemediationPage() {
   return (
     <section aria-labelledby="page-title">
       <PageHeader
-        pretitle="Act"
+        pretitle="Templates and bulk changes"
         title="Remediation"
         subtitle={`Plans of the GitLab changes that would fix open, failing findings, built from stored evidence. Someone other than a plan's creator must approve it, and every step is audited. "Expired" includes any plan past its expiry.`}
         actions={

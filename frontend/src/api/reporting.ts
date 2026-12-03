@@ -3,7 +3,8 @@
  * definition and coverage, drilling down to the lines it sums.
  */
 
-import { getJson } from "./client";
+import { ApiError, getJson } from "./client";
+import { sendJson } from "./send";
 
 export interface ReportDimension {
   key: string;
@@ -23,6 +24,12 @@ export interface ReportMeasure {
   money: boolean;
 }
 
+export interface ReportPreset {
+  key: string;
+  title: string;
+  group_by: string[];
+}
+
 export interface ReportDefinition {
   key: string;
   title: string;
@@ -31,6 +38,7 @@ export interface ReportDefinition {
   measures: ReportMeasure[];
   sources: string[];
   limitations: string[];
+  presets: ReportPreset[];
 }
 
 export interface ReportCoverage {
@@ -120,4 +128,56 @@ export function reportLines(
   signal?: AbortSignal,
 ): Promise<ReportLines> {
   return getJson(query(`/api/v1/reports/${key}/lines`, q), undefined, signal);
+}
+
+/** Where to download a report as a zip of CSV or of an .xlsx workbook, with its manifest. */
+export function exportUrl(key: string, q: ReportQuery, format: "csv" | "xlsx"): string {
+  return `${query(`/api/v1/reports/${key}/export`, q)}&format=${format}`;
+}
+
+export interface BudgetLine {
+  kind: "department" | "cost_center" | "initiative";
+  target_id: number;
+  label: string;
+  budget_id: number;
+  version: number;
+  start_month: string;
+  end_month: string;
+  /** A fiscal quarter or year when the period is one, else its months. */
+  period: string;
+  reason: string | null;
+  budget_hours: string | null;
+  budget_amount: string | null;
+  currency: string | null;
+  hours: string;
+  /** Null when withheld. */
+  actual: string | null;
+  provisional: string | null;
+  remaining_hours: string | null;
+  remaining_amount: string | null;
+  people: number;
+  withheld: boolean;
+}
+
+export function listBudgets(
+  since: string,
+  until: string,
+  signal?: AbortSignal,
+): Promise<{ since: string; until: string; lines: BudgetLine[] }> {
+  return getJson("/api/v1/reports/budgets", { since, until }, signal);
+}
+
+export interface NewBudget {
+  org_unit_id: number;
+  start_month: string;
+  end_month: string;
+  hours: string | null;
+  amount: string | null;
+  reason: string | null;
+}
+
+export async function setUnitBudget(body: NewBudget, csrf: string): Promise<unknown> {
+  const result = await sendJson<unknown>("POST", "/api/v1/reports/budgets", body, csrf);
+  if (result === null) throw new ApiError(204, "The API returned no content.");
+  return result;
 }

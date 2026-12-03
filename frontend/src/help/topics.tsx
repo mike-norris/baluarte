@@ -1,27 +1,35 @@
 import type { ReactNode } from "react";
 import { Link } from "react-router";
 
-/** Where a topic sits in the guide's table of contents. */
+import { DashboardDefinition, ReportDefinition } from "./Definitions";
+
+/** Where a topic sits in the guide's table of contents: the sidebar's product areas (M19.5). */
 export type HelpGroup =
   | "Start here"
-  | "Observe"
-  | "Govern"
-  | "Act"
-  | "Evidence and audits"
-  | "Planning"
-  | "Finance"
-  | "Administration"
-  | "GitLab and Baluarte";
+  | "GitLab and Baluarte"
+  | "Overview"
+  | "Connections and inventory"
+  | "Templates and bulk changes"
+  | "Policies and findings"
+  | "Compliance and evidence"
+  | "Portfolios"
+  | "Time and approvals"
+  | "Finance and closing"
+  | "Reports"
+  | "Administration";
 
 export const helpGroups: readonly HelpGroup[] = [
   "Start here",
   "GitLab and Baluarte",
-  "Observe",
-  "Govern",
-  "Act",
-  "Evidence and audits",
-  "Planning",
-  "Finance",
+  "Overview",
+  "Connections and inventory",
+  "Templates and bulk changes",
+  "Policies and findings",
+  "Compliance and evidence",
+  "Portfolios",
+  "Time and approvals",
+  "Finance and closing",
+  "Reports",
   "Administration",
 ];
 
@@ -467,7 +475,7 @@ export const helpTopics: readonly HelpTopic[] = [
     slug: "inventory",
     title: "Inventory and monitoring scope",
     summary: "The groups and projects Baluarte sees, how fresh they are, and leaving some out.",
-    group: "Observe",
+    group: "Connections and inventory",
     paths: ["/inventory"],
     body: (
       <>
@@ -518,7 +526,7 @@ export const helpTopics: readonly HelpTopic[] = [
     slug: "findings",
     title: "Findings",
     summary: "Failing rules, what they show, and the ways to deal with one.",
-    group: "Observe",
+    group: "Policies and findings",
     paths: ["/findings"],
     body: (
       <>
@@ -586,7 +594,7 @@ export const helpTopics: readonly HelpTopic[] = [
     slug: "changes",
     title: "Code changes",
     summary: "Merged merge requests, direct pushes and deployments, with their review evidence.",
-    group: "Observe",
+    group: "Policies and findings",
     paths: ["/changes"],
     body: (
       <>
@@ -631,7 +639,7 @@ export const helpTopics: readonly HelpTopic[] = [
     slug: "controls",
     title: "Controls",
     summary: "SOC 2, ISO 27001 and NIST 800-53 controls, and how rules support them.",
-    group: "Observe",
+    group: "Policies and findings",
     paths: ["/controls"],
     body: (
       <>
@@ -669,7 +677,7 @@ export const helpTopics: readonly HelpTopic[] = [
     slug: "baselines",
     title: "Baselines",
     summary: "The rules every project is checked against, where they apply, and changing them.",
-    group: "Govern",
+    group: "Policies and findings",
     paths: ["/governance", "/policies", "/policy-versions"],
     body: (
       <>
@@ -748,7 +756,7 @@ export const helpTopics: readonly HelpTopic[] = [
     slug: "templates",
     title: "Configuration templates",
     summary: "Exact settings for repositories, where they apply and where each value comes from.",
-    group: "Govern",
+    group: "Templates and bulk changes",
     paths: ["/governance/templates", "/governance/change-sets"],
     body: (
       <>
@@ -848,7 +856,7 @@ export const helpTopics: readonly HelpTopic[] = [
     slug: "release-practices",
     title: "Release practices",
     summary: "How projects are meant to reach production, and whether their releases do.",
-    group: "Govern",
+    group: "Policies and findings",
     paths: ["/governance/release-practices", "/governance/releases"],
     body: (
       <>
@@ -905,7 +913,7 @@ export const helpTopics: readonly HelpTopic[] = [
     slug: "labels",
     title: "Labels",
     summary: "One label taxonomy for every group, label drift, and reviewed label plans.",
-    group: "Govern",
+    group: "Templates and bulk changes",
     paths: ["/labels"],
     body: (
       <>
@@ -952,7 +960,7 @@ export const helpTopics: readonly HelpTopic[] = [
     slug: "remediation",
     title: "Remediation plans",
     summary: "Planning, approving and applying fixes for failing findings.",
-    group: "Act",
+    group: "Templates and bulk changes",
     paths: ["/remediation"],
     body: (
       <>
@@ -1019,7 +1027,7 @@ export const helpTopics: readonly HelpTopic[] = [
     slug: "exceptions",
     title: "Exceptions",
     summary: "Time-limited, approved waivers for a failing rule on one project.",
-    group: "Act",
+    group: "Policies and findings",
     paths: ["/exceptions"],
     body: (
       <>
@@ -1065,7 +1073,7 @@ export const helpTopics: readonly HelpTopic[] = [
     slug: "time",
     title: "Time tracking",
     summary: "Time spent and estimated across groups, timecards, and closed-issue rules.",
-    group: "Act",
+    group: "Time and approvals",
     paths: ["/manager/time", "/manager/timecard", "/time"],
     body: (
       <>
@@ -1108,7 +1116,7 @@ export const helpTopics: readonly HelpTopic[] = [
     slug: "manager",
     title: "Manager space and tags",
     summary: "Posture, change review, label drift and time by group or tag, with trends.",
-    group: "Act",
+    group: "Overview",
     paths: ["/manager"],
     body: (
       <>
@@ -1146,7 +1154,7 @@ export const helpTopics: readonly HelpTopic[] = [
     slug: "issue-register",
     title: "Issue register",
     summary: "Which issues are auditable, why, and how to change that.",
-    group: "Evidence and audits",
+    group: "Compliance and evidence",
     paths: ["/register", "/register/rules", "/register/issues", "/register/controls"],
     body: (
       <>
@@ -1217,7 +1225,7 @@ export const helpTopics: readonly HelpTopic[] = [
     slug: "evidence",
     title: "Evidence for audits",
     summary: "Exports, audit packages with change samples, the auditor report, and verifying them.",
-    group: "Evidence and audits",
+    group: "Compliance and evidence",
     paths: ["/evidence"],
     body: (
       <>
@@ -1277,7 +1285,7 @@ export const helpTopics: readonly HelpTopic[] = [
     slug: "evidence-items",
     title: "Evidence items",
     summary: "Files and links people add for controls, reviewed by someone else, and kept fresh.",
-    group: "Evidence and audits",
+    group: "Compliance and evidence",
     paths: ["/evidence-items"],
     body: (
       <>
@@ -1308,7 +1316,7 @@ export const helpTopics: readonly HelpTopic[] = [
     slug: "assessments",
     title: "Control assessments",
     summary: "A person's conclusion about a control, citing evidence, approved by someone else.",
-    group: "Evidence and audits",
+    group: "Compliance and evidence",
     paths: ["/assessments"],
     body: (
       <>
@@ -1338,7 +1346,7 @@ export const helpTopics: readonly HelpTopic[] = [
     slug: "evidence-gaps",
     title: "Evidence gaps",
     summary: "Which controls lack evidence for a period, and why.",
-    group: "Evidence and audits",
+    group: "Compliance and evidence",
     paths: ["/evidence-gaps"],
     body: (
       <>
@@ -1375,7 +1383,7 @@ export const helpTopics: readonly HelpTopic[] = [
     slug: "audit-log",
     title: "Audit log and Baluarte's own compliance",
     summary: "Who did what in Baluarte, and how Baluarte itself meets your frameworks.",
-    group: "Evidence and audits",
+    group: "Compliance and evidence",
     paths: ["/audit-log", "/compliance"],
     body: (
       <>
@@ -1513,7 +1521,7 @@ export const helpTopics: readonly HelpTopic[] = [
     slug: "my-time",
     title: "My time",
     summary: "Record your work and leave, by entry or with a timer, against your expected hours.",
-    group: "Act",
+    group: "Time and approvals",
     paths: ["/my-time"],
     body: (
       <>
@@ -1556,7 +1564,7 @@ export const helpTopics: readonly HelpTopic[] = [
     title: "Timesheets",
     summary:
       "Submit, approve, reject and correct timesheets, with every version and decision kept.",
-    group: "Act",
+    group: "Time and approvals",
     paths: ["/timesheets"],
     body: (
       <>
@@ -1647,7 +1655,7 @@ export const helpTopics: readonly HelpTopic[] = [
     slug: "portfolio",
     title: "Portfolio",
     summary: "Portfolios, programs, initiatives and milestones, with every change to a plan kept.",
-    group: "Planning",
+    group: "Portfolios",
     paths: ["/portfolio"],
     body: (
       <>
@@ -1691,10 +1699,55 @@ export const helpTopics: readonly HelpTopic[] = [
     ),
   },
   {
+    slug: "dashboards",
+    title: "Dashboards",
+    summary:
+      "Delivery and security over whole weeks, by project, team or initiative; never by person.",
+    group: "Reports",
+    paths: ["/dashboards"],
+    body: (
+      <>
+        <p>
+          <Link to="/dashboards">Dashboards</Link> show two views over whole weeks, Monday to
+          Sunday, for up to a year. Group them by project, by team (the projects its members logged
+          time on in the window) or by initiative (through plan links). Groups are listed by name.
+          No figure names or ranks a person.
+        </p>
+        <ul>
+          <li>
+            <strong>Delivery:</strong> deployment frequency, lead time for changes, change failure
+            rate and time to restore. Each appears only where its source data exists; otherwise it
+            shows as unavailable, with the reason. Review coverage and pipeline pass rate come from
+            the checks already run on every change.
+          </li>
+          <li>
+            <strong>Change failure rate</strong> counts a deployment as failed when the environment
+            later goes back to an earlier commit, or when its change is reverted. Incidents are not
+            linked to deployments.
+          </li>
+          <li>
+            <strong>Time to restore</strong> reads incidents from the issue register: issues of type
+            incident, or with an incident label set in the change evidence settings.
+          </li>
+          <li>
+            <strong>Security and compliance:</strong> findings opened and resolved by severity;
+            unresolved and overdue findings, exceptions active and expiring, and the rule pass rate
+            at the end of each week. Rule coverage and evidence gaps apply to the whole deployment.
+          </li>
+          <li>
+            Every figure lists what it counts: changes, deployments, incidents, findings or
+            exceptions.
+          </li>
+        </ul>
+      </>
+    ),
+  },
+  {
     slug: "reports",
     title: "Reports",
-    summary: "Hours and cost by any dimension; every figure lists the lines it sums.",
-    group: "Observe",
+    summary:
+      "Hours, cost, the capitalization schedule and budgets by any dimension; every figure lists the lines it sums.",
+    group: "Reports",
     paths: ["/reports"],
     body: (
       <>
@@ -1723,6 +1776,26 @@ export const helpTopics: readonly HelpTopic[] = [
             sees how each was priced.
           </li>
           <li>
+            <strong>Capitalization schedule:</strong> CapEx and OpEx per period. Adjustments to a
+            closed month count in the period whose close posted them, never back in the closed
+            month, and their lines name the month they adjust.
+          </li>
+          <li>
+            <strong>Presets</strong> start a report from a common grouping, such as labor cost by
+            department or the reconciliation by fiscal quarter.
+          </li>
+          <li>
+            <strong>Budget versus actual:</strong> finance sets department and cost center budgets
+            for whole months, usually a fiscal quarter or year, versioned with a reason. Each budget
+            shows the cost report&apos;s actual over its whole period, withheld where the report
+            withholds it. Initiative budgets are set on Portfolio costs.
+          </li>
+          <li>
+            <strong>Export</strong> downloads the report as CSV or an .xlsx workbook in a zip, with
+            its formulas, every line behind it as far as you may see them, and a manifest of SHA-256
+            digests (<code>sha256sum -c SHA256SUMS</code> checks them).
+          </li>
+          <li>
             <strong>Access:</strong> grouping hours by person needs permission to see time per
             person and names only the people you approve (administrators and finance: everyone); the
             rest are grouped as Other people. Below finance, cost is shown as aggregates: money from
@@ -1734,10 +1807,111 @@ export const helpTopics: readonly HelpTopic[] = [
     ),
   },
   {
+    slug: "report-hours",
+    title: "Hours report",
+    summary: "What the hours report counts and how each measure is calculated.",
+    group: "Reports",
+    paths: [],
+    body: (
+      <>
+        <p>
+          The hours report on <Link to="/reports">Reports</Link> sums submitted and approved
+          timesheet lines over whole months. The definition below is read from Baluarte, so it is
+          always the one in force.
+        </p>
+        <ReportDefinition reportKey="hours" />
+      </>
+    ),
+  },
+  {
+    slug: "report-cost",
+    title: "Labor cost report",
+    summary: "What the labor cost report counts, its formulas, sources and limitations.",
+    group: "Reports",
+    paths: [],
+    body: (
+      <>
+        <p>
+          The labor cost report prices the same lines with the rates in force, reading closed months
+          from their frozen lines so its totals agree with the reconciliation.
+        </p>
+        <ReportDefinition reportKey="cost" />
+      </>
+    ),
+  },
+  {
+    slug: "report-capitalization",
+    title: "Capitalization schedule",
+    summary: "CapEx and OpEx per period, with adjustments counted where they are posted.",
+    group: "Reports",
+    paths: [],
+    body: (
+      <>
+        <p>
+          The capitalization schedule adds to the cost lines the adjustments that later closes
+          posted to earlier months, counting each in the period whose close posted it.
+        </p>
+        <ReportDefinition reportKey="capitalization" />
+      </>
+    ),
+  },
+  {
+    slug: "report-budgets",
+    title: "Budget versus actual",
+    summary: "How department, cost center and initiative budgets are compared with their actual.",
+    group: "Reports",
+    paths: [],
+    body: (
+      <>
+        <p>
+          Each budget whose period overlaps the months chosen is compared with the labor cost
+          report&apos;s hours, actual and provisional amounts over the budget&apos;s whole period.
+          Remaining is the budget less what was spent, actual and provisional together. Below
+          finance, the actual is withheld exactly where the cost report, grouped the same way,
+          withholds it. A budget period is named as a fiscal quarter or year when it is one.
+        </p>
+        <ReportDefinition reportKey="cost" />
+      </>
+    ),
+  },
+  {
+    slug: "dashboard-delivery",
+    title: "Delivery dashboard",
+    summary: "The four DORA metrics, review coverage and pipeline pass rate, as calculated.",
+    group: "Reports",
+    paths: [],
+    body: (
+      <>
+        <p>
+          Each figure of the delivery dashboard on <Link to="/dashboards">Dashboards</Link>, as
+          Baluarte calculates it. A metric whose source data does not exist is shown as unavailable,
+          with the reason.
+        </p>
+        <DashboardDefinition name="delivery" />
+      </>
+    ),
+  },
+  {
+    slug: "dashboard-security",
+    title: "Security dashboard",
+    summary: "Findings, exceptions and rule results over time, as calculated.",
+    group: "Reports",
+    paths: [],
+    body: (
+      <>
+        <p>
+          Each figure of the security and compliance dashboard, as Baluarte calculates it. Snapshot
+          figures are taken at the end of each week.
+        </p>
+        <DashboardDefinition name="security" />
+      </>
+    ),
+  },
+  {
     slug: "portfolio-costs",
     title: "Portfolio costs",
     summary: "Approved time and cost per initiative, beside budgets and estimates.",
-    group: "Planning",
+    group: "Portfolios",
     paths: ["/portfolio-costs"],
     body: (
       <>
@@ -1771,7 +1945,7 @@ export const helpTopics: readonly HelpTopic[] = [
     slug: "capacity",
     title: "Capacity",
     summary: "Teams, what people can give in a month, and allocations to initiatives.",
-    group: "Planning",
+    group: "Portfolios",
     paths: ["/capacity"],
     body: (
       <>
@@ -1803,7 +1977,7 @@ export const helpTopics: readonly HelpTopic[] = [
     title: "Reconciliation and finance exports",
     summary:
       "A month's labor cost by person and by project and epic, which agree, and a download for accounting.",
-    group: "Finance",
+    group: "Finance and closing",
     paths: ["/reconciliation"],
     body: (
       <>
@@ -1840,7 +2014,7 @@ export const helpTopics: readonly HelpTopic[] = [
     title: "Closing months",
     summary:
       "Finance closes each month's labor cost in order; a closed month never changes, and later changes are posted as adjustments.",
-    group: "Finance",
+    group: "Finance and closing",
     paths: ["/closing"],
     body: (
       <>
@@ -1876,7 +2050,7 @@ export const helpTopics: readonly HelpTopic[] = [
     title: "Labor cost",
     summary:
       "Approved time priced at each person's rate, converted to the reporting currency and split into CapEx and OpEx.",
-    group: "Finance",
+    group: "Finance and closing",
     paths: ["/costs"],
     body: (
       <>
@@ -1912,7 +2086,7 @@ export const helpTopics: readonly HelpTopic[] = [
     title: "Classifications",
     summary:
       "Whether approved time is capital (CapEx) or operating (OpEx) expense, proposed by engineering and approved by finance.",
-    group: "Finance",
+    group: "Finance and closing",
     paths: ["/classifications"],
     body: (
       <>
@@ -1954,7 +2128,7 @@ export const helpTopics: readonly HelpTopic[] = [
     title: "Rates",
     summary:
       "Hourly rates per person, the reporting currency and exchange rates that labor cost is priced with.",
-    group: "Finance",
+    group: "Finance and closing",
     paths: ["/rates"],
     body: (
       <>
@@ -2000,7 +2174,7 @@ export const helpTopics: readonly HelpTopic[] = [
     title: "Connections",
     summary:
       "Collect from GitLab deployments and GitHub organizations, each with its own credential, schedule and health.",
-    group: "Administration",
+    group: "Connections and inventory",
     paths: ["/connections"],
     body: (
       <>

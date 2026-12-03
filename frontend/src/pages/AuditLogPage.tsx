@@ -239,7 +239,7 @@ export function AuditLogPage() {
     <section aria-labelledby="page-title">
       <div>
         <PageHeader
-          pretitle="Evidence"
+          pretitle="Compliance and evidence"
           title="Audit log"
           subtitle={
             <>

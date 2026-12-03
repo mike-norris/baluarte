@@ -7,27 +7,49 @@ default workspace:
 
 - ``hours``: ``time:read``. By person needs ``time:read_people`` and names only the people the
   reader approves (administrators and finance: everyone).
-- ``cost``: ``costs:read`` (finance: amounts, people and lines) or ``portfolio:costs``
-  (aggregates, with too-small groups withheld, and drill-downs without people or amounts).
+- ``cost`` and ``capitalization``: ``costs:read`` (finance: amounts, people and lines) or
+  ``portfolio:costs`` (aggregates, with too-small groups withheld, and drill-downs without people
+  or amounts).
+- ``budgets``: department, cost center and initiative budgets beside their actual, with the cost
+  report's access; setting department and cost center budgets needs ``budgets:manage``.
 
-Every view is audited (``report.viewed``, ``report.lines_viewed``) with what was asked for.
+Every report exports (``/export``) as a zip of CSV or of an .xlsx workbook, with its definition,
+a manifest and SHA-256 digests, holding what the reader may see.
+
+The engineering and security dashboards (``/dashboards/delivery`` and ``/dashboards/security``)
+need ``findings:read``; they group by project, team or initiative, never by person, and every
+figure lists the items behind it (``/dashboards/{name}/items``). Team and initiative grouping
+read the deployment's people and plans, so only the default workspace has them.
+
+Every view and export is audited (``report.viewed``, ``report.lines_viewed``,
+``report.exported``) with what was asked for.
 """
 
-from datetime import date
+from collections.abc import Callable, Sequence
+from datetime import UTC, date, datetime
 from decimal import Decimal
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Path, Query, status
-from pydantic import BaseModel
+from fastapi import APIRouter, Depends, HTTPException, Path, Query, Response, status
+from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
 
 from baluarte import audit, people
-from baluarte.auth.dependencies import Principal, current_principal, database
+from baluarte.auth.dependencies import (
+    Principal,
+    current_principal,
+    database,
+    require_deployment,
+)
 from baluarte.auth.roles import Permission, Role
 from baluarte.planning import money
 from baluarte.planning.items import PlanRefused
-from baluarte.reports import engine, facts
+from baluarte.policy.changes import Actor
+from baluarte.reports import budgets, dashboards, engine, facts
+from baluarte.reports import export as report_export
 from baluarte.reports.definitions import DEFINITIONS, Definition
+from baluarte.settings import ConfigurationError
+from baluarte.timetracking.settings import per_person_enabled
 
 router = APIRouter(prefix="/reports", tags=["reports"])
 
@@ -60,6 +82,12 @@ class MeasureOut(BaseModel):
     money: bool
 
 
+class PresetOut(BaseModel):
+    key: str
+    title: str
+    group_by: list[str]
+
+
 class DefinitionOut(BaseModel):
     key: str
     title: str
@@ -68,6 +96,7 @@ class DefinitionOut(BaseModel):
     measures: list[MeasureOut]
     sources: list[str]
     limitations: list[str]
+    presets: list[PresetOut]
 
 
 class CoverageOut(BaseModel):
@@ -141,6 +170,7 @@ def _definition(d: Definition) -> DefinitionOut:
         ],
         sources=list(d.sources),
         limitations=list(d.limitations),
+        presets=[PresetOut(key=p.key, title=p.title, group_by=list(p.group_by)) for p in d.presets],
     )
 
 
@@ -160,6 +190,12 @@ def _access(db: Session, principal: Principal, key: str) -> engine.Access:
     if key == "hours":
         if Permission.TIME_READ not in granted:
             raise _forbidden()
+        try:
+            per_person = per_person_enabled()
+        except ConfigurationError:
+            per_person = False
+        if not per_person:
+            return engine.Access(finance=False, people=False)
         everyone = finance or Role.ADMIN in principal.roles
         if everyone:
             return engine.Access(finance=False, people=True)
@@ -167,7 +203,7 @@ def _access(db: Session, principal: Principal, key: str) -> engine.Access:
             scope = frozenset(people.approves(db, principal.user_id))
             return engine.Access(finance=False, people=True, person_scope=scope)
         return engine.Access(finance=False, people=False)
-    if key == "cost":
+    if key in ("cost", "capitalization"):
         if not finance and Permission.PORTFOLIO_COSTS not in granted:
             raise _forbidden()
         return engine.Access(finance=finance, people=finance)
@@ -199,7 +235,12 @@ def _read(db: Session, key: str, since: date, until: date) -> tuple[list[date], 
         months = money.months_between(since, until)
     except PlanRefused as error:
         raise _refused(error) from error
-    return months, (facts.hours(db, months) if key == "hours" else facts.cost(db, months))
+    read: dict[str, Callable[[Session, Sequence[date]], facts.Read]] = {
+        "hours": facts.hours,
+        "cost": facts.cost,
+        "capitalization": facts.capitalization,
+    }
+    return months, read[key](db, months)
 
 
 def _cell(definition: Definition, cell: engine.Cell) -> CellOut:
@@ -232,6 +273,312 @@ def _audit(
         details={"since": since.isoformat(), "until": until.isoformat(), **more},
     )
     db.commit()
+
+
+class BudgetLineOut(BaseModel):
+    kind: str
+    target_id: int
+    label: str
+    budget_id: int
+    version: int
+    start_month: date
+    end_month: date
+    period: str
+    reason: str | None
+    budget_hours: Decimal | None
+    budget_amount: Decimal | None
+    currency: str | None
+    hours: Decimal
+    # Null when withheld.
+    actual: Decimal | None
+    provisional: Decimal | None
+    remaining_hours: Decimal | None
+    remaining_amount: Decimal | None
+    people: int
+    withheld: bool
+
+
+class BudgetsOut(BaseModel):
+    since: date
+    until: date
+    lines: list[BudgetLineOut]
+
+
+class BudgetIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    org_unit_id: int = Field(gt=0)
+    start_month: date
+    end_month: date
+    hours: Decimal | None = Field(None, ge=0, max_digits=12, decimal_places=2)
+    amount: Decimal | None = Field(None, ge=0, max_digits=18, decimal_places=4)
+    reason: str | None = Field(None, max_length=budgets.MAX_REASON)
+
+
+def _budget_line(line: budgets.Line) -> BudgetLineOut:
+    b = line.budget
+    hidden = line.withheld
+    return BudgetLineOut(
+        kind=line.kind,
+        target_id=line.target_id,
+        label=line.label,
+        budget_id=b.id,
+        version=b.version,
+        start_month=b.start_month,
+        end_month=b.end_month,
+        period=line.period,
+        reason=b.reason,
+        budget_hours=b.hours,
+        budget_amount=b.amount,
+        currency=b.currency,
+        hours=line.hours,
+        actual=None if hidden else line.actual,
+        provisional=None if hidden else line.provisional,
+        remaining_hours=b.hours - line.hours if b.hours is not None else None,
+        remaining_amount=b.amount - line.spent if b.amount is not None and not hidden else None,
+        people=line.people,
+        withheld=hidden,
+    )
+
+
+@router.get(
+    "/budgets",
+    response_model=BudgetsOut,
+    summary="Department, cost center and initiative budgets beside their actual",
+)
+def budget_report(principal: Signed, db: Db, since: date, until: date) -> BudgetsOut:
+    access = _access(db, principal, "cost")
+    try:
+        found = budgets.versus_actual(db, since, until, access)
+    except PlanRefused as error:
+        raise _refused(error) from error
+    _audit(db, principal, "report.viewed", "budgets", since, until)
+    return BudgetsOut(since=since, until=until, lines=[_budget_line(x) for x in found])
+
+
+@router.post(
+    "/budgets",
+    status_code=status.HTTP_201_CREATED,
+    summary="Set a department's or cost center's budget for a period (a new version of it)",
+)
+def set_budget(
+    body: BudgetIn,
+    principal: Annotated[Principal, Depends(require_deployment(Permission.BUDGETS_MANAGE))],
+    db: Db,
+) -> dict[str, Any]:
+    try:
+        row = budgets.set_budget(
+            db,
+            body.org_unit_id,
+            body.start_month,
+            body.end_month,
+            Actor(user_id=principal.user_id, actor=principal.actor),
+            hours=body.hours,
+            amount=body.amount,
+            reason=body.reason,
+        )
+    except budgets.UnknownUnit as error:
+        raise HTTPException(
+            status.HTTP_404_NOT_FOUND, "No such department or cost center"
+        ) from error
+    except PlanRefused as error:
+        db.rollback()
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_CONTENT if error.invalid else status.HTTP_409_CONFLICT,
+            detail={"code": error.code, "message": error.message},
+        ) from error
+    db.commit()
+    return {
+        "id": row.id,
+        "org_unit_id": row.org_unit_id,
+        "start_month": row.start_month,
+        "end_month": row.end_month,
+        "version": row.version,
+        "hours": row.hours,
+        "amount": row.amount,
+        "currency": row.currency,
+        "reason": row.reason,
+    }
+
+
+class DashboardMetricOut(BaseModel):
+    key: str
+    label: str
+    unit: str
+    formula: str
+    # Null when unavailable, or when nothing was there to measure.
+    value: float | None
+    detail: dict[str, float]
+    available: bool
+    reason: str | None
+
+
+class DashboardGroupOut(BaseModel):
+    key: str
+    label: str
+    metrics: list[DashboardMetricOut]
+    weeks: list[dict[str, Any]]
+
+
+class DashboardOut(BaseModel):
+    name: str
+    since: date
+    until: date
+    weeks: list[date]
+    group_by: str | None
+    total: DashboardGroupOut
+    groups: list[DashboardGroupOut]
+    notes: list[str]
+    extra: dict[str, Any]
+
+
+class DashboardItemsOut(BaseModel):
+    items: list[dict[str, Any]]
+    truncated: bool
+
+
+DashboardName = Literal["delivery", "security"]
+DashboardGrouping = Literal["project", "team", "initiative"]
+
+
+def _dashboard(
+    db: Session,
+    principal: Principal,
+    name: str,
+    since: date,
+    until: date,
+    group_by: str | None,
+) -> dashboards.Dashboard:
+    if Permission.FINDINGS_READ not in principal.permissions:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Dashboards need findings:read")
+    if group_by in ("team", "initiative") and not principal.in_default_workspace:
+        raise HTTPException(
+            status.HTTP_403_FORBIDDEN,
+            "Teams and initiatives belong to the default workspace",
+        )
+    build = dashboards.delivery if name == "delivery" else dashboards.security
+    try:
+        return build(db, since, until, group_by)
+    except engine.ReportRefused as error:
+        raise _refused(error) from error
+
+
+def _group_out(group: dashboards.Group) -> DashboardGroupOut:
+    return DashboardGroupOut(
+        key=group.key,
+        label=group.label,
+        metrics=[
+            DashboardMetricOut(
+                key=m.key,
+                label=m.label,
+                unit=m.unit,
+                formula=m.formula,
+                value=m.value,
+                detail=m.detail,
+                available=m.available,
+                reason=m.reason,
+            )
+            for m in group.metrics
+        ],
+        weeks=group.weeks,
+    )
+
+
+class DashboardDefinitionOut(BaseModel):
+    name: str
+    metrics: list[dict[str, str]]
+
+
+@router.get(
+    "/dashboards",
+    response_model=list[DashboardDefinitionOut],
+    summary="The dashboards' figures and how each is calculated",
+)
+def dashboard_definitions(principal: Signed) -> list[DashboardDefinitionOut]:
+    if Permission.FINDINGS_READ not in principal.permissions:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Dashboards need findings:read")
+    return [
+        DashboardDefinitionOut(
+            name=name,
+            metrics=[
+                {"key": m.key, "label": m.label, "unit": m.unit, "formula": m.formula}
+                for m in specs
+            ],
+        )
+        for name, specs in (("delivery", dashboards.DELIVERY), ("security", dashboards.SECURITY))
+    ]
+
+
+@router.get(
+    "/dashboards/{name}",
+    response_model=DashboardOut,
+    summary="The delivery (DORA) or security and compliance dashboard over whole weeks",
+)
+def read_dashboard(
+    name: DashboardName,
+    principal: Signed,
+    db: Db,
+    since: date,
+    until: date,
+    group_by: DashboardGrouping | None = None,
+) -> DashboardOut:
+    found = _dashboard(db, principal, name, since, until, group_by)
+    _audit(
+        db,
+        principal,
+        "report.viewed",
+        f"dashboard.{name}",
+        found.window.since,
+        found.window.until,
+        group_by=group_by,
+    )
+    return DashboardOut(
+        name=found.name,
+        since=found.window.since,
+        until=found.window.until,
+        weeks=list(found.window.weeks),
+        group_by=found.group_by,
+        total=_group_out(found.total),
+        groups=[_group_out(g) for g in found.groups],
+        notes=found.notes,
+        extra=found.extra,
+    )
+
+
+@router.get(
+    "/dashboards/{name}/items",
+    response_model=DashboardItemsOut,
+    summary="The changes, deployments, incidents, findings or exceptions behind one figure",
+)
+def dashboard_items(
+    name: DashboardName,
+    principal: Signed,
+    db: Db,
+    since: date,
+    until: date,
+    metric: Annotated[str, Query(pattern="^[a-z_]{1,40}$")],
+    group: Annotated[str, Query(pattern="^[a-z_]+(:[0-9]+)?$")] = "all",
+    group_by: DashboardGrouping | None = None,
+    week: date | None = None,
+) -> DashboardItemsOut:
+    found = _dashboard(db, principal, name, since, until, group_by)
+    try:
+        listed = dashboards.items(found, group, metric, week)
+    except engine.ReportRefused as error:
+        raise _refused(error) from error
+    _audit(
+        db,
+        principal,
+        "report.lines_viewed",
+        f"dashboard.{name}",
+        found.window.since,
+        found.window.until,
+        group_by=group_by,
+        group=group,
+        metric=metric,
+        week=week.isoformat() if week else None,
+    )
+    return DashboardItemsOut(items=listed, truncated=len(listed) == dashboards.MAX_ITEMS)
 
 
 @router.get("", response_model=list[DefinitionOut], summary="The reports the reader may run")
@@ -331,4 +678,59 @@ def report_lines(
     _audit(db, principal, "report.lines_viewed", key, months[0], months[-1], filters=wanted)
     return LinesOut(
         definition=_definition(definition), filters=wanted, lines=found, truncated=truncated
+    )
+
+
+@router.get(
+    "/{key}/export",
+    response_class=Response,
+    summary="A report as a zip of CSV or of an .xlsx workbook, with a manifest",
+    responses={200: {"content": {"application/zip": {}}}},
+)
+def export_report(
+    key: Key,
+    principal: Signed,
+    db: Db,
+    since: date,
+    until: date,
+    format: Literal["csv", "xlsx"] = "csv",
+    group_by: GroupBy = [],  # noqa: B006
+    filters: Filters = [],  # noqa: B006
+) -> Response:
+    access = _access(db, principal, key)
+    definition = DEFINITIONS[key]
+    wanted = _filters(filters)
+    months, read = _read(db, key, since, until)
+    try:
+        result = engine.run(definition, read.facts, list(group_by), wanted, access)
+        found, _ = engine.lines(definition, read.facts, wanted, access, limit=None)
+    except engine.ReportRefused as error:
+        raise _refused(error) from error
+    data, filename, manifest = report_export.build(
+        result,
+        read,
+        found,
+        format,
+        since=months[0],
+        until=months[-1],
+        requested_by=principal.actor,
+        now=datetime.now(UTC),
+    )
+    _audit(
+        db,
+        principal,
+        "report.exported",
+        key,
+        months[0],
+        months[-1],
+        format=format,
+        group_by=list(group_by),
+        filters=wanted,
+        lines=len(found),
+        sha256=next(f["sha256"] for f in manifest["files"] if f["name"] != "README.txt"),
+    )
+    return Response(
+        data,
+        media_type="application/zip",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
     )

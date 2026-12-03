@@ -356,7 +356,7 @@ export function FindingsPage() {
   return (
     <section aria-labelledby="page-title">
       <PageHeader
-        pretitle="Observe"
+        pretitle="Policies and findings"
         title="Findings"
         subtitle="Rules a project failed, followed until they pass. An unknown or unsupported latest outcome means the last check could not decide; it never resolves a finding."
       />

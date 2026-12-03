@@ -349,7 +349,7 @@ export function SettingsPage() {
     <section aria-labelledby="page-title">
       <div>
         <PageHeader
-          pretitle="Admin"
+          pretitle="Administration"
           title="Settings"
           subtitle="The identity provider, the GitLab connection, the compliance profile, audit log shipping, notifications and system information. Every change is audited; secrets can be replaced but are never shown."
         />

@@ -42,6 +42,9 @@ const cost: ReportDefinition = {
   ],
   sources: ["Closed months: frozen lines."],
   limitations: ["Open months are provisional."],
+  presets: [
+    { key: "labor_by_department", title: "Labor cost by department", group_by: ["department"] },
+  ],
 };
 
 function cell(hours: string, provisional: string | null): ReportCell {
@@ -81,6 +84,35 @@ describe("ReportsPage", () => {
       "GET /api/v1/gitlab/freshness": () => json(freshness()),
       [EVALUATION_FRESHNESS]: () => json(evaluationFreshness()),
       "GET /api/v1/reports": () => json([cost]),
+      "GET /api/v1/organization/units?state=active": () => json({ items: [] }),
+      [`GET /api/v1/reports/budgets?${window}`]: () =>
+        json({
+          since: day,
+          until: day,
+          lines: [
+            {
+              kind: "department",
+              target_id: 2,
+              label: "OPS · Ops",
+              budget_id: 1,
+              version: 1,
+              start_month: day,
+              end_month: day,
+              period: "FY2026 Q4",
+              reason: null,
+              budget_hours: "1.00",
+              budget_amount: "100.0000",
+              currency: "USD",
+              hours: "0.5000",
+              actual: null,
+              provisional: null,
+              remaining_hours: "0.5000",
+              remaining_amount: null,
+              people: 1,
+              withheld: true,
+            },
+          ],
+        }),
       [`GET /api/v1/reports/cost?${window}`]: () => json(result([], [])),
       [`GET /api/v1/reports/cost?${window}&group_by=department`]: () =>
         json(result([{ keys: [ops], figures: cell("0.5", null) }], ["department"])),
@@ -109,7 +141,16 @@ describe("ReportsPage", () => {
     expect(screen.getByText(/1 timesheets waiting for approval/)).toBeInTheDocument();
     expect(screen.getByText("Sum of pending line amounts.")).toBeInTheDocument();
 
-    await user.selectOptions(screen.getByLabelText("Group by"), "department");
+    expect(screen.getByRole("link", { name: "Export .xlsx" })).toHaveAttribute(
+      "href",
+      `/api/v1/reports/cost/export?${window}&format=xlsx`,
+    );
+    const budgets = await screen.findByRole("region", { name: "Budget versus actual" });
+    expect(within(budgets).getByText("FY2026 Q4")).toBeInTheDocument();
+    expect(within(budgets).getAllByText("Withheld").length).toBeGreaterThan(0);
+
+    await user.click(screen.getByRole("button", { name: "Labor cost by department" }));
+    expect(screen.getByLabelText("Group by")).toHaveValue("department");
     expect(await screen.findByText("OPS · Ops")).toBeInTheDocument();
     const row = screen.getByText("OPS · Ops").closest("tr");
     if (!row) throw new Error("no row");

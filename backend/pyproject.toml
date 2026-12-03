@@ -21,6 +21,7 @@ dependencies = [
   "reportlab>=5.1",
   "sqlalchemy>=2.1",
   "uvicorn[standard]>=0.54",
+  "xlsxwriter>=3.2",
 ]
 
 [project.optional-dependencies]
@@ -65,3 +66,8 @@ python_version = "3.12"
 strict = true
 packages = ["baluarte"]
 mypy_path = "src"
+
+# XlsxWriter ships no type information; only reports/export.py uses it.
+[[tool.mypy.overrides]]
+module = ["xlsxwriter", "xlsxwriter.*"]
+ignore_missing_imports = true
