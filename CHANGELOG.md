@@ -9,6 +9,13 @@ the API or the database schema; the release notes say how to upgrade.
 
 ### Added
 
+- Sandbox data for governance (step M20.2, [SANDBOX.md](docs/SANDBOX.md#as-built-m202)):
+  `baluarte-sandbox seed` fills a new sandbox with Tidewater Ledger, a fictional company with a
+  GitLab instance and a GitHub organization that answer in-process. The real collection jobs and
+  rule engine record its inventory, change evidence, register issues and findings, and the
+  personas, acting through the API, add exceptions, finding owners and deadlines, evidence, an
+  assessment, a template and a proposed change set. The Compose overlay's `sandbox-seed` service
+  runs it.
 - Sandbox mode (step M20.1, [SANDBOX.md](docs/SANDBOX.md#as-built-m201)): `BALUARTE_SANDBOX`
   and a `live`/`sandbox` mark in the database (migration `0070`) that must agree before the API
   serves or the worker runs. In the sandbox, connections, collection, provider writes,
@@ -472,6 +479,9 @@ the API or the database schema; the release notes say how to upgrade.
 
 ### Fixed
 
+- Approving an exception or changing a policy assignment or monitoring scope no longer queues an
+  evaluation of the primary connection when there is none; that job always failed with "GitLab
+  is not configured".
 - Helm: the API's memory is now 256 MiB requested and 512 MiB limit (was 128 and 256 MiB). An
   administrative command run in the API container, such as `baluarte-setup-code`, could be
   killed for running out of memory.

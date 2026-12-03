@@ -701,7 +701,18 @@ def test_evaluation_without_gitlab_is_a_permanent_failure(
     assert "not configured" in (job.error or "")
 
 
-def test_requests_share_a_queued_evaluation(migrated_engine: Engine) -> None:
+def test_requests_share_a_queued_evaluation(
+    migrated_engine: Engine, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    # Without a primary connection there is nothing to queue for it.
+    with Session(migrated_engine) as db:
+        assert request_evaluation(db, "assignment") is None
+        assert list(db.scalars(select(CollectionJob))) == []
+    token = tmp_path / "gitlab-token"
+    token.write_text(TOKEN)
+    monkeypatch.setenv("BALUARTE_GITLAB_URL", URL)
+    monkeypatch.setenv("BALUARTE_GITLAB_TOKEN_FILE", str(token))
+    monkeypatch.delenv("BALUARTE_GITLAB_TOKEN", raising=False)
     with Session(migrated_engine) as db:
         first = request_evaluation(db, "assignment")
         second = request_evaluation(db, "assignment")

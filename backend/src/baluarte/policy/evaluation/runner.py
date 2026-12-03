@@ -333,11 +333,12 @@ def request_evaluation(db: Session, reason: str) -> int | None:
     """Queue an evaluation of every connection unless one is already waiting to start.
 
     A waiting evaluation will see this change. Returns the primary connection's new job ID, or
-    None when a queued evaluation already covers it. Added connections that are paused or have
-    no token are left to their next collection.
+    None when a queued evaluation already covers it or there is no primary connection (one
+    queued without it would fail). Added connections that are paused or have no token are left
+    to their next collection.
     """
-    job_id = _request(db, reason, None)
     primary = configured_settings()
+    job_id = _request(db, reason, None) if primary is not None else None
     for connection in active_connections(db):
         if (
             connection.paused
