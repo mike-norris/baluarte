@@ -5098,3 +5098,25 @@ class OrgBudget(Base):
 
 
 ORG_UNIT_KINDS = ("department", "cost_center")
+
+
+DEPLOYMENT_ENVIRONMENTS = ("live", "sandbox")
+
+
+class DeploymentEnvironment(Base):
+    """Whether this database holds live data or the sandbox's fictional data (roadmap M20.1).
+    One row, ``live`` from the start; it becomes ``sandbox`` only while the database is empty,
+    and never changes after that (trigger)."""
+
+    __tablename__ = "deployment_environment"
+    __table_args__ = (
+        CheckConstraint("id = 1", name="one_row"),
+        CheckConstraint(
+            "environment IN ('live', 'sandbox')",
+            name="environment_known",
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(SmallInteger, primary_key=True)
+    environment: Mapped[str] = mapped_column(Text)
+    set_at: Mapped[datetime] = utc_now()

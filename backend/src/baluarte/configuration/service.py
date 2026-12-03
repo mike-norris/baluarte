@@ -63,6 +63,7 @@ from baluarte.integrations.gitlab.settings import (
     load_deployment_gitlab_settings,
 )
 from baluarte.logs import register_secret
+from baluarte.sandbox import refuse
 from baluarte.settings import ConfigurationError
 
 logger = logging.getLogger(__name__)
@@ -284,6 +285,7 @@ def update_oidc(db: Session, update: OidcUpdate, actor: str, via: Via) -> OidcCo
 
 
 def check_oidc_discovery(issuer: str, transport: httpx.BaseTransport | None) -> OidcTestResult:
+    refuse("Checking an identity provider")
     """Fetch the issuer's discovery document. Nothing is stored."""
     try:
         expected = issuer_url(issuer.strip(), "issuer")
@@ -382,6 +384,7 @@ def gitlab_config(db: Session) -> GitLabConfig:
 
 
 def update_gitlab(db: Session, update: GitLabUpdate, actor: str, via: Via) -> GitLabConfig:
+    refuse("Connecting GitLab")
     if deployment_gitlab_present():
         raise SettingsConflict("GitLab settings are managed by the deployment")
     try:

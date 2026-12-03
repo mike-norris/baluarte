@@ -33,6 +33,7 @@ from baluarte.integrations.gitlab.settings import (
     deployment_gitlab_present,
     load_deployment_gitlab_settings,
 )
+from baluarte.sandbox import personas, sandbox_mode
 from baluarte.settings import ConfigurationError
 
 logger = logging.getLogger(__name__)
@@ -104,7 +105,10 @@ def _with_session_limits(settings: AuthSettings | None) -> AuthSettings | None:
 
 
 def effective_auth_settings() -> AuthSettings | None:
-    """Sign-in settings in force, or None when neither the deployment nor the UI sets them."""
+    """Sign-in settings in force, or None when neither the deployment nor the UI sets them. The
+    sandbox has its own: sessions without an identity provider (docs/SANDBOX.md)."""
+    if sandbox_mode():
+        return _with_session_limits(personas.auth_settings())
 
     if deployment_auth_present():
         return _with_session_limits(load_auth_settings())

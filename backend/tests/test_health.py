@@ -12,7 +12,7 @@ def test_health_reports_ok_and_version() -> None:
     response = client().get("/api/v1/health")
 
     assert response.status_code == 200
-    assert response.json() == {"status": "ok", "version": __version__}
+    assert response.json() == {"status": "ok", "version": __version__, "environment": "live"}
 
 
 def test_health_rejects_unsupported_method() -> None:
@@ -34,4 +34,8 @@ def test_openapi_contract_documents_health() -> None:
     assert operation["responses"]["200"]["content"]["application/json"]["schema"] == {
         "$ref": "#/components/schemas/HealthResponse"
     }
-    assert schema["components"]["schemas"]["HealthResponse"]["required"] == ["status", "version"]
+    assert schema["components"]["schemas"]["HealthResponse"]["required"] == [
+        "status",
+        "version",
+        "environment",
+    ]

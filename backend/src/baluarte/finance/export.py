@@ -24,6 +24,7 @@ from sqlalchemy.orm import Session
 from baluarte import __version__
 from baluarte.db.models import TimesheetDecision
 from baluarte.finance.reconcile import Group, Reconciliation
+from baluarte.sandbox import manifest_mark
 
 EXPORT_FORMAT = "finance-export/v1"
 MANIFEST_FORMAT = "finance-manifest/v1"
@@ -174,6 +175,7 @@ def build(
         manifest = {
             "manifest_format": MANIFEST_FORMAT,
             "export_format": EXPORT_FORMAT,
+            **manifest_mark(),
             "export_id": str(uuid4()),
             "generated_at": now.isoformat(),
             "baluarte_version": __version__,

@@ -155,6 +155,8 @@ def verify_zip(archive: zipfile.ZipFile, report: Report) -> tuple[dict[str, Any]
         report.check(name in contents, f"{name}: listed in SHA256SUMS but missing")
 
     manifest: dict[str, Any] = json.loads(contents["manifest.json"])
+    if manifest.get("environment") == "sandbox":
+        report.warn("this export comes from the Baluarte sandbox: fictional data, not evidence")
     listed_files = {entry["name"]: entry for entry in manifest.get("files", [])}
     for name, data in contents.items():
         if name in UNLISTED:
@@ -532,6 +534,8 @@ def verify_json(document: dict[str, Any], report: Report) -> tuple[dict[str, Any
     manifest = document.get("manifest")
     if not isinstance(manifest, dict):
         raise ValueError("the document has no manifest: this is not a complete Baluarte export")
+    if manifest.get("environment") == "sandbox":
+        report.warn("this export comes from the Baluarte sandbox: fictional data, not evidence")
     metadata = {key: document[key] for key in METADATA if key in document}
     report.check(
         manifest.get("metadata_sha256") == sha256(canonical(metadata)),

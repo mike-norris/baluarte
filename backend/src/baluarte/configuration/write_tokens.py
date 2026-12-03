@@ -34,6 +34,7 @@ from baluarte.configuration.store import (
 )
 from baluarte.integrations.gitlab.settings import GitLabSettings
 from baluarte.integrations.gitlab.writer import GitLabWriter
+from baluarte.sandbox import sandbox_mode
 from baluarte.settings import ConfigurationError, env
 
 MAX_TOKEN = 1024
@@ -72,7 +73,10 @@ class WriteToken:
     writes: str
 
     def writes_enabled(self) -> bool:
-        """Whether the deployment allows this token to be used (its switch)."""
+        """Whether the deployment allows this token to be used (its switch). Never in the
+        sandbox, whatever the switch says."""
+        if sandbox_mode():
+            return False
         raw = env(self.switch).lower()
         if raw in ("", "false"):
             return False

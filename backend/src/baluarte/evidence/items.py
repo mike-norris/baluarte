@@ -49,6 +49,7 @@ from baluarte.db.models import (
     FrameworkControl,
     FrameworkVersion,
 )
+from baluarte.sandbox import refuse
 from baluarte.settings import development_mode, env
 from baluarte.workspaces import current_workspace_id
 
@@ -477,6 +478,7 @@ def check(
         )
     status: int | None = None
     digest: str | None = None
+    refuse("Checking evidence links")
     owned = client is None
     http = client or httpx.Client(timeout=CHECK_TIMEOUT_SECONDS, follow_redirects=False)
     try:

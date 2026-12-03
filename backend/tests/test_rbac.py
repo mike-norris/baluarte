@@ -26,6 +26,9 @@ PUBLIC_ROUTES = {
     ("GET", "/api/v1/auth/callback"),
     # Authenticated by the delivery's signature instead (tests/test_github_webhooks.py).
     ("POST", "/api/v1/webhooks/github/{connection_id}"),
+    # The sandbox's persona sign-in: 404 outside the sandbox (tests/test_sandbox.py).
+    ("GET", "/api/v1/auth/sandbox"),
+    ("POST", "/api/v1/auth/sandbox/sign-in"),
 }
 # First-run setup needs a setup session instead (tests/test_setup.py checks each route).
 SETUP_ROUTES = {

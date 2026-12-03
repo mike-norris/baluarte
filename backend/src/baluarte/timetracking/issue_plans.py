@@ -55,6 +55,7 @@ from baluarte.jobs import queue
 from baluarte.jobs.queue import ClaimedJob
 from baluarte.labels import write_token
 from baluarte.policy.changes import Actor
+from baluarte.sandbox import sandbox_mode
 from baluarte.scope.exclusions import coverage
 from baluarte.settings import ConfigurationError, env, own_decision_refused
 from baluarte.timetracking.settings import TimeTrackingSettings
@@ -82,7 +83,10 @@ MANUAL_REASONS = {
 
 
 def writes_enabled() -> bool:
-    """Whether the deployment allows issue plans to be applied (``BALUARTE_ISSUE_WRITES``)."""
+    """Whether the deployment allows issue plans to be applied (``BALUARTE_ISSUE_WRITES``).
+    Never in the sandbox."""
+    if sandbox_mode():
+        return False
     raw = env(ISSUE_WRITES).lower()
     if raw in ("", "false"):
         return False

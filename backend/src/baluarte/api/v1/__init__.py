@@ -51,6 +51,7 @@ from baluarte.api.v1 import (
     remediation,
     reports,
     reviews,
+    sandbox,
     scope,
     security_policies,
     setup,
@@ -70,12 +71,18 @@ from baluarte.auth.dependencies import current_principal
 public = APIRouter()
 public.include_router(health.router)
 public.include_router(ready.router)
-public.include_router(auth.public_router)
-public.include_router(setup.router)
-public.include_router(webhooks.router)
+# Everything but the probes waits until the deployment and its database agree on
+# whether this is the sandbox (docs/SANDBOX.md).
+gated = APIRouter(dependencies=[Depends(sandbox.environment_open)])
+gated.include_router(auth.public_router)
+gated.include_router(sandbox.router)
+gated.include_router(setup.router, dependencies=[Depends(sandbox.not_in_sandbox)])
+gated.include_router(webhooks.router, dependencies=[Depends(sandbox.not_in_sandbox)])
+public.include_router(gated)
 
 protected = APIRouter(
-    dependencies=[Depends(current_principal)],
+    # The session first, so an anonymous request is always told 401.
+    dependencies=[Depends(current_principal), Depends(sandbox.environment_open)],
     responses={
         401: {"description": "No valid session"},
         403: {"description": "Missing permission, or CSRF check failed on a state change"},
@@ -87,14 +94,20 @@ protected.include_router(jobs.router)
 protected.include_router(audit_events.router)
 protected.include_router(system.router)
 protected.include_router(audit_shipping.router)
-protected.include_router(connections.router)
+protected.include_router(
+    connections.router,
+    dependencies=[Depends(sandbox.reading_only_in_sandbox("Connections and collection"))],
+)
 protected.include_router(register.router)
 protected.include_router(register_mappings.router)
 protected.include_router(register_exports.router)
 protected.include_router(workspaces.router)
 protected.include_router(notifications.router)
 protected.include_router(mfa.router)
-protected.include_router(gitlab.router)
+protected.include_router(
+    gitlab.router,
+    dependencies=[Depends(sandbox.reading_only_in_sandbox("Collection and diagnostics"))],
+)
 protected.include_router(scope.router)
 protected.include_router(security_policies.router)
 protected.include_router(observations.router)

@@ -21,6 +21,7 @@ import xlsxwriter
 from baluarte import __version__
 from baluarte.reports.engine import Result
 from baluarte.reports.facts import Read
+from baluarte.sandbox import manifest_mark
 
 Format = Literal["csv", "xlsx"]
 EXPORT_FORMAT = "report-export/v1"
@@ -215,6 +216,7 @@ def build(
     manifest = {
         "format": MANIFEST_FORMAT,
         "export_format": EXPORT_FORMAT,
+        **manifest_mark(),
         "baluarte_version": __version__,
         "report": result.definition.key,
         "since": since.isoformat(),

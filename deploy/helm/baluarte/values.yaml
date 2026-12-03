@@ -71,12 +71,14 @@ worker:
   leaseSeconds: 300
   # Time to finish the current job after SIGTERM before the pod is killed.
   terminationGracePeriodSeconds: 60
+  # Like the API, the worker loads every job handler; `baluarte-worker healthcheck` run in the
+  # same container loads them again in a second process.
   resources:
     requests:
       cpu: 50m
-      memory: 128Mi
-    limits:
       memory: 256Mi
+    limits:
+      memory: 512Mi
   podAnnotations: {}
   nodeSelector: {}
   tolerations: []

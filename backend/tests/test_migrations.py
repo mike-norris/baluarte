@@ -28,6 +28,7 @@ TABLES = {
     "compliance_attestation",
     "compliance_exception",
     "configuration_template",
+    "deployment_environment",
     "control_mapping_change",
     "evaluation",
     "evaluation_run",

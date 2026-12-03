@@ -18,6 +18,7 @@ from urllib.parse import urlsplit
 import httpx
 
 from baluarte.compliance.senders import DeliveryError, short, tls_context
+from baluarte.sandbox import refuse
 
 Stage = Literal["config", "connect", "tls", "auth", "rejected"]
 STAGE_TEXT: dict[Stage, str] = {
@@ -157,6 +158,7 @@ class EmailSender:
             raise SendFailure("connect", f"{self._where()}: {short(exc)}") from exc
 
     def send(self, message: Message) -> None:
+        refuse("Notifications")
         context = _context(self.target.ca_pem)
         smtp = self._open(context)
         try:
@@ -233,6 +235,7 @@ class WebhookSender:
         self.transport = transport
 
     def send(self, message: Message) -> None:
+        refuse("Notifications")
         where = f"webhook {webhook_host(self.url)}"
         if urlsplit(self.url).scheme != "https":
             raise SendFailure("config", f"{where}: the URL must be https")

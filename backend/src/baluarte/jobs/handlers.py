@@ -39,7 +39,7 @@ from baluarte.integrations.gitlab.jobs import (
     make_discover_projects,
     make_discover_security_policies,
 )
-from baluarte.jobs.queue import ClaimedJob
+from baluarte.jobs.queue import ClaimedJob, PermanentJobError
 from baluarte.labels.plans import APPLY_LABEL_PLAN, make_apply_label_plan
 from baluarte.notifications.delivery import NOTIFY_DELIVER, handle_deliver
 from baluarte.policy.evaluation.runner import EVALUATE, evaluate
@@ -77,3 +77,18 @@ HANDLERS: Mapping[str, Handler] = {
     AUDIT_SHIP: handle_ship,
     NOTIFY_DELIVER: handle_deliver,
 }
+
+
+# What the worker runs in the sandbox: work on the deployment's own data. Everything else would
+# call a provider, ship audit events or send notifications, and fails at once (docs/SANDBOX.md).
+SANDBOX_KINDS = frozenset({EVALUATE, RETENTION_EXPIRE})
+
+
+def _refused(job: ClaimedJob, _engine: Engine) -> None:
+    raise PermanentJobError(f"{job.kind} is not available in the sandbox")
+
+
+def for_sandbox(handlers: Mapping[str, Handler]) -> dict[str, Handler]:
+    return {
+        kind: handler if kind in SANDBOX_KINDS else _refused for kind, handler in handlers.items()
+    }

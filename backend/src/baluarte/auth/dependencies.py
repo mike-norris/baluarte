@@ -25,6 +25,7 @@ from baluarte.config import ConfigurationError
 from baluarte.configuration.effective import effective_auth_settings
 from baluarte.db.models import GitLabInstance, Workspace
 from baluarte.db.session import get_engine
+from baluarte.sandbox import refuse
 from baluarte.workspaces import default_workspace_id, stored_roles, use
 
 logger = logging.getLogger(__name__)
@@ -63,6 +64,7 @@ def _oidc_client(settings: AuthSettings) -> OidcClient:
             return _client[1]
         if _client is not None:
             _client[2].close()
+        refuse("Sign-in through an identity provider")
         # Certificate verification stays on; trust_env lets SSL_CERT_FILE add a private CA.
         http = httpx.Client(timeout=IDP_TIMEOUT, follow_redirects=False)
         _client = (settings, OidcClient(settings, http), http)
