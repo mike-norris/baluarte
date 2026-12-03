@@ -6,21 +6,21 @@ This page records where Baluarte stands against that goal, the constraints that 
 
 ## Where Baluarte stands
 
-Released as v0.1.0 and v0.1.1, plus remediation writes and in-app help on main. Everything below works today for **one self-managed GitLab instance per deployment**.
+Released as v0.2.0, which delivers milestones M11 to M20. Everything below works today in one deployment, with **several workspaces**, each with **several GitLab and GitHub.com connections**. A sandbox shows all of it on fictional data ([SANDBOX.md](SANDBOX.md)).
 
 | Area | Works today | Partial | Missing |
 |---|---|---|---|
-| A. Provider integrations and inventory | GitLab connection, capability detection, paginated discovery of groups and projects, reconciliation (missing, inaccessible), freshness per collection kind, observations with provenance and SHA-256 digests | Collection is scheduled polling only; capability differences are explicit for GitLab only | GitHub; several connections; workspaces; incoming webhooks with idempotent processing; collection of issues and epics as auditable records |
-| B. Security governance | Versioned YAML baselines with inheritance, 12 rule types, findings with history, exceptions with justification, approval and expiry, two-person review, read-only by default | Remediation applies two allowlisted fixes (visibility, default branch protection) behind a switch and a separate token | Finding owners and deadlines; reassessment of exceptions before expiry; human assessments separate from rule results |
-| C. Bulk administration | Baluarte tags with inheritance; label taxonomy with drift and reviewed, applied label plans; remediation plans with digest-bound approval, per-step read-back and audit | Plans are fixes for findings, not templates; no staged rollout or rollback | Configuration templates; target selection by filters and saved collections; tag sync to provider topics or labels; staged rollout, cancellation and resumption; rollback; automatic remediation (off by default) |
-| D. Compliance and evidence | Control catalogue and reviewed mapping for SOC 2, ISO 27001 and NIST 800-53; control status; evidence retention; Baluarte's own operating profile with attestations | Evidence is what Baluarte collects; no review status | Framework versions as data; uploads and external references; evidence review and freshness per control; human assessments |
-| E. Auditable issue register | Change evidence per merge request, direct push and deployment; audit packages with reproducible samples; auditor report PDF; offline verification | Packages are organized by period and control, not by issue | The issue register, issue-to-control mappings, issue evidence collection and exports per issue, selection, control or period |
-| F. Portfolio management | Manager space: posture, review, drift and time by group or tag, with trends | | Portfolios, products, programs, initiatives, milestones, dependencies, capacity, budgets |
-| G. Time tracking | Import of GitLab time logs and estimates; summaries; time per person with scopes and audit; timecards; closed-issue rules | Imported time only | Manual entries and timers; work outside issues; submission and approval; corrections; schedules, leave and calendars |
-| H. CapEx/OpEx and labor cost | | | Everything: capitalization policies, classification, rates, costing, reconciliation, period closing |
-| I. Reporting | Dashboard, manager overview and trends, CSV and JSON exports, auditor PDF | | Finance reports, capitalization schedules, budget versus actual, fiscal calendars, executive portfolio reports |
-| J. Architecture and security | Modular monolith, PostgreSQL job queue, OIDC, server-side RBAC, sealed secrets, append-only audit log with shipping, Compose and Helm, hardening | One instance, no tenant boundary | Workspace isolation across APIs, jobs, storage and exports; SSRF checks for every connection URL; upload handling; demo data separated from live data |
-| K. User experience | Tabler UI, role-aware navigation, phone rules, loading, empty, stale and permission states, in-app help | Navigation follows today's areas | Connections, templates and bulk changes, auditable issues, portfolios, time approvals, finance and period closing, reports |
+| A. Provider integrations and inventory | Workspaces with several connections; self-managed GitLab and GitHub.com connections with capability detection, discovery, reconciliation and freshness; checks against server-side request forgery on every connection URL; GitHub webhooks verified by signature and processed once per delivery; issues and epics collected for the register | GitHub is tested against fakes of its documented API, not yet against a live organization; GitLab is read by scheduled collection only; GitHub releases are not read | GitHub Enterprise Server |
+| B. Security governance | Versioned baselines with inheritance; rules for GitLab and GitHub, with `unsupported` where a provider or plan lacks a setting; findings with owners and deadlines; exceptions with approval, expiry and reassessment; release practices and release checks, including separation of duties; two-person review | Remediation applies two allowlisted GitLab fixes behind a switch and its own token | |
+| C. Bulk administration | Configuration templates with inheritance, overrides, drift and template exceptions; change sets with target selection, checks, warnings, approval, staged execution, verification, cancellation, resumption and rollback, behind a switch and their own token; automatic proposals that people approve; tags synchronized to GitLab topics when asked; label taxonomy and label plans | Change sets and label plans are applied to GitLab only; GitHub settings are judged, not changed | |
+| D. Compliance and evidence | Framework versions as data; control catalogue and reviewed mapping for SOC 2, ISO 27001 and NIST 800-53; evidence uploads and references with review and freshness; human control assessments separate from rule results; evidence gaps; retention; Baluarte's own operating profile | | |
+| E. Auditable issue register | Selection rules and inclusion; issue-to-control mappings with rationale; change evidence per merge request, push, pull request and deployment; exports per issue, selection, control or period; audit packages with samples; audit release exports; auditor report PDF; offline verification | | |
+| F. Portfolio management | Portfolios, programs, initiatives, milestones and products linked to provider work; dependencies, risks, assumptions and status; teams, capacity and allocations; budgets against approved cost; manager space | Links read provider work; nothing is written back | |
+| G. Time tracking | GitLab time logs and native entries in one ledger; timers and work outside issues; schedules, leave, holidays and timesheet periods; submission, approval, rejection and correction with history; missing and short time; source of record per person | GitHub has no time logs to import | |
+| H. CapEx/OpEx and labor cost | Finance role; versioned capitalization policies; classifications proposed by engineering and approved by finance; effective-dated rates and exchange rates; costs from approved time only; monthly closing with reopening and adjustments; reconciliation and exports | | |
+| I. Reporting | Engineering, security, delivery and finance reports with drill-down to source records; fiscal calendars; capitalization schedules; budget versus actual; CSV, JSON and spreadsheet exports; auditor PDF | Delivery metrics only where the source data exists | |
+| J. Architecture and security | Modular monolith, PostgreSQL job queue, OIDC with MFA (provider-verified or built-in TOTP), server-side RBAC per workspace, sealed secrets, append-only audit log with shipping, TLS, encrypted off-site backups with restore tests, pinned dependencies, signed images and chart, a sandbox kept apart from live data | | Multi-tenant hosting beyond workspaces in one deployment |
+| K. User experience | Navigation by product area, role-aware pages, phone rules, loading, empty, stale and permission states, in-app help for every area, sandbox personas | | |
 
 ## Constraints
 
@@ -60,7 +60,7 @@ Made to keep the work moving; each is revisited in the milestone that depends on
 | M8 Consistency | Label taxonomy, drift, applied label plans ([ADR-0009](architecture/ADR-0009-label-writes.md)) |
 | M9 Manager space | Manager role, results by group or tag, trends, time tracking, tags ([ADR-0010](architecture/ADR-0010-time-tracking-personal-data.md)) |
 | M10 Notifications | Email and chat webhook, once each, off by default ([NOTIFICATIONS.md](NOTIFICATIONS.md)) |
-| Releases | v0.1.0 and v0.1.1; then remediation writes and in-app help |
+| Releases | v0.1.0 and v0.1.1; v0.2.0 (M11 to M20) |
 
 ## Next
 
@@ -204,6 +204,8 @@ Decided 2026-12-03 ([ADR-0023](architecture/ADR-0023-sandbox.md)); delivered in 
 - Release v0.2.0, with the roadmap's status brought up to date and upgrade notes from v0.1.1.
 
 Acceptance: a fresh checkout starts the sandbox with one command, and each persona can walk the audit, bulk governance, time and finance, and portfolio workflows on fictional data, while connections and outbound calls are refused and every export says it comes from the sandbox.
+
+M20 is done and released as v0.2.0 ([SANDBOX.md](SANDBOX.md#release-v020-m205)).
 
 ## Each milestone also
 
