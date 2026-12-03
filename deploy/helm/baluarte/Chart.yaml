@@ -2,8 +2,8 @@ apiVersion: v2
 name: baluarte
 description: Governance and audit evidence for self-managed GitLab
 type: application
-version: 0.1.1
-appVersion: "0.1.1"
+version: 0.2.0
+appVersion: "0.2.0"
 home: https://github.com/mike-norris/baluarte
 sources:
   - https://github.com/mike-norris/baluarte

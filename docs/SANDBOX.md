@@ -20,7 +20,7 @@ After the sandbox, M20 releases v0.2.0.
 | M20.2 | Sandbox data for governance: two fictional connections (GitLab and GitHub) with inventory, observations evaluated by the rule engine into findings, change evidence, register issues, evidence items, assessments, exceptions, templates and change sets | Done |
 | M20.3 | Sandbox data for people and money: people, teams, calendars, three months of time with approvals and corrections, rates, classifications, a closed month with an adjustment, plans, budgets and capacity, so every report and dashboard has figures | Done |
 | M20.4 | One command: a Compose overlay that starts and seeds the sandbox, a reset, a CI smoke test, in-app help, and the quickstart pointing to the sandbox first | Done |
-| M20.5 | Release v0.2.0: the roadmap's status table brought up to date, upgrade notes from v0.1.1, then an rc, verification and the final release | Planned |
+| M20.5 | Release v0.2.0: the roadmap's status table brought up to date, upgrade notes from v0.1.1, then an rc, verification and the final release | Done |
 
 ## Sandbox mode (M20.1)
 

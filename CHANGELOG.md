@@ -7,6 +7,46 @@ the API or the database schema; the release notes say how to upgrade.
 
 ## [Unreleased]
 
+## [0.2.0]
+
+Milestones M11 to M20 ([roadmap](docs/ROADMAP.md#where-baluarte-stands)):
+- workspaces and several connections, the auditable issue register, GitHub.com, configuration
+  templates and change sets, and release governance;
+- assessments and evidence management, time capture and approval, CapEx/OpEx and labor cost, and
+  portfolio planning;
+- reporting, the hardening steps (TLS, off-site and provable backups, MFA), and a sandbox with
+  fictional data.
+
+Upgrade with `helm upgrade … --version 0.2.0`, or with `BALUARTE_VERSION=0.2.0` for Compose.
+
+### Upgrading
+
+- **Back up the database first.** Migrations `0028` to `0070` run in the migration Job (Helm) or the
+  `migrate` service (Compose), as usual. Existing data moves into a `default` workspace and its
+  GitLab connection; nothing is re-keyed, and every recorded digest still verifies.
+- **New role: `finance`.** Rates, classifications, costs, closing and finance reports belong to it;
+  administrators do not see rates. Map identity provider groups to it with
+  `BALUARTE_OIDC_FINANCE_GROUPS` (Helm `auth.oidc.financeGroups`).
+- **New settings, all off or empty by default:**
+  - Writes: `BALUARTE_REMEDIATION_WRITES` and `BALUARTE_TEMPLATE_WRITES` (Helm
+    `gitlab.remediationWrites` and `gitlab.templateWrites`) each need their own write token.
+  - MFA: `BALUARTE_OIDC_PRESET`, `BALUARTE_OIDC_REQUIRE_MFA`, `BALUARTE_OIDC_MFA_AMR`,
+    `BALUARTE_OIDC_ACR_VALUES` and `BALUARTE_OIDC_MFA_TOTP` (Helm `auth.oidc.mfa`).
+  - Evidence: `BALUARTE_EVIDENCE_CHECK_HOSTS` and `BALUARTE_ISSUE_ATTACHMENT_MAX_BYTES` (Helm
+    `evidence.checkHosts` and `issueRegister.attachmentMaxBytes`).
+  - Backups: off-site backup and restore test settings (`BALUARTE_BACKUP_S3_*` and
+    `BALUARTE_RESTORE_*`; Helm `backup.offsite` and `backup.restoreTest`).
+  - Sandbox: `BALUARTE_SANDBOX`, which is only for the sandbox overlay. A database is marked `live`
+    or `sandbox` by migration `0070`, and the API and worker refuse to start when the setting and
+    the mark disagree.
+- **Helm resources:** the API and the worker now request 256 MiB of memory with a 512 MiB limit
+  (were 128 and 256 MiB). Raise any namespace quota to match.
+- **GitHub webhooks** arrive at `/api/v1/webhooks/github/<connection id>` on the public URL,
+  authenticated by their signature rather than a session. They are optional. If a proxy in front of
+  Baluarte allows only some paths, allow this one to use them.
+- **Deployment settings** (identity provider, primary GitLab, write tokens, notifications, audit
+  shipping, compliance) can be changed only while acting in the default workspace.
+
 ### Added
 
 - The sandbox in one command (step M20.4, [SANDBOX.md](docs/SANDBOX.md#as-built-m204)): the
@@ -612,6 +652,7 @@ by default.
   chart, or put Compose behind a TLS reverse proxy as described in docs/DEPLOYMENT.md.
 - The control mapping is guidance for an organization and its auditor, not a certification.
 
-[Unreleased]: https://github.com/mike-norris/baluarte/compare/v0.1.1...HEAD
+[Unreleased]: https://github.com/mike-norris/baluarte/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/mike-norris/baluarte/compare/v0.1.1...v0.2.0
 [0.1.1]: https://github.com/mike-norris/baluarte/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/mike-norris/baluarte/releases/tag/v0.1.0
