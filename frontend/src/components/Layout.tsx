@@ -17,6 +17,7 @@ import { ThemeProvider } from "../ui/ThemeProvider";
 import { AccountMenu } from "./AccountMenu";
 import { WorkspaceSwitcher } from "./WorkspaceSwitcher";
 import { DevelopmentModeBanner } from "./DevelopmentModeBanner";
+import { SandboxBanner, useSandbox } from "./SandboxBanner";
 import { HelpButton } from "../help/HelpButton";
 import { JumpSearch } from "./JumpSearch";
 import { Shortcuts } from "./Shortcuts";
@@ -232,6 +233,7 @@ function Shell() {
   const { session } = useAuth();
   const device = useDeviceClass();
   const user = session.status === "signed_in" ? session.user : null;
+  const sandbox = useSandbox() || user?.environment === "sandbox";
   const permissions = user?.permissions;
   const items = useMemo(() => (permissions ? visibleNavItems(permissions) : []), [permissions]);
   const phone = device === "phone";
@@ -246,6 +248,7 @@ function Shell() {
         <div className={`page ${phone && user ? "page-has-bottom-nav" : ""}`}>
           {user && !phone && <Sidebar items={items} />}
           <div className="page-wrapper">
+            {sandbox && <SandboxBanner />}
             {user?.development_mode === true && <DevelopmentModeBanner />}
             <header className="navbar navbar-expand d-print-none border-bottom">
               <div className="container-xl">

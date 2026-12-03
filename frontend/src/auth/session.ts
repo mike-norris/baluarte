@@ -15,6 +15,8 @@ export interface CurrentUser {
   csrf_token: string;
   /** The deployment runs in development mode; absent from older servers. */
   development_mode?: boolean;
+  /** "sandbox" in the sandbox, where everything is fictional; absent from older servers. */
+  environment?: "live" | "sandbox";
   /** The workspace this session works in, and every workspace the person has a role in. */
   workspace?: string | null;
   workspaces?: { slug: string; name: string; roles: string[] }[];

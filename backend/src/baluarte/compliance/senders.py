@@ -19,6 +19,7 @@ from typing import Any, Literal, Protocol
 import httpx
 
 from baluarte.logs import redact
+from baluarte.sandbox import refuse
 
 # RFC 5424 PRI for facility 13 (log audit), severity 5 (notice).
 SYSLOG_PRI = 13 * 8 + 5
@@ -130,6 +131,7 @@ class SyslogSender:
         self.connect = connect
 
     def send(self, records: Sequence[Record]) -> Outcome:
+        refuse("Audit shipping")
         if not records:
             return Outcome(0)
         destination = self.destination
@@ -221,6 +223,7 @@ class ElasticsearchSender:
         return ("\n".join(lines) + "\n").encode("utf-8")
 
     def send(self, records: Sequence[Record]) -> Outcome:
+        refuse("Audit shipping")
         if not records:
             return Outcome(0)
         where = f"{self.destination.url} index {self.destination.index}"

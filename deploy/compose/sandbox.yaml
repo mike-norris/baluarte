@@ -1,0 +1,59 @@
+# The sandbox (docs/SANDBOX.md): Baluarte with fictional data, no provider and no identity
+# provider. Its own Compose project, so it never shares containers or the database volume with a
+# live stack:
+#
+#   docker compose -f compose.yaml -f deploy/compose/sandbox.yaml up -d --wait
+#
+# Then open http://127.0.0.1:8088 and choose a person to sign in as. To start again from
+# nothing, delete its project and volume:
+#
+#   docker compose -f compose.yaml -f deploy/compose/sandbox.yaml down --volumes
+#
+# BALUARTE_SANDBOX=true refuses connections, collection, provider writes, notifications, audit
+# shipping, webhooks and real sign-in, whatever else the environment or a .env file sets.
+# Development mode is off: the personas are separate people, so two-person review works as in
+# a live deployment.
+name: baluarte-sandbox
+
+services:
+  # One-shot, after the migrations: marks the new, empty database as the sandbox's. The database
+  # refuses this once it holds data, and never changes back.
+  sandbox-init:
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    tmpfs: [/tmp]
+    image: ${BALUARTE_IMAGE_PREFIX:-}baluarte-app:${BALUARTE_VERSION:-dev}
+    command: ["baluarte-sandbox", "init"]
+    environment:
+      BALUARTE_SANDBOX: "true"
+      BALUARTE_DATABASE_URL: postgresql://baluarte_app@db:5432/baluarte
+      BALUARTE_DATABASE_PASSWORD_FILE: /run/secrets/app_database_password
+    secrets: [app_database_password]
+    restart: "no"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  api:
+    environment:
+      BALUARTE_SANDBOX: "true"
+      BALUARTE_DEVELOPMENT_MODE: "false"
+      BALUARTE_PUBLIC_URL: http://127.0.0.1:${BALUARTE_SANDBOX_PORT:-8088}
+    depends_on:
+      sandbox-init:
+        condition: service_completed_successfully
+    # Reached through the web container only.
+    ports: !reset []
+
+  worker:
+    environment:
+      BALUARTE_SANDBOX: "true"
+      BALUARTE_DEVELOPMENT_MODE: "false"
+    depends_on:
+      sandbox-init:
+        condition: service_completed_successfully
+
+  web:
+    ports: !override
+      - "127.0.0.1:${BALUARTE_SANDBOX_PORT:-8088}:8080"

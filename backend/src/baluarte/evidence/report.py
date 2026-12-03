@@ -82,6 +82,7 @@ from baluarte.evidence.package import MAX_GROUPS, PackageRequest, SampleRequest,
 from baluarte.integrations.gitlab import freshness as collection_freshness
 from baluarte.logs import redact_value
 from baluarte.policy.schema import RULE_TYPES
+from baluarte.sandbox import sandbox_mode
 
 if TYPE_CHECKING:
     from baluarte.evidence.package import EvidencePackage
@@ -997,7 +998,10 @@ def _fit(value: str, width: float, size: float = 7.5) -> str:
 def _decorate(data: ReportData, total: int | None) -> Callable[[Canvas, Any], None]:
     """Draws the header and footer of every page. ``total`` is None on the counting pass."""
     short = FRAMEWORK_SHORT.get(data.framework, data.framework)
+    # A report from the sandbox says so on every page, so it cannot pass as audit evidence.
+    sandbox = sandbox_mode()
     header = _fit(
+        f"{'SANDBOX, fictional data. ' if sandbox else ''}"
         f"Baluarte auditor report: {short}, {_minute(data.period_from)} to "
         f"{_minute(data.period_to)}",
         WIDTH,
@@ -1005,6 +1009,15 @@ def _decorate(data: ReportData, total: int | None) -> Callable[[Canvas, Any], No
 
     def draw(canvas: Canvas, _document: Any) -> None:
         width, height = PAGE
+        if sandbox:
+            canvas.saveState()
+            canvas.setFillColor(MUTED)
+            canvas.setFillAlpha(0.12)
+            canvas.setFont(FONT_BOLD, 96)
+            canvas.translate(width / 2, height / 2)
+            canvas.rotate(45)
+            canvas.drawCentredString(0, -32, "SANDBOX")
+            canvas.restoreState()
         canvas.saveState()
         canvas.setFillColor(MUTED)
         canvas.setStrokeColor(RULE)

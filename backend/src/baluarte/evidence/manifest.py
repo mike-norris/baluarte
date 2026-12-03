@@ -14,6 +14,8 @@ from collections import Counter
 from dataclasses import dataclass, field
 from typing import Any
 
+from baluarte.sandbox import manifest_mark
+
 # v2: adds the exceptions summary (export format v2).
 # v3: adds ``population`` and its limitation (export format unchanged).
 # v4: adds ``control_mapping``, the framework control mapping in force (export format unchanged).
@@ -192,6 +194,7 @@ def build(
     manifest: dict[str, Any] = {
         "manifest_format": MANIFEST_FORMAT,
         "export_format": meta["format"],
+        **manifest_mark(),
         "package": package,
         "export_id": meta["export_id"],
         "generated_at": meta["generated_at"],

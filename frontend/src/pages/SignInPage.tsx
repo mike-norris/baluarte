@@ -1,7 +1,10 @@
-import { Navigate, useSearchParams } from "react-router";
+import { useEffect, useState } from "react";
+import { Navigate, useNavigate, useSearchParams } from "react-router";
 
+import { getSandbox, signInAs, type SandboxInfo } from "../api/sandbox";
 import { useAuth } from "../auth/context";
 import { signInHref } from "../auth/session";
+import { useEnvironment } from "../components/SandboxBanner";
 
 /** Messages for the error codes the API's sign-in callback redirects with. */
 export const signInErrors: Record<string, string> = {
@@ -21,9 +24,19 @@ export function SignInPage() {
   const { session } = useAuth();
   const [params] = useSearchParams();
   const code = params.get("error");
+  const environment = useEnvironment();
 
   if (session.status === "signed_in" && !code) {
     return <Navigate to="/" replace />;
+  }
+  if (environment === "sandbox") return <SandboxSignIn />;
+  // Until the environment is known, offer no sign-in: the sandbox has no identity provider.
+  if (environment === null) {
+    return (
+      <p role="status" className="container container-tight py-4 text-secondary">
+        Loading…
+      </p>
+    );
   }
 
   return (
@@ -47,6 +60,84 @@ export function SignInPage() {
           )}
         </div>
       </div>
+    </section>
+  );
+}
+
+/** The sandbox's sign-in (docs/SANDBOX.md): choose a fictional person, one per role. */
+function SandboxSignIn() {
+  const { refresh } = useAuth();
+  const navigate = useNavigate();
+  const [info, setInfo] = useState<SandboxInfo | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+
+  useEffect(() => {
+    let live = true;
+    getSandbox().then(
+      (found) => {
+        if (live) setInfo(found);
+      },
+      () => {
+        if (live) setError("The sandbox's people could not be loaded.");
+      },
+    );
+    return () => {
+      live = false;
+    };
+  }, []);
+
+  async function choose(key: string) {
+    setBusy(key);
+    setError(null);
+    try {
+      await signInAs(key);
+      await refresh();
+      void navigate("/", { replace: true });
+    } catch {
+      setError("Sign-in did not work. Try again.");
+      setBusy(null);
+    }
+  }
+
+  return (
+    <section aria-labelledby="page-title" className="container container-narrow py-4">
+      <h1 id="page-title" className="h2 mb-1">
+        Sign in to the sandbox
+      </h1>
+      <p className="text-secondary">
+        Everyone here is fictional. Choose a person to see Baluarte as their role does; you can sign
+        out and choose someone else at any time.
+      </p>
+      {error && (
+        <p role="alert" className="alert alert-danger text-body">
+          {error}
+        </p>
+      )}
+      {info === null && !error && <p className="text-secondary">Loading…</p>}
+      {info && (
+        <ul className="list-unstyled row row-cards" aria-label="Sandbox people">
+          {info.personas.map((persona) => (
+            <li key={persona.key} className="col-12 col-md-6">
+              <div className="card h-100">
+                <div className="card-body d-flex flex-column">
+                  <h2 className="card-title h3 mb-1">{persona.name}</h2>
+                  <p className="text-secondary mb-2">{persona.title}</p>
+                  <p className="mb-3 flex-grow-1">{persona.description}</p>
+                  <button
+                    type="button"
+                    className="btn btn-primary"
+                    disabled={busy !== null}
+                    onClick={() => void choose(persona.key)}
+                  >
+                    {busy === persona.key ? "Signing in…" : `Sign in as ${persona.name}`}
+                  </button>
+                </div>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
     </section>
   );
 }

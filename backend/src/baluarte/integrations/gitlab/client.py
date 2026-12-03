@@ -27,6 +27,7 @@ import httpx
 
 from baluarte import __version__
 from baluarte.integrations.gitlab.settings import GitLabSettings
+from baluarte.sandbox import refuse
 
 logger = logging.getLogger(__name__)
 
@@ -164,6 +165,7 @@ class GitLabClient:
         transport: httpx.BaseTransport | None = None,
         sleep: Callable[[float], None] = time.sleep,
     ) -> None:
+        refuse("GitLab collection")
         self._sleep = sleep
         self._api_prefix = settings.api_url + "/"
         # Built from the configured URL only, so a query is never sent to another host.

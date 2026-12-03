@@ -31,7 +31,7 @@ def test_not_configured_is_not_ready() -> None:
     assert response.status_code == 503
     assert response.json() == {
         "status": "not_ready",
-        "checks": {"database": "not_configured", "migrations": "unknown"},
+        "checks": {"database": "not_configured", "migrations": "unknown", "environment": "unknown"},
     }
 
 
@@ -43,7 +43,7 @@ def test_unreachable_database_is_not_ready_and_leaks_nothing(
     assert response.status_code == 503
     assert response.json() == {
         "status": "not_ready",
-        "checks": {"database": "unavailable", "migrations": "unknown"},
+        "checks": {"database": "unavailable", "migrations": "unknown", "environment": "unknown"},
     }
     assert "not-a-real-password" not in response.text
     assert "127.0.0.1" not in response.text
@@ -54,7 +54,11 @@ def test_unmigrated_database_is_not_ready(empty_engine: Engine) -> None:
     response = client_for(empty_engine).get("/api/v1/ready")
 
     assert response.status_code == 503
-    assert response.json()["checks"] == {"database": "ok", "migrations": "pending"}
+    assert response.json()["checks"] == {
+        "database": "ok",
+        "migrations": "pending",
+        "environment": "unknown",
+    }
 
 
 @pytest.mark.db
@@ -64,7 +68,7 @@ def test_migrated_database_is_ready(migrated_engine: Engine) -> None:
     assert response.status_code == 200
     assert response.json() == {
         "status": "ready",
-        "checks": {"database": "ok", "migrations": "ok"},
+        "checks": {"database": "ok", "migrations": "ok", "environment": "ok"},
     }
 
 

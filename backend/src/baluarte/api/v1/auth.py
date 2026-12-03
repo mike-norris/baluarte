@@ -49,6 +49,7 @@ from baluarte.auth.settings import AuthSettings
 from baluarte.configuration.crypto import SecretBox, SecretUnavailable, load_secret_box
 from baluarte.configuration.setup import complete_setup
 from baluarte.db.models import AppUser, UserSession, Workspace
+from baluarte.sandbox import environment_name, sandbox_mode
 from baluarte.settings import development_mode
 from baluarte.workspaces import roles_by_workspace
 
@@ -84,6 +85,8 @@ class CurrentUser(BaseModel):
     csrf_token: str
     # The deployment runs in development mode: review may be off whatever the profile.
     development_mode: bool = False
+    # "sandbox" in the sandbox (docs/SANDBOX.md), where everything shown is fictional.
+    environment: Literal["live", "sandbox"] = "live"
     # The workspace this request acted in (``X-Baluarte-Workspace``, or the caller's default);
     # ``roles`` and ``permissions`` are the caller's there.
     workspace: str | None = None
@@ -181,10 +184,18 @@ def secret_box() -> SecretBox | None:
     return load_secret_box()
 
 
+def _sandbox_sign_in() -> None:
+    """In the sandbox there is no identity provider: send the browser to the persona picker."""
+    if sandbox_mode():
+        raise HTTPException(status.HTTP_303_SEE_OTHER, headers={"Location": SIGN_IN_PAGE})
+
+
 @public_router.get(
     "/login",
     status_code=status.HTTP_302_FOUND,
     response_class=RedirectResponse,
+    # Runs before the identity provider client is built, which the sandbox refuses.
+    dependencies=[Depends(_sandbox_sign_in)],
     summary="Start OIDC sign-in",
     responses={status.HTTP_503_SERVICE_UNAVAILABLE: {"description": "Not configured"}},
 )
@@ -217,6 +228,7 @@ def login(
     "/callback",
     status_code=status.HTTP_303_SEE_OTHER,
     response_class=RedirectResponse,
+    dependencies=[Depends(_sandbox_sign_in)],
     summary="Complete OIDC sign-in (identity provider redirect target)",
 )
 def callback(
@@ -345,6 +357,7 @@ def me(principal: SignedIn, db: Annotated[Session, Depends(database)]) -> Curren
         mfa_method=_method(principal.mfa_method),
         csrf_token=principal.csrf_token,
         development_mode=development_mode(),
+        environment=environment_name(),
         workspace=principal.workspace_slug,
         workspaces=[
             WorkspaceAccess(

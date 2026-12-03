@@ -34,8 +34,9 @@ from baluarte.integrations.gitlab.jobs import (
     ticks,
 )
 from baluarte.jobs import queue
-from baluarte.jobs.handlers import HANDLERS, Handler
+from baluarte.jobs.handlers import HANDLERS, Handler, for_sandbox
 from baluarte.notifications.delivery import NotificationSchedule
+from baluarte.sandbox import EnvironmentGate, install_outbound_guard, sandbox_mode
 from baluarte.settings import configure_logging_from_env
 
 logger = logging.getLogger(__name__)
@@ -211,24 +212,34 @@ def main(argv: list[str] | None = None) -> int:
         engine = create_engine(
             database_url(), pool_pre_ping=True, connect_args={"connect_timeout": 5}
         )
+        sandbox = sandbox_mode()
     except ConfigurationError as exc:
         logger.error("%s", exc)
         return 2
 
-    worker = Worker(
-        engine,
-        HANDLERS,
-        lease=lease,
-        poll_interval=poll,
-        heartbeat_file=HEARTBEAT_FILE,
-        tick=ticks(
+    if sandbox:
+        # Fictional data: no collection, shipping or notifications, and nothing leaves the
+        # process (docs/SANDBOX.md).
+        install_outbound_guard()
+        handlers: Mapping[str, Handler] = for_sandbox(HANDLERS)
+        tick = ticks(CollectionHealth(engine), RetentionSchedule(engine))
+    else:
+        handlers = HANDLERS
+        tick = ticks(
             ConfiguredSchedule(engine),
             AddedConnectionsSchedule(engine),
             CollectionHealth(engine),
             RetentionSchedule(engine),
             ShippingSchedule(engine),
             NotificationSchedule(engine),
-        ),
+        )
+    worker = Worker(
+        engine,
+        handlers,
+        lease=lease,
+        poll_interval=poll,
+        heartbeat_file=HEARTBEAT_FILE,
+        tick=tick,
     )
     # Healthy while waiting for the database and migrations; the --timeout bounds that wait.
     worker.beat()
@@ -242,6 +253,9 @@ def main(argv: list[str] | None = None) -> int:
     try:
         wait_for_database(engine, args.timeout)
         wait_for_migrations(engine, args.timeout)
+        if not EnvironmentGate().open(engine):
+            # The setting and the database's mark disagree; logged by the gate.
+            return 2
         worker.run()
     except OperationalError as exc:
         logger.error("database unavailable (%s)", type(exc.orig).__name__)

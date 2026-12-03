@@ -45,6 +45,7 @@ from baluarte.logs import redact_value
 from baluarte.register.export import CHUNK, Built
 from baluarte.releases import checks, practices
 from baluarte.releases.reports import STATUS_TEXT, Fetched
+from baluarte.sandbox import manifest_mark
 
 EXPORT_FORMAT = "baluarte.release-export/v1"
 MANIFEST_FORMAT = "baluarte.release-manifest/v1"
@@ -714,6 +715,7 @@ class Builder:
             manifest = {
                 "manifest_format": MANIFEST_FORMAT,
                 "export_format": EXPORT_FORMAT,
+                **manifest_mark(),
                 "package": "zip",
                 "export_id": self.export_id,
                 "generated_at": self.now.isoformat(),

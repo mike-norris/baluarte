@@ -9,6 +9,14 @@ the API or the database schema; the release notes say how to upgrade.
 
 ### Added
 
+- Sandbox mode (step M20.1, [SANDBOX.md](docs/SANDBOX.md#as-built-m201)): `BALUARTE_SANDBOX`
+  and a `live`/`sandbox` mark in the database (migration `0070`) that must agree before the API
+  serves or the worker runs. In the sandbox, connections, collection, provider writes,
+  notifications, audit shipping, webhooks, evidence link checks and identity provider sign-in
+  are refused, and people sign in as one of six fictional personas. A banner and `[Sandbox]`
+  title mark every page; manifests, the verifier and the auditor PDF mark sandbox output.
+  `baluarte-sandbox init` and `deploy/compose/sandbox.yaml` start it. `/health`, `/ready` and
+  `/auth/me` report the environment.
 - Plan for M20, the sandbox and v0.2.0 ([SANDBOX.md](docs/SANDBOX.md),
   [ADR-0023](docs/architecture/ADR-0023-sandbox.md)): a separate, clearly labelled deployment of
   fictional data that needs no provider or credentials, then the v0.2.0 release.

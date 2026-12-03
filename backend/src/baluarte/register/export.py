@@ -69,6 +69,7 @@ from baluarte.register.mapping import (
     assess,
     auditable,
 )
+from baluarte.sandbox import manifest_mark
 from baluarte.workspaces import current_workspace_id
 
 # v2: adds framework versions, assessments, their citations and evidence items (roadmap M15.6).
@@ -867,6 +868,7 @@ class Builder:
             manifest = {
                 "manifest_format": MANIFEST_FORMAT,
                 "export_format": EXPORT_FORMAT,
+                **manifest_mark(),
                 "package": "zip",
                 "export_id": self.export_id,
                 "generated_at": self.now.isoformat(),

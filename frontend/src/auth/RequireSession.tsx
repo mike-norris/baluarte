@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Navigate, Outlet, useLocation } from "react-router";
 
 import { getSetupStatus, type SetupState } from "../api/setup";
+import { useEnvironment } from "../components/SandboxBanner";
 import { useAuth } from "./context";
 import { signInHref } from "./session";
 
@@ -40,7 +41,15 @@ export function RequireSession() {
   const setup = useSetupState(
     session.status === "signed_out" || session.status === "not_configured",
   );
+  const environment = useEnvironment();
 
+  // The sandbox has no identity provider and no setup: people choose a persona instead.
+  if (
+    (session.status === "signed_out" || session.status === "not_configured") &&
+    environment === "sandbox"
+  ) {
+    return <Navigate to="/sign-in" replace />;
+  }
   if (
     (session.status === "signed_out" || session.status === "not_configured") &&
     setup !== "complete"
