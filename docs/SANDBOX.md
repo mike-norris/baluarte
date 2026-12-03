@@ -17,7 +17,7 @@ After the sandbox, M20 releases v0.2.0.
 | Step | Delivers | Status |
 |---|---|---|
 | M20.1 | Sandbox mode: `BALUARTE_SANDBOX`, a database marked as sandbox or live that cannot be changed later (migration `0070`), the outbound refusals, the banner, sandbox marks on exports, and sign-in as a sandbox persona | Done |
-| M20.2 | Sandbox data for governance: two fictional connections (GitLab and GitHub) with inventory, observations evaluated by the rule engine into findings, change evidence, register issues, evidence items, assessments, exceptions, templates and change sets | Planned |
+| M20.2 | Sandbox data for governance: two fictional connections (GitLab and GitHub) with inventory, observations evaluated by the rule engine into findings, change evidence, register issues, evidence items, assessments, exceptions, templates and change sets | Done |
 | M20.3 | Sandbox data for people and money: people, teams, calendars, three months of time with approvals and corrections, rates, classifications, a closed month with an adjustment, plans, budgets and capacity, so every report and dashboard has figures | Planned |
 | M20.4 | One command: a Compose overlay that starts and seeds the sandbox, a reset, a CI smoke test, in-app help, and the quickstart pointing to the sandbox first | Planned |
 | M20.5 | Release v0.2.0: the roadmap's status table brought up to date, upgrade notes from v0.1.1, then an rc, verification and the final release | Planned |
@@ -104,5 +104,30 @@ After the sandbox, M20 releases v0.2.0.
   - The auditor report PDF has a SANDBOX watermark and header on every page.
 - **Compose:**
   - `deploy/compose/sandbox.yaml` runs the stack as the `baluarte-sandbox` project on `127.0.0.1:8088` (`BALUARTE_SANDBOX_PORT`), with no host port for the API.
-  - A one-shot `sandbox-init` service marks the database after the migrations.
-  - It sets `BALUARTE_SANDBOX=true` and turns development mode off. The sandbox has no data yet; M20.2 and M20.3 add it.
+  - A one-shot service marks the database after the migrations (`sandbox-seed` since M20.2, which also seeds it).
+  - It sets `BALUARTE_SANDBOX=true` and turns development mode off.
+
+## As built (M20.2)
+
+- **Command:** `baluarte-sandbox seed` marks the database as `init` does, then seeds it, dated from the start of the current day (UTC). A database that already holds a connection is left as it is. The Compose overlay's one-shot `sandbox-seed` service runs it before the API and worker start.
+- **Fictional providers** (`baluarte.sandbox.providers`):
+  - Tidewater Ledger, a fictional payments company. It has a GitLab instance at `https://gitlab.tidewater.invalid` with four groups and eight projects (one archived, one empty), and a GitHub organization with three repositories.
+  - They answer every read the collectors send, in-process through `httpx.MockTransport`. The GitLab and GitHub clients accept only such an in-process transport in the sandbox, and the outbound guard still refuses any real request. In the sandbox, a connection host under `.invalid` is not resolved.
+  - A GitHub connection's URL must be `https://github.com/<organization>`, so the GitHub connection names the organization `tidewater-ledger-sandbox` on github.com. Nothing calls github.com.
+  - Settings are deliberately mixed, so evaluation has something to show:
+    - public and internal projects and an unprotected default branch;
+    - author approval allowed, too many maintainers including a blocked account, and an access token that lives too long;
+    - merge requests approved by their author, a direct push, a failed pipeline with failed tests, and a rollback deployment;
+    - GitHub repositories missing push protection, code scanning or Dependabot.
+- **Collected and evaluated:**
+  - The seed adds both connections with `connections.add` and `add_github`, applies a baseline to each, and queues the scheduled collections.
+  - The real job handlers run against the fictional providers until the queue is empty: capabilities, groups, projects, security policies, changes, labels, time and issues. The evaluations they queue run too.
+  - Findings, results, change records and register issues are what collection and the rule engine recorded.
+- **Decided by the personas** (`baluarte.sandbox.governance`): each signs in and calls the API in-process (`baluarte.sandbox.acting`), so the usual permissions, two-person rules, validation and audit trail apply.
+  - Sam defines three register rules (incidents, compliance activities, change requests) before the issues are read.
+  - Sam requests exceptions for the public storefront (150 days) and docs (9 days, so it is close to expiry), and Alex approves them.
+  - Alex gives Morgan a manager space over the `tidewater` group. Morgan gives every open GitLab finding an owner, and one is due on the day of the seed; Alex does the same for GitHub.
+  - Dana adds an access review file (SOC 2 CC6.2 and CC6.3), which Avery accepts, and change board minutes (CC8.1) that wait for review.
+  - Sam assesses CC6.2 as partially effective, citing the accepted review and the control's status, and Avery approves it.
+  - Alex writes the `payments-repository` template and assigns it to `tidewater/payments`. Sam proposes a change set for checkout, which is never approved or applied.
+- **Deadlines:** a deadline cannot be in the past, so none is overdue on the day of the seed; the one due that day is overdue from the next.

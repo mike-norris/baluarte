@@ -39,6 +39,7 @@ from baluarte.integrations.gitlab.settings import (
     gitlab_url,
 )
 from baluarte.jobs.queue import PermanentJobError
+from baluarte.sandbox import sandbox_mode
 from baluarte.settings import ConfigurationError
 from baluarte.workspaces import ALL_WORKSPACES, configured_settings, current_workspace_id
 
@@ -80,6 +81,10 @@ def check_url(url: str, allow_private_network: bool, resolve: Resolver | None = 
     host = urlsplit(url).hostname
     if not host:
         raise ConnectionRefused("The URL has no host")
+    if sandbox_mode() and host.endswith(".invalid"):
+        # The sandbox's fictional providers: a reserved name nothing resolves, answered
+        # in-process (``baluarte.sandbox.providers``).
+        return
     addresses = (resolve or dns_lookup)(host)
     if not addresses:
         raise ConnectionRefused(f"{host} could not be resolved")

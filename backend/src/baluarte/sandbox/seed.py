@@ -1,0 +1,294 @@
+"""The sandbox seed (roadmap M20.2 and M20.3, docs/SANDBOX.md).
+
+Fills a sandbox database with fictional data through the domain code: connections are added as
+an administrator would add them, the real collection jobs read the fictional providers
+(``baluarte.sandbox.providers``) in-process, and the rule engine evaluates what they recorded.
+What follows evaluation (owners, exceptions, evidence, assessments, templates) is written through
+each area's own service functions.
+
+Seeding runs once, on a database ``baluarte-sandbox init`` marked; a database that already holds
+a connection is left as it is. Dates are relative to ``now``.
+"""
+
+import logging
+from collections.abc import Mapping
+from dataclasses import dataclass, field
+from datetime import datetime
+
+from sqlalchemy import Engine, func, select, update
+from sqlalchemy.orm import Session
+
+from baluarte import connections
+from baluarte.db.models import CollectionJob, GitLabInstance
+from baluarte.integrations.github.jobs import COLLECT as GITHUB_COLLECT
+from baluarte.integrations.github.jobs import COLLECT_ISSUES as GITHUB_COLLECT_ISSUES
+from baluarte.integrations.github.jobs import make_collect as make_github_collect
+from baluarte.integrations.github.jobs import (
+    make_collect_issues as make_github_collect_issues,
+)
+from baluarte.integrations.gitlab.jobs import (
+    COLLECT_CHANGES,
+    COLLECT_ISSUES,
+    COLLECT_LABELS,
+    COLLECT_TIME,
+    DETECT_CAPABILITIES,
+    DISCOVER_GROUPS,
+    DISCOVER_PROJECTS,
+    DISCOVER_SECURITY_POLICIES,
+    make_collect_changes,
+    make_collect_issues,
+    make_collect_labels,
+    make_collect_time,
+    make_detect_capabilities,
+    make_discover_groups,
+    make_discover_projects,
+    make_discover_security_policies,
+)
+from baluarte.jobs import queue
+from baluarte.jobs.handlers import Handler
+from baluarte.jobs.worker import Worker
+from baluarte.policy.assignments import Target, assign
+from baluarte.policy.evaluation.runner import EVALUATE, evaluate
+from baluarte.policy.store import save_version
+from baluarte.sandbox import SANDBOX, database_environment, governance, sandbox_mode
+from baluarte.sandbox.acting import Acting
+from baluarte.sandbox.personas import PERSONAS, auth_settings
+from baluarte.sandbox.providers import (
+    GITHUB_ORGANIZATION,
+    GITLAB_URL,
+    FictionalGitHub,
+    FictionalGitLab,
+)
+from baluarte.settings import ConfigurationError
+
+logger = logging.getLogger(__name__)
+
+ACTOR = "sandbox-seed"
+# Neither secret is used: the fictional providers accept any request.
+GITLAB_TOKEN = "sandbox-fictional-gitlab-token"  # noqa: S105 (fictional, never sent)
+GITHUB_TOKEN = "sandbox-fictional-github-token"  # noqa: S105 (fictional, never sent)
+MAX_JOBS = 200
+
+GITLAB_BASELINE = """\
+apiVersion: baluarte.io/v1alpha1
+kind: GitLabBaseline
+metadata:
+  name: tidewater-baseline
+  description: Tidewater Ledger's minimum for every GitLab project (sandbox)
+spec:
+  scope:
+    groups: ["*"]
+  rules:
+    - id: private-projects
+      type: gitlab.project.visibility
+      allowed: [private]
+      severity: high
+    - id: protected-default-branch
+      type: gitlab.branch.default_protected
+      required: true
+      severity: high
+    - id: two-approvals
+      type: gitlab.project.merge_request_approvals
+      min_approvals: 2
+      forbid_author_approval: true
+      reset_approvals_on_push: true
+    - id: few-maintainers
+      type: gitlab.project.privileged_members
+      max_privileged: 4
+      forbid_inactive_accounts: true
+    - id: two-factor
+      type: gitlab.group.two_factor_required
+      max_grace_hours: 48
+      severity: critical
+    - id: short-lived-tokens
+      type: gitlab.project.access_tokens
+      max_lifetime_days: 365
+    - id: reviewed-changes
+      type: gitlab.change.reviewed
+      window_days: 30
+      severity: high
+    - id: green-pipelines
+      type: gitlab.change.pipeline_passed
+      window_days: 30
+      require_tests: true
+    - id: reviewed-deployments
+      type: gitlab.change.deployed_after_review
+      window_days: 30
+"""
+
+GITHUB_BASELINE = """\
+apiVersion: baluarte.io/v1alpha1
+kind: GitLabBaseline
+metadata:
+  name: tidewater-github
+  description: Tidewater Ledger's minimum for GitHub repositories (sandbox)
+spec:
+  scope:
+    groups: ["*"]
+  rules:
+    - id: private-repositories
+      type: gitlab.project.visibility
+      allowed: [private]
+    - id: protected-default-branch
+      type: gitlab.branch.default_protected
+      required: true
+      severity: high
+    - id: reviewed-changes
+      type: gitlab.change.reviewed
+      window_days: 30
+    - id: security-features
+      type: github.repository.security_features
+      features: [secret_scanning, secret_scanning_push_protection, dependabot_security_updates]
+"""
+
+
+@dataclass
+class Seeded:
+    gitlab_id: int | None = None
+    github_id: int | None = None
+    jobs: Mapping[str, int] = field(default_factory=dict)
+    unanswered: list[str] = field(default_factory=list)
+
+
+def handlers(gitlab: FictionalGitLab, github: FictionalGitHub) -> dict[str, Handler]:
+    """The collection and evaluation jobs, reading the fictional providers."""
+    lab = gitlab.transport
+    hub = github.transport
+    return {
+        DETECT_CAPABILITIES: make_detect_capabilities(lab),
+        DISCOVER_GROUPS: make_discover_groups(lab),
+        DISCOVER_PROJECTS: make_discover_projects(lab),
+        DISCOVER_SECURITY_POLICIES: make_discover_security_policies(lab),
+        COLLECT_CHANGES: make_collect_changes(lab),
+        COLLECT_LABELS: make_collect_labels(lab),
+        COLLECT_ISSUES: make_collect_issues(lab),
+        COLLECT_TIME: make_collect_time(lab),
+        GITHUB_COLLECT: make_github_collect(hub),
+        GITHUB_COLLECT_ISSUES: make_github_collect_issues(hub),
+        EVALUATE: evaluate,
+    }
+
+
+def _connections(db: Session) -> tuple[int, int]:
+    gitlab = connections.add(
+        db,
+        name="Tidewater GitLab",
+        url=GITLAB_URL,
+        token=GITLAB_TOKEN,
+        timeout_seconds=15,
+        sync_interval_minutes=0,
+        allow_private_network=False,
+        actor=ACTOR,
+    )
+    github = connections.add_github(
+        db,
+        name="Tidewater GitHub",
+        organization=GITHUB_ORGANIZATION,
+        auth_kind="token",
+        secret=GITHUB_TOKEN,
+        app_id=None,
+        installation_id=None,
+        timeout_seconds=15,
+        sync_interval_minutes=0,
+        actor=ACTOR,
+    )
+    db.flush()
+    return gitlab.id, github.id
+
+
+def _baseline(db: Session, connection_id: int, source: str) -> None:
+    saved = save_version(db, source)
+    assign(
+        db,
+        connection_id,
+        saved.policy,
+        Target(target_type="instance", target_id=connection_id, path="", state=None),
+    )
+
+
+def run_jobs(engine: Engine, jobs: Mapping[str, Handler]) -> dict[str, int]:
+    """Run queued jobs of these kinds until none is left; how many of each ran."""
+    worker = Worker(engine, jobs)
+    ran: dict[str, int] = {}
+    for _ in range(MAX_JOBS):
+        with Session(engine) as db:
+            # Evaluations wait a few seconds so a burst of changes shares one run; the seed is
+            # the only one making changes, so it runs them at once.
+            db.execute(
+                update(CollectionJob)
+                .where(CollectionJob.kind.in_(jobs), CollectionJob.state == "queued")
+                .values(run_after=func.now())
+            )
+            db.commit()
+        if not worker.run_once():
+            break
+    with Session(engine) as db:
+        for kind, count in db.execute(
+            select(CollectionJob.kind, func.count()).group_by(CollectionJob.kind)
+        ):
+            ran[kind] = count
+    return ran
+
+
+def acting_for(engine: Engine) -> Acting:
+    """The personas, acting on this engine's database through the API."""
+    from baluarte.api.v1.ready import optional_engine
+    from baluarte.auth.dependencies import database_engine
+    from baluarte.main import create_app
+
+    app = create_app()
+    app.dependency_overrides[database_engine] = lambda: engine
+    app.dependency_overrides[optional_engine] = lambda: engine
+    # The sandbox's own address, so session cookies are kept as the browser keeps them.
+    acting = Acting(app, base_url=auth_settings().public_url)
+    # Everyone signs in once, so each has an account others can name.
+    for persona in PERSONAS:
+        acting.as_(persona.key)
+    return acting
+
+
+def seed_governance(engine: Engine, now: datetime) -> Seeded:
+    """Connections, collection and evaluation (M20.2)."""
+    gitlab = FictionalGitLab(now)
+    github = FictionalGitHub(now)
+    result = Seeded()
+    with Session(engine) as db:
+        result.gitlab_id, result.github_id = _connections(db)
+        _baseline(db, result.gitlab_id, GITLAB_BASELINE)
+        _baseline(db, result.github_id, GITHUB_BASELINE)
+        for kind in (DETECT_CAPABILITIES, DISCOVER_GROUPS, DISCOVER_PROJECTS):
+            queue.enqueue(
+                db, kind, f"sandbox-seed:{kind}", connections.payload_for(result.gitlab_id)
+            )
+        queue.enqueue(
+            db,
+            GITHUB_COLLECT,
+            f"sandbox-seed:{GITHUB_COLLECT}",
+            connections.payload_for(result.github_id),
+        )
+        db.commit()
+    jobs = handlers(gitlab, github)
+    acting = acting_for(engine)
+    governance.register_rules(acting)
+    run_jobs(engine, jobs)
+    governance.exceptions(acting, result.gitlab_id, now)
+    run_jobs(engine, jobs)
+    governance.finding_owners(acting, result.gitlab_id, result.github_id, now.date())
+    items = governance.evidence(acting, now.date())
+    governance.assessment(acting, now.date(), items)
+    governance.templates(acting, result.gitlab_id)
+    result.jobs = run_jobs(engine, jobs)
+    result.unanswered = sorted(set(gitlab.unanswered + github.unanswered))
+    return result
+
+
+def seed(engine: Engine, now: datetime) -> Seeded | None:
+    """Seed a marked, empty sandbox database; None when it already holds a connection."""
+    if not sandbox_mode():
+        raise ConfigurationError(f"only a deployment with {SANDBOX}=true is seeded")
+    with Session(engine) as db:
+        if database_environment(db) != "sandbox":
+            raise RuntimeError("Only a database marked as the sandbox's is seeded")
+        if db.scalar(select(func.count()).select_from(GitLabInstance)):
+            return None
+    return seed_governance(engine, now)

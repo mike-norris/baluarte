@@ -38,7 +38,7 @@ from baluarte.integrations.gitlab.client import (
     Unreachable,
     _is_tls_failure,
 )
-from baluarte.sandbox import refuse
+from baluarte.sandbox import refuse_network
 
 logger = logging.getLogger(__name__)
 
@@ -219,7 +219,7 @@ class GitHubClient:
         wall_clock: Callable[[], float] = time.time,
         max_wait_seconds: float = MAX_WAIT_SECONDS,
     ) -> None:
-        refuse("GitHub collection")
+        refuse_network("GitHub collection", transport)
         self._auth = auth
         self._sleep = sleep
         self._now = wall_clock

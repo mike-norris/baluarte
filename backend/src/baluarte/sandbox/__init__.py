@@ -71,6 +71,13 @@ def refuse(what: str) -> None:
         raise SandboxRefused(what)
 
 
+def refuse_network(what: str, transport: httpx.BaseTransport | None) -> None:
+    """``refuse``, unless ``transport`` answers in-process (``httpx.MockTransport``): the sandbox
+    seed collects from its fictional providers that way, and nothing leaves the process."""
+    if not isinstance(transport, httpx.MockTransport):
+        refuse(what)
+
+
 def database_environment(db: Session) -> str:
     """What the database says it holds: ``live`` or ``sandbox``."""
     return db.scalars(select(DeploymentEnvironment.environment)).one()
