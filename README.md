@@ -18,7 +18,7 @@ v0.1.0: read-only GitLab inventory, policy evaluation and findings, reviewed gov
 
 ## Try it
 
-To evaluate the released version, follow the [quickstart](docs/QUICKSTART.md): the released images, your identity provider and a read-only GitLab token give you findings and an evidence export in about fifteen minutes. For a server, use the [Helm chart](deploy/helm/baluarte/README.md) and the [hardening checklist](docs/HARDENING.md).
+To look around first, [start the sandbox](docs/QUICKSTART.md#try-the-sandbox-first): Baluarte with fictional data, no identity provider and no token, started with one Compose command. To evaluate the released version, follow the [quickstart](docs/QUICKSTART.md): the released images, your identity provider and a read-only GitLab token give you findings and an evidence export in about fifteen minutes. For a server, use the [Helm chart](deploy/helm/baluarte/README.md) and the [hardening checklist](docs/HARDENING.md).
 
 ## Run locally
 

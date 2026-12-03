@@ -19,7 +19,7 @@ After the sandbox, M20 releases v0.2.0.
 | M20.1 | Sandbox mode: `BALUARTE_SANDBOX`, a database marked as sandbox or live that cannot be changed later (migration `0070`), the outbound refusals, the banner, sandbox marks on exports, and sign-in as a sandbox persona | Done |
 | M20.2 | Sandbox data for governance: two fictional connections (GitLab and GitHub) with inventory, observations evaluated by the rule engine into findings, change evidence, register issues, evidence items, assessments, exceptions, templates and change sets | Done |
 | M20.3 | Sandbox data for people and money: people, teams, calendars, three months of time with approvals and corrections, rates, classifications, a closed month with an adjustment, plans, budgets and capacity, so every report and dashboard has figures | Done |
-| M20.4 | One command: a Compose overlay that starts and seeds the sandbox, a reset, a CI smoke test, in-app help, and the quickstart pointing to the sandbox first | Planned |
+| M20.4 | One command: a Compose overlay that starts and seeds the sandbox, a reset, a CI smoke test, in-app help, and the quickstart pointing to the sandbox first | Done |
 | M20.5 | Release v0.2.0: the roadmap's status table brought up to date, upgrade notes from v0.1.1, then an rc, verification and the final release | Planned |
 
 ## Sandbox mode (M20.1)
@@ -157,4 +157,20 @@ After the sandbox, M20 releases v0.2.0.
   - The plan also has a dependency, a risk, an assumption and status reports (the ledger is at risk).
   - Three teams, with leads and members, are allocated over three months.
   - Fran gives the ledger initiative a budget.
+
+## As built (M20.4)
+
+- **One command:** `docker compose -f compose.yaml -f deploy/compose/sandbox.yaml up -d --wait`, after creating the secret files as for any Compose deployment. With `BALUARTE_IMAGE_PREFIX` and `BALUARTE_VERSION` it uses the released images. The overlay names its own Compose project (`baluarte-sandbox`) and listens on 127.0.0.1 only, on port 8088 (`BALUARTE_SANDBOX_PORT`).
+- **Reset:** `down --volumes` with the same files removes the sandbox's project and volume; the next `up` seeds it again, dated from that day.
+- **Smoke test:** `deploy/compose/sandbox-smoke-test.sh` runs in CI's Compose job, under its own project on port 8089. It starts the sandbox and checks:
+  - the environment reported by `/health`, and the banner;
+  - that every offered persona signs in;
+  - open findings;
+  - a closed month with actual costs, and the cost export's manifest marked `sandbox`;
+  - that adding a connection is refused (409).
+
+  It then removes the stack and its volume. `BALUARTE_SANDBOX_SMOKE_KEEP=1` keeps the stack running.
+- **In-app help:** a **The sandbox** topic under "Start here". It covers what to try as each persona, what the data holds and what is switched off.
+- **Quickstart:** [QUICKSTART.md](QUICKSTART.md#try-the-sandbox-first) starts with the sandbox, and the README points to it first.
+- **No test client in the seed:** the personas call the application through httpx's in-process ASGI transport on a private event loop, rather than Starlette's test client, which now warns when used with `httpx`.
 
