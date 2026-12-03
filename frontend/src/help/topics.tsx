@@ -182,6 +182,88 @@ export const helpTopics: readonly HelpTopic[] = [
     ),
   },
   {
+    slug: "sandbox",
+    title: "The sandbox",
+    summary: "Try Baluarte with fictional data: who to sign in as, what to look at, what is off.",
+    group: "Start here",
+    paths: [],
+    body: (
+      <>
+        <p>
+          The sandbox is a separate deployment of Baluarte filled with fictional data: Tidewater
+          Ledger, a made-up payments company with a GitLab instance and a GitHub organization.
+          Nobody in it is real, and it is not connected to any provider. A banner on every page and{" "}
+          <strong>[Sandbox]</strong> in the title say so.
+        </p>
+        <h2 className="h3">Who to sign in as</h2>
+        <p>Choose a person on the sign-in page; no password is needed.</p>
+        <Table
+          head={["Person", "Role", "Try"]}
+          rows={[
+            [
+              "Alex Rivera",
+              "Administrator",
+              "Baselines, templates and the change set waiting for approval; people and settings.",
+            ],
+            [
+              "Morgan Lee",
+              "Manager",
+              "The timesheet waiting for approval, the missing week, the manager space and the portfolio.",
+            ],
+            [
+              "Fran Okafor",
+              "Finance",
+              "Closed months and their adjustment, rates, the pending classification and cost exports.",
+            ],
+            [
+              "Avery Chen",
+              "Auditor",
+              "Controls, evidence items, the approved assessment and audit packages.",
+            ],
+            [
+              "Sam Patel",
+              "Analyst (security)",
+              "Findings and their owners, exceptions (one close to expiry) and the issue register.",
+            ],
+            [
+              "Dana Kim",
+              "Analyst (developer)",
+              "My time and timesheets, including a rejected week.",
+            ],
+          ]}
+        />
+        <h2 className="h3">What is in it</h2>
+        <ul>
+          <li>
+            GitLab and GitHub settings that are deliberately mixed, so findings, change evidence and
+            the issue register have something to show. They were read by the same collection jobs
+            and rule engine a live deployment uses.
+          </li>
+          <li>
+            About three months of time, recorded in Baluarte and logged in GitLab, with approvals, a
+            rejection and a correction.
+          </li>
+          <li>
+            Rates, classifications, two closed months and a portfolio with teams, risks and a
+            budget.
+          </li>
+          <li>Dates are relative to the day the sandbox was started.</li>
+        </ul>
+        <h2 className="h3">What is switched off</h2>
+        <p>
+          Adding a connection, collecting from a provider, writing to GitLab or GitHub, sending
+          notifications, shipping the audit log and webhooks are refused. Everything else works as
+          in a live deployment, including permissions and two-person review. Exports work, and every
+          manifest is marked <code>sandbox</code>, so its output can never pass as evidence.
+        </p>
+        <Note>
+          To start again from nothing, delete the sandbox and its volume and start it again; see{" "}
+          <code>docs/SANDBOX.md</code>.
+        </Note>
+      </>
+    ),
+  },
+  {
     slug: "results",
     title: "Reading results",
     summary: "Pass, fail, unknown, unsupported and excepted, and why a result can be unknown.",

@@ -4,6 +4,33 @@ From nothing to your first findings and an evidence export in about fifteen minu
 using the released images. This setup is for evaluation: it listens only on 127.0.0.1. For a
 server, use the [Helm chart](../deploy/helm/baluarte/README.md) and [HARDENING.md](HARDENING.md).
 
+## Try the sandbox first
+
+To look around before connecting anything, start the sandbox: a separate Baluarte filled with
+fictional data, with no identity provider and no GitLab token needed. It is in releases from
+v0.2.0, and it needs only Docker with Compose v2, `git` and `openssl`.
+
+```sh
+git clone --depth 1 --branch v0.2.0 https://github.com/mike-norris/baluarte.git
+cd baluarte
+mkdir -p secrets && (umask 022 && for name in postgres_password app_database_password backup_database_password secret_key; do
+  [ -f secrets/$name ] || openssl rand -base64 32 > secrets/$name; done)
+export BALUARTE_IMAGE_PREFIX=ghcr.io/mike-norris/ BALUARTE_VERSION=0.2.0
+docker compose -f compose.yaml -f deploy/compose/sandbox.yaml pull
+docker compose -f compose.yaml -f deploy/compose/sandbox.yaml up -d --no-build --wait
+```
+
+Open <http://127.0.0.1:8088> and choose a person to sign in as. The in-app guide's
+**The sandbox** topic says what each one can try. The sandbox runs as its own Compose project
+(`baluarte-sandbox`), so it never shares containers or data with the deployment below. To start
+it again from nothing:
+
+```sh
+docker compose -f compose.yaml -f deploy/compose/sandbox.yaml down --volumes
+```
+
+See [SANDBOX.md](SANDBOX.md) for what is in it and what is switched off.
+
 ## You need
 
 - Docker with Compose v2, and `git` and `openssl`.

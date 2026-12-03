@@ -9,6 +9,10 @@ the API or the database schema; the release notes say how to upgrade.
 
 ### Added
 
+- The sandbox in one command (step M20.4, [SANDBOX.md](docs/SANDBOX.md#as-built-m204)): the
+  quickstart and README start with the sandbox. A smoke test in CI starts it, signs in as every
+  persona, checks findings, a closed month's costs and a sandbox-marked export manifest, and checks
+  that adding a connection is refused. An in-app help topic says what to try as each persona.
 - Sandbox data for people and money (step M20.3,
   [SANDBOX.md](docs/SANDBOX.md#as-built-m203)): the seed adds departments, cost centers, a work
   schedule, holidays and eleven people. It records three months of time, both native and logged in
