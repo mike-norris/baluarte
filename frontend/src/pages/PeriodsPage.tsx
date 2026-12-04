@@ -118,7 +118,7 @@ export function PeriodsPage() {
                 className="row g-2 align-items-end"
                 onSubmit={(event) => {
                   event.preventDefault();
-                  void run(() => closeMonth(target, note, csrf), `Closed ${target}.`);
+                  void run(() => closeMonth(target, note, csrf), `Closed ${monthName(target)}.`);
                 }}
               >
                 <label className="col-sm-3 fw-medium">
