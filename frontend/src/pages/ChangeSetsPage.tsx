@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type FormEvent } from "react";
+import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { useSearchParams } from "react-router";
 import { asOptions, searchGroups, searchProjects } from "../inventory/pickers";
 import { Picker } from "../ui/Picker";
@@ -48,9 +48,12 @@ import { failureText, settingLabels, valueText } from "../templates/format";
 import { Badge, type Tone } from "../ui/Badge";
 import { DigestDisplay } from "../ui/DigestDisplay";
 import { EmptyState } from "../ui/EmptyState";
+import { firstReason, MoreOptions, SubmitButton } from "../ui/FormParts";
+import { Offcanvas } from "../ui/Offcanvas";
 import { Loading } from "../ui/Loading";
 import { Notice } from "../ui/Notice";
 import { ResponsiveTable, type Column } from "../ui/ResponsiveTable";
+import { Steps, StepSummary } from "../ui/Steps";
 
 const stateTones: Record<ChangeSetState, Tone> = {
   proposed: "info",
@@ -181,6 +184,20 @@ function formFrom(selection: Selection): SelectionForm {
   };
 }
 
+/** The criteria chosen, in words, for the summary of later steps. */
+export function selectionText(form: SelectionForm): string {
+  const parts: string[] = [];
+  if (list(form.groups).length) parts.push(`groups ${list(form.groups).join(", ")}`);
+  if (list(form.projects).length) parts.push(`projects ${list(form.projects).join(", ")}`);
+  if (list(form.tags).length) parts.push(`tags ${list(form.tags).join(", ")}`);
+  if (form.template.trim()) parts.push(`template ${form.template.trim()} in force`);
+  if (form.policy.trim()) parts.push(`baseline ${form.policy.trim()}`);
+  if (form.drift.length) parts.push(`drift ${form.drift.join(" or ")}`);
+  if (form.findings === "open") parts.push("with open findings");
+  if (form.findings === "none") parts.push("without open findings");
+  return parts.join("; ");
+}
+
 function SelectionFields({
   form,
   onChange,
@@ -188,10 +205,16 @@ function SelectionFields({
   form: SelectionForm;
   onChange: (form: SelectionForm) => void;
 }) {
+  const advanced = [
+    form.template.trim() !== "",
+    form.policy.trim() !== "",
+    form.drift.length > 0,
+    form.findings !== "",
+  ].filter(Boolean).length;
   return (
-    <fieldset className="stack-1">
+    <fieldset className="stack-2">
       <legend className="fw-medium">Which projects</legend>
-      <p className="text-secondary small">
+      <p className="text-secondary small mb-0">
         A project must meet every criterion given. Only active, monitored, unarchived projects of
         this connection are ever chosen.
       </p>
@@ -224,67 +247,97 @@ function SelectionFields({
           onChange({ ...form, tags: chosen.map((option) => option.value).join(", ") });
         }}
       />
-      <Picker
-        label="Template in force"
-        hint="Projects where this template decides a setting."
-        search={searchTemplates}
-        selected={asOptions(list(form.template))}
-        onChange={(chosen) => {
-          onChange({ ...form, template: chosen[0]?.value ?? "" });
-        }}
-      />
-      <Picker
-        label="Baseline"
-        hint="With findings: only this baseline's findings count."
-        search={searchBaselines}
-        selected={asOptions(list(form.policy))}
-        onChange={(chosen) => {
-          onChange({ ...form, policy: chosen[0]?.value ?? "" });
-        }}
-      />
-      <div>
-        <span className="form-label">Drift</span>
-        <div className="d-flex flex-wrap gap-3">
-          {(["drift", "unknown", "aligned"] as const).map((status) => (
-            <label key={status} className="form-check">
-              <input
-                type="checkbox"
-                className="form-check-input"
-                checked={form.drift.includes(status)}
-                onChange={(event) => {
-                  onChange({
-                    ...form,
-                    drift: event.target.checked
-                      ? [...form.drift, status]
-                      : form.drift.filter((value) => value !== status),
-                  });
-                }}
-              />
-              <span className="form-check-label">{status}</span>
-            </label>
-          ))}
-        </div>
-      </div>
-      <label className="form-label">
-        Findings
-        <select
-          className="form-select mt-1 w-auto"
-          value={form.findings}
-          onChange={(event) => {
-            onChange({ ...form, findings: event.target.value as SelectionForm["findings"] });
+      <MoreOptions set={advanced}>
+        <Picker
+          label="Template in force"
+          hint="Projects where this template decides a setting."
+          search={searchTemplates}
+          selected={asOptions(list(form.template))}
+          onChange={(chosen) => {
+            onChange({ ...form, template: chosen[0]?.value ?? "" });
           }}
-        >
-          <option value="">Any</option>
-          <option value="open">With open findings</option>
-          <option value="none">Without open findings</option>
-        </select>
-      </label>
+        />
+        <Picker
+          label="Baseline"
+          hint="With findings: only this baseline's findings count."
+          search={searchBaselines}
+          selected={asOptions(list(form.policy))}
+          onChange={(chosen) => {
+            onChange({ ...form, policy: chosen[0]?.value ?? "" });
+          }}
+        />
+        <div>
+          <span className="form-label">Drift</span>
+          <div className="d-flex flex-wrap gap-3">
+            {(["drift", "unknown", "aligned"] as const).map((status) => (
+              <label key={status} className="form-check">
+                <input
+                  type="checkbox"
+                  className="form-check-input"
+                  checked={form.drift.includes(status)}
+                  onChange={(event) => {
+                    onChange({
+                      ...form,
+                      drift: event.target.checked
+                        ? [...form.drift, status]
+                        : form.drift.filter((value) => value !== status),
+                    });
+                  }}
+                />
+                <span className="form-check-label">{status}</span>
+              </label>
+            ))}
+          </div>
+        </div>
+        <label className="form-label">
+          Findings
+          <select
+            className="form-select mt-1 w-auto"
+            value={form.findings}
+            onChange={(event) => {
+              onChange({ ...form, findings: event.target.value as SelectionForm["findings"] });
+            }}
+          >
+            <option value="">Any</option>
+            <option value="open">With open findings</option>
+            <option value="none">Without open findings</option>
+          </select>
+        </label>
+      </MoreOptions>
     </fieldset>
   );
 }
 
 // --- building a change set ---
 
+type ChangeKind = "template" | "settings" | "effective" | "topics";
+
+const changeKinds: [ChangeKind, string][] = [
+  ["template", "A template version"],
+  ["settings", "Settings"],
+  ["effective", "Each project's templates (fix drift)"],
+  ["topics", "Tags to GitLab topics"],
+];
+
+export const BUILD_STEPS = ["What to change", "Where", "Review the projects", "Submit"] as const;
+
+/** Settings typed as JSON, or null when they do not parse to an object. */
+function parsedSettings(text: string): Record<string, unknown> | null {
+  try {
+    const value: unknown = JSON.parse(text);
+    return value !== null && typeof value === "object" && !Array.isArray(value)
+      ? (value as Record<string, unknown>)
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * A change set in four steps (M21.4): what to change, where, the projects it touches, and the
+ * title and reason it is submitted for approval with. Each step shows what the earlier ones
+ * decided; nothing is built until the last.
+ */
 function BuildForm({
   version,
   onCreated,
@@ -297,10 +350,11 @@ function BuildForm({
   const saved = useLoad(`saved-selections#${String(version)}`, (signal) =>
     listSavedSelections(signal),
   );
+  const [step, setStep] = useState(0);
   const [title, setTitle] = useState("");
   const [rationale, setRationale] = useState("");
   const [form, setForm] = useState<SelectionForm>(EMPTY);
-  const [kind, setKind] = useState<"template" | "settings" | "effective" | "topics">("template");
+  const [kind, setKind] = useState<ChangeKind>("template");
   const [topicKeys, setTopicKeys] = useState("");
   const [template, setTemplate] = useState("");
   const [settings, setSettings] = useState("");
@@ -326,11 +380,10 @@ function BuildForm({
     }
   }
 
-  function show() {
-    if (!token) return;
-    void run(async () => {
-      setPreview(await previewSelection(selection, token));
-    }, "The selection could not be previewed.");
+  function go(next: number) {
+    setFailure(null);
+    setNote(null);
+    setStep(next);
   }
 
   function save() {
@@ -352,18 +405,32 @@ function BuildForm({
     }, "The selection could not be deleted.");
   }
 
+  const what =
+    kind === "template"
+      ? `Template version ${template}`
+      : kind === "settings"
+        ? "Settings given as JSON"
+        : kind === "topics"
+          ? `Tags to GitLab topics: ${list(topicKeys).join(", ")}`
+          : "Each project's own templates (fix drift)";
+  const whatMissing = firstReason([
+    [kind === "template" && !template.trim(), "Choose a template version."],
+    [kind === "settings" && !settings.trim(), "Enter the settings."],
+    [
+      kind === "settings" && parsedSettings(settings) === null,
+      "Write the settings as a JSON object.",
+    ],
+    [kind === "topics" && list(topicKeys).length === 0, "Choose at least one tag key."],
+  ]);
+  const summary: [string, ReactNode][] = [];
+  if (step > 0) summary.push(["What", what]);
+  if (step > 1) summary.push(["Where", selectionText(form)]);
+  if (step > 2 && preview) summary.push(["Projects", String(preview.projects)]);
+
   function submit(event: FormEvent) {
     event.preventDefault();
     if (!token) return;
-    let parsed: Record<string, unknown> = {};
-    if (kind === "settings") {
-      try {
-        parsed = JSON.parse(settings) as Record<string, unknown>;
-      } catch {
-        setFailure("Settings must be JSON in the template settings format.");
-        return;
-      }
-    }
+    const parsed = kind === "settings" ? (parsedSettings(settings) ?? {}) : {};
     void run(async () => {
       const created = await createChangeSet(
         {
@@ -385,247 +452,279 @@ function BuildForm({
     }, "The change set could not be built.");
   }
 
-  return (
-    <form onSubmit={submit} className="card card-body stack-2" aria-labelledby={`${id}-title`}>
-      <h2 id={`${id}-title`} className="h3">
-        Build a change set
-      </h2>
-      <p className="text-secondary">
-        Building reads only stored evidence; nothing changes on the provider. Applying an approved
-        set is a separate step, by someone who did not approve it.
-      </p>
-      <label className="form-label">
-        Title
-        <input
-          type="text"
-          className="form-control mt-1"
-          maxLength={200}
-          value={title}
-          onChange={(event) => {
-            setTitle(event.target.value);
-          }}
-        />
-      </label>
-      <div>
-        <label className="form-label" htmlFor={`${id}-rationale`}>
-          Why this change is wanted
-        </label>
-        <textarea
-          id={`${id}-rationale`}
-          className="form-control"
-          rows={2}
-          maxLength={MAX_RATIONALE}
-          aria-describedby={`${id}-rationale-hint`}
-          value={rationale}
-          onChange={(event) => {
-            setRationale(event.target.value);
-          }}
-        />
-        <p id={`${id}-rationale-hint`} className="form-hint mb-0">
-          {`Recorded with the set and never changed; at least ${String(MIN_RATIONALE)} characters.`}
-        </p>
-      </div>
-      {saved.data && saved.data.selections.length > 0 && (
-        <div>
-          <span className="form-label">Saved selections</span>
-          <ul className="list-unstyled stack-1">
-            {saved.data.selections.map((row) => (
-              <li key={row.id} className="d-flex flex-wrap gap-2 align-items-center">
-                <button
-                  type="button"
-                  className="btn btn-sm"
-                  onClick={() => {
-                    setForm(formFrom(row.selection));
-                    setPreview(null);
-                  }}
-                >
-                  {`Use ${row.name}`}
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-sm btn-ghost-danger"
-                  disabled={busy}
-                  onClick={() => {
-                    remove(row.id, row.name);
-                  }}
-                >
-                  {`Delete ${row.name}`}
-                </button>
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
-      <SelectionFields
-        form={form}
-        onChange={(next) => {
-          setForm(next);
-          setPreview(null);
-        }}
-      />
-      <div className="d-flex flex-wrap gap-2 align-items-end">
-        <button type="button" className="btn" disabled={busy || empty} onClick={show}>
-          Preview projects
-        </button>
-        <label className="form-label mb-0">
-          Save as
-          <input
-            type="text"
-            className="form-control mt-1"
-            maxLength={100}
-            value={saveName}
-            onChange={(event) => {
-              setSaveName(event.target.value);
-            }}
-          />
-        </label>
-        <button
-          type="button"
-          className="btn"
-          disabled={busy || empty || !saveName.trim()}
-          onClick={save}
-        >
-          Save selection
-        </button>
-      </div>
-      {preview && (
-        <div role="region" aria-label="Selected projects">
-          <p className="fw-medium">
-            {`${String(preview.projects)} projects selected`}
-            {preview.truncated && " (first 200 listed)"}
-          </p>
-          <ul className="small">
-            {preview.listed.map((project) => (
-              <li key={project.id}>{project.path}</li>
-            ))}
-          </ul>
-        </div>
-      )}
-      <fieldset className="stack-1">
-        <legend className="fw-medium">Wanted values</legend>
-        <div className="d-flex gap-3">
-          <label className="form-check">
-            <input
-              type="radio"
-              className="form-check-input"
-              checked={kind === "template"}
-              onChange={() => {
-                setKind("template");
-              }}
-            />
-            <span className="form-check-label">A template version</span>
-          </label>
-          <label className="form-check">
-            <input
-              type="radio"
-              className="form-check-input"
-              checked={kind === "settings"}
-              onChange={() => {
-                setKind("settings");
-              }}
-            />
-            <span className="form-check-label">Settings</span>
-          </label>
-          <label className="form-check">
-            <input
-              type="radio"
-              className="form-check-input"
-              checked={kind === "effective"}
-              onChange={() => {
-                setKind("effective");
-              }}
-            />
-            <span className="form-check-label">Each project&apos;s templates (fix drift)</span>
-          </label>
-          <label className="form-check">
-            <input
-              type="radio"
-              className="form-check-input"
-              checked={kind === "topics"}
-              onChange={() => {
-                setKind("topics");
-              }}
-            />
-            <span className="form-check-label">Tags to GitLab topics</span>
-          </label>
-        </div>
-        {kind === "topics" ? (
-          <Picker
-            label="Tag keys to synchronize"
-            hint="Each project gets a key:value topic for each of these tags it carries. Topics of these keys that no longer match a tag are removed; other topics are kept."
-            multiple
-            search={searchTagKeys}
-            selected={asOptions(list(topicKeys))}
-            onChange={(chosen) => {
-              setTopicKeys(chosen.map((option) => option.value).join(", "));
-            }}
-          />
-        ) : kind === "effective" ? (
-          <p className="small text-secondary mb-0">
-            Each project gets the settings its own templates and overrides put in force, so drift is
-            put right without choosing one template for all.
-          </p>
-        ) : kind === "template" ? (
-          <Picker
-            label="Template version"
-            search={searchTemplateVersions}
-            selected={asOptions(list(template))}
-            onChange={(chosen) => {
-              setTemplate(chosen[0]?.value ?? "");
-            }}
-          />
-        ) : (
-          <label className="form-label">
-            Settings (JSON)
-            <textarea
-              className="form-control mt-1 font-monospace"
-              rows={4}
-              placeholder='{"visibility": "private", "merge_requests": {"min_approvals": 2}}'
-              value={settings}
-              onChange={(event) => {
-                setSettings(event.target.value);
-              }}
-            />
-          </label>
-        )}
-      </fieldset>
-      <label className="form-label">
-        Approval window in hours (at most 168)
-        <input
-          type="number"
-          min={1}
-          max={168}
-          className="form-control mt-1 w-auto"
-          value={hours}
-          onChange={(event) => {
-            setHours(event.target.value);
-          }}
-        />
-      </label>
+  const messages = (
+    <>
       {failure && (
         <p role="alert" className="text-danger-emphasis">
           {failure}
         </p>
       )}
       {note && <p role="status">{note}</p>}
-      <div>
-        <button
-          type="submit"
-          className="btn btn-primary"
-          disabled={
-            busy ||
-            empty ||
-            !title.trim() ||
-            rationale.trim().length < MIN_RATIONALE ||
-            (kind === "template" && !template.trim()) ||
-            (kind === "settings" && !settings.trim()) ||
-            (kind === "topics" && list(topicKeys).length === 0)
-          }
+    </>
+  );
+
+  return (
+    <div className="stack-2">
+      <p className="text-secondary">
+        Building reads only stored evidence; nothing changes on the provider. Applying an approved
+        set is a separate step, by someone who did not approve it.
+      </p>
+      <Steps steps={BUILD_STEPS} current={step} onGo={go} />
+      <StepSummary rows={summary} />
+
+      {step === 0 && (
+        <form
+          className="stack-3"
+          aria-label={BUILD_STEPS[0]}
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (whatMissing === null) go(1);
+          }}
         >
-          {busy ? "Working…" : "Build change set"}
-        </button>
-      </div>
-    </form>
+          <fieldset className="stack-2">
+            <legend className="fw-medium">Wanted values</legend>
+            {changeKinds.map(([value, label]) => (
+              <label key={value} className="form-check">
+                <input
+                  type="radio"
+                  name={`${id}-kind`}
+                  className="form-check-input"
+                  checked={kind === value}
+                  onChange={() => {
+                    setKind(value);
+                  }}
+                />
+                <span className="form-check-label">{label}</span>
+              </label>
+            ))}
+          </fieldset>
+          {kind === "topics" ? (
+            <Picker
+              label="Tag keys to synchronize"
+              hint="Each project gets a key:value topic for each of these tags it carries. Topics of these keys that no longer match a tag are removed; other topics are kept."
+              multiple
+              search={searchTagKeys}
+              selected={asOptions(list(topicKeys))}
+              onChange={(chosen) => {
+                setTopicKeys(chosen.map((option) => option.value).join(", "));
+              }}
+            />
+          ) : kind === "effective" ? (
+            <p className="small text-secondary mb-0">
+              Each project gets the settings its own templates and overrides put in force, so drift
+              is put right without choosing one template for all.
+            </p>
+          ) : kind === "template" ? (
+            <Picker
+              label="Template version"
+              search={searchTemplateVersions}
+              selected={asOptions(list(template))}
+              onChange={(chosen) => {
+                setTemplate(chosen[0]?.value ?? "");
+              }}
+            />
+          ) : (
+            <label className="form-label">
+              Settings (JSON)
+              <textarea
+                className="form-control mt-1 font-monospace"
+                rows={4}
+                placeholder='{"visibility": "private", "merge_requests": {"min_approvals": 2}}'
+                value={settings}
+                onChange={(event) => {
+                  setSettings(event.target.value);
+                }}
+              />
+            </label>
+          )}
+          <SubmitButton reason={whatMissing}>Continue to where</SubmitButton>
+        </form>
+      )}
+
+      {step === 1 && (
+        <form
+          className="stack-3"
+          aria-label={BUILD_STEPS[1]}
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (!token || empty) return;
+            void run(async () => {
+              setPreview(await previewSelection(selection, token));
+              setStep(2);
+            }, "The selection could not be previewed.");
+          }}
+        >
+          {saved.data && saved.data.selections.length > 0 && (
+            <div>
+              <span className="form-label">Saved selections</span>
+              <ul className="list-unstyled stack-1">
+                {saved.data.selections.map((row) => (
+                  <li key={row.id} className="d-flex flex-wrap gap-2 align-items-center">
+                    <button
+                      type="button"
+                      className="btn btn-sm"
+                      onClick={() => {
+                        setForm(formFrom(row.selection));
+                        setPreview(null);
+                      }}
+                    >
+                      {`Use ${row.name}`}
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-sm btn-ghost-danger"
+                      disabled={busy}
+                      onClick={() => {
+                        remove(row.id, row.name);
+                      }}
+                    >
+                      {`Delete ${row.name}`}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+          <SelectionFields
+            form={form}
+            onChange={(next) => {
+              setForm(next);
+              setPreview(null);
+            }}
+          />
+          {messages}
+          <SubmitButton
+            busy={busy}
+            reason={firstReason([
+              [empty, "Choose at least one group, project, tag or other criterion."],
+            ])}
+          >
+            {busy ? "Working…" : "Preview the projects"}
+          </SubmitButton>
+        </form>
+      )}
+
+      {step === 2 && preview && (
+        <form
+          className="stack-3"
+          aria-label={BUILD_STEPS[2]}
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (preview.projects > 0) go(3);
+          }}
+        >
+          <div role="region" aria-label="Selected projects">
+            <p className="fw-medium">
+              {preview.projects === 1
+                ? "1 project selected"
+                : `${String(preview.projects)} projects selected`}
+              {preview.truncated && " (first 200 listed)"}
+            </p>
+            <ul className="small">
+              {preview.listed.map((project) => (
+                <li key={project.id}>{project.path}</li>
+              ))}
+            </ul>
+          </div>
+          <MoreOptions set={0}>
+            <div className="d-flex flex-wrap gap-2 align-items-end">
+              <label className="form-label mb-0">
+                Save these criteria as
+                <input
+                  type="text"
+                  className="form-control mt-1"
+                  maxLength={100}
+                  value={saveName}
+                  onChange={(event) => {
+                    setSaveName(event.target.value);
+                  }}
+                />
+              </label>
+              <button
+                type="button"
+                className="btn"
+                disabled={busy || empty || !saveName.trim()}
+                onClick={save}
+              >
+                Save selection
+              </button>
+            </div>
+          </MoreOptions>
+          {messages}
+          <SubmitButton
+            reason={firstReason([
+              [preview.projects === 0, "No project meets these criteria: go back to Where."],
+            ])}
+          >
+            Continue to submit
+          </SubmitButton>
+        </form>
+      )}
+
+      {step === 3 && (
+        <form className="stack-3" aria-label={BUILD_STEPS[3]} onSubmit={submit}>
+          <label className="form-label">
+            Title
+            <input
+              type="text"
+              className="form-control mt-1"
+              maxLength={200}
+              value={title}
+              onChange={(event) => {
+                setTitle(event.target.value);
+              }}
+            />
+          </label>
+          <div>
+            <label className="form-label" htmlFor={`${id}-rationale`}>
+              Why this change is wanted
+            </label>
+            <textarea
+              id={`${id}-rationale`}
+              className="form-control"
+              rows={3}
+              maxLength={MAX_RATIONALE}
+              aria-describedby={`${id}-rationale-hint`}
+              value={rationale}
+              onChange={(event) => {
+                setRationale(event.target.value);
+              }}
+            />
+            <p id={`${id}-rationale-hint`} className="form-hint mb-0">
+              {`Recorded with the set and never changed; at least ${String(MIN_RATIONALE)} characters.`}
+            </p>
+          </div>
+          <MoreOptions set={hours !== "72" ? 1 : 0}>
+            <label className="form-label">
+              Approval window in hours (at most 168)
+              <input
+                type="number"
+                min={1}
+                max={168}
+                className="form-control mt-1 w-auto"
+                value={hours}
+                onChange={(event) => {
+                  setHours(event.target.value);
+                }}
+              />
+            </label>
+          </MoreOptions>
+          {messages}
+          <SubmitButton
+            busy={busy}
+            reason={firstReason([
+              [!title.trim(), "Give the change set a title."],
+              [
+                rationale.trim().length < MIN_RATIONALE,
+                `Say why it is wanted, in at least ${String(MIN_RATIONALE)} characters.`,
+              ],
+            ])}
+          >
+            {busy ? "Working…" : "Submit for approval"}
+          </SubmitButton>
+        </form>
+      )}
+    </div>
   );
 }
 
@@ -1219,7 +1318,16 @@ function ChangeSetDetail({
 
 // --- the page ---
 
-function ChangeSetList({ version, onOpen }: { version: number; onOpen: (id: number) => void }) {
+function ChangeSetList({
+  version,
+  onOpen,
+  onNew,
+}: {
+  version: number;
+  onOpen: (id: number) => void;
+  /** Opens a new change set, for those who may plan one. */
+  onNew: (() => void) | null;
+}) {
   const loaded = useLoad(`change-sets#${String(version)}`, (signal) => listChangeSets(signal));
   const columns: Column<ChangeSetSummary>[] = [
     { key: "title", header: "Change set", rowHeader: true, render: (row) => row.title },
@@ -1271,7 +1379,18 @@ function ChangeSetList({ version, onOpen }: { version: number; onOpen: (id: numb
       {loaded.error && <ErrorMessage error={loaded.error} retry={loaded.retry} />}
       {loaded.loading && <Loading rows={2} />}
       {loaded.data && loaded.data.change_sets.length === 0 && (
-        <EmptyState title="No change sets yet" />
+        <EmptyState
+          title="No change sets yet"
+          action={
+            onNew && (
+              <button type="button" className="btn" onClick={onNew}>
+                Start the first change set
+              </button>
+            )
+          }
+        >
+          A change set brings chosen projects to wanted settings, after approval.
+        </EmptyState>
       )}
       {loaded.data && loaded.data.change_sets.length > 0 && (
         <ResponsiveTable
@@ -1294,6 +1413,7 @@ export function ChangeSetsPage() {
     return Number.isInteger(asked) && asked > 0 ? asked : null;
   });
   const [message, setMessage] = useState<string | null>(null);
+  const [building, setBuilding] = useState(false);
   const status = useRef<HTMLParagraphElement>(null);
 
   useEffect(() => {
@@ -1307,23 +1427,58 @@ export function ChangeSetsPage() {
 
   return (
     <section aria-labelledby="page-title" className="stack-4">
-      <GovernanceHeader intro="A change set lists the exact template changes to chosen projects, with today's values from evidence, and is approved before anything is applied." />
+      <GovernanceHeader
+        intro="A change set lists the exact template changes to chosen projects, with today's values from evidence, and is approved before anything is applied."
+        action={
+          canPlan && (
+            <button
+              type="button"
+              className="btn btn-primary"
+              onClick={() => {
+                setBuilding(true);
+              }}
+            >
+              New change set
+            </button>
+          )
+        }
+      />
       {message && (
         <p ref={status} role="status" tabIndex={-1} className="fw-medium">
           {message}
         </p>
       )}
-      <ChangeSetList version={version} onOpen={setOpen} />
+      <ChangeSetList
+        version={version}
+        onOpen={setOpen}
+        onNew={
+          canPlan
+            ? () => {
+                setBuilding(true);
+              }
+            : null
+        }
+      />
       {open !== null && <ChangeSetDetail id={open} version={version} onChanged={changed} />}
-      {canPlan && (
+      <Offcanvas
+        open={building && canPlan}
+        title="New change set"
+        wide
+        onClose={() => {
+          setBuilding(false);
+        }}
+      >
         <BuildForm
           version={version}
           onCreated={(set) => {
-            changed(`Built change set ${set.title}: ${String(set.changes)} changes.`);
+            setBuilding(false);
+            changed(
+              `Submitted change set ${set.title} for approval: ${String(set.changes)} changes.`,
+            );
             setOpen(set.id);
           }}
         />
-      )}
+      </Offcanvas>
     </section>
   );
 }

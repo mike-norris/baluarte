@@ -146,6 +146,12 @@ function api(user: CurrentUser, routes: Record<string, (init?: RequestInit) => R
   });
 }
 
+/** Opens the new change set panel from the page's primary action. */
+async function openBuild(user: ReturnType<typeof userEvent.setup>) {
+  await user.click(await screen.findByRole("button", { name: "New change set" }));
+  return screen.getByRole("dialog", { name: "New change set" });
+}
+
 function renderPage() {
   const router = createMemoryRouter(routes, { initialEntries: ["/governance/change-sets"] });
   render(<RouterProvider router={router} />);
@@ -241,13 +247,23 @@ describe("ChangeSetsPage", () => {
     });
     renderPage();
 
-    const form = await screen.findByRole("form", { name: "Build a change set" });
-    await pick(user, "Tags", "pay", "team=payments", form);
-    await pick(user, "Template in force", "serv", "service", form);
-    await pick(user, "Baseline", "corp", "corporate-default Version 1", form);
-    await user.click(within(form).getByRole("button", { name: "Preview projects" }));
+    const panel = await openBuild(user);
+    await user.click(
+      within(panel).getByRole("radio", { name: "Each project's templates (fix drift)" }),
+    );
+    await user.click(within(panel).getByRole("button", { name: "Continue to where" }));
+    const where = within(panel).getByRole("form", { name: "Where" });
+    await pick(user, "Tags", "pay", "team=payments", where);
+    // The rarer criteria are folded until asked for.
+    await user.click(within(where).getByRole("button", { name: "More options" }));
+    await pick(user, "Template in force", "serv", "service", where);
+    await pick(user, "Baseline", "corp", "corporate-default Version 1", where);
+    expect(
+      within(where).getByRole("button", { name: "Fewer options (2 set)" }),
+    ).toBeInTheDocument();
+    await user.click(within(where).getByRole("button", { name: "Preview the projects" }));
 
-    await within(form).findByRole("region", { name: "Selected projects" });
+    await within(panel).findByRole("region", { name: "Selected projects" });
     expect(bodyOf(calls, PREVIEW)).toEqual({
       tags: ["team=payments"],
       template: "service",
@@ -255,7 +271,7 @@ describe("ChangeSetsPage", () => {
     });
   });
 
-  it("previews a selection and builds a change set from a template version", async () => {
+  it("previews a selection and submits a change set from a template version, step by step", async () => {
     const user = userEvent.setup();
     const calls = api(planner, {
       [PREVIEW]: () =>
@@ -271,21 +287,38 @@ describe("ChangeSetsPage", () => {
     });
     renderPage();
 
-    const form = await screen.findByRole("form", { name: "Build a change set" });
-    const build = within(form).getByRole("button", { name: "Build change set" });
-    expect(build).toBeDisabled();
-    await user.type(within(form).getByLabelText("Title"), "Tighten platform");
-    await user.type(within(form).getByLabelText("Why this change is wanted"), WHY);
-    await pick(user, "Groups", "platform", "platform", form);
-    await user.click(within(form).getByRole("checkbox", { name: "drift" }));
-    await user.click(within(form).getByRole("button", { name: "Preview projects" }));
-    const region = await within(form).findByRole("region", { name: "Selected projects" });
+    const panel = await openBuild(user);
+    expect(within(panel).getByRole("listitem", { current: "step" })).toHaveTextContent(
+      "What to change",
+    );
+    // 1. What to change: the button says what is missing.
+    const next = within(panel).getByRole("button", { name: "Continue to where" });
+    expect(next).toHaveAccessibleDescription("Choose a template version.");
+    await pick(user, "Template version", "serv", "service@1", panel);
+    await user.click(next);
+
+    // 2. Where, with the choice so far summarized.
+    expect(within(panel).getByText("Template version service@1")).toBeInTheDocument();
+    const where = within(panel).getByRole("form", { name: "Where" });
+    await pick(user, "Groups", "platform", "platform", where);
+    await user.click(within(where).getByRole("button", { name: "More options" }));
+    await user.click(within(where).getByRole("checkbox", { name: "drift" }));
+    await user.click(within(where).getByRole("button", { name: "Preview the projects" }));
+
+    // 3. Review the projects it touches.
+    const region = await within(panel).findByRole("region", { name: "Selected projects" });
     expect(within(region).getByText("2 projects selected")).toBeInTheDocument();
     expect(bodyOf(calls, PREVIEW)).toEqual({ groups: ["platform"], drift: ["drift"] });
+    await user.click(within(panel).getByRole("button", { name: "Continue to submit" }));
 
-    await pick(user, "Template version", "serv", "service@1", form);
-    await user.click(build);
-    await screen.findByText("Built change set Tighten platform: 2 changes.");
+    // 4. Submit for approval, with a title and reason.
+    expect(within(panel).getByText("groups platform; drift drift")).toBeInTheDocument();
+    const submit = within(panel).getByRole("button", { name: "Submit for approval" });
+    expect(submit).toHaveAccessibleDescription("Give the change set a title.");
+    await user.type(within(panel).getByLabelText("Title"), "Tighten platform");
+    await user.type(within(panel).getByLabelText("Why this change is wanted"), WHY);
+    await user.click(submit);
+    await screen.findByText("Submitted change set Tighten platform for approval: 2 changes.");
     expect(bodyOf(calls, CREATE)).toEqual({
       title: "Tighten platform",
       rationale: WHY,
@@ -293,6 +326,7 @@ describe("ChangeSetsPage", () => {
       template: "service@1",
       expires_in_hours: 72,
     });
+    expect(screen.queryByRole("dialog")).toBeNull();
     expect(
       await screen.findByRole("table", { name: "Changes to platform/site" }),
     ).toBeInTheDocument();
@@ -329,20 +363,25 @@ describe("ChangeSetsPage", () => {
       },
     };
     const calls = api(planner, {
+      [PREVIEW]: () => json({ projects: 1, listed: [], truncated: false }),
       [CREATE]: () => json(effective, 201),
       "GET /api/v1/template-change-sets/7": () => json(effective),
     });
     renderPage();
 
-    const form = await screen.findByRole("form", { name: "Build a change set" });
-    await user.type(within(form).getByLabelText("Title"), "Fix drift");
-    await user.type(within(form).getByLabelText("Why this change is wanted"), WHY);
-    await user.click(within(form).getByRole("checkbox", { name: "drift" }));
+    const panel = await openBuild(user);
     await user.click(
-      within(form).getByRole("radio", { name: "Each project's templates (fix drift)" }),
+      within(panel).getByRole("radio", { name: "Each project's templates (fix drift)" }),
     );
-    await user.click(within(form).getByRole("button", { name: "Build change set" }));
-    await screen.findByText("Built change set Tighten platform: 2 changes.");
+    await user.click(within(panel).getByRole("button", { name: "Continue to where" }));
+    await user.click(within(panel).getByRole("button", { name: "More options" }));
+    await user.click(within(panel).getByRole("checkbox", { name: "drift" }));
+    await user.click(within(panel).getByRole("button", { name: "Preview the projects" }));
+    await user.click(await within(panel).findByRole("button", { name: "Continue to submit" }));
+    await user.type(within(panel).getByLabelText("Title"), "Fix drift");
+    await user.type(within(panel).getByLabelText("Why this change is wanted"), WHY);
+    await user.click(within(panel).getByRole("button", { name: "Submit for approval" }));
+    await screen.findByText("Submitted change set Tighten platform for approval: 2 changes.");
     expect(bodyOf(calls, CREATE)).toEqual({
       title: "Fix drift",
       rationale: WHY,
@@ -398,22 +437,26 @@ describe("ChangeSetsPage", () => {
       },
     };
     const calls = api(planner, {
+      [PREVIEW]: () => json({ projects: 1, listed: [], truncated: false }),
       [CREATE]: () => json(topics, 201),
       "GET /api/v1/template-change-sets/7": () => json(topics),
     });
     renderPage();
 
-    const form = await screen.findByRole("form", { name: "Build a change set" });
-    await user.type(within(form).getByLabelText("Title"), "Team topics");
-    await user.type(within(form).getByLabelText("Why this change is wanted"), WHY);
-    await pick(user, "Groups", "platform", "platform", form);
-    await user.click(within(form).getByRole("radio", { name: "Tags to GitLab topics" }));
-    const build = within(form).getByRole("button", { name: "Build change set" });
-    expect(build).toBeDisabled();
-    await pick(user, "Tag keys to synchronize", "te", "team", form);
-    await pick(user, "Tag keys to synchronize", "ti", "tier", form);
-    await user.click(build);
-    await screen.findByText(/Built change set Tighten platform/);
+    const panel = await openBuild(user);
+    await user.click(within(panel).getByRole("radio", { name: "Tags to GitLab topics" }));
+    const next = within(panel).getByRole("button", { name: "Continue to where" });
+    expect(next).toHaveAccessibleDescription("Choose at least one tag key.");
+    await pick(user, "Tag keys to synchronize", "te", "team", panel);
+    await pick(user, "Tag keys to synchronize", "ti", "tier", panel);
+    await user.click(next);
+    await pick(user, "Groups", "platform", "platform", panel);
+    await user.click(within(panel).getByRole("button", { name: "Preview the projects" }));
+    await user.click(await within(panel).findByRole("button", { name: "Continue to submit" }));
+    await user.type(within(panel).getByLabelText("Title"), "Team topics");
+    await user.type(within(panel).getByLabelText("Why this change is wanted"), WHY);
+    await user.click(within(panel).getByRole("button", { name: "Submit for approval" }));
+    await screen.findByText(/Submitted change set Tighten platform/);
     expect(bodyOf(calls, CREATE)).toEqual({
       title: "Team topics",
       rationale: WHY,
@@ -431,7 +474,7 @@ describe("ChangeSetsPage", () => {
     renderPage();
 
     await screen.findByRole("table", { name: "Change sets" });
-    expect(screen.queryByRole("form", { name: "Build a change set" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "New change set" })).not.toBeInTheDocument();
     expect(
       within(screen.getByRole("navigation", { name: "Governance views" })).getByRole("link", {
         name: "Change sets",
