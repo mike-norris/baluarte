@@ -14,7 +14,7 @@ A person who has never read the help should see what is asked of them, choose fr
 | M21.1 | Waiting for you: one queue of every decision waiting on the signed-in person, with counts in the navigation and the browser title, a first card on the dashboard and a banner for overdue items | Done |
 | M21.2 | Pickers (M21.2a: groups and projects; M21.2b: controls, currencies, tags, templates, baselines, labels, assignees, audit actors, sign-in values): a searchable picker (one or several values), a tag picker and pattern chips, with search on people, controls, labels, templates and baselines; every field that names a group, project, person, control, label, tag, template, baseline or currency uses them | Done |
 | M21.3 | Work item search: find an issue, epic or merge request by its words, replacing reference syntax (`group/project#12`, `group&5`, `!3`) in classifications, portfolio links and time entries | Done |
-| M21.4 | Revealing forms: one primary action per page, forms in a side panel, steps for change sets, questions shown only when an earlier answer needs them, advanced options folded, submit buttons that name the outcome, and empty states with one action (M21.4a: Rates, Calendars and People, done; M21.4b: change sets in steps, planned) | In progress |
+| M21.4 | Revealing forms: one primary action per page, forms in a side panel, steps for change sets, questions shown only when an earlier answer needs them, advanced options folded, submit buttons that name the outcome, and empty states with one action (M21.4a: Rates, Calendars and People; M21.4b: change sets in steps) | Done |
 | M21.5 | Words and acceptance: one-line page subtitles, plain labels for status codes, hint paragraphs removed where a picker, preview or check now does the job, and timed persona walks in the sandbox before and after | Planned |
 
 ## Waiting for you (M21.1)
@@ -132,6 +132,16 @@ A person who has never read the help should see what is asked of them, choose fr
   - Manage opens a wide panel with everything about the person, which stays open while the list reloads;
   - adding a department or cost center has its own panel.
 - **Empty lists** (exchange rates, schedules, holiday calendars, people) say what goes there and offer to add the first.
+
+### As built (M21.4b)
+
+- **Starting:** "New change set" is the change sets view's one primary action. It opens a wide side panel, and an empty list offers "Start the first change set". Plain `Steps` and `StepSummary` parts (`frontend/src/ui/Steps.tsx`) show where the person is and what earlier steps decided. An earlier step can be gone back to by its name.
+- **The four steps**, each its own form, so Enter moves to the next step and never submits early:
+  1. **What to change:** a template version, settings, each project's own templates (fix drift), or tags to topics. Its button reads "Continue to where" and says what is missing.
+  2. **Where:** groups, projects and tags. Template in force, baseline, drift and findings are folded under More options. "Preview the projects" reads the selection.
+  3. **Review the projects:** the projects the set will touch, and how many. Saving the criteria for later is folded here. A selection matching no project cannot go on.
+  4. **Submit:** title and rationale, with the approval window folded. The button reads "Submit for approval".
+- **When it is submitted,** the panel closes and the page names the set and how many changes it holds.
 
 ## Words and acceptance (M21.5)
 

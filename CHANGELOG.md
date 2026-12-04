@@ -37,6 +37,9 @@ the API or the database schema; the release notes say how to upgrade.
   of sitting on the page. Submit buttons say what they do and, while disabled, why. Rarely used
   fields are folded under "More options", with a count of those set. Empty lists offer to add the
   first item. Managing a person opens one wide panel that stays open as changes are made.
+- **Change sets in four steps** (M21.4b): "New change set" opens a side panel that asks what to
+  change, where, shows the projects it would touch, then asks for the title and rationale before
+  "Submit for approval". Each step says what it still needs; rarely used criteria are folded.
 
 ### Fixed
 
