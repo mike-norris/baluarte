@@ -44,7 +44,7 @@ export function AccountMenu() {
         }}
         className="btn btn-ghost-secondary d-flex align-items-center gap-2 px-1"
       >
-        <span className="avatar avatar-sm" aria-hidden="true">
+        <span className="avatar avatar-sm bg-primary-subtle text-primary-emphasis" aria-hidden="true">
           {initials(name)}
         </span>
         <span className="d-none d-xl-block text-start lh-sm">
