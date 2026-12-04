@@ -560,10 +560,8 @@ describe("creating a remediation plan", () => {
     });
     const router = renderAt("/remediation/new?project=105&policy=corporate-default&rule=r1");
 
-    const project = await screen.findByRole("textbox", {
-      name: "Project GitLab ID",
-    });
-    expect(project).toHaveValue("105");
+    // The project from the link is chosen; one that cannot be looked up keeps its ID.
+    expect(await screen.findByRole("button", { name: "Remove Project 105" })).toBeInTheDocument();
     expect(
       screen.getByRole("region", {
         name: "Plans change GitLab only when applied",

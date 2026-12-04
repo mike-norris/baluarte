@@ -2,6 +2,7 @@ import { fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { RouterProvider, createMemoryRouter } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { inventorySearch, pick } from "../test/pickers";
 
 import type { FindingDetail } from "../api/evaluations";
 import type { PolicyException } from "../api/exceptions";
@@ -73,6 +74,7 @@ type Routes = Record<string, (init?: RequestInit) => Response>;
 
 function api(user: CurrentUser, routes: Routes): Call[] {
   return mockApi({
+    ...inventorySearch([], ["acme/api"], 105),
     [ME]: () => json(user),
     [FRESHNESS]: () => json(freshness()),
     [EVALUATION_FRESHNESS]: () => json(evaluationFreshness()),
@@ -294,7 +296,7 @@ describe("exceptions list", () => {
     expect(await screen.findByRole("rowheader", { name: "Exception 3" })).toBeInTheDocument();
 
     await user.selectOptions(screen.getByRole("combobox", { name: "State" }), "expired");
-    await user.type(screen.getByRole("spinbutton", { name: "Project GitLab ID" }), "105");
+    await pick(user, "Project", "acme/api");
     await user.click(screen.getByRole("button", { name: "Apply filters" }));
 
     expect(await screen.findByText("No exceptions match these filters.")).toBeInTheDocument();

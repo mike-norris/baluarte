@@ -155,9 +155,9 @@ describe("evidence export page", () => {
         "&finding_state=open&since=2026-10-01T00:00:00Z&until=2026-10-29T00:00Z&format=csv",
     );
 
-    expect(await screen.findByRole("textbox", { name: "Project GitLab IDs" })).toHaveValue(
-      "105, 230",
-    );
+    // The IDs from the link are chosen; a project that cannot be looked up keeps its ID.
+    expect(await screen.findByRole("button", { name: "Remove Project 105" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Remove Project 230" })).toBeInTheDocument();
     expect(screen.getByLabelText("Evaluated from (UTC)")).toHaveValue("2026-10-01T00:00");
     expect(screen.getByRole("radio", { name: "ZIP of CSV files" })).toBeChecked();
     await user.click(screen.getByRole("button", { name: "Export" }));

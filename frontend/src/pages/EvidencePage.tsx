@@ -20,6 +20,7 @@ import { PACKAGE_PERMISSION } from "../api/packages";
 import { PackageForm } from "../evidence/PackageForm";
 import { ReportForm } from "../evidence/ReportForm";
 import { CollectionNote } from "../freshness/CollectionNote";
+import { GroupField, ProjectIdsField } from "../inventory/fields";
 import { PageHeader } from "../ui/PageHeader";
 import { useDeviceClass } from "../ui/device";
 import { EmptyState } from "../ui/EmptyState";
@@ -68,38 +69,20 @@ function ScopeFields({ initial, disabled }: { initial: ExportForm; disabled: boo
   return (
     <fieldset disabled={disabled} className="d-grid gap-3 cols-sm-2 cols-lg-3">
       <legend className="visually-hidden">Scope</legend>
-      <div>
-        <label className="fw-medium">
-          Group path
-          <input
-            name="group"
-            defaultValue={initial.group}
-            maxLength={255}
-            placeholder="platform/backend"
-            aria-describedby="group-help"
-            className="form-control mt-1"
-          />
-        </label>
-        <p id="group-help" className="mt-1 small text-secondary">
-          Projects in this group and all its subgroups.
-        </p>
-      </div>
-      <div>
-        <label className="fw-medium">
-          Project GitLab IDs
-          <input
-            name="projects"
-            defaultValue={initial.projects}
-            inputMode="numeric"
-            placeholder="105, 230"
-            aria-describedby="projects-help"
-            className="form-control mt-1"
-          />
-        </label>
-        <p id="projects-help" className="mt-1 small text-secondary">
-          Separated by commas; at most 500.
-        </p>
-      </div>
+      <GroupField
+        name="group"
+        label="Group"
+        hint="Its projects and those of all its subgroups."
+        initial={initial.group}
+        disabled={disabled}
+      />
+      <ProjectIdsField
+        name="projects"
+        label="Projects"
+        hint="At most 500. Leave empty for every project in scope."
+        initial={initial.projects}
+        disabled={disabled}
+      />
       <label className="fw-medium">
         Policy name
         <input

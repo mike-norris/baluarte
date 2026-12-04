@@ -1,0 +1,53 @@
+import { screen, within } from "@testing-library/react";
+import type userEvent from "@testing-library/user-event";
+
+import { json } from "./api";
+
+function tracked(extra: Record<string, unknown>) {
+  return {
+    state: "active",
+    first_seen_at: "2026-10-01T00:00:00Z",
+    last_seen_at: "2026-10-01T00:00:00Z",
+    last_error: null,
+    ...extra,
+  };
+}
+
+/** Routes for the group and project pickers, answering every search with these paths. */
+export function inventorySearch(groups: string[], projects: string[] = [], firstProjectId = 100) {
+  return {
+    "GET /api/v1/gitlab/groups*": () =>
+      json({
+        items: groups.map((full_path, index) =>
+          tracked({ gitlab_id: index + 1, full_path, parent_gitlab_id: null }),
+        ),
+        next_after_id: null,
+      }),
+    "GET /api/v1/gitlab/projects*": () =>
+      json({
+        items: projects.map((path_with_namespace, index) =>
+          tracked({
+            gitlab_id: firstProjectId + index,
+            path_with_namespace,
+            namespace_gitlab_id: 1,
+            namespace_kind: "group",
+            archived: false,
+            default_branch: "main",
+          }),
+        ),
+        next_after_id: null,
+      }),
+  };
+}
+
+/** Types into a picker and chooses the option with this label. */
+export async function pick(
+  user: ReturnType<typeof userEvent.setup>,
+  label: string,
+  typed: string,
+  option = typed,
+  container: HTMLElement = document.body,
+) {
+  await user.type(within(container).getByRole("combobox", { name: label }), typed);
+  await user.click(await screen.findByRole("option", { name: option }));
+}

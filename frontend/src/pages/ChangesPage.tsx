@@ -1,6 +1,7 @@
 import { IconCircleCheck, IconCircleX, IconHelpCircle } from "@tabler/icons-react";
 import type { FormEvent } from "react";
 import { Link, useSearchParams } from "react-router";
+import { ProjectIdsField } from "../inventory/fields";
 
 import {
   changeHref,
@@ -82,17 +83,16 @@ function Filters({ filters }: { filters: ChangeFilters }) {
       aria-label="Filter changes"
       className="card-body border-bottom row g-2 align-items-end mx-0"
     >
-      <label className="form-label col-6 col-md-4 col-xl mb-0">
-        Project GitLab ID
-        <input
+      <div className="col-6 col-md-4 col-xl">
+        <ProjectIdsField
           name="project"
-          type="number"
-          min={1}
-          step={1}
-          defaultValue={filters.project ?? ""}
-          className="form-control mt-1"
+          label="Project"
+          multiple={false}
+          initial={
+            filters.project === undefined || filters.project === null ? "" : String(filters.project)
+          }
         />
-      </label>
+      </div>
       <label className="form-label col-6 col-md-4 col-xl mb-0">
         Kind
         <select name="kind" defaultValue={filters.kind ?? ""} className="form-select mt-1">

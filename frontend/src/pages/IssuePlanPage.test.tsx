@@ -2,6 +2,7 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { RouterProvider, createMemoryRouter } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { inventorySearch, pick } from "../test/pickers";
 
 import { durationText, type IssuePlan, type IssuePlanStep } from "../api/issuePlans";
 import type { CurrentUser } from "../auth/session";
@@ -131,6 +132,7 @@ describe("issue plans", () => {
     const calls = api(planner, {
       [PREVIEW]: () => json(preview),
       [LIST]: () => json({ items: [], next_after_id: null }),
+      ...inventorySearch(["acme"]),
       "POST /api/v1/issue-plans": () => json(plan(), 201),
       "GET /api/v1/issue-plans/4": () => json(plan()),
     });
@@ -141,7 +143,7 @@ describe("issue plans", () => {
     expect(screen.getByText(/rounded up to 30m/)).toBeInTheDocument();
     expect(screen.getByText("Estimates to set").nextSibling).toHaveTextContent("4");
     expect(screen.getByText(/Issue writes are turned off/)).toBeInTheDocument();
-    await user.type(screen.getByLabelText(/Groups/), "acme");
+    await pick(user, "Groups", "acme");
     await user.click(screen.getByRole("button", { name: "Create a plan" }));
 
     expect(await screen.findByRole("heading", { name: "Issue plan 4" })).toBeInTheDocument();

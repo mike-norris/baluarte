@@ -1,5 +1,6 @@
 import type { FormEvent } from "react";
 import { Link, useSearchParams } from "react-router";
+import { ProjectIdsField } from "../inventory/fields";
 
 import {
   listFindings,
@@ -152,17 +153,16 @@ function Filters({ filters }: { filters: FindingFilters }) {
           className="form-control mt-1"
         />
       </label>
-      <label className="form-label col-6 col-md-4 col-xl-2 mb-0">
-        Project GitLab ID
-        <input
+      <div className="col-6 col-md-4 col-xl-2">
+        <ProjectIdsField
           name="project"
-          type="number"
-          min={1}
-          step={1}
-          defaultValue={filters.project ?? ""}
-          className="form-control mt-1"
+          label="Project"
+          multiple={false}
+          initial={
+            filters.project === undefined || filters.project === null ? "" : String(filters.project)
+          }
         />
-      </label>
+      </div>
       {filters.tag && (
         <p className="col-12 mb-0">
           {`Projects tagged ${filters.tag.replace(":", "=")} only. `}

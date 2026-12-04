@@ -2,6 +2,7 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { RouterProvider, createMemoryRouter } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { inventorySearch, pick } from "../test/pickers";
 
 import type { CurrentUser } from "../auth/session";
 import { routes } from "../routes";
@@ -49,6 +50,7 @@ function api(
     "GET /api/v1/auth/me": () => json(user),
     "GET /api/v1/gitlab/freshness": () => json(freshness()),
     [EVALUATION_FRESHNESS]: () => json(evaluationFreshness()),
+    ...inventorySearch(["acme/payments", "acme/platform"]),
     ...routes,
   });
 }
@@ -81,7 +83,7 @@ async function fill(user: ReturnType<typeof userEvent.setup>, groups = "") {
   await user.selectOptions(within(form).getByLabelText("Framework"), "SOC 2");
   await user.type(within(form).getByLabelText("From (UTC)"), "2026-07-01T00:00");
   await user.type(within(form).getByLabelText("Up to (UTC)"), "2026-10-01T00:00");
-  if (groups) await user.type(within(form).getByLabelText("Group paths"), groups);
+  if (groups) await pick(user, "Groups", groups, groups, form);
   await user.click(within(form).getByRole("button", { name: "Download PDF" }));
   return form;
 }
@@ -182,15 +184,15 @@ describe("auditor report card", () => {
     expect(saved).toEqual([]);
   });
 
-  it("shows an invalid scope inline", async () => {
+  it("shows a scope the server refuses inline, such as a group removed since it was chosen", async () => {
     const user = userEvent.setup();
-    api({ [REPORT]: () => json({ detail: "Groups not in the inventory: nowhere" }, 422) });
+    api({ [REPORT]: () => json({ detail: "Groups not in the inventory: acme/platform" }, 422) });
     renderAt();
 
-    await fill(user, "nowhere");
+    await fill(user, "acme/platform");
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
-      "Groups not in the inventory: nowhere",
+      "Groups not in the inventory: acme/platform",
     );
   });
 

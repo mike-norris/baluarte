@@ -1,5 +1,6 @@
 import type { FormEvent } from "react";
 import { Link, useSearchParams } from "react-router";
+import { ProjectIdsField } from "../inventory/fields";
 
 import {
   exceptionStates,
@@ -67,17 +68,16 @@ function Filters({ filters }: { filters: ExceptionFilters }) {
           ))}
         </select>
       </label>
-      <label className="form-label col-sm-6 col-lg-3 mb-0">
-        Project GitLab ID
-        <input
+      <div className="col-sm-6 col-lg-3">
+        <ProjectIdsField
           name="project"
-          type="number"
-          min={1}
-          step={1}
-          defaultValue={filters.project ?? ""}
-          className="form-control mt-1"
+          label="Project"
+          multiple={false}
+          initial={
+            filters.project === undefined || filters.project === null ? "" : String(filters.project)
+          }
         />
-      </label>
+      </div>
       <label className="form-label col-sm-6 col-lg-3 mb-0">
         Policy name
         <input

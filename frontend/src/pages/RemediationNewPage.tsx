@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
+import { ProjectIdsField } from "../inventory/fields";
 
 import { ApiError } from "../api/client";
 import {
@@ -153,15 +154,14 @@ function PlanForm({ csrfToken }: { csrfToken: string }) {
         </label>
         <fieldset className="row g-2 mb-3">
           <legend className="form-label col-12 mb-0">Or filters</legend>
-          <label className="form-label col-sm-4 mb-0">
-            Project GitLab ID
-            <input
+          <div className="col-sm-4">
+            <ProjectIdsField
               name="project"
-              inputMode="numeric"
-              defaultValue={initial.project_gitlab_id ?? ""}
-              className="form-control mt-1"
+              label="Project"
+              multiple={false}
+              initial={initial.project_gitlab_id ? String(initial.project_gitlab_id) : ""}
             />
-          </label>
+          </div>
           <label className="form-label col-sm-4 mb-0">
             Policy name
             <input

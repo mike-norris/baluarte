@@ -2,6 +2,7 @@ import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { RouterProvider, createMemoryRouter } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { inventorySearch, pick } from "../test/pickers";
 
 import type { LabelPlan } from "../api/labels";
 import type { CurrentUser } from "../auth/session";
@@ -48,6 +49,7 @@ describe("label plans", () => {
   it("creates a plan for the chosen groups and opens it", async () => {
     const calls = api(planner, {
       [PLANS]: () => json({ items: [], next_after_id: null }),
+      ...inventorySearch(["acme", "acme-labs", "acme/web"]),
       "POST /api/v1/labels/plans": () => json(labelPlan(4), 201),
       "GET /api/v1/labels/plans/4": () => json(labelPlan(4)),
     });
@@ -55,13 +57,16 @@ describe("label plans", () => {
     const router = renderAt("/labels/plans");
 
     expect(await screen.findByText("No label plans have been created.")).toBeInTheDocument();
-    await user.type(screen.getByLabelText(/Top-level groups/), "acme, acme-labs");
+    await pick(user, "Top-level groups", "acme-labs");
+    await pick(user, "Top-level groups", "acme");
+    // Subgroups are not offered where only top-level groups are allowed.
+    expect(screen.queryByRole("option", { name: "acme/web" })).not.toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Create a plan" }));
 
     expect(await screen.findByRole("heading", { name: "Label plan 4" })).toBeInTheDocument();
     expect(router.state.location.pathname).toBe("/labels/plans/4");
     expect(bodyOf(calls, "/api/v1/labels/plans")).toEqual({
-      scope: { groups: ["acme", "acme-labs"] },
+      scope: { groups: ["acme-labs", "acme"] },
     });
     expect(
       await screen.findByText(/created as a draft from labels read just now/),

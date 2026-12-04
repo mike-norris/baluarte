@@ -1,5 +1,7 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { useSearchParams } from "react-router";
+import { asOptions, searchGroups, searchProjects } from "../inventory/pickers";
+import { Picker } from "../ui/Picker";
 
 import {
   applyChangeSet,
@@ -212,8 +214,25 @@ function SelectionFields({
         A project must meet every criterion given. Only active, monitored, unarchived projects of
         this connection are ever chosen.
       </p>
-      {text("groups", "Groups", "Full group paths, separated by commas; subgroups are included.")}
-      {text("projects", "Projects", "Exact project paths, one per line.", 2)}
+      <Picker
+        label="Groups"
+        hint="Their subgroups are included."
+        multiple
+        search={searchGroups}
+        selected={asOptions(list(form.groups))}
+        onChange={(chosen) => {
+          onChange({ ...form, groups: chosen.map((option) => option.value).join(", ") });
+        }}
+      />
+      <Picker
+        label="Projects"
+        multiple
+        search={searchProjects}
+        selected={asOptions(list(form.projects))}
+        onChange={(chosen) => {
+          onChange({ ...form, projects: chosen.map((option) => option.value).join("\n") });
+        }}
+      />
       {text("tags", "Tags", "key=value, separated by commas; owner and business unit are tags.")}
       {text("template", "Template in force", "Projects where this template decides a setting.")}
       {text("policy", "Baseline", "With findings: only this baseline's findings count.")}

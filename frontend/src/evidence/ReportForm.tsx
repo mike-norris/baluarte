@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import { GroupsField } from "../inventory/fields";
 
 import { ApiError } from "../api/client";
 import { frameworkIds } from "../api/controls";
@@ -150,20 +151,12 @@ export function ReportForm({ csrfToken }: { csrfToken: string }) {
             Up to (UTC)
             <input name="to" type="datetime-local" className="form-control mt-1" />
           </label>
-          <div>
-            <label className="fw-medium">
-              Group paths
-              <input
-                name="groups"
-                placeholder="acme/payments, acme/platform"
-                aria-describedby="report-groups-help"
-                className="form-control mt-1"
-              />
-            </label>
-            <p id="report-groups-help" className="mt-1 small text-secondary">
-              Optional; separated by commas. Every monitored project when empty.
-            </p>
-          </div>
+          <GroupsField
+            name="groups"
+            label="Groups"
+            hint="Optional. Every monitored project when none is chosen."
+            initial=""
+          />
         </fieldset>
         <div>
           <button type="submit" disabled={run.status === "running"} className="btn btn-primary">

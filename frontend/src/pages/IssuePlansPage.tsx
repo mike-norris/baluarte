@@ -1,5 +1,6 @@
 import { useId, useState, type FormEvent } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
+import { GroupsField } from "../inventory/fields";
 
 import { ApiError } from "../api/client";
 import {
@@ -186,17 +187,16 @@ function CreatePlan() {
           (read only) which projects define the label. Nothing changes in GitLab until the plan is
           approved and applied.
         </p>
-        <label className="form-label" htmlFor={`${id}-groups`}>
-          Groups (comma-separated; leave empty for every monitored project)
-          <input
-            id={`${id}-groups`}
-            value={groups}
-            onChange={(event) => {
-              setGroups(event.target.value);
-            }}
-            className="form-control mt-1"
-          />
-        </label>
+        <GroupsField
+          name="groups"
+          label="Groups"
+          hint="Leave empty for every monitored project."
+          initial=""
+
+          onChange={(values) => {
+            setGroups(values.join(","));
+          }}
+        />
         {failure && (
           <p role="alert" className="alert alert-danger text-body">
             {failure}

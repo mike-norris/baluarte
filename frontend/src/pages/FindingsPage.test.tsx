@@ -2,6 +2,7 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { RouterProvider, createMemoryRouter } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { inventorySearch, pick } from "../test/pickers";
 
 import { findingsHref, type Finding } from "../api/evaluations";
 import { readFindingFilters, writeFindingFilters } from "../findings/filters";
@@ -22,6 +23,7 @@ function page(items: Finding[], next: number | null = null) {
 
 function api(routes: Record<string, () => Response>) {
   return mockApi({
+    ...inventorySearch([], ["acme/api"], 105),
     [ME]: () => json(analyst),
     [FRESHNESS]: () => json(freshness()),
     [EVALUATION_FRESHNESS]: () => json(evaluationFreshness()),
@@ -188,7 +190,7 @@ describe("findings list", () => {
 
     await user.selectOptions(screen.getByRole("combobox", { name: "Severity" }), "critical");
     await user.type(screen.getByRole("textbox", { name: "Rule ID" }), "protected-default-branch");
-    await user.type(screen.getByRole("spinbutton", { name: "Project GitLab ID" }), "105");
+    await pick(user, "Project", "acme/api");
     await user.click(screen.getByRole("button", { name: "Apply filters" }));
 
     expect(await screen.findByText("No findings match these filters.")).toBeInTheDocument();

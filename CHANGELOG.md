@@ -16,6 +16,11 @@ the API or the database schema; the release notes say how to upgrade.
   findings the person owns that are due within a week. A count shows beside the menu entry and
   in the browser title, the dashboard opens with it, and a banner shows on every page while
   anything is overdue. New endpoints: `GET /api/v1/waiting` and `GET /api/v1/waiting/counts`.
+- **Pickers for groups and projects** (M21.2a): fields that asked for group paths, project paths
+  or numeric GitLab project IDs as text now search the monitored inventory and offer what exists,
+  by path. This covers evidence exports, the auditor report, audit packages, label and issue
+  plans, change sets, new remediation plans, the time report and the findings, exceptions and code
+  changes filters. Forms send the same values as before.
 
 ## [0.2.0]
 

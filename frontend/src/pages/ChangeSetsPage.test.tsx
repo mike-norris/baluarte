@@ -8,6 +8,7 @@ import type { CurrentUser } from "../auth/session";
 import { routes } from "../routes";
 import { analyst, json, mockApi, type Call } from "../test/api";
 import { EVALUATION_FRESHNESS, evaluationFreshness, freshness } from "../test/freshness";
+import { inventorySearch, pick } from "../test/pickers";
 import { selectionFrom } from "./ChangeSetsPage";
 
 const ME = "GET /api/v1/auth/me";
@@ -132,6 +133,7 @@ function api(user: CurrentUser, routes: Record<string, (init?: RequestInit) => R
     [LIST]: () => json({ change_sets: [summary] }),
     [SAVED]: () => json({ selections: [] }),
     "GET /api/v1/template-change-sets/7": () => json(changeSet),
+    ...inventorySearch(["platform", "tools"], ["platform/site", "platform/api"]),
     ...routes,
   });
 }
@@ -245,7 +247,7 @@ describe("ChangeSetsPage", () => {
     expect(build).toBeDisabled();
     await user.type(within(form).getByLabelText("Title"), "Tighten platform");
     await user.type(within(form).getByLabelText("Why this change is wanted"), WHY);
-    await user.type(within(form).getByLabelText("Groups"), "platform");
+    await pick(user, "Groups", "platform", "platform", form);
     await user.click(within(form).getByRole("checkbox", { name: "drift" }));
     await user.click(within(form).getByRole("button", { name: "Preview projects" }));
     const region = await within(form).findByRole("region", { name: "Selected projects" });
@@ -375,7 +377,7 @@ describe("ChangeSetsPage", () => {
     const form = await screen.findByRole("form", { name: "Build a change set" });
     await user.type(within(form).getByLabelText("Title"), "Team topics");
     await user.type(within(form).getByLabelText("Why this change is wanted"), WHY);
-    await user.type(within(form).getByLabelText("Groups"), "platform");
+    await pick(user, "Groups", "platform", "platform", form);
     await user.click(within(form).getByRole("radio", { name: "Tags to GitLab topics" }));
     const build = within(form).getByRole("button", { name: "Build change set" });
     expect(build).toBeDisabled();
