@@ -207,6 +207,27 @@ Acceptance: a fresh checkout starts the sandbox with one command, and each perso
 
 M20 is done and released as v0.2.0 ([SANDBOX.md](SANDBOX.md#release-v020-m205)).
 
+### M21 — Forms and actions
+
+Decided 2026-12-04 ([ADR-0024](architecture/ADR-0024-forms-and-actions.md)); five steps (M21.1 to M21.5), with steps and status in [FORMS_AND_ACTIONS.md](FORMS_AND_ACTIONS.md).
+
+- One queue of every decision waiting on the signed-in person, across all areas, with counts in the navigation and a banner for overdue items.
+- Pickers instead of free text wherever a field names something Baluarte holds: groups, projects, people, controls, labels, tags, templates, baselines and currencies. Work items are found by their words, not by reference syntax.
+- Forms that reveal themselves: one primary action per page, side panels, steps for long forms, and submit buttons that name the outcome.
+
+Acceptance: in the sandbox, each persona finds every decision waiting for them from one page without the help, no field asks for an ID, path, code or comma-separated list that Baluarte could offer, and the common tasks take fewer steps than before.
+
+### M22 — GitHub against a live organization
+
+Decided 2026-12-04 ([ADR-0025](architecture/ADR-0025-github-live-organization.md)); five steps (M22.1 to M22.5), with steps and status in [GITHUB_INTEGRATION.md](GITHUB_INTEGRATION.md#live-organization-m22).
+
+- A test organization made only for Baluarte, and recordings of GitHub's real responses that the offline tests are rebuilt from.
+- Every **to verify** item settled, and collection, rules and change evidence fixed where GitHub differs from its documentation.
+- The GitHub App created and installed from Baluarte, with no IDs typed and no private key handled by a person.
+- GitHub releases read, so release practices and release checks apply to GitHub.
+
+Acceptance: one workspace with a GitLab connection and a live GitHub connection is evaluated by one baseline, every GitHub result cites recorded evidence, and signed webhooks from GitHub are processed once. GitHub writes and Enterprise Server stay for later milestones.
+
 ## Each milestone also
 
 - Tests the behaviour that matters for its area, including isolation, authorization, partial failures and provider capability gaps.

@@ -1,0 +1,70 @@
+# Forms and actions
+
+Roadmap M21. Decided in [ADR-0024](architecture/ADR-0024-forms-and-actions.md).
+
+A person who has never read the help should see what is asked of them, choose from what exists, and see the result before they commit. Today they often cannot:
+- **They type what Baluarte already knows.** About 40 fields take group and project paths, numeric project IDs, control codes, usernames, labels, tags or template versions as free text, often separated by commas. The frontend has no picker component.
+- **They read instead of seeing.** The pages carry about 80 hint paragraphs, most describing a syntax that a control or a preview would make unnecessary. Several pages show many forms at once.
+- **Decisions wait unseen.** Timesheets, reviews, change sets, exceptions, evidence, assessments, classifications and period closes each keep their own list. The navigation shows no counts, and the dashboard shows posture, not decisions.
+
+## Steps
+
+| Step | Delivers | Status |
+|---|---|---|
+| M21.1 | Waiting for you: one queue of every decision waiting on the signed-in person, with counts in the navigation and the browser title, a first card on the dashboard and a banner for overdue items | Planned |
+| M21.2 | Pickers: a searchable picker (one or several values), a tag picker and pattern chips, with search on people, controls, labels, templates and baselines; every field that names a group, project, person, control, label, tag, template, baseline or currency uses them | Planned |
+| M21.3 | Work item search: find an issue, epic or merge request by its words, replacing reference syntax (`group/project#12`, `group&5`, `!3`) in classifications, portfolio links and time entries | Planned |
+| M21.4 | Revealing forms: one primary action per page, forms in a side panel, steps for change sets, questions shown only when an earlier answer needs them, advanced options folded, submit buttons that name the outcome, and empty states with one action | Planned |
+| M21.5 | Words and acceptance: one-line page subtitles, plain labels for status codes, hint paragraphs removed where a picker, preview or check now does the job, and timed persona walks in the sandbox before and after | Planned |
+
+## Waiting for you (M21.1)
+
+- **One list across every area**, computed from the states the areas already hold. Nothing new is stored. Each row says what waits, for whom, since when and until when, and offers the one action that settles it.
+- **What counts:**
+
+| Waits for | Item | Action |
+|---|---|---|
+| Approver or backup | Submitted timesheet | Approve or reject |
+| Engineer | Own rejected timesheet; own missing or short week | Fix and resubmit |
+| Reviewer | Baseline, mapping or taxonomy change | Approve or request changes |
+| Approver | Change set or label plan | Approve |
+| Approver | Exception request | Approve or deny |
+| Reviewer | Evidence item; control assessment | Accept or return |
+| Finance | Proposed classification; month ready to close | Approve; close |
+| Owner | Own finding due within 7 days or overdue | Fix, request an exception, or reassign |
+
+- **Only what the person may decide.** Rows follow the same permission and separation-of-duties checks as the action itself: a proposer never sees their own change as waiting for them.
+- **Counts follow the person:** a badge on the navigation entry and on each area, and the count in the browser title. Overdue items sort first, show in red, and raise a banner on every page until there are none.
+- **Acting in place:** a row expands where it is and the action runs there; the person does not leave the list.
+- **API:** `GET /api/v1/waiting` (the list) and `GET /api/v1/waiting/counts` (for badges), scoped to the caller's workspace.
+
+## Pickers (M21.2)
+
+- **Picker:** type to search, choose by name, several values shown as chips. It accepts only values that exist; a name the person created elsewhere (a tag value, a label in a taxonomy draft) is offered as "Add …" only where creating one is allowed.
+- **Tag picker:** a key, then a value, each with suggestions.
+- **Pattern chips:** for fields that really take patterns (release environments, taxonomy group patterns), each chip shows how many things it matches now.
+- **Search:** group and project search already exist on the inventory API. People, controls, labels, templates and baselines get a `q` filter. Every search is scoped to the caller's workspace and permissions.
+- **Fields converted:** listed in the review that preceded this plan. They include evidence scope (numeric project IDs today), control codes in evidence, assessments and packages, change set targeting, settings and template versions, assignees, audit log actors, labels, tags, currencies and the sign-in `amr` and `acr` values.
+- **The API does not change.** Pickers send the values the fields sent before, so scripts and saved links keep working.
+
+## Work item search (M21.3)
+
+- `GET /api/v1/work-items?q=` searches collected issues, epics and merge requests (or their GitHub equivalents) by title and reference, within the caller's workspace.
+- A picker shows each result's title, project, kind and state. Typing a reference still works for those who know it.
+
+## Revealing forms (M21.4)
+
+- One primary action per page, in the same place on every page. Other actions are secondary or sit in a row's menu.
+- Forms open in a side panel or dialog rather than stacking on the page.
+- A change set becomes four steps: what to change, where, review the projects it touches, and submit for approval.
+- A question that depends on an earlier answer appears only once that answer needs it. Advanced options sit under "More options", with a count of those set.
+- Submit buttons name the outcome ("Submit for approval", "Close September") and stay disabled with the reason shown until the form is complete.
+- An empty list says what goes there and offers the action that adds the first one.
+
+## Words and acceptance (M21.5)
+
+- Each page's subtitle is one line, with a link to its help topic.
+- Status codes get plain labels (for example `drift`, `unknown` and `aligned` become "Differs", "Not checked yet" and "Matches").
+- A hint paragraph stays only when it states a consequence the person cannot see.
+
+Acceptance: in the sandbox, each persona finds every decision waiting for them from one page, without the help. No field asks for an ID, a path, a code or a comma-separated list that Baluarte could offer instead. The common tasks (Dana submits a week, Morgan approves it, Fran closes a month, a change set is proposed for a group) take fewer steps than before, timed before M21.1 and after M21.5.
