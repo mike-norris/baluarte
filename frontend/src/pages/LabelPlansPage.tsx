@@ -273,7 +273,7 @@ export function LabelPlansPage() {
       <PageHeader
         pretitle={<Link to={LABELS}>Labels</Link>}
         title="Label plans"
-        subtitle="Plans of the label changes that would bring groups and projects in line with the taxonomy. A plan is applied only after approval, with a separate write token, one step at a time, each read back to verify it. Labels are created, renamed or updated, never deleted."
+        subtitle="Approved plans that bring groups' and projects' labels in line with the taxonomy."
       />
       <CreatePlan />
       <div className="card">

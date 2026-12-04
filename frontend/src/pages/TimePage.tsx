@@ -478,7 +478,7 @@ export function TimePage() {
           <PageHeader
             pretitle="Manager"
             title="Time"
-            subtitle="Time logged and estimated on GitLab issues and merge requests. Time is never a finding or evidence of a control."
+            subtitle="Time logged and estimated on GitLab issues and merge requests."
           />
         </div>
         <ManagerTabs />

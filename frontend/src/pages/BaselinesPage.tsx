@@ -283,7 +283,7 @@ export function BaselinesPage() {
   return (
     <section aria-labelledby="page-title">
       <GovernanceHeader
-        intro="Baselines are rules Baluarte checks against your GitLab configuration. Apply a baseline to the whole instance, a group or a project; closer settings replace broader ones."
+        intro="Rules checked against your GitLab configuration, for the instance, a group or a project."
         action={
           canWrite && policies.data && policies.data.length > 0 ? (
             <div className="d-flex flex-wrap gap-2">

@@ -536,7 +536,7 @@ export function ReportsPage() {
     <div className="stack-3">
       <PageHeader
         title="Reports"
-        subtitle="Hours, cost and the capitalization schedule by any dimension, with budgets. Every figure shows how it is calculated, lists the lines it sums and exports with a manifest."
+        subtitle="Hours, cost and capitalization by any dimension, with budgets."
       />
       {reports.error ? (
         <ErrorMessage error={reports.error} retry={reports.retry} />

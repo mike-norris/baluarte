@@ -144,7 +144,7 @@ export function TimesheetsPage() {
     <div className="stack-3">
       <PageHeader
         title="Timesheets"
-        subtitle="Timesheets waiting for your decision, as an approver, a backup or an administrator, and periods missing or short."
+        subtitle="Timesheets waiting for your decision, and periods missing or short."
       />
       <p role="status" className="text-success-emphasis">
         {message ?? ""}

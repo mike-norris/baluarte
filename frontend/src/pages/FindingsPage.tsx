@@ -358,7 +358,7 @@ export function FindingsPage() {
       <PageHeader
         pretitle="Policies and findings"
         title="Findings"
-        subtitle="Rules a project failed, followed until they pass. An unknown or unsupported latest outcome means the last check could not decide; it never resolves a finding."
+        subtitle="Rules a project failed, followed until they pass."
       />
       <EvaluationNote />
       <div className="d-flex flex-column gap-1 mb-3">

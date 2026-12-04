@@ -14,7 +14,7 @@ import { useDeviceClass } from "../ui/device";
 export const SETTINGS_MANAGE = "settings:manage";
 
 export const INTRO =
-  "These are enforced by GitLab. Baluarte reads them to show where they apply and to check coverage. Change them in GitLab.";
+  "Enforced by GitLab; Baluarte reads them to show where they apply. Change them in GitLab.";
 
 function canManage(permissions: string[] | undefined): boolean {
   return permissions?.includes(SETTINGS_MANAGE) ?? false;

@@ -1428,7 +1428,7 @@ export function ChangeSetsPage() {
   return (
     <section aria-labelledby="page-title" className="stack-4">
       <GovernanceHeader
-        intro="A change set lists the exact template changes to chosen projects, with today's values from evidence, and is approved before anything is applied."
+        intro="Template changes to chosen projects, approved before anything is applied."
         action={
           canPlan && (
             <button

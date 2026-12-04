@@ -215,7 +215,7 @@ export function RemediationNewPage() {
       <PageHeader
         pretitle={<Link to="/remediation">All remediation plans</Link>}
         title="Create a dry-run plan"
-        subtitle="The plan is built from stored evidence and starts as a draft. You submit it, and someone else approves or rejects it. Plans are built only while the projects collection is current."
+        subtitle="Built from stored evidence as a draft; someone other than you approves it."
       />
       <DryRunNotice />
       {user && hasPermission(user, CAN_PLAN) ? (

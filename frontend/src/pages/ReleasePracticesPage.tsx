@@ -812,7 +812,7 @@ export function ReleasePracticesPage() {
   const practices = loaded.data?.practices ?? [];
   return (
     <section aria-labelledby="page-title" className="stack-4">
-      <GovernanceHeader intro="Release practices say how projects are meant to reach production: from the default branch, a protected release tag with deployment approval, or a release branch. Baluarte compares each project's production deployments with its practice." />
+      <GovernanceHeader intro="How each project should reach production, compared with how it did." />
       {message && (
         <p ref={status} role="status" tabIndex={-1} className="fw-medium">
           {message}

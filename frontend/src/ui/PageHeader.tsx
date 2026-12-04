@@ -1,4 +1,7 @@
 import type { ReactNode } from "react";
+import { Link, useInRouterContext, useLocation } from "react-router";
+
+import { helpTopicFor } from "../help/topics";
 
 interface PageHeaderProps {
   title: ReactNode;
@@ -25,7 +28,11 @@ export function PageHeader({ title, pretitle, subtitle, status, actions }: PageH
             </h1>
             {status}
           </div>
-          {subtitle && <p className="text-secondary mt-1 mb-0">{subtitle}</p>}
+          {subtitle && (
+            <p className="text-secondary mt-1 mb-0">
+              {subtitle} <HelpLink />
+            </p>
+          )}
         </div>
         {actions && (
           <div className="col-12 col-md-auto ms-md-auto">
@@ -34,5 +41,21 @@ export function PageHeader({ title, pretitle, subtitle, status, actions }: PageH
         )}
       </div>
     </div>
+  );
+}
+
+/** The page's help topic, after its one-line subtitle: the rest of the story lives there. */
+function HelpLink() {
+  return useInRouterContext() ? <TopicLink /> : null;
+}
+
+function TopicLink() {
+  const { pathname } = useLocation();
+  const topic = pathname.startsWith("/help") ? undefined : helpTopicFor(pathname);
+  if (!topic) return null;
+  return (
+    <Link to={`/help/${topic.slug}`} className="text-nowrap">
+      More in help<span className="visually-hidden">: {topic.title}</span>
+    </Link>
   );
 }

@@ -848,7 +848,7 @@ export function ClassificationsPage() {
     <div className="stack-3">
       <PageHeader
         title="Classifications"
-        subtitle="Whether approved time is capital or operating expense. Engineering proposes; finance approves under a capitalization policy."
+        subtitle="Whether approved time is CapEx or OpEx: engineering proposes, finance approves."
       />
       <p role="status" className="text-success-emphasis">
         {message ?? ""}

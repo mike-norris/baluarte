@@ -553,13 +553,7 @@ export function TimecardPage() {
           <PageHeader
             pretitle="Manager"
             title="Timecard"
-            subtitle={
-              <>
-                Each time log of the period with its developer and the issue&apos;s milestone,
-                iteration, parent and top-level epic. Time removed in GitLab shows as a negative row
-                on the same date, so the totals balance.
-              </>
-            }
+            subtitle="Each time log of the period, with its issue's milestone, iteration and epics."
           />
         </div>
         <ManagerTabs />

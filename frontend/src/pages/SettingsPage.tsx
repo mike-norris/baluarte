@@ -351,7 +351,7 @@ export function SettingsPage() {
         <PageHeader
           pretitle="Administration"
           title="Settings"
-          subtitle="The identity provider, the GitLab connection, the compliance profile, audit log shipping, notifications and system information. Every change is audited; secrets can be replaced but are never shown."
+          subtitle="Sign-in, connections, compliance, audit shipping, notifications and system details."
         />
       </div>
       {allowed && phone ? (

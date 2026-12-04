@@ -126,7 +126,7 @@ export function ReleasesPage() {
   const releases = loaded.data ?? [];
   return (
     <section aria-labelledby="page-title" className="stack-4">
-      <GovernanceHeader intro="Recorded production releases, with who started, approved and deployed each as GitLab records them. An audit release packages one release with its evidence for an auditor: never source code, verifiable offline." />
+      <GovernanceHeader intro="Production releases, with who started, approved and deployed each." />
       {canExport && (
         <div className="form-check">
           <input

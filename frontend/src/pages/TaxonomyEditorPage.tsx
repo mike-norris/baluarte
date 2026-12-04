@@ -494,7 +494,7 @@ export function TaxonomyEditorPage() {
       <PageHeader
         pretitle={<Link to={LABELS}>Labels</Link>}
         title="Propose a label taxonomy"
-        subtitle="The labels every group should have: name, colour, description, and the old names to rename from. Names match exactly; an alias, or the same name in another case or spacing, counts as misnamed."
+        subtitle="The labels every group should have, with colours, descriptions and old names."
       />
       {body}
     </section>

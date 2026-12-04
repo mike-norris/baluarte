@@ -39,12 +39,7 @@ function Header({ title }: { title: string }) {
         <PageHeader
           pretitle="Manager"
           title={title}
-          subtitle={
-            <>
-              Baluarte&apos;s own tags group projects across the GitLab hierarchy, for example by
-              team or cost centre. They never change GitLab and are not evidence of compliance.
-            </>
-          }
+          subtitle="Baluarte's own tags, grouping projects by team or cost centre; they never change GitLab."
         />
       </div>
       <ManagerTabs />

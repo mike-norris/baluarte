@@ -56,7 +56,7 @@ export function CostsPage() {
     <div className="stack-3">
       <PageHeader
         title="Labor cost"
-        subtitle="Approved time priced at each person's rate and split into CapEx and OpEx. Only finance sees this page."
+        subtitle="Approved time priced at each person's rate, as CapEx and OpEx. Finance only."
       />
       <label className="fw-medium">
         Month

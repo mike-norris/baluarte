@@ -175,7 +175,7 @@ export function ManagerPage() {
     <section aria-labelledby="page-title">
       <Header
         title="Manager"
-        intro="Posture, change review, label consistency and time across the groups and teams you follow. Nothing here changes GitLab."
+        intro="Posture, change review, labels and time across the groups and teams you follow."
       />
       <FocusPicker />
       {focus.group && (
@@ -343,10 +343,7 @@ export function TrendsPage() {
 
   return (
     <section aria-labelledby="page-title">
-      <Header
-        title="Trends"
-        intro="How posture and change review moved over time, from the evaluation runs and change records in force at the end of each period."
-      />
+      <Header title="Trends" intro="How posture and change review moved over time." />
       <FocusPicker />
       <form
         key={params.toString()}

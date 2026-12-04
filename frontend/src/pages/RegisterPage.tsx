@@ -46,9 +46,7 @@ import { REGISTER_TABS } from "./registerTabs";
 
 const TABS = REGISTER_TABS;
 
-const SUBTITLE =
-  "Issues a selection rule matches or someone included, with why. Closing an issue is never " +
-  "taken as proof that a control works.";
+const SUBTITLE = "Issues a selection rule matches or someone included, with why.";
 
 function failure(error: unknown): string[] {
   const apiError = asApiError(error);

@@ -395,7 +395,7 @@ export function LabelsPage() {
         <PageHeader
           pretitle="Templates and bulk changes"
           title="Labels"
-          subtitle="One set of labels for every group: the taxonomy in force, and where groups and projects differ from it. Labels that could not be read are unknown, never counted as missing or matching. Fixes are made through reviewed plans, which never delete a label."
+          subtitle="The label taxonomy in force, and where groups and projects differ from it."
         />
         <p className="d-flex flex-wrap gap-3">
           <Link to={LABEL_FINDINGS}>Label consistency findings</Link>

@@ -85,7 +85,7 @@ export function PeriodsPage() {
     <div className="stack-3">
       <PageHeader
         title="Closing"
-        subtitle="Close each month's labor cost. A closed month never changes; later changes are posted as adjustments when the next month closes."
+        subtitle="Close each month's labor cost; later changes post as adjustments to the next close."
       />
       <p role="status" className="text-success-emphasis">
         {message ?? ""}

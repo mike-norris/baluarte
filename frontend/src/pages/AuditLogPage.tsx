@@ -239,13 +239,7 @@ export function AuditLogPage() {
         <PageHeader
           pretitle="Compliance and evidence"
           title="Audit log"
-          subtitle={
-            <>
-              Every sign-in, setting change, baseline change, exception decision and export, with
-              who did it. Times are UTC. Each event&apos;s details carry a SHA-256 digest, checked
-              again here.
-            </>
-          }
+          subtitle="Every sign-in, change, decision and export, with who did it. Times are UTC."
         />
       </div>
       <p className="alert alert-info text-body">

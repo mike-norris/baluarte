@@ -474,7 +474,7 @@ export function EvidenceItemsPage() {
     <section aria-labelledby="page-title">
       <PageHeader
         title="Evidence items"
-        subtitle="Files and links people add for controls, reviewed by someone else, with how long each stays fresh."
+        subtitle="Files and links for controls, reviewed by someone else, with how long each stays fresh."
       />
       {status && (
         <p role="status" className="alert alert-success text-body">

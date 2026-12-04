@@ -90,7 +90,7 @@ export function ReconciliationPage() {
     <div className="stack-3">
       <PageHeader
         title="Reconciliation"
-        subtitle="A month's labor cost by person and by project and epic. Both sum the same lines, so they agree. Only finance sees this page."
+        subtitle="A month's labor cost by person and by project, from the same lines. Finance only."
       />
       <div className="d-flex gap-3 align-items-end flex-wrap">
         <label className="fw-medium">
