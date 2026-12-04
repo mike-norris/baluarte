@@ -248,8 +248,8 @@ function SchedulesSection({ csrf, version, onChanged, panel, setPanel }: Section
         </label>
       </div>
       <p className="text-secondary">
-        The hours a person is expected to work each day. A schedule never changes once made: add a
-        new one and assign it to people from a date on the People page.
+        A schedule never changes once made: add a new one and assign it to people from a date on the
+        People page.
       </p>
       <Problems messages={problems} />
       {found.error ? (

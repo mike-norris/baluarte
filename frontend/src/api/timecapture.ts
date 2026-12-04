@@ -88,15 +88,42 @@ export function duration(minutes: number): string {
   return rest === 0 ? `${String(hours)} h` : `${String(hours)} h ${String(rest)} min`;
 }
 
-/** "1:30", "90", "1.5h" or "45m" as minutes, or null. */
+/** Minutes in each unit a time can be written in, as GitLab counts them: a day is 8 h, a week 5 days. */
+const UNIT_MINUTES: Record<string, number> = { m: 1, min: 1, h: 60, d: 8 * 60, w: 5 * 8 * 60 };
+
+/** The most one entry may hold: it covers one day. */
+export const MAX_ENTRY_MINUTES = 24 * 60;
+
+/**
+ * A time written with its unit ("45m", "1.5h", "1h 30m", "1d", "1w") or as hours and minutes
+ * ("1:30"), as minutes; null for anything else. A bare number is refused: "8" could be minutes
+ * or hours.
+ */
 export function parseDuration(text: string): number | null {
   const value = text.trim().toLowerCase();
   const clock = /^(\d+):([0-5]\d)$/.exec(value);
   if (clock) return Number(clock[1]) * 60 + Number(clock[2]);
-  const hours = /^(\d+(?:\.\d+)?)\s*h$/.exec(value);
-  if (hours) return Math.round(Number(hours[1]) * 60);
-  const minutes = /^(\d+)\s*(?:m|min)?$/.exec(value);
-  if (minutes) return Number(minutes[1]);
+  const parts = /^(?:\d+(?:\.\d+)?\s*(?:min|m|h|d|w)\s*)+$/.test(value)
+    ? [...value.matchAll(/(\d+(?:\.\d+)?)\s*(min|m|h|d|w)/g)]
+    : [];
+  if (parts.length === 0) return null;
+  const units = parts.map((part) => (part[2] === "min" ? "m" : part[2]));
+  if (new Set(units).size !== units.length) return null;
+  const minutes = Math.round(
+    parts.reduce((sum, part) => sum + Number(part[1]) * (UNIT_MINUTES[part[2] ?? ""] ?? 0), 0),
+  );
+  return minutes > 0 ? minutes : null;
+}
+
+/** Why a written time cannot be recorded as one entry, or null when it can. */
+export function durationProblem(text: string): string | null {
+  const value = text.trim();
+  if (!value) return "Enter the time.";
+  if (/^\d+(?:\.\d+)?$/.test(value))
+    return `Add a unit: ${value}h for hours or ${value}m for minutes.`;
+  const minutes = parseDuration(value);
+  if (minutes === null) return "Write the time with a unit, such as 45m, 1.5h, 1h 30m or 1d.";
+  if (minutes > MAX_ENTRY_MINUTES) return "One entry covers one day: at most 24h.";
   return null;
 }
 

@@ -463,15 +463,15 @@ describe("TemplatesPage drift", () => {
     renderPage();
 
     const attention = await screen.findByRole("table", { name: "Projects needing attention" });
-    expect(screen.getByText("1 exceptions end within 14 days")).toBeInTheDocument();
+    expect(screen.getByText("1 exception ends within 14 days")).toBeInTheDocument();
     expect(screen.getByRole("table", { name: "Alignment by template" })).toHaveTextContent(
       "service v1",
     );
     await user.click(within(attention).getByRole("button", { name: "Show platform/backend/svc" }));
 
     const table = await screen.findByRole("table", { name: "Drift of platform/backend/svc" });
-    expect(within(table).getByText("Drift")).toBeInTheDocument();
-    expect(within(table).getByText("Aligned")).toBeInTheDocument();
+    expect(within(table).getByText("Differs")).toBeInTheDocument();
+    expect(within(table).getByText("Matches")).toBeInTheDocument();
     expect(within(table).getByText(/is public; the policy allows private/)).toBeInTheDocument();
     // Auditors cannot propose fixes or request exceptions.
     expect(screen.queryByRole("button", { name: /Propose a fix/ })).not.toBeInTheDocument();

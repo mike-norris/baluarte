@@ -1237,7 +1237,7 @@ export function PeoplePage() {
     <div className="stack-3">
       <PageHeader
         title="People"
-        subtitle="Whose time is recorded: their provider usernames, where their issue time comes from, who approves it, and their department and cost center."
+        subtitle="Whose time is recorded, where it comes from, who approves it, and where they sit."
         actions={
           <button
             type="button"

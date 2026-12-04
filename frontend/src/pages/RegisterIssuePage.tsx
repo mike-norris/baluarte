@@ -22,6 +22,7 @@ import { PageHeader } from "../ui/PageHeader";
 
 import { IssueControls } from "./RegisterMappings";
 import { ExportButton } from "./RegisterExport";
+import { stateLabel } from "../ui/stateLabel";
 
 const SOURCE_LABELS: Record<string, string> = {
   issue: "Issue",
@@ -234,7 +235,7 @@ function EvidenceSections({ capture }: { capture: Capture }) {
                     </td>
                     <td>{mr.relation === "closes" ? "Closes the issue" : "Related"}</td>
                     <td>
-                      {mr.state}
+                      {stateLabel(mr.state)}
                       {mr.merged_at && (
                         <div className="small text-secondary">
                           {formatTime(mr.merged_at)}
@@ -266,7 +267,7 @@ function EvidenceSections({ capture }: { capture: Capture }) {
             {(capture.links ?? []).map((link) => (
               <li key={`link-${String(link.project_id)}-${String(link.iid)}`}>
                 {link.link_type?.replace("_", " ") ?? "linked"}: #{link.iid} {link.title} (
-                {link.state})
+                {stateLabel(link.state)})
               </li>
             ))}
             {(capture.releases ?? []).map((release) => (

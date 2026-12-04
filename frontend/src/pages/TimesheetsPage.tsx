@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useSearchParams } from "react-router";
 
 import {
   duration,
@@ -126,7 +127,12 @@ export function TimesheetsPage() {
   const csrf = session.status === "signed_in" ? session.user.csrf_token : "";
   const [version, setVersion] = useState(0);
   const [message, setMessage] = useState<string | null>(null);
-  const [open, setOpen] = useState<number | null>(null);
+  // A link from Waiting for you names the timesheet to open for review.
+  const [params] = useSearchParams();
+  const [open, setOpen] = useState<number | null>(() => {
+    const asked = Number(params.get("open"));
+    return Number.isSafeInteger(asked) && asked > 0 ? asked : null;
+  });
   const queue = useLoad(`timesheet-queue#${String(version)}`, (signal) =>
     getTimesheetQueue(signal),
   );
@@ -144,7 +150,7 @@ export function TimesheetsPage() {
     <div className="stack-3">
       <PageHeader
         title="Timesheets"
-        subtitle="Timesheets waiting for your decision, as an approver, a backup or an administrator, and periods missing or short."
+        subtitle="Timesheets waiting for your decision, and periods missing or short."
       />
       <p role="status" className="text-success-emphasis">
         {message ?? ""}

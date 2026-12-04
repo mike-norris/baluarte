@@ -44,7 +44,7 @@ import { useLoad } from "../api/useLoad";
 import { useAuth } from "../auth/context";
 import { ErrorMessage } from "../components/ErrorMessage";
 import { GovernanceHeader } from "../policies/GovernanceTabs";
-import { failureText, settingLabels, valueText } from "../templates/format";
+import { driftLabels, failureText, settingLabels, valueText } from "../templates/format";
 import { Badge, type Tone } from "../ui/Badge";
 import { DigestDisplay } from "../ui/DigestDisplay";
 import { EmptyState } from "../ui/EmptyState";
@@ -54,6 +54,7 @@ import { Loading } from "../ui/Loading";
 import { Notice } from "../ui/Notice";
 import { ResponsiveTable, type Column } from "../ui/ResponsiveTable";
 import { Steps, StepSummary } from "../ui/Steps";
+import { stateLabel } from "../ui/stateLabel";
 
 const stateTones: Record<ChangeSetState, Tone> = {
   proposed: "info",
@@ -192,7 +193,10 @@ export function selectionText(form: SelectionForm): string {
   if (list(form.tags).length) parts.push(`tags ${list(form.tags).join(", ")}`);
   if (form.template.trim()) parts.push(`template ${form.template.trim()} in force`);
   if (form.policy.trim()) parts.push(`baseline ${form.policy.trim()}`);
-  if (form.drift.length) parts.push(`drift ${form.drift.join(" or ")}`);
+  if (form.drift.length)
+    parts.push(
+      `drift: ${form.drift.map((status) => driftLabels[status].toLowerCase()).join(" or ")}`,
+    );
   if (form.findings === "open") parts.push("with open findings");
   if (form.findings === "none") parts.push("without open findings");
   return parts.join("; ");
@@ -284,7 +288,7 @@ function SelectionFields({
                     });
                   }}
                 />
-                <span className="form-check-label">{status}</span>
+                <span className="form-check-label">{driftLabels[status]}</span>
               </label>
             ))}
           </div>
@@ -980,10 +984,7 @@ function EvidenceCheck({ checks }: { checks: Verification[] }) {
   return (
     <div>
       <h3 className="h4">Evidence check</h3>
-      <p className="text-secondary">
-        Each applied change compared with what discovery collected after the write. Discovery runs
-        after every stage.
-      </p>
+      <p className="text-secondary">Discovery runs after every stage.</p>
       <ResponsiveTable
         caption="Applied changes against collected evidence"
         columns={columns}
@@ -1284,7 +1285,7 @@ function ChangeSetDetail({
         {set.title}
       </h2>
       <p>
-        <Badge tone={stateTones[set.state]}>{set.state}</Badge>{" "}
+        <Badge tone={stateTones[set.state]}>{stateLabel(set.state)}</Badge>{" "}
         {`${String(set.changes)} changes to ${String(set.targets)} projects, ${String(set.skipped)} skipped. Source: ${sourceText(set)}.${set.created_by_system ? " Proposed automatically by Baluarte for drift; it applies nothing until people approve and apply it." : ""} Until ${new Date(set.expires_at).toLocaleString()}.`}
       </p>
       {set.sensitive && (
@@ -1336,7 +1337,7 @@ function ChangeSetList({
       header: "State",
       render: (row) => (
         <>
-          <Badge tone={stateTones[row.state]}>{row.state}</Badge>
+          <Badge tone={stateTones[row.state]}>{stateLabel(row.state)}</Badge>
           {row.sensitive && (
             <>
               {" "}
@@ -1428,7 +1429,7 @@ export function ChangeSetsPage() {
   return (
     <section aria-labelledby="page-title" className="stack-4">
       <GovernanceHeader
-        intro="A change set lists the exact template changes to chosen projects, with today's values from evidence, and is approved before anything is applied."
+        intro="Template changes to chosen projects, approved before anything is applied."
         action={
           canPlan && (
             <button

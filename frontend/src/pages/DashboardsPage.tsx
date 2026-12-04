@@ -184,7 +184,7 @@ export function DashboardsPage() {
     <div className="stack-3">
       <PageHeader
         title="Dashboards"
-        subtitle="Delivery (the four DORA metrics where their data exists, review and pipeline rates) and security over whole weeks, by project, team or initiative, never by person. Every figure lists what it counts."
+        subtitle="Delivery and security over whole weeks, by project, team or initiative, never by person."
       />
       <div className="btn-group" role="group" aria-label="Dashboard">
         {NAMES.map((option) => (

@@ -162,7 +162,7 @@ describe("waiting for you", () => {
       within(screen.getByRole("table", { name: "Decisions waiting for you" })).getByRole("link", {
         name: "Dana Kim: Nov 23 to Nov 29",
       }),
-    ).toHaveAttribute("href", "/timesheets");
+    ).toHaveAttribute("href", "/timesheets?open=7");
   });
 
   it("sends an exclusion from monitoring to the changes page, where it is decided", async () => {

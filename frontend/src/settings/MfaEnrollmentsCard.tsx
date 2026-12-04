@@ -47,10 +47,9 @@ export function MfaEnrollmentsCard({ csrf }: { csrf: string }) {
         Authenticator apps
       </h2>
       <p className="text-secondary">
-        People who set up an authenticator app for built-in TOTP. Reset one when its phone and
-        recovery codes are lost: the authenticator and recovery codes are removed, the person&apos;s
-        sessions end, and they set up a new one at their next sign-in. Resets are recorded in the
-        audit log. You cannot reset your own.
+        Reset one when its phone and recovery codes are lost: the authenticator and recovery codes
+        are removed, the person&apos;s sessions end, and they set up a new one at their next
+        sign-in. Resets are recorded in the audit log. You cannot reset your own.
       </p>
       <Problems messages={problems} />
       {done && (

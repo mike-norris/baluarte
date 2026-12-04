@@ -33,6 +33,7 @@ import { asApiError, cardClass, Problems } from "../settings/parts";
 import { Badge } from "../ui/Badge";
 import { Loading } from "../ui/Loading";
 import { PageHeader } from "../ui/PageHeader";
+import { stateLabel } from "../ui/stateLabel";
 
 /** Runs a change, collecting its error as problems; resolves true when it succeeded. */
 function useChange(): {
@@ -601,7 +602,7 @@ function ApprovedSection({ version }: Section) {
                       ? ` (proposed ${treatmentLabel(item.proposed_treatment, item.proposed_capex_percent)})`
                       : ""}
                   </td>
-                  <td>{item.state}</td>
+                  <td>{stateLabel(item.state)}</td>
                   <td>
                     {item.decided_by ? personName(item.decided_by) : "Waiting"}
                     {item.decision_note ? `: ${item.decision_note}` : ""}
@@ -773,18 +774,13 @@ function PoliciesSection({ csrf, version, canKeep, onChanged }: Section) {
               });
             }}
           >
-            <label className="fw-medium">
-              Project
-              <input
-                required
-                value={project}
-                placeholder="group/project"
-                onChange={(event) => {
-                  setProject(event.currentTarget.value);
-                }}
-                className="form-control mt-1"
-              />
-            </label>
+            <WorkItemField
+              label="Project"
+              value={project}
+              onChange={setProject}
+              kinds={["project"]}
+              required
+            />
             <label className="fw-medium">
               Phase
               <select
@@ -848,7 +844,7 @@ export function ClassificationsPage() {
     <div className="stack-3">
       <PageHeader
         title="Classifications"
-        subtitle="Whether approved time is capital or operating expense. Engineering proposes; finance approves under a capitalization policy."
+        subtitle="Whether approved time is CapEx or OpEx: engineering proposes, finance approves."
       />
       <p role="status" className="text-success-emphasis">
         {message ?? ""}

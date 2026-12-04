@@ -893,7 +893,7 @@ export function RatesPage() {
     <div className="stack-3">
       <PageHeader
         title="Rates"
-        subtitle="Hourly rates per person, the reporting currency, the fiscal year and exchange rates. Only finance sees this page."
+        subtitle="Hourly rates, the reporting currency, the fiscal year and exchange rates. Finance only."
         actions={
           canManage && (
             <button

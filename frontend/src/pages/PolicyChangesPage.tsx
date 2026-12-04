@@ -83,9 +83,6 @@ function Diff({ id }: { id: number }) {
           </span>
         ))}
       </pre>
-      <p className="small text-secondary">
-        Lines starting with + are added, and lines starting with - are removed.
-      </p>
     </figure>
   );
 }
@@ -333,7 +330,7 @@ export function PolicyChangesPage() {
 
   return (
     <section aria-labelledby="page-title">
-      <GovernanceHeader intro="Every new baseline version, every change to where baselines apply, and every change to the control mapping is recorded here with who proposed it and who approved it. When review is required, a change takes effect only after someone other than its proposer approves it." />
+      <GovernanceHeader intro="Baseline, scope and control mapping changes, with who proposed and approved each." />
       {message && (
         <p ref={status} tabIndex={-1} role="status" className="alert alert-success text-body">
           {message}

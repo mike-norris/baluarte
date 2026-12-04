@@ -83,6 +83,7 @@ describe("PeriodsPage", () => {
 
     expect(await screen.findByRole("heading", { name: "Closing", level: 1 })).toBeInTheDocument();
     expect(await screen.findByLabelText("Month")).toHaveValue("2026-12");
+    expect(screen.getByRole("button", { name: "Close December 2026" })).toBeEnabled();
     const pending = screen.getByRole("region", { name: "Waiting to be posted" });
     expect(within(pending).getByText("Changed (provisional to actual)")).toBeInTheDocument();
     const closes = screen.getByRole("region", { name: "Closes" });

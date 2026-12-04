@@ -21,7 +21,7 @@ export function WhereBaselinesApplyPage() {
 
   return (
     <section aria-labelledby="page-title">
-      <GovernanceHeader intro="Closer settings replace broader ones: a project's own setting, then its group, then that group's parents, then the whole instance. Each row shows what is set there and what it inherits." />
+      <GovernanceHeader intro="Where each baseline applies; closer settings replace broader ones." />
       {message && (
         <p ref={status} role="status" tabIndex={-1} className="fw-medium">
           {message}

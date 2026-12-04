@@ -23,6 +23,7 @@ import { KpiCard } from "../ui/KpiCard";
 import { Loading } from "../ui/Loading";
 import { ResponsiveTable, type Column } from "../ui/ResponsiveTable";
 import {
+  driftCountWords,
   driftLabels,
   driftTones,
   failureText,
@@ -31,6 +32,7 @@ import {
   useCsrf,
   valueText,
 } from "./format";
+import { stateLabel } from "../ui/stateLabel";
 
 const DEFAULT_DAYS = 30;
 const REASSESS_DAYS = 90;
@@ -108,7 +110,7 @@ function StatusBadge({ status }: { status: DriftStatus }) {
 function countsText(counts: Partial<Record<DriftStatus, number>>): string {
   return (["drift", "unknown", "excepted", "aligned", "unsupported"] as const)
     .filter((status) => counts[status])
-    .map((status) => `${String(counts[status])} ${driftLabels[status].toLowerCase()}`)
+    .map((status) => `${String(counts[status])} ${driftCountWords[status]}`)
     .join(", ");
 }
 
@@ -196,7 +198,7 @@ export function AlignmentPanel({
                 value={loaded.data.projects_unknown}
                 footnote={
                   loaded.data.expiring_exceptions > 0
-                    ? `${String(loaded.data.expiring_exceptions)} exceptions end within 14 days`
+                    ? `${String(loaded.data.expiring_exceptions)} ${loaded.data.expiring_exceptions === 1 ? "exception ends" : "exceptions end"} within 14 days`
                     : undefined
                 }
               />
@@ -678,7 +680,7 @@ export function ExceptionsPanel({
       header: "State",
       render: (row) => (
         <>
-          <span>{row.state}</span>
+          <span>{stateLabel(row.state)}</span>
           <p className="small text-secondary mb-0">
             {`until ${dateText(row.expires_at)}`}
             {row.expiring && " (ends soon)"}

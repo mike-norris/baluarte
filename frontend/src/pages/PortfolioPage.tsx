@@ -622,7 +622,7 @@ export function PortfolioPage() {
     <div className="stack-3">
       <PageHeader
         title="Portfolio"
-        subtitle="Portfolios, programs, initiatives and milestones. Plans live here; the work stays in GitLab and GitHub."
+        subtitle="Portfolios, programs, initiatives and milestones; the work stays in GitLab and GitHub."
       />
       {found.error ? (
         <ErrorMessage error={found.error} retry={found.retry} />

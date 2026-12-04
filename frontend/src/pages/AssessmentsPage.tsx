@@ -503,7 +503,7 @@ export function AssessmentsPage() {
     <section aria-labelledby="page-title">
       <PageHeader
         title="Assessments"
-        subtitle="People's conclusions about controls, citing evidence and approved by someone other than the assessor."
+        subtitle="Conclusions about controls, citing evidence, approved by someone other than the assessor."
       />
       {status && (
         <p role="status" className="alert alert-success text-body">

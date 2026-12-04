@@ -11,6 +11,7 @@ import {
   getTimer,
   listCategories,
   listRecords,
+  durationProblem,
   parseDuration,
   removeRecord,
   startTimer,
@@ -27,6 +28,7 @@ import { asApiError, cardClass, Problems } from "../settings/parts";
 import { Badge } from "../ui/Badge";
 import { Loading } from "../ui/Loading";
 import { PageHeader } from "../ui/PageHeader";
+import { SubmitButton } from "../ui/FormParts";
 
 function useCsrf(): string {
   const { session } = useAuth();
@@ -254,7 +256,8 @@ function AddEntry({
   const [reference, setReference] = useState("");
   const [description, setDescription] = useState("");
   const chosen = categories.find((item) => item.key === category);
-  const minutes = parseDuration(length);
+  const lengthProblem = durationProblem(length);
+  const minutes = lengthProblem ? null : parseDuration(length);
 
   return (
     <section aria-labelledby="add-entry-title" className={cardClass}>
@@ -305,7 +308,7 @@ function AddEntry({
           <input
             required
             value={length}
-            placeholder="1:30"
+            placeholder="1h 30m"
             aria-invalid={length !== "" && minutes === null}
             onChange={(event) => {
               setLength(event.currentTarget.value);
@@ -346,12 +349,13 @@ function AddEntry({
             className="form-control mt-1"
           />
         </label>
-        <button type="submit" className="btn btn-primary" disabled={busy || minutes === null}>
+        <SubmitButton busy={busy} reason={length ? lengthProblem : "Enter the time."}>
           Add
-        </button>
+        </SubmitButton>
       </form>
       <p className="text-secondary mt-2 mb-0">
-        Write time as 1:30, 90, 1.5h or 45m. Find a work item by its title, or type its reference.
+        Write time with its unit: 45m, 1.5h, 1h 30m or 1d (8h). Find a work item by its title, or
+        type its reference.
       </p>
     </section>
   );

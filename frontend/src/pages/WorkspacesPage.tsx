@@ -282,7 +282,7 @@ export function WorkspacesPage() {
       <PageHeader
         pretitle="Administration"
         title="Workspaces"
-        subtitle="Each workspace keeps its own connections, inventory, baselines, findings, evidence and audit trail. Identity provider groups decide who works in which."
+        subtitle="Separate connections, inventory, findings and evidence, and who works in which."
       />
       {message && (
         <Notice tone="success" role="status">

@@ -530,7 +530,7 @@ export function ConnectionsPage() {
       <PageHeader
         pretitle="Connections and inventory"
         title="Connections"
-        subtitle="The GitLab deployments and GitHub organizations Baluarte collects from, each with its own credential, schedule and health."
+        subtitle="The GitLab deployments and GitHub organizations Baluarte reads, and their health."
       />
       {message && (
         <Notice tone="success" role="status">

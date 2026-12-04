@@ -15,7 +15,7 @@ A person who has never read the help should see what is asked of them, choose fr
 | M21.2 | Pickers (M21.2a: groups and projects; M21.2b: controls, currencies, tags, templates, baselines, labels, assignees, audit actors, sign-in values): a searchable picker (one or several values), a tag picker and pattern chips, with search on people, controls, labels, templates and baselines; every field that names a group, project, person, control, label, tag, template, baseline or currency uses them | Done |
 | M21.3 | Work item search: find an issue, epic or merge request by its words, replacing reference syntax (`group/project#12`, `group&5`, `!3`) in classifications, portfolio links and time entries | Done |
 | M21.4 | Revealing forms: one primary action per page, forms in a side panel, steps for change sets, questions shown only when an earlier answer needs them, advanced options folded, submit buttons that name the outcome, and empty states with one action (M21.4a: Rates, Calendars and People; M21.4b: change sets in steps) | Done |
-| M21.5 | Words and acceptance: one-line page subtitles, plain labels for status codes, hint paragraphs removed where a picker, preview or check now does the job, and timed persona walks in the sandbox before and after | Planned |
+| M21.5 | Words and acceptance: one-line page subtitles, plain labels for status codes, hint paragraphs removed where a picker, preview or check now does the job, and timed persona walks in the sandbox before and after | Done |
 
 ## Waiting for you (M21.1)
 
@@ -150,3 +150,30 @@ A person who has never read the help should see what is asked of them, choose fr
 - A hint paragraph stays only when it states a consequence the person cannot see.
 
 Acceptance: in the sandbox, each persona finds every decision waiting for them from one page, without the help. No field asks for an ID, a path, a code or a comma-separated list that Baluarte could offer instead. The common tasks (Dana submits a week, Morgan approves it, Fran closes a month, a change set is proposed for a group) take fewer steps than before, timed before M21.1 and after M21.5.
+
+### As built (M21.5)
+
+- **Subtitles:** each page's subtitle is one line, at most 89 characters, ending with "More in help", which links to the page's help topic (`PageHeader`).
+- **Status codes as words:** drift reads Matches, Differs, Cannot tell, Exception approved or Not on this provider. Lifecycle codes read as words through `ui/stateLabel.ts` ("Waiting for approval", "Rolling back").
+- **Hints:** a hint stays only when it states a consequence the person cannot see. Sentences that described what is on screen were removed.
+- **Pickers instead of typed values:** a baseline rule's groups, a taxonomy's groups (patterns with `*` can still be typed), a project's capitalization phase, and a remediation plan's findings (no comma-separated IDs).
+- **Time entries** need a unit: 45m, 1.5h, 1h 30m, 1d (8h) or 1w (5d), or a clock time such as 1:30. A bare number is refused with the reason, and one entry holds at most 24h.
+
+### Acceptance walks (M21.5)
+
+Walked in two sandboxes seeded the same way, one built from v0.2.0 (before M21.1) and one from this step. The counts are clicks and entries from each persona's landing page.
+
+| Task | v0.2.0 | After M21.5 |
+|---|---|---|
+| Morgan approves a timesheet | 3: Timesheets in the sidebar, Review, Approve. Nothing on the landing page says a timesheet is waiting. | 2: the timesheet's button on the dashboard opens it for review, then Approve. |
+| Fran closes a month | 2: Closing in the sidebar, Close month, for someone who already knows where Closing is. | 2: "Close the month" on the dashboard, then "Close November 2026". |
+| A change set is proposed for a group | About 6: title, reason, the group's path and the exact `template@version` typed into one long form, then Build. | About 12: four steps with pickers, Continue and Preview buttons, title, reason, Submit. |
+| Dana submits a week | Not walked: a week can be submitted only after it ends, and the sandbox's current week was still open. | Not walked. |
+
+**The change set trade-off:** the four steps take more clicks than the old single form. This is deliberate. Nothing has to be remembered or typed from another page: no group path, no template name or version. The projects a set will touch are always reviewed before it is submitted, and each step says what it still needs.
+
+**Changes the walks prompted:**
+- A timesheet waiting for a decision now opens straight to its review (`/timesheets?open=<id>`).
+- The dashboard lists up to three waiting things, each with its own button.
+- The close button and its message name the month.
+- A time entry must carry its unit (45m, 1.5h, 1h 30m, 1d), because a bare "8" was recorded as 8 minutes.

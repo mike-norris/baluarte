@@ -9,6 +9,7 @@ import { cardClass } from "../settings/parts";
 import { Badge } from "../ui/Badge";
 import { Loading } from "../ui/Loading";
 import { PageHeader } from "../ui/PageHeader";
+import { stateLabel } from "../ui/stateLabel";
 
 function View({
   id,
@@ -90,7 +91,7 @@ export function ReconciliationPage() {
     <div className="stack-3">
       <PageHeader
         title="Reconciliation"
-        subtitle="A month's labor cost by person and by project and epic. Both sum the same lines, so they agree. Only finance sees this page."
+        subtitle="A month's labor cost by person and by project, from the same lines. Finance only."
       />
       <div className="d-flex gap-3 align-items-end flex-wrap">
         <label className="fw-medium">
@@ -188,7 +189,7 @@ export function ReconciliationPage() {
                           <td>{line.reference ?? line.category ?? ""}</td>
                           <td>{plain(line.hours)}</td>
                           <td>{line.reporting_amount ? plain(line.reporting_amount) : ""}</td>
-                          <td>{line.state}</td>
+                          <td>{stateLabel(line.state)}</td>
                           <td className="text-secondary">
                             timesheet {String(line.timesheet_id)} v{String(line.timesheet_version)}
                             {line.rate_id ? `, rate ${String(line.rate_id)}` : ""}

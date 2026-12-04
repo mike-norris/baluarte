@@ -152,10 +152,7 @@ export function ComplianceCard({ csrf }: { csrf: string }) {
       <h2 id="compliance-heading" className="card-title">
         Compliance profile
       </h2>
-      <p className="text-secondary">
-        The frameworks Baluarte itself must meet, and the retention, session and review settings
-        they require. Every change is audited and appears in evidence exports.
-      </p>
+      <p className="text-secondary">Every change is audited and appears in evidence exports.</p>
       <p role="status" className="text-success-emphasis">
         {message ?? ""}
       </p>

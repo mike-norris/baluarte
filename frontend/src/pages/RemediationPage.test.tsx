@@ -557,6 +557,8 @@ describe("creating a remediation plan", () => {
     const calls = api(planner, {
       "POST /api/v1/remediation/plans": () => json(plan({ state: "draft" }), 201),
       [PLAN]: () => json(plan({ state: "draft" })),
+      "GET /api/v1/findings?state=open&outcome=fail&limit=50": () =>
+        json({ items: [finding(5)], next_after_id: null }),
     });
     const router = renderAt("/remediation/new?project=105&policy=corporate-default&rule=r1");
 
@@ -568,14 +570,16 @@ describe("creating a remediation plan", () => {
       }),
     ).toHaveTextContent(dryRun);
 
-    await user.type(screen.getByRole("textbox", { name: /Finding IDs/ }), "5, 6");
+    // Findings are found by rule or project, not typed as IDs.
+    await user.type(screen.getByRole("combobox", { name: "Findings" }), "5");
+    await user.click(await screen.findByRole("option", { name: /^#5 / }));
     await user.click(screen.getByRole("button", { name: "Build dry-run plan" }));
     expect(await screen.findByRole("alert")).toHaveTextContent(
-      "Give either finding IDs or filters, not both.",
+      "Choose either findings or filters, not both.",
     );
     expect(posts(calls)).toHaveLength(0);
 
-    await user.clear(screen.getByRole("textbox", { name: /Finding IDs/ }));
+    await user.click(screen.getByRole("button", { name: /^Remove #5 / }));
     await user.click(screen.getByRole("button", { name: "Build dry-run plan" }));
 
     expect(
@@ -612,7 +616,7 @@ describe("creating a remediation plan", () => {
     });
     renderAt("/remediation/new?finding=6");
 
-    expect(await screen.findByRole("textbox", { name: /Finding IDs/ })).toHaveValue("6");
+    expect(await screen.findByRole("button", { name: "Remove Finding #6" })).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Build dry-run plan" }));
 
     const alert = await screen.findByRole("alert");

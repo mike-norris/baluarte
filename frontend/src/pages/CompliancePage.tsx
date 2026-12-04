@@ -372,10 +372,7 @@ function Exceptions({
       <h2 id="exceptions-heading" className="card-title">
         Exceptions
       </h2>
-      <p className="text-secondary">
-        Time-limited permission to run below one control&apos;s requirement. Requests, decisions and
-        revocations are audited.
-      </p>
+      <p className="text-secondary">Requests, decisions and revocations are audited.</p>
       {csrf &&
         (requesting ? (
           <ExceptionRequestForm
@@ -604,7 +601,7 @@ export function CompliancePage() {
         <PageHeader
           pretitle="Compliance and evidence"
           title="Compliance"
-          subtitle="How Baluarte itself meets the frameworks in its operating profile: retention, sessions, change review, encryption and the attestations an administrator records. Findings, by contrast, check your GitLab projects."
+          subtitle="How Baluarte itself meets the frameworks in its operating profile."
         />
       </div>
       <p role="status" className="text-success-emphasis">

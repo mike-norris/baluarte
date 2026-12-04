@@ -40,6 +40,15 @@ the API or the database schema; the release notes say how to upgrade.
 - **Change sets in four steps** (M21.4b): "New change set" opens a side panel that asks what to
   change, where, shows the projects it would touch, then asks for the title and rationale before
   "Submit for approval". Each step says what it still needs; rarely used criteria are folded.
+- **Plainer words** (M21.5): one-line page subtitles with a link to help; drift and lifecycle
+  states in words ("Differs", "Waiting for approval") instead of codes; pickers instead of typed
+  group paths and finding IDs. The dashboard lists up to three things waiting for you, each with
+  its button, and a waiting timesheet opens straight to its review. Closing names the month.
+
+### Changed
+
+- Time entries need a unit (45m, 1.5h, 1h 30m, 1d): a bare number such as "8" is refused, because
+  it was recorded as minutes when hours were meant.
 
 ### Fixed
 

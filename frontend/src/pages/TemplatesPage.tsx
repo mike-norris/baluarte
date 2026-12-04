@@ -768,7 +768,7 @@ export function TemplatesPage() {
   const templates = loaded.data?.templates ?? [];
   return (
     <section aria-labelledby="page-title" className="stack-4">
-      <GovernanceHeader intro="Templates name exactly how repositories should be configured. Assigning one does not change anything yet and does not make a project compliant: baselines still judge that." />
+      <GovernanceHeader intro="How repositories should be configured; assigning one changes nothing on its own." />
       {message && (
         <p ref={status} role="status" tabIndex={-1} className="fw-medium">
           {message}

@@ -105,7 +105,7 @@ describe("controls page", () => {
     expect(screen.getByText(/1 not met, 1 not covered, 1 met outside gitlab/)).toHaveTextContent(
       "mapping version 2026.11",
     );
-    expect(screen.getByText(/It is not a certification/)).toBeInTheDocument();
+    expect(screen.getByText(/Not a certification: your auditor decides/)).toBeInTheDocument();
   });
 
   it("filters by status and switches framework", async () => {

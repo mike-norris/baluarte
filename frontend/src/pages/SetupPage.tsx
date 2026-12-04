@@ -758,7 +758,7 @@ export function SetupPage() {
       <div>
         <PageHeader
           title="Set up Baluarte"
-          subtitle="Connect your identity provider for sign-in and, optionally, the GitLab instance to govern, then choose the compliance frameworks Baluarte itself must meet. Secrets are stored encrypted and are never shown again."
+          subtitle="Connect sign-in and, optionally, GitLab, then choose the frameworks Baluarte must meet."
         />
       </div>
       {body}

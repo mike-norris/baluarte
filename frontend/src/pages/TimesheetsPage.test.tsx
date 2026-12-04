@@ -111,14 +111,15 @@ describe("TimesheetsPage", () => {
         return json(view);
       },
     });
-    const router = createMemoryRouter(routes, { initialEntries: ["/timesheets"] });
+    // A link from Waiting for you opens the timesheet it names.
+    const router = createMemoryRouter(routes, { initialEntries: ["/timesheets?open=1"] });
     render(<RouterProvider router={router} />);
 
     expect(
       await screen.findByRole("heading", { name: "Timesheets", level: 1 }),
     ).toBeInTheDocument();
     expect(await screen.findByText("Dev One")).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Review" }));
+    expect(screen.getByRole("button", { name: "Close" })).toHaveAttribute("aria-expanded", "true");
     expect(
       await screen.findByText(/Logged in GitLab, acme\/web#7 \(rounded to 45 min\)/),
     ).toBeInTheDocument();

@@ -8,6 +8,7 @@ import { DigestDisplay } from "./DigestDisplay";
 import { Dialog } from "./Dialog";
 import { Lifecycle } from "./Lifecycle";
 import { PageHeader } from "./PageHeader";
+import { MemoryRouter } from "react-router";
 import { Pagination } from "./Pagination";
 import { ResponsiveTable } from "./ResponsiveTable";
 
@@ -29,6 +30,16 @@ describe("shared components", () => {
       "id",
       "page-title",
     );
+  });
+
+  it("ends the subtitle with a link to the page's help topic", () => {
+    render(
+      <MemoryRouter initialEntries={["/findings"]}>
+        <PageHeader title="Findings" subtitle="Rules a project failed." />
+      </MemoryRouter>,
+    );
+    const link = screen.getByRole("link", { name: /^More in help: / });
+    expect(link.getAttribute("href")).toMatch(/^\/help\//);
   });
 
   it("labels each cell with its column, so rows stack readably on phones", () => {

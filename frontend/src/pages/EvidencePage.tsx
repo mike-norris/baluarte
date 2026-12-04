@@ -414,7 +414,7 @@ export function EvidencePage() {
         <PageHeader
           pretitle="Compliance and evidence"
           title="Evidence"
-          subtitle="Export findings, evaluations and the GitLab observations they judged, with collection errors and freshness. Unknown and failed collection state is exported, never dropped."
+          subtitle="Export findings, evaluations and the observations they judged."
         />
       </div>
       <CollectionNote />

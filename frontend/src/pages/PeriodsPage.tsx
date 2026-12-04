@@ -11,6 +11,7 @@ import { asApiError, cardClass, Problems } from "../settings/parts";
 import { Badge } from "../ui/Badge";
 import { Loading } from "../ui/Loading";
 import { PageHeader } from "../ui/PageHeader";
+import { stateLabel } from "../ui/stateLabel";
 
 const KINDS = { added: "Added", changed: "Changed", removed: "Removed" } as const;
 
@@ -51,6 +52,13 @@ function ReopenForm({
 }
 
 /** Closed months, the next month to close and adjustments waiting to be posted (M17.4). */
+/** ``2026-11`` as "November 2026". */
+function monthName(month: string): string {
+  const date = new Date(`${month}-01T00:00:00Z`);
+  if (Number.isNaN(date.getTime())) return month;
+  return date.toLocaleString("en", { month: "long", year: "numeric", timeZone: "UTC" });
+}
+
 export function PeriodsPage() {
   const { session } = useAuth();
   const csrf = session.status === "signed_in" ? session.user.csrf_token : "";
@@ -85,7 +93,7 @@ export function PeriodsPage() {
     <div className="stack-3">
       <PageHeader
         title="Closing"
-        subtitle="Close each month's labor cost. A closed month never changes; later changes are posted as adjustments when the next month closes."
+        subtitle="Close each month's labor cost; later changes post as adjustments to the next close."
       />
       <p role="status" className="text-success-emphasis">
         {message ?? ""}
@@ -110,7 +118,7 @@ export function PeriodsPage() {
                 className="row g-2 align-items-end"
                 onSubmit={(event) => {
                   event.preventDefault();
-                  void run(() => closeMonth(target, note, csrf), `Closed ${target}.`);
+                  void run(() => closeMonth(target, note, csrf), `Closed ${monthName(target)}.`);
                 }}
               >
                 <label className="col-sm-3 fw-medium">
@@ -138,7 +146,7 @@ export function PeriodsPage() {
                 </label>
                 <div className="col-sm-3">
                   <button type="submit" className="btn btn-primary" disabled={busy || !target}>
-                    Close month
+                    {target ? `Close ${monthName(target)}` : "Close the month"}
                   </button>
                 </div>
               </form>
@@ -173,7 +181,7 @@ export function PeriodsPage() {
                         <td>
                           {KINDS[a.kind]}
                           {a.previous_state && a.state && a.previous_state !== a.state
-                            ? ` (${a.previous_state} to ${a.state})`
+                            ? ` (${stateLabel(a.previous_state).toLowerCase()} to ${stateLabel(a.state).toLowerCase()})`
                             : ""}
                         </td>
                         <td>{plain(a.amount_delta)}</td>
