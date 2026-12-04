@@ -20,12 +20,21 @@ const kindLabels: Record<WorkItemKind, string> = {
   merge_request: "Merge request",
 };
 
-/** A result as a choice: its title (or reference), then kind, reference and state. */
+/** The shape of a reference: group/project, with #12, !3, or group&5; words are not one. */
+const REFERENCE = /^[A-Za-z0-9_.][A-Za-z0-9_./-]*?(?:[#!&]\d+)?$/;
+
+function looksLikeReference(typed: string): boolean {
+  return REFERENCE.test(typed) && (typed.includes("/") || /[#!&]\d+$/.test(typed));
+}
+
+/** A result as a choice: its title (or reference), then kind, reference and state. A project
+ * shows its path, since its name alone may be shared by several. */
 export function workItemOption(item: WorkItem): PickerOption {
-  const detail = [kindLabels[item.kind], item.title ? item.reference : null, item.state]
+  const titled = item.kind !== "project" && item.title !== null;
+  const detail = [kindLabels[item.kind], titled ? item.reference : null, item.state]
     .filter(Boolean)
     .join(" · ");
-  return { value: item.reference, label: item.title ?? item.reference, detail };
+  return { value: item.reference, label: titled ? (item.title ?? "") : item.reference, detail };
 }
 
 /** Work items Baluarte has read, of these kinds, by title or reference. */
@@ -81,6 +90,7 @@ export function WorkItemField({
         onChange(option?.value ?? "");
       }}
       allowNew="Use this reference as typed"
+      acceptNew={looksLikeReference}
       required={required}
     />
   );

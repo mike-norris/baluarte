@@ -34,6 +34,8 @@ interface PickerProps {
   /** Offer what was typed as a new value ("Add …") when nothing matches it exactly, with this
    * line under it; only where a value may name something not listed, such as a GitLab label. */
   allowNew?: string | undefined;
+  /** With ``allowNew``: whether what was typed may be added (by default, anything). */
+  acceptNew?: ((typed: string) => boolean) | undefined;
   /** How long typing must pause before searching. */
   delayMs?: number;
 }
@@ -62,6 +64,7 @@ export function Picker({
   disabled = false,
   required = false,
   allowNew,
+  acceptNew,
   delayMs = 200,
 }: PickerProps) {
   const id = useId();
@@ -103,6 +106,7 @@ export function Picker({
     allowNew !== undefined &&
     found.state === "done" &&
     typed !== "" &&
+    (acceptNew === undefined || acceptNew(typed)) &&
     !chosen.has(typed) &&
     !found.options.some((option) => option.value === typed);
   const adding: PickerOption | null = fresh
@@ -133,10 +137,12 @@ export function Picker({
       event.preventDefault();
       setActive((index) => Math.max(index - 1, 0));
     } else if (event.key === "Enter") {
-      const option = options[active];
-      if (open && option) {
+      // While the list is open, Enter chooses; it never sends the form, even with nothing to
+      // choose. With the list closed it does, as in any field.
+      if (open) {
         event.preventDefault();
-        choose(option);
+        const option = options[active];
+        if (option) choose(option);
       }
     } else if (event.key === "Escape") {
       if (open) {

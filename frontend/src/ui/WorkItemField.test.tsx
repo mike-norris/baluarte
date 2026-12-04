@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { json, mockApi } from "../test/api";
 import { pick } from "../test/pickers";
-import { WorkItemField } from "./WorkItemField";
+import { WorkItemField, workItemOption } from "./WorkItemField";
 
 function Harness() {
   const [reference, setReference] = useState("");
@@ -53,13 +53,40 @@ describe("work item field", () => {
     expect(params.getAll("kind")).toEqual(["issue", "epic"]);
   });
 
-  it("uses a typed reference for work not read yet", async () => {
+  it("uses a typed reference for work not read yet, but not plain words", async () => {
     mockApi({ "GET /api/v1/work-items?*": () => json({ items: [] }) });
     const user = userEvent.setup();
     render(<Harness />);
 
+    await user.type(screen.getByRole("combobox", { name: "Work item" }), "database");
+    expect(await screen.findByText("Nothing matches “database”")).toBeInTheDocument();
+    await user.clear(screen.getByRole("combobox", { name: "Work item" }));
+
     await pick(user, "Work item", "acme/web#9", "Add “acme/web#9” Use this reference as typed");
 
     expect(screen.getByLabelText("Sent")).toHaveTextContent("acme/web#9");
+  });
+});
+
+describe("work item options", () => {
+  it("names a project by its path and other work by its title", () => {
+    expect(
+      workItemOption({
+        kind: "project",
+        reference: "acme/payments/ledger",
+        title: "ledger",
+        container: "acme/payments/ledger",
+        state: null,
+      }),
+    ).toEqual({ value: "acme/payments/ledger", label: "acme/payments/ledger", detail: "Project" });
+    expect(
+      workItemOption({
+        kind: "merge_request",
+        reference: "acme/api!3",
+        title: null,
+        container: "acme/api",
+        state: "merged",
+      }),
+    ).toEqual({ value: "acme/api!3", label: "acme/api!3", detail: "Merge request · merged" });
   });
 });
