@@ -13,7 +13,7 @@ A person who has never read the help should see what is asked of them, choose fr
 |---|---|---|
 | M21.1 | Waiting for you: one queue of every decision waiting on the signed-in person, with counts in the navigation and the browser title, a first card on the dashboard and a banner for overdue items | Done |
 | M21.2 | Pickers (M21.2a: groups and projects; M21.2b: controls, currencies, tags, templates, baselines, labels, assignees, audit actors, sign-in values): a searchable picker (one or several values), a tag picker and pattern chips, with search on people, controls, labels, templates and baselines; every field that names a group, project, person, control, label, tag, template, baseline or currency uses them | Done |
-| M21.3 | Work item search: find an issue, epic or merge request by its words, replacing reference syntax (`group/project#12`, `group&5`, `!3`) in classifications, portfolio links and time entries | Planned |
+| M21.3 | Work item search: find an issue, epic or merge request by its words, replacing reference syntax (`group/project#12`, `group&5`, `!3`) in classifications, portfolio links and time entries | Done |
 | M21.4 | Revealing forms: one primary action per page, forms in a side panel, steps for change sets, questions shown only when an earlier answer needs them, advanced options folded, submit buttons that name the outcome, and empty states with one action | Planned |
 | M21.5 | Words and acceptance: one-line page subtitles, plain labels for status codes, hint paragraphs removed where a picker, preview or check now does the job, and timed persona walks in the sandbox before and after | Planned |
 
@@ -91,6 +91,16 @@ A person who has never read the help should see what is asked of them, choose fr
 
 - `GET /api/v1/work-items?q=` searches collected issues, epics and merge requests (or their GitHub equivalents) by title and reference, within the caller's workspace.
 - A picker shows each result's title, project, kind and state. Typing a reference still works for those who know it.
+
+### As built (M21.3)
+
+- **`GET /api/v1/work-items?q=&kind=&limit=`** (`inventory:read`) searches only what Baluarte has read, never the provider. Projects come from the inventory, by path or name. Issues come from logged time, the register and closed issues, by title or reference, with their state. Epics come from issues' parents and top-level ancestors, by title, as `group&5`. Merge requests come from code changes, by reference only, because their titles are not stored. An exact reference comes first, then references and titles that start with what was typed. Every source is filtered to the workspace.
+- **`WorkItemField`** shows each result's title, then kind, reference and state, and sends the reference. A reference typed in full can be used as typed ("Add …"), for work not read yet. The server resolves it as before.
+- **Used by:**
+  - classification targets and "What applies" (projects, epics, issues);
+  - portfolio links (all four kinds);
+  - time records and timers (all four kinds).
+- **Not found by search:** an issue nobody logged time on that is not in the register and not closed, and an epic no issue with time belongs to. They are still named by typing the reference. GitHub repositories, issues and pull requests are found the same way, because they live in the same inventory and evidence tables.
 
 ## Revealing forms (M21.4)
 

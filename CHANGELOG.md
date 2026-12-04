@@ -28,6 +28,10 @@ the API or the database schema; the release notes say how to upgrade.
   `GET /api/v1/framework-controls`, `GET /api/v1/register/labels`,
   `GET /api/v1/register/assignees`, `GET /api/v1/time/labels` and
   `GET /api/v1/audit-events/actors`.
+- **Work item search** (M21.3): classifications, portfolio links and time records find a project,
+  epic, issue or merge request by its title, showing its kind, reference and state, instead of
+  asking for `group/project#12`-style references. A full reference can still be typed. New
+  endpoint: `GET /api/v1/work-items`.
 
 ## [0.2.0]
 

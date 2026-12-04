@@ -91,7 +91,7 @@ Baluarte calculates and records; it does not decide accounting treatment. No wor
   - A classification's target, date, rationale and proposal never change. It moves once from `proposed` to `approved`, `rejected` or `withdrawn`, and once from `approved` to `superseded`.
   - An approval cites a policy version. Treatment and percentage agree: CapEx is 100, OpEx 0, and mixed from 1 to 99.
   - There is one open proposal and one approved classification per target and date. Approving again for the same target and date supersedes the earlier approval, which stays readable.
-- **Targets** are named the way time entries name work: `group/project`, `group/project#12` or `group&5`, or a work category key. Merge requests are not classified: their time follows the project.
+- **Targets** are named the way time entries name work: `group/project`, `group/project#12` or `group&5`, or a work category key. Merge requests are not classified: their time follows the project. Forms find them by title with the work item search (M21.3, [Forms and actions](FORMS_AND_ACTIONS.md#as-built-m213)); a reference typed in full still works.
 - **An issue's epic** is its top-level ancestor as last read from GitLab (`issue_context`), when that ancestor is an epic whose group is in the inventory. Native time on an epic uses the epic directly.
 - **Changing the treatment** at approval needs a note. So does a rejection. The proposal's treatment and percentage stay beside the decision.
 - **Permissions:**

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { WorkItemField } from "../ui/WorkItemField";
 
 import { personName } from "../api/manager";
 import {
@@ -345,19 +346,15 @@ function Work({
             });
           }}
         >
-          <label className="col-sm-5 fw-medium">
-            Link work
-            <input
-              required
-              placeholder="group/project, group&5, group/project#12 or !3"
-              maxLength={500}
+          <div className="col-sm-5">
+            <WorkItemField
+              label="Link work"
               value={reference}
-              onChange={(event) => {
-                setReference(event.currentTarget.value);
-              }}
-              className="form-control mt-1"
+              onChange={setReference}
+              kinds={["project", "epic", "issue", "merge_request"]}
+              required
             />
-          </label>
+          </div>
           <label className="col-sm-3 fw-medium">
             From
             <input

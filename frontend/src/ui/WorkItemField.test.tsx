@@ -1,0 +1,65 @@
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { useState } from "react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import { json, mockApi } from "../test/api";
+import { pick } from "../test/pickers";
+import { WorkItemField } from "./WorkItemField";
+
+function Harness() {
+  const [reference, setReference] = useState("");
+  return (
+    <>
+      <WorkItemField value={reference} onChange={setReference} kinds={["issue", "epic"]} />
+      <output aria-label="Sent">{reference}</output>
+    </>
+  );
+}
+
+const items = [
+  {
+    kind: "issue",
+    reference: "acme/api#204",
+    title: "Rotate database credentials",
+    container: "acme/api",
+    state: "opened",
+  },
+];
+
+describe("work item field", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("finds an item by its words and sends its reference, showing its title", async () => {
+    const calls = mockApi({ "GET /api/v1/work-items?*": () => json({ items }) });
+    const user = userEvent.setup();
+    render(<Harness />);
+
+    await pick(
+      user,
+      "Work item",
+      "rotate",
+      "Rotate database credentials Issue · acme/api#204 · opened",
+    );
+
+    expect(screen.getByLabelText("Sent")).toHaveTextContent("acme/api#204");
+    expect(
+      screen.getByRole("button", { name: "Remove Rotate database credentials" }),
+    ).toBeInTheDocument();
+    const params = new URL(calls.at(-1)?.url ?? "", "http://x").searchParams;
+    expect(params.get("q")).toBe("rotate");
+    expect(params.getAll("kind")).toEqual(["issue", "epic"]);
+  });
+
+  it("uses a typed reference for work not read yet", async () => {
+    mockApi({ "GET /api/v1/work-items?*": () => json({ items: [] }) });
+    const user = userEvent.setup();
+    render(<Harness />);
+
+    await pick(user, "Work item", "acme/web#9", "Add “acme/web#9” Use this reference as typed");
+
+    expect(screen.getByLabelText("Sent")).toHaveTextContent("acme/web#9");
+  });
+});
