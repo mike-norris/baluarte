@@ -33,6 +33,12 @@ the API or the database schema; the release notes say how to upgrade.
   asking for `group/project#12`-style references. A full reference can still be typed. New
   endpoint: `GET /api/v1/work-items`.
 
+### Fixed
+
+- **Light theme:** the sidebar (and its top bar on tablets) was white under white text, hiding the
+  logo, the title and the navigation. It is dark in both themes now. The account avatar in the
+  header has a tint, so its initials no longer fade into the header.
+
 ## [0.2.0]
 
 Milestones M11 to M20 ([roadmap](docs/ROADMAP.md#where-baluarte-stands)):

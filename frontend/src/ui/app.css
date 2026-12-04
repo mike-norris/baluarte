@@ -9,6 +9,16 @@
   --tblr-control-border-color: var(--tblr-gray-500);
 }
 
+/* The sidebar is dark in both themes. Tabler resolves its surface from the page theme, so in light
+   mode it was white under white text; give it the dark-mode surface and scheme explicitly. */
+.navbar-vertical[data-bs-theme="dark"] {
+  color-scheme: dark;
+  --tblr-navbar-bg: var(--tblr-gray-800);
+  --tblr-navbar-border-color: var(--tblr-gray-700);
+  background-color: var(--tblr-navbar-bg);
+  border-color: var(--tblr-navbar-border-color);
+}
+
 /* iOS zooms into inputs under 16px; phones only type in decision notes. */
 @media (max-width: 767.98px) {
   .modal .form-control {
