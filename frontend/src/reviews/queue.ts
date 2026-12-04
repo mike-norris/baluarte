@@ -136,7 +136,7 @@ export function href(item: ReviewItemOut): string {
     case "classification":
       return "/classifications";
     case "timesheet":
-      return "/timesheets";
+      return `/timesheets?open=${id}`;
   }
 }
 
