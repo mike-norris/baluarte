@@ -16,6 +16,7 @@ import {
 import { useAuth } from "../auth/context";
 import { PastReadOnly } from "../asof/PastReadOnly";
 import { DryRunNotice } from "../remediation/DryRunNotice";
+import { FindingsField } from "../remediation/FindingsField";
 import { SkippedTable } from "../remediation/SkippedTable";
 import { hasPermission, parseFindingIds, readPlanScope } from "../remediation/format";
 import { CapabilityGate } from "../ui/CapabilityGate";
@@ -46,10 +47,10 @@ function readForm(form: FormData): { scope: PlanScope; hours: number } | { probl
     problems.push(`A plan covers at most ${String(MAX_PLAN_STEPS)} findings.`);
   }
   if (ids && ids.length > 0 && filtered) {
-    problems.push("Give either finding IDs or filters, not both.");
+    problems.push("Choose either findings or filters, not both.");
   }
   if ((ids === null || ids.length === 0) && !filtered) {
-    problems.push("Give finding IDs, or at least one of project, policy and rule.");
+    problems.push("Choose findings, or at least one of project, policy and rule.");
   }
   const projectId = Number(project);
   if (project && (!/^\d+$/.test(project) || !Number.isSafeInteger(projectId) || projectId <= 0)) {
@@ -123,7 +124,7 @@ function PlanForm({ csrfToken }: { csrfToken: string }) {
       </div>
       <div className="card-body">
         <p className="text-secondary">
-          {`Give finding IDs, or filters that select every open finding they match. A plan covers at most ${String(MAX_PLAN_STEPS)} findings; a larger scope is refused. Only open findings whose latest result is a failure backed by current evidence become steps; the rest are listed as skipped with the reason.`}
+          {`Choose findings, or filters that select every open finding they match. A plan covers at most ${String(MAX_PLAN_STEPS)} findings; a larger scope is refused. Only open findings whose latest result is a failure backed by current evidence become steps; the rest are listed as skipped with the reason.`}
         </p>
         {failure && (
           <div ref={alert} role="alert" tabIndex={-1} className="alert alert-danger text-body">
@@ -140,18 +141,9 @@ function PlanForm({ csrfToken }: { csrfToken: string }) {
             )}
           </div>
         )}
-        <label className="form-label w-100 mb-3">
-          Finding IDs
-          <input
-            name="findings"
-            defaultValue={(initial.finding_ids ?? []).join(", ")}
-            aria-describedby="findings-help"
-            className="form-control mt-1"
-          />
-          <span id="findings-help" className="form-hint fw-normal">
-            Separated by commas or spaces. Leave empty to use the filters below.
-          </span>
-        </label>
+        <div className="mb-3">
+          <FindingsField name="findings" initial={initial.finding_ids ?? []} />
+        </div>
         <fieldset className="row g-2 mb-3">
           <legend className="form-label col-12 mb-0">Or filters</legend>
           <div className="col-sm-4">

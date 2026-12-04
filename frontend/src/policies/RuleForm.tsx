@@ -17,6 +17,7 @@ import {
   type RuleKey,
   type Severity,
 } from "./yaml";
+import { GroupsField } from "../inventory/fields";
 
 function SeveritySelect({
   label,
@@ -442,23 +443,17 @@ export function RuleForm({
           Only some groups
         </label>
         {form.scope === "groups" && (
-          <label className="d-block ps-4 fw-medium" htmlFor={`${id}-groups`}>
-            Group paths, one per line
-            <textarea
-              id={`${id}-groups`}
-              value={form.groups.join("\n")}
-              rows={3}
-              aria-describedby={`${id}-groups-help`}
-              onChange={(event) => {
-                onChange({ ...form, groups: event.target.value.split("\n") });
+          <div className="ps-4">
+            <GroupsField
+              name={`${id}-groups`}
+              label="Groups"
+              hint="A group also covers its subgroups. Elsewhere the baseline is not checked, even where it is applied."
+              initial={form.groups.join(",")}
+              onChange={(groups) => {
+                onChange({ ...form, groups });
               }}
-              className="form-control mt-1 font-monospace"
             />
-            <span id={`${id}-groups-help`} className="mt-1 d-block fw-normal text-secondary">
-              A group also covers its subgroups. Elsewhere the baseline is not checked, even where
-              it is applied.
-            </span>
-          </label>
+          </div>
         )}
       </fieldset>
     </div>

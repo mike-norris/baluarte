@@ -29,7 +29,9 @@ import {
 import { Swatch } from "../labels/Swatch";
 import { CHANGES_VIEW } from "../policies/format";
 import { hasPermission } from "../remediation/format";
+import { asOptions, searchTopGroups } from "../inventory/pickers";
 import { PageHeader } from "../ui/PageHeader";
+import { Picker } from "../ui/Picker";
 import { useDeviceClass } from "../ui/device";
 import { EmptyState } from "../ui/EmptyState";
 import { Loading } from "../ui/Loading";
@@ -355,17 +357,18 @@ function Editor({ view }: { view: TaxonomyView }) {
                 className="form-control mt-1"
               />
             </label>
-            <label className="fw-medium" htmlFor={`${id}-groups`}>
-              Groups (paths or patterns, comma-separated; * for all)
-              <input
-                id={`${id}-groups`}
-                value={groupText}
-                onChange={(event) => {
-                  setGroupText(event.target.value);
-                }}
-                className="form-control mt-1"
-              />
-            </label>
+            <Picker
+              label="Groups"
+              hint="Choose top-level groups, or type a pattern such as platform-* (* alone means all)."
+              multiple
+              search={searchTopGroups}
+              selected={asOptions(parseAliases(groupText))}
+              onChange={(chosen) => {
+                setGroupText(chosen.map((option) => option.value).join(", "));
+              }}
+              allowNew="Use this pattern"
+              acceptNew={(typed) => typed.includes("*")}
+            />
           </div>
           <p className="text-secondary">
             Labels are expected on each top-level group, so every project below inherits them.

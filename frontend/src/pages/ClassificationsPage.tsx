@@ -774,18 +774,13 @@ function PoliciesSection({ csrf, version, canKeep, onChanged }: Section) {
               });
             }}
           >
-            <label className="fw-medium">
-              Project
-              <input
-                required
-                value={project}
-                placeholder="group/project"
-                onChange={(event) => {
-                  setProject(event.currentTarget.value);
-                }}
-                className="form-control mt-1"
-              />
-            </label>
+            <WorkItemField
+              label="Project"
+              value={project}
+              onChange={setProject}
+              kinds={["project"]}
+              required
+            />
             <label className="fw-medium">
               Phase
               <select
