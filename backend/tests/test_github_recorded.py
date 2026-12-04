@@ -20,7 +20,7 @@ from test_github_rules import BASELINE, outcomes
 from test_issue_register import add_rule
 
 from baluarte.auth.roles import Role
-from baluarte.db.models import CollectionRun, GitLabInstance, GitLabProject
+from baluarte.db.models import CollectionRun, GitLabInstance, GitLabProject, Observation
 from baluarte.integrations.github.jobs import (
     COLLECT,
     COLLECT_ISSUES,
@@ -96,6 +96,13 @@ def test_the_recorded_organization_is_read_without_gaps(
             f"{ORGANIZATION}/beta-open": "public",
             f"{ORGANIZATION}/beta-private": "private",
         }
+        # The pulls listing leaves out who merged; it is read from each pull request.
+        mergers = {
+            row.payload.get("iid"): row.payload.get("merged_by")
+            for row in db.scalars(select(Observation))
+            if isinstance(row.payload, dict) and row.payload.get("kind") == "merge_request"
+        }
+        assert mergers == {1: "member-1", 3: "member-1"}
         failed = [
             (r.kind, r.status, r.error)
             for r in db.scalars(select(CollectionRun))
