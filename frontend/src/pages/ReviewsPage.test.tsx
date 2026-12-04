@@ -39,12 +39,35 @@ function item(
   };
 }
 
-function serve(queue: unknown, user: CurrentUser = analyst): Call[] {
+type Queue = { items: Item[]; partial: string[] };
+
+function task(kind: string, title: string, extra: Record<string, unknown> = {}) {
+  return {
+    kind,
+    id: null,
+    title,
+    since: "2026-11-30",
+    due_on: null,
+    overdue: false,
+    period_start: null,
+    ...extra,
+  };
+}
+
+/** Serves the review queue and the waiting list made from it (the items the user may decide). */
+function serve(queue: Queue, tasks: unknown[] = [], user: CurrentUser = analyst): Call[] {
+  const decisions = queue.items.filter((entry) => entry.can_decide);
+  const counts = {
+    total: decisions.length + tasks.length,
+    overdue: tasks.filter((entry) => (entry as { overdue: boolean }).overdue).length,
+  };
   return mockApi({
     "GET /api/v1/auth/me": () => json(user),
     "GET /api/v1/gitlab/freshness": () => json(freshness()),
     [EVALUATION_FRESHNESS]: () => json(evaluationFreshness()),
     "GET /api/v1/reviews": () => json(queue),
+    "GET /api/v1/waiting": () => json({ decisions, tasks, partial: queue.partial, counts }),
+    "GET /api/v1/waiting/counts": () => json(counts),
   });
 }
 
@@ -54,7 +77,7 @@ function renderAt(path: string) {
   return router;
 }
 
-describe("review queue", () => {
+describe("waiting for you", () => {
   afterEach(() => {
     vi.unstubAllGlobals();
   });
@@ -75,13 +98,18 @@ describe("review queue", () => {
     const user = userEvent.setup();
     renderAt("/reviews");
 
-    const waiting = await screen.findByRole("table", { name: "Waiting for you" });
+    const waiting = await screen.findByRole("table", { name: "Decisions waiting for you" });
+    expect(screen.getByText("2 decisions.")).toBeInTheDocument();
     const rows = within(waiting).getAllByRole("row");
     expect(rows).toHaveLength(3);
-    expect(within(rows[1] as HTMLElement).getByRole("link")).toHaveAttribute(
-      "href",
-      "/labels/plans/4",
-    );
+    expect(
+      within(rows[1] as HTMLElement).getByRole("link", { name: "Label plan 4: 12 steps" }),
+    ).toHaveAttribute("href", "/labels/plans/4");
+    expect(
+      within(rows[1] as HTMLElement).getByRole("link", {
+        name: "Approve or reject: Label plan 4: 12 steps",
+      }),
+    ).toHaveAttribute("href", "/labels/plans/4");
     expect(rows[1]).toHaveTextContent("Grace Hopper");
     expect(within(waiting).getByRole("link", { name: "SOC2 CC8.1" })).toHaveAttribute(
       "href",
@@ -94,14 +122,47 @@ describe("review queue", () => {
       "href",
       "/time/issue-plans/9",
     );
-    // One request for the whole queue.
+    // One request for the waiting list, one for the queue of the user's own proposals.
+    expect(calls.filter((call) => call.url === "/api/v1/waiting")).toHaveLength(1);
     expect(calls.filter((call) => call.url.startsWith("/api/v1/reviews"))).toHaveLength(1);
   });
 
-  it("leaves out items the API says the user may not decide", async () => {
+  it("says when nothing is waiting", async () => {
     serve({ items: [item("label_plan", 4, "Label plan 4: 12 steps", 1)], partial: [] });
     renderAt("/reviews");
-    expect(await screen.findByText("Nothing is waiting for your decision.")).toBeInTheDocument();
+    expect(await screen.findByText("Nothing is waiting for you")).toBeInTheDocument();
+  });
+
+  it("puts the user's tasks first, overdue ones in red with the action named", async () => {
+    serve({ items: [item("timesheet", 7, "Dana Kim: Nov 23 to Nov 29", 2)], partial: [] }, [
+      task("timesheet_missing", "Submit your timesheet for Nov 16 to Nov 22", {
+        due_on: "2026-11-24",
+        overdue: true,
+        period_start: "2026-11-16",
+      }),
+      task("finding_due", "gitlab.branch.default_protected on acme/api", {
+        id: 12,
+        due_on: "2099-01-01",
+      }),
+    ]);
+    renderAt("/reviews");
+
+    const tasks = await screen.findByRole("table", { name: "Your tasks" });
+    expect(screen.getByText("1 decision and 2 tasks, 1 overdue.")).toBeInTheDocument();
+    const submit = within(tasks).getByRole("link", {
+      name: "Submit: Submit your timesheet for Nov 16 to Nov 22",
+    });
+    expect(submit).toHaveAttribute("href", "/my-time");
+    expect(submit).toHaveClass("btn-danger");
+    expect(within(tasks).getByText("Overdue since 2026-11-24")).toBeInTheDocument();
+    expect(
+      within(tasks).getByRole("link", { name: "gitlab.branch.default_protected on acme/api" }),
+    ).toHaveAttribute("href", "/findings/12");
+    expect(
+      within(screen.getByRole("table", { name: "Decisions waiting for you" })).getByRole("link", {
+        name: "Dana Kim: Nov 23 to Nov 29",
+      }),
+    ).toHaveAttribute("href", "/timesheets");
   });
 
   it("sends an exclusion from monitoring to the changes page, where it is decided", async () => {
@@ -116,10 +177,24 @@ describe("review queue", () => {
   });
 
   it("says which kinds have more waiting than it shows", async () => {
-    serve({ items: [], partial: ["exception"] });
+    serve({ items: [item("exception", 2, "Base r1 on acme/api", 2)], partial: ["exception"] });
     renderAt("/reviews");
     expect(
       await screen.findByText(/More are waiting than shown here for: exception\./),
     ).toBeInTheDocument();
+  });
+
+  it("counts what is waiting beside the menu entry and in the dashboard's first card", async () => {
+    serve({ items: [item("label_plan", 4, "Label plan 4: 12 steps", 2)], partial: [] }, [
+      task("period_close", "Close November 2026", { overdue: true, due_on: "2026-12-01" }),
+    ]);
+    renderAt("/");
+
+    expect(
+      await screen.findByRole("heading", { name: "2 things are waiting for you" }),
+    ).toBeInTheDocument();
+    expect(screen.getByText("1 overdue")).toBeInTheDocument();
+    expect(screen.getAllByText("2 waiting, 1 overdue").length).toBeGreaterThan(0);
+    expect(screen.getByText("1 thing waiting for you is overdue.")).toBeInTheDocument();
   });
 });

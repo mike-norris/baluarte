@@ -29,7 +29,9 @@ function renderAt(path: string) {
 function gate(capability: Capability, asOf: string | null = null) {
   const session = { status: "signed_in" as const, user: analyst };
   render(
-    <AuthContext.Provider value={{ session, refresh: async () => undefined, signOut: async () => undefined }}>
+    <AuthContext.Provider
+      value={{ session, refresh: async () => undefined, signOut: async () => undefined }}
+    >
       <AsOfContext.Provider value={{ asOf, chosen: asOf, choose: () => undefined }}>
         <CapabilityGate capability={capability}>
           <button type="button">Act</button>
@@ -104,12 +106,11 @@ describe("devices", () => {
     renderAt("/");
 
     const nav = await screen.findByRole("navigation", { name: "Primary" });
-    expect(within(nav).getAllByRole("link").map((link) => link.textContent)).toEqual([
-      "Dashboard",
-      "Review queue",
-      "Findings",
-      "Inventory",
-    ]);
+    expect(
+      within(nav)
+        .getAllByRole("link")
+        .map((link) => link.textContent),
+    ).toEqual(["Dashboard", "Waiting for you", "Findings", "Inventory"]);
     await user.click(within(nav).getByRole("button", { name: "More" }));
     const more = screen.getByRole("dialog", { name: "More" });
     expect(within(more).getByRole("link", { name: "Evidence exports" })).toBeInTheDocument();

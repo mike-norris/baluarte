@@ -7,7 +7,7 @@ import { JUMP_SEARCH_ID } from "./JumpSearch";
 /** `g` followed by one of these keys opens the page. */
 export const goTo: Record<string, { path: string; label: string }> = {
   d: { path: "/", label: "Dashboard" },
-  r: { path: "/reviews", label: "Review queue" },
+  r: { path: "/reviews", label: "Waiting for you" },
   f: { path: "/findings", label: "Findings" },
 };
 

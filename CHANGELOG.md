@@ -7,6 +7,16 @@ the API or the database schema; the release notes say how to upgrade.
 
 ## [Unreleased]
 
+### Added
+
+- **Waiting for you** (M21.1): one page, `/reviews`, lists every decision and task waiting for
+  the signed-in person, with the action that settles each. The review queue now also holds
+  template change sets and exceptions, evidence items, control assessments, cost classifications
+  and timesheets; tasks are a rejected or missing timesheet, the next month to close and
+  findings the person owns that are due within a week. A count shows beside the menu entry and
+  in the browser title, the dashboard opens with it, and a banner shows on every page while
+  anything is overdue. New endpoints: `GET /api/v1/waiting` and `GET /api/v1/waiting/counts`.
+
 ## [0.2.0]
 
 Milestones M11 to M20 ([roadmap](docs/ROADMAP.md#where-baluarte-stands)):

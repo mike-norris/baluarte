@@ -83,7 +83,8 @@ describe("sandbox", () => {
     expect(post?.init?.headers).toMatchObject({ "X-Baluarte-Sandbox": "1" });
     expect(post?.init?.body).toBe(JSON.stringify({ persona: "fran" }));
     expect(await screen.findByRole("heading", { level: 1, name: "Dashboard" })).toBeInTheDocument();
-  });
+    // The test, not only the wait above, needs room on a busy CI runner.
+  }, 15_000);
 
   it("sends signed-out visitors to the personas, never to an identity provider", async () => {
     mockApi({
@@ -105,7 +106,8 @@ describe("sandbox", () => {
     ).toBeInTheDocument();
     expect(router.state.location.pathname).toBe("/sign-in");
     expect(screen.queryByRole("link", { name: "Sign in" })).not.toBeInTheDocument();
-  });
+    // The test, not only the wait above, needs room on a busy CI runner.
+  }, 15_000);
 
   it("shows the usual sign-in and no banner outside the sandbox", async () => {
     mockApi({

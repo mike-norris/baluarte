@@ -26,6 +26,7 @@ import { formatTime } from "../time";
 import { KpiCard } from "../ui/KpiCard";
 import { Loading } from "../ui/Loading";
 import { PageHeader } from "../ui/PageHeader";
+import { WaitingCard } from "../waiting/WaitingCard";
 
 function evaluationHeadline(report: EvaluationFreshness): string {
   const hours = Math.round(report.stale_after_minutes / 60);
@@ -391,6 +392,7 @@ export function DashboardPage() {
           </Link>
         }
       />
+      {!asOf && <WaitingCard />}
       <PopulationNote />
       {asOf ? (
         <div className="mb-3">

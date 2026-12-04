@@ -207,7 +207,7 @@ The rules for every report:
 ### As built (M19.5)
 
 - **Sidebar:** one group per product area, in this order:
-  - **Overview:** Dashboard, Review queue, Manager.
+  - **Overview:** Dashboard, Waiting for you, Manager.
   - **Connections and inventory:** Connections, Inventory.
   - **Templates and bulk changes:** Templates, Label taxonomy, Label plans, Remediation plans, Change sets.
   - **Policies and findings:** Baselines, Findings, Code changes, Controls, Exceptions.

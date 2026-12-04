@@ -166,7 +166,8 @@ export const helpTopics: readonly HelpTopic[] = [
           <li>
             The search box at the top jumps to a project, a finding number or a page. Press{" "}
             <kbd>/</kbd> to focus it, <kbd>g</kbd> then <kbd>d</kbd>, <kbd>r</kbd> or <kbd>f</kbd>{" "}
-            to open the Dashboard, Review queue or Findings, and <kbd>?</kbd> to list the shortcuts.
+            to open the Dashboard, Waiting for you or Findings, and <kbd>?</kbd> to list the
+            shortcuts.
           </li>
           <li>
             <strong>View as of a past date</strong>, in the header, shows pages as they stood on
@@ -372,8 +373,8 @@ export const helpTopics: readonly HelpTopic[] = [
         <p>
           When review is required, whoever proposes a change cannot approve it. That covers baseline
           and mapping changes, monitoring exclusions, exceptions, label taxonomies and every plan
-          that would change GitLab. Items waiting for a decision are in the{" "}
-          <Link to="/reviews">Review queue</Link>.
+          that would change GitLab. Items waiting for a decision are under{" "}
+          <Link to="/reviews">Waiting for you</Link>.
         </p>
         <p>
           The page or button for an action you are not allowed is hidden, and the server refuses it
@@ -384,8 +385,8 @@ export const helpTopics: readonly HelpTopic[] = [
   },
   {
     slug: "daily-work",
-    title: "Dashboard and review queue",
-    summary: "Your daily view of posture, and the decisions waiting for you.",
+    title: "Dashboard and waiting for you",
+    summary: "Your daily view of posture, and everything waiting for you.",
     group: "Start here",
     paths: ["/reviews"],
     body: (
@@ -396,14 +397,26 @@ export const helpTopics: readonly HelpTopic[] = [
           rule results pass, fail or are unknown, and open findings by severity. Each number links
           to the list behind it.
         </p>
-        <h2 className="h3">Review queue</h2>
+        <h2 className="h3">Waiting for you</h2>
         <p>
-          The <Link to="/reviews">Review queue</Link> lists everything waiting for a second person:
-          baseline and mapping changes, exclusions, exceptions, taxonomies and plans. Items you
-          proposed are marked, because you cannot decide them yourself.
+          <Link to="/reviews">Waiting for you</Link> lists every decision and task waiting for you,
+          from every area. The count beside it in the menu, and in the browser tab, says how many;
+          it turns red, with a banner on every page, while anything is overdue.
         </p>
+        <ul>
+          <li>
+            <strong>Your tasks:</strong> a timesheet to submit or fix, a month to close, and
+            findings you own that are due within a week.
+          </li>
+          <li>
+            <strong>Decisions:</strong> what others proposed that you may decide, such as baseline
+            and mapping changes, plans, change sets, exceptions, evidence, assessments,
+            classifications and timesheets. What you proposed is under Proposed by you, because
+            someone else decides it.
+          </li>
+        </ul>
         <Steps>
-          <li>Open an item to see exactly what would change and why.</li>
+          <li>Press the button on a row to open the item where it is decided.</li>
           <li>
             Approve it, or reject it with a note. A plan&apos;s approval names its digest, so it
             covers exactly the steps you saw.
@@ -1124,8 +1137,8 @@ export const helpTopics: readonly HelpTopic[] = [
           </li>
           <li>Give a justification and an expiry, at most a year away.</li>
           <li>
-            An administrator other than you approves or rejects it in the{" "}
-            <Link to="/reviews">Review queue</Link>.
+            An administrator other than you approves or rejects it; it waits for them under{" "}
+            <Link to="/reviews">Waiting for you</Link>.
           </li>
         </Steps>
         <ul>

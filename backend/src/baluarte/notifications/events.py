@@ -268,11 +268,11 @@ def review_counts(db: Session, older_than: datetime | None) -> tuple[dict[str, i
     with more waiting than one page (the counts are then a lower bound)."""
     from baluarte.api.v1 import reviews
 
-    result = reviews.queue(_system_principal(), db, reviews.SOURCES)
+    result = reviews.queue(_system_principal(), db, reviews.NOTIFIED)
     counts: Counter[str] = Counter(
         item.kind for item in result.items if older_than is None or item.proposed_at < older_than
     )
-    return {kind: counts[kind] for kind in reviews.SOURCES if counts[kind]}, list(result.partial)
+    return {kind: counts[kind] for kind in reviews.NOTIFIED if counts[kind]}, list(result.partial)
 
 
 def expiring(db: Session, now: datetime, days: int = EXPIRING_DAYS) -> dict[str, int]:

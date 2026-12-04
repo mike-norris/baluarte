@@ -103,7 +103,7 @@ describe("keyboard shortcuts", () => {
 
     await user.keyboard("?");
     const dialog = await screen.findByRole("dialog", { name: "Keyboard shortcuts" });
-    expect(within(dialog).getByText("Open review queue")).toBeInTheDocument();
+    expect(within(dialog).getByText("Open waiting for you")).toBeInTheDocument();
   });
 
   it("does nothing while typing in a field, and / focuses the search", async () => {

@@ -63,6 +63,7 @@ from baluarte.api.v1 import (
     time_calendars,
     time_records,
     timesheets,
+    waiting,
     webhooks,
     workspaces,
 )
@@ -141,6 +142,7 @@ protected.include_router(tags.router)
 protected.include_router(time.router)
 protected.include_router(issue_plans.router)
 protected.include_router(reviews.router)
+protected.include_router(waiting.router)
 protected.include_router(templates.router)
 protected.include_router(release_practices.router)
 protected.include_router(release_exports.router)
