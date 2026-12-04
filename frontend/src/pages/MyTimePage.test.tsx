@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { RouterProvider, createMemoryRouter } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { parseDuration } from "../api/timecapture";
+import { durationProblem, parseDuration } from "../api/timecapture";
 import type { CurrentUser } from "../auth/session";
 import { routes } from "../routes";
 import { analyst, json, mockApi } from "../test/api";
@@ -73,12 +73,24 @@ afterEach(() => {
 });
 
 describe("parseDuration", () => {
-  it("reads clock times, minutes and hours", () => {
+  it("reads times written with their unit, and clock times", () => {
     expect(parseDuration("1:30")).toBe(90);
-    expect(parseDuration("45")).toBe(45);
     expect(parseDuration("45m")).toBe(45);
+    expect(parseDuration("45 min")).toBe(45);
     expect(parseDuration("1.5h")).toBe(90);
+    expect(parseDuration("1h 30m")).toBe(90);
+    expect(parseDuration("1h30m")).toBe(90);
+    expect(parseDuration("1d")).toBe(480);
+    expect(parseDuration("1w")).toBe(2400);
     expect(parseDuration("soon")).toBeNull();
+    expect(parseDuration("1h 2h")).toBeNull();
+  });
+
+  it("refuses a bare number, which could be minutes or hours", () => {
+    expect(parseDuration("8")).toBeNull();
+    expect(durationProblem("8")).toBe("Add a unit: 8h for hours or 8m for minutes.");
+    expect(durationProblem("1w")).toBe("One entry covers one day: at most 24h.");
+    expect(durationProblem("8h")).toBeNull();
   });
 });
 
