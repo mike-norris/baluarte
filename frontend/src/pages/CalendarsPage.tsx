@@ -29,7 +29,11 @@ import { useAuth } from "../auth/context";
 import { ErrorMessage } from "../components/ErrorMessage";
 import { asApiError, cardClass, Problems } from "../settings/parts";
 import { Badge } from "../ui/Badge";
+import { CardHeading } from "../ui/CardHeading";
+import { EmptyState } from "../ui/EmptyState";
+import { firstReason, SubmitButton } from "../ui/FormParts";
 import { Loading } from "../ui/Loading";
+import { Offcanvas } from "../ui/Offcanvas";
 import { PageHeader } from "../ui/PageHeader";
 
 function useCsrf(): string {
@@ -62,13 +66,27 @@ function useChange(): {
   return { problems, busy, run };
 }
 
+type Panel = "period" | "schedule" | "calendar" | "leave" | "category";
+
 interface Section {
   csrf: string;
   version: number;
   onChanged: (message: string) => void;
+  /** The form panel open on the page, if any; one at a time. */
+  panel: Panel | null;
+  setPanel: (panel: Panel | null) => void;
 }
 
-function PeriodSection({ csrf, version, onChanged }: Section) {
+/** A secondary button that opens one of the page's form panels. */
+function OpenPanel({ label, onOpen }: { label: string; onOpen: () => void }) {
+  return (
+    <button type="button" className="btn" onClick={onOpen}>
+      {label}
+    </button>
+  );
+}
+
+function PeriodSection({ csrf, version, onChanged, panel, setPanel }: Section) {
   const found = useLoad(`calendars-period#${String(version)}`, (signal) => getPeriod(signal));
   const { problems, busy, run } = useChange();
   const [kind, setKind] = useState<PeriodKind>("monthly");
@@ -82,10 +100,15 @@ function PeriodSection({ csrf, version, onChanged }: Section) {
   const label = periodLabel(kind, Number(weekStart));
   return (
     <section aria-labelledby="period-title" className={cardClass}>
-      <h2 id="period-title" className="card-title">
-        Timesheet period
-      </h2>
-      <p>
+      <CardHeading id="period-title" title="Timesheet period">
+        <OpenPanel
+          label="Change the period"
+          onOpen={() => {
+            setPanel("period");
+          }}
+        />
+      </CardHeading>
+      <p className="mt-2">
         <strong>{periodLabel(period.kind, period.week_starts_on)}</strong>
         {period.effective_from ? ` since ${period.effective_from}` : " (the default)"}, for every
         workspace. The current period runs {period.current.start} to {period.current.end}; the next
@@ -101,87 +124,99 @@ function PeriodSection({ csrf, version, onChanged }: Section) {
           ))}
         </ul>
       )}
-      <p className="text-secondary">
-        A change takes effect from the first day of a later period, so no period already begun
-        changes. The period before a change ends the day before it.
-      </p>
-      <Problems messages={problems} />
-      <form
-        className="d-flex flex-wrap align-items-end gap-2"
-        onSubmit={(event) => {
-          event.preventDefault();
-          void run(() => setPeriod(kind, Number(weekStart), from, reason, csrf)).then((ok) => {
-            if (ok) {
-              setReason("");
-              onChanged(`Timesheets are ${label.toLowerCase()} from ${from}.`);
-            }
-          });
+      <Offcanvas
+        open={panel === "period"}
+        title="Change the timesheet period"
+        onClose={() => {
+          setPanel(null);
         }}
       >
-        <label className="fw-medium">
-          Period
-          <select
-            value={kind}
-            onChange={(event) => {
-              setKind(event.currentTarget.value as PeriodKind);
-            }}
-            className="form-select mt-1"
-          >
-            <option value="weekly">Weekly</option>
-            <option value="monthly">Monthly</option>
-          </select>
-        </label>
-        {kind === "weekly" && (
+        <p className="text-secondary">
+          A change takes effect from the first day of a later period, so no period already begun
+          changes. The period before a change ends the day before it.
+        </p>
+        <Problems messages={problems} />
+        <form
+          className="stack-3"
+          onSubmit={(event) => {
+            event.preventDefault();
+            void run(() => setPeriod(kind, Number(weekStart), from, reason, csrf)).then((ok) => {
+              if (ok) {
+                setReason("");
+                setPanel(null);
+                onChanged(`Timesheets are ${label.toLowerCase()} from ${from}.`);
+              }
+            });
+          }}
+        >
           <label className="fw-medium">
-            Weeks start on
+            Period
             <select
-              value={weekStart}
+              value={kind}
               onChange={(event) => {
-                setWeekStart(event.currentTarget.value);
+                setKind(event.currentTarget.value as PeriodKind);
               }}
               className="form-select mt-1"
             >
-              {weekdays.map((day, index) => (
-                <option key={day} value={String(index + 1)}>
-                  {day}
-                </option>
-              ))}
+              <option value="weekly">Weekly</option>
+              <option value="monthly">Monthly</option>
             </select>
           </label>
-        )}
-        <label className="fw-medium">
-          From
-          <input
-            type="date"
-            required
-            value={from}
-            min={period.next.start}
-            onChange={(event) => {
-              setFrom(event.currentTarget.value);
-            }}
-            className="form-control mt-1"
-          />
-        </label>
-        <label className="fw-medium">
-          Reason
-          <input
-            value={reason}
-            maxLength={1000}
-            onChange={(event) => {
-              setReason(event.currentTarget.value);
-            }}
-            className="form-control mt-1"
-          />
-        </label>
-        <button type="submit" className="btn" disabled={busy || !from}>
-          Change the period
-        </button>
-      </form>
+          {kind === "weekly" && (
+            <label className="fw-medium">
+              Weeks start on
+              <select
+                value={weekStart}
+                onChange={(event) => {
+                  setWeekStart(event.currentTarget.value);
+                }}
+                className="form-select mt-1"
+              >
+                {weekdays.map((day, index) => (
+                  <option key={day} value={String(index + 1)}>
+                    {day}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+          <label className="fw-medium">
+            From
+            <input
+              type="date"
+              required
+              value={from}
+              min={period.next.start}
+              onChange={(event) => {
+                setFrom(event.currentTarget.value);
+              }}
+              className="form-control mt-1"
+            />
+          </label>
+          <label className="fw-medium">
+            Reason
+            <input
+              value={reason}
+              maxLength={1000}
+              onChange={(event) => {
+                setReason(event.currentTarget.value);
+              }}
+              className="form-control mt-1"
+            />
+          </label>
+          <SubmitButton
+            busy={busy}
+            reason={firstReason([[!from, `Choose a start on or after ${period.next.start}.`]])}
+          >
+            Make timesheets {label.toLowerCase()}
+          </SubmitButton>
+        </form>
+      </Offcanvas>
     </section>
   );
 }
 
-function SchedulesSection({ csrf, version, onChanged }: Section) {
+function SchedulesSection({ csrf, version, onChanged, panel, setPanel }: Section) {
   const [archived, setArchived] = useState(false);
   const found = useLoad(`calendars-schedules-${String(archived)}#${String(version)}`, (signal) =>
     listSchedules(archived, signal),
@@ -200,7 +235,7 @@ function SchedulesSection({ csrf, version, onChanged }: Section) {
         <h2 id="schedules-title" className="card-title mb-0">
           Work schedules
         </h2>
-        <label className="form-check">
+        <label className="form-check mb-0">
           <input
             type="checkbox"
             className="form-check-input"
@@ -222,7 +257,19 @@ function SchedulesSection({ csrf, version, onChanged }: Section) {
       ) : !found.data ? (
         <Loading label="Loading schedules…" rows={2} />
       ) : found.data.length === 0 ? (
-        <p className="text-secondary">No schedules yet. Without one, no time is expected.</p>
+        <EmptyState
+          title={archived ? "No schedules" : "No schedules yet"}
+          action={
+            <OpenPanel
+              label="Add the first schedule"
+              onOpen={() => {
+                setPanel("schedule");
+              }}
+            />
+          }
+        >
+          Without one, no time is expected.
+        </EmptyState>
       ) : (
         <ul className="list-unstyled stack-2">
           {found.data.map((item) => (
@@ -257,57 +304,65 @@ function SchedulesSection({ csrf, version, onChanged }: Section) {
           ))}
         </ul>
       )}
-      <h3 className="fw-medium mt-3">Add a schedule</h3>
-      <form
-        className="stack-2"
-        onSubmit={(event) => {
-          event.preventDefault();
-          const minutes = hours.map((value) => Math.round(Number(value) * 60));
-          void change(
-            () => createSchedule(name.trim(), minutes, csrf),
-            `${name.trim()} was added.`,
-          ).then(() => {
-            setName("");
-          });
+      <Offcanvas
+        open={panel === "schedule"}
+        title="Add a schedule"
+        onClose={() => {
+          setPanel(null);
         }}
       >
-        <label className="d-block fw-medium">
-          Name
-          <input
-            required
-            value={name}
-            maxLength={100}
-            onChange={(event) => {
-              setName(event.currentTarget.value);
-            }}
-            className="form-control mt-1"
-          />
-        </label>
-        <div className="d-flex flex-wrap gap-2">
-          {weekdays.map((day, index) => (
-            <label key={day} className="fw-medium">
-              {day} hours
-              <input
-                type="number"
-                min={0}
-                max={24}
-                step={0.25}
-                required
-                value={hours[index]}
-                onChange={(event) => {
-                  const value = event.currentTarget.value;
-                  setHours(hours.map((old, at) => (at === index ? value : old)));
-                }}
-                className="form-control mt-1"
-                style={{ width: "7rem" }}
-              />
-            </label>
-          ))}
-        </div>
-        <button type="submit" className="btn" disabled={busy || !name.trim()}>
-          Add schedule
-        </button>
-      </form>
+        <Problems messages={problems} />
+        <form
+          className="stack-3"
+          onSubmit={(event) => {
+            event.preventDefault();
+            const minutes = hours.map((value) => Math.round(Number(value) * 60));
+            void run(() => createSchedule(name.trim(), minutes, csrf)).then((ok) => {
+              if (!ok) return;
+              onChanged(`${name.trim()} was added.`);
+              setName("");
+              setPanel(null);
+            });
+          }}
+        >
+          <label className="d-block fw-medium">
+            Name
+            <input
+              required
+              value={name}
+              maxLength={100}
+              onChange={(event) => {
+                setName(event.currentTarget.value);
+              }}
+              className="form-control mt-1"
+            />
+          </label>
+          <div className="d-flex flex-wrap gap-2">
+            {weekdays.map((day, index) => (
+              <label key={day} className="fw-medium">
+                {day} hours
+                <input
+                  type="number"
+                  min={0}
+                  max={24}
+                  step={0.25}
+                  required
+                  value={hours[index]}
+                  onChange={(event) => {
+                    const value = event.currentTarget.value;
+                    setHours(hours.map((old, at) => (at === index ? value : old)));
+                  }}
+                  className="form-control mt-1"
+                  style={{ width: "7rem" }}
+                />
+              </label>
+            ))}
+          </div>
+          <SubmitButton busy={busy} reason={firstReason([[!name.trim(), "Name the schedule."]])}>
+            Add the schedule
+          </SubmitButton>
+        </form>
+      </Offcanvas>
     </section>
   );
 }
@@ -444,7 +499,7 @@ function CalendarItem({
   );
 }
 
-function HolidaysSection({ csrf, version, onChanged }: Section) {
+function HolidaysSection({ csrf, version, onChanged, panel, setPanel }: Section) {
   const [archived, setArchived] = useState(false);
   const found = useLoad(`calendars-holidays-${String(archived)}#${String(version)}`, (signal) =>
     listHolidayCalendars(archived, signal),
@@ -458,17 +513,25 @@ function HolidaysSection({ csrf, version, onChanged }: Section) {
         <h2 id="holidays-title" className="card-title mb-0">
           Holiday calendars
         </h2>
-        <label className="form-check">
-          <input
-            type="checkbox"
-            className="form-check-input"
-            checked={archived}
-            onChange={(event) => {
-              setArchived(event.currentTarget.checked);
+        <div className="d-flex flex-wrap align-items-center gap-3">
+          <label className="form-check mb-0">
+            <input
+              type="checkbox"
+              className="form-check-input"
+              checked={archived}
+              onChange={(event) => {
+                setArchived(event.currentTarget.checked);
+              }}
+            />
+            <span className="form-check-label">Show archived calendars</span>
+          </label>
+          <OpenPanel
+            label="Add a calendar"
+            onOpen={() => {
+              setPanel("calendar");
             }}
           />
-          <span className="form-check-label">Show archived calendars</span>
-        </label>
+        </div>
       </div>
       <p className="text-secondary">
         No time is expected on a holiday in the calendar a person follows. Removed holidays are kept
@@ -480,7 +543,19 @@ function HolidaysSection({ csrf, version, onChanged }: Section) {
       ) : !found.data ? (
         <Loading label="Loading holiday calendars…" rows={2} />
       ) : found.data.length === 0 ? (
-        <p className="text-secondary">No holiday calendars yet.</p>
+        <EmptyState
+          title={archived ? "No holiday calendars" : "No holiday calendars yet"}
+          action={
+            <OpenPanel
+              label="Add the first calendar"
+              onOpen={() => {
+                setPanel("calendar");
+              }}
+            />
+          }
+        >
+          Without one, every weekday in a schedule expects time.
+        </EmptyState>
       ) : (
         <ul className="list-unstyled stack-2">
           {found.data.map((calendar) => (
@@ -488,39 +563,49 @@ function HolidaysSection({ csrf, version, onChanged }: Section) {
           ))}
         </ul>
       )}
-      <form
-        className="d-flex flex-wrap align-items-end gap-2 mt-3"
-        onSubmit={(event) => {
-          event.preventDefault();
-          void run(() => createHolidayCalendar(name.trim(), csrf)).then((ok) => {
-            if (ok) {
-              onChanged(`${name.trim()} was added.`);
-              setName("");
-            }
-          });
+      <Offcanvas
+        open={panel === "calendar"}
+        title="Add a holiday calendar"
+        onClose={() => {
+          setPanel(null);
         }}
       >
-        <label className="fw-medium">
-          New calendar
-          <input
-            required
-            value={name}
-            maxLength={100}
-            onChange={(event) => {
-              setName(event.currentTarget.value);
-            }}
-            className="form-control mt-1"
-          />
-        </label>
-        <button type="submit" className="btn" disabled={busy || !name.trim()}>
-          Add calendar
-        </button>
-      </form>
+        <Problems messages={problems} />
+        <form
+          className="stack-3"
+          onSubmit={(event) => {
+            event.preventDefault();
+            void run(() => createHolidayCalendar(name.trim(), csrf)).then((ok) => {
+              if (ok) {
+                onChanged(`${name.trim()} was added. Add its holidays under Manage.`);
+                setName("");
+                setPanel(null);
+              }
+            });
+          }}
+        >
+          <label className="d-block fw-medium">
+            Name
+            <input
+              required
+              value={name}
+              maxLength={100}
+              onChange={(event) => {
+                setName(event.currentTarget.value);
+              }}
+              className="form-control mt-1"
+            />
+          </label>
+          <SubmitButton busy={busy} reason={firstReason([[!name.trim(), "Name the calendar."]])}>
+            Add the calendar
+          </SubmitButton>
+        </form>
+      </Offcanvas>
     </section>
   );
 }
 
-function LeaveSection({ csrf, version, onChanged }: Section) {
+function LeaveSection({ csrf, version, onChanged, panel, setPanel }: Section) {
   const found = useLoad(`calendars-leave#${String(version)}`, (signal) =>
     listLeaveTypes(true, signal),
   );
@@ -535,10 +620,15 @@ function LeaveSection({ csrf, version, onChanged }: Section) {
 
   return (
     <section aria-labelledby="leave-title" className={cardClass}>
-      <h2 id="leave-title" className="card-title">
-        Leave types
-      </h2>
-      <p className="text-secondary">
+      <CardHeading id="leave-title" title="Leave types">
+        <OpenPanel
+          label="Add a leave type"
+          onOpen={() => {
+            setPanel("leave");
+          }}
+        />
+      </CardHeading>
+      <p className="text-secondary mt-2">
         The kinds of leave people record. A key never changes; archived types can no longer be
         chosen.
       </p>
@@ -574,65 +664,80 @@ function LeaveSection({ csrf, version, onChanged }: Section) {
           ))}
         </ul>
       )}
-      <form
-        className="d-flex flex-wrap align-items-end gap-2 mt-3"
-        onSubmit={(event) => {
-          event.preventDefault();
-          void change(
-            () => createLeaveType(key.trim(), name.trim(), paid, csrf),
-            `${name.trim()} was added.`,
-          ).then(() => {
-            setKey("");
-            setName("");
-          });
+      <Offcanvas
+        open={panel === "leave"}
+        title="Add a leave type"
+        onClose={() => {
+          setPanel(null);
         }}
       >
-        <label className="fw-medium">
-          Key
-          <input
-            required
-            value={key}
-            maxLength={40}
-            pattern="[a-z][a-z0-9_]*"
-            title="Lower-case letters, digits and underscores"
-            onChange={(event) => {
-              setKey(event.currentTarget.value);
-            }}
-            className="form-control mt-1"
-          />
-        </label>
-        <label className="fw-medium">
-          Name
-          <input
-            required
-            value={name}
-            maxLength={100}
-            onChange={(event) => {
-              setName(event.currentTarget.value);
-            }}
-            className="form-control mt-1"
-          />
-        </label>
-        <label className="form-check mb-2">
-          <input
-            type="checkbox"
-            className="form-check-input"
-            checked={paid}
-            onChange={(event) => {
-              setPaid(event.currentTarget.checked);
-            }}
-          />
-          <span className="form-check-label">Paid</span>
-        </label>
-        <button type="submit" className="btn" disabled={busy || !key.trim() || !name.trim()}>
-          Add leave type
-        </button>
-      </form>
+        <Problems messages={problems} />
+        <form
+          className="stack-3"
+          onSubmit={(event) => {
+            event.preventDefault();
+            void run(() => createLeaveType(key.trim(), name.trim(), paid, csrf)).then((ok) => {
+              if (!ok) return;
+              onChanged(`${name.trim()} was added.`);
+              setKey("");
+              setName("");
+              setPanel(null);
+            });
+          }}
+        >
+          <label className="fw-medium">
+            Key
+            <input
+              required
+              value={key}
+              maxLength={40}
+              pattern="[a-z][a-z0-9_]*"
+              title="Lower-case letters, digits and underscores"
+              onChange={(event) => {
+                setKey(event.currentTarget.value);
+              }}
+              className="form-control mt-1"
+            />
+          </label>
+          <label className="fw-medium">
+            Name
+            <input
+              required
+              value={name}
+              maxLength={100}
+              onChange={(event) => {
+                setName(event.currentTarget.value);
+              }}
+              className="form-control mt-1"
+            />
+          </label>
+          <label className="form-check mb-2">
+            <input
+              type="checkbox"
+              className="form-check-input"
+              checked={paid}
+              onChange={(event) => {
+                setPaid(event.currentTarget.checked);
+              }}
+            />
+            <span className="form-check-label">Paid</span>
+          </label>
+          <SubmitButton
+            busy={busy}
+            reason={firstReason([
+              [!name.trim(), "Name the leave type."],
+              [!key.trim(), "Give it a key."],
+            ])}
+          >
+            Add the leave type
+          </SubmitButton>
+        </form>
+      </Offcanvas>
     </section>
   );
 }
 
-function CategoriesSection({ csrf, version, onChanged }: Section) {
+function CategoriesSection({ csrf, version, onChanged, panel, setPanel }: Section) {
   const found = useLoad(`calendars-categories#${String(version)}`, (signal) =>
     listCategories(signal, true),
   );
@@ -656,10 +761,15 @@ function CategoriesSection({ csrf, version, onChanged }: Section) {
 
   return (
     <section aria-labelledby="categories-title" className={cardClass}>
-      <h2 id="categories-title" className="card-title">
-        Work categories
-      </h2>
-      <p className="text-secondary">
+      <CardHeading id="categories-title" title="Work categories">
+        <OpenPanel
+          label="Add a category"
+          onOpen={() => {
+            setPanel("category");
+          }}
+        />
+      </CardHeading>
+      <p className="text-secondary mt-2">
         The kinds of work people record. A category can require a work item; leave never has one.
       </p>
       <Problems messages={problems} />
@@ -693,66 +803,82 @@ function CategoriesSection({ csrf, version, onChanged }: Section) {
           ))}
         </ul>
       )}
-      <form
-        className="d-flex flex-wrap align-items-end gap-2 mt-3"
-        onSubmit={(event) => {
-          event.preventDefault();
-          void change(
-            () =>
+      <Offcanvas
+        open={panel === "category"}
+        title="Add a work category"
+        onClose={() => {
+          setPanel(null);
+        }}
+      >
+        <Problems messages={problems} />
+        <form
+          className="stack-3"
+          onSubmit={(event) => {
+            event.preventDefault();
+            void run(() =>
               sendJson(
                 "POST",
                 "/api/v1/time-capture/categories",
                 { key: key.trim(), name: name.trim(), needs_work_item: needsItem },
                 csrf,
               ),
-            `${name.trim()} was added.`,
-          ).then(() => {
-            setKey("");
-            setName("");
-          });
-        }}
-      >
-        <label className="fw-medium">
-          Category key
-          <input
-            required
-            value={key}
-            maxLength={40}
-            pattern="[a-z][a-z0-9_]*"
-            title="Lower-case letters, digits and underscores"
-            onChange={(event) => {
-              setKey(event.currentTarget.value);
-            }}
-            className="form-control mt-1"
-          />
-        </label>
-        <label className="fw-medium">
-          Category name
-          <input
-            required
-            value={name}
-            maxLength={100}
-            onChange={(event) => {
-              setName(event.currentTarget.value);
-            }}
-            className="form-control mt-1"
-          />
-        </label>
-        <label className="form-check mb-2">
-          <input
-            type="checkbox"
-            className="form-check-input"
-            checked={needsItem}
-            onChange={(event) => {
-              setNeedsItem(event.currentTarget.checked);
-            }}
-          />
-          <span className="form-check-label">Needs a work item</span>
-        </label>
-        <button type="submit" className="btn" disabled={busy || !key.trim() || !name.trim()}>
-          Add category
-        </button>
-      </form>
+            ).then((ok) => {
+              if (!ok) return;
+              onChanged(`${name.trim()} was added.`);
+              setKey("");
+              setName("");
+              setPanel(null);
+            });
+          }}
+        >
+          <label className="fw-medium">
+            Category key
+            <input
+              required
+              value={key}
+              maxLength={40}
+              pattern="[a-z][a-z0-9_]*"
+              title="Lower-case letters, digits and underscores"
+              onChange={(event) => {
+                setKey(event.currentTarget.value);
+              }}
+              className="form-control mt-1"
+            />
+          </label>
+          <label className="fw-medium">
+            Category name
+            <input
+              required
+              value={name}
+              maxLength={100}
+              onChange={(event) => {
+                setName(event.currentTarget.value);
+              }}
+              className="form-control mt-1"
+            />
+          </label>
+          <label className="form-check mb-2">
+            <input
+              type="checkbox"
+              className="form-check-input"
+              checked={needsItem}
+              onChange={(event) => {
+                setNeedsItem(event.currentTarget.checked);
+              }}
+            />
+            <span className="form-check-label">Needs a work item</span>
+          </label>
+          <SubmitButton
+            busy={busy}
+            reason={firstReason([
+              [!name.trim(), "Name the category."],
+              [!key.trim(), "Give it a key."],
+            ])}
+          >
+            Add the category
+          </SubmitButton>
+        </form>
+      </Offcanvas>
     </section>
   );
 }
@@ -762,18 +888,30 @@ export function CalendarsPage() {
   const csrf = useCsrf();
   const [version, setVersion] = useState(0);
   const [message, setMessage] = useState<string | null>(null);
+  const [panel, setPanel] = useState<Panel | null>(null);
 
   function changed(text: string) {
     setMessage(text);
     setVersion((value) => value + 1);
   }
 
-  const section = { csrf, version, onChanged: changed };
+  const section = { csrf, version, onChanged: changed, panel, setPanel };
   return (
     <div className="stack-3">
       <PageHeader
         title="Calendars"
         subtitle="The timesheet period for every workspace, work schedules, holidays and leave types."
+        actions={
+          <button
+            type="button"
+            className="btn btn-primary"
+            onClick={() => {
+              setPanel("schedule");
+            }}
+          >
+            Add a schedule
+          </button>
+        }
       />
       <p role="status" className="text-success-emphasis">
         {message ?? ""}

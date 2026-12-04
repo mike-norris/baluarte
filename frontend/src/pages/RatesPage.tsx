@@ -23,7 +23,11 @@ import { useAuth } from "../auth/context";
 import { ErrorMessage } from "../components/ErrorMessage";
 import { asApiError, cardClass, Problems } from "../settings/parts";
 import { Badge } from "../ui/Badge";
+import { CardHeading } from "../ui/CardHeading";
+import { EmptyState } from "../ui/EmptyState";
+import { firstReason, MoreOptions, SubmitButton } from "../ui/FormParts";
 import { Loading } from "../ui/Loading";
+import { Offcanvas } from "../ui/Offcanvas";
 import { PageHeader } from "../ui/PageHeader";
 
 function useCsrf(): string {
@@ -56,11 +60,16 @@ function useChange(): {
   return { problems, busy, run };
 }
 
+type Panel = "rate" | "exchange" | "currency" | "fiscal";
+
 interface Section {
   csrf: string;
   version: number;
   canManage: boolean;
   onChanged: (message: string) => void;
+  /** The form panel open on the page, if any; one at a time. */
+  panel: Panel | null;
+  setPanel: (panel: Panel | null) => void;
 }
 
 const KINDS: Record<RateKind, string> = { employee: "Employee", contractor: "Contractor" };
@@ -115,7 +124,7 @@ function EndForm({
   );
 }
 
-function CurrencySection({ csrf, version, canManage, onChanged }: Section) {
+function CurrencySection({ csrf, version, canManage, onChanged, panel, setPanel }: Section) {
   const found = useLoad(`finance-currency#${String(version)}`, (signal) => getCurrency(signal));
   const { problems, busy, run } = useChange();
   const [code, setCode] = useState("");
@@ -126,10 +135,20 @@ function CurrencySection({ csrf, version, canManage, onChanged }: Section) {
   const current = found.data;
   return (
     <section aria-labelledby="currency-title" className={cardClass}>
-      <h2 id="currency-title" className="card-title">
-        Reporting currency
-      </h2>
-      <p>
+      <CardHeading id="currency-title" title="Reporting currency">
+        {canManage && (
+          <button
+            type="button"
+            className="btn"
+            onClick={() => {
+              setPanel("currency");
+            }}
+          >
+            {current.currency ? "Change the currency" : "Set the currency"}
+          </button>
+        )}
+      </CardHeading>
+      <p className="mt-2">
         {current.currency ? (
           <>
             Costs are reported in <strong>{current.currency}</strong>. Rates in other currencies are
@@ -149,41 +168,51 @@ function CurrencySection({ csrf, version, canManage, onChanged }: Section) {
           ))}
         </ul>
       )}
-      {canManage && (
-        <>
-          <Problems messages={problems} />
-          <form
-            className="d-flex flex-wrap align-items-end gap-2"
-            onSubmit={(event) => {
-              event.preventDefault();
-              const value = code.trim().toUpperCase();
-              void run(() => setCurrency(value, reason, csrf)).then((ok) => {
-                if (ok) {
-                  setCode("");
-                  setReason("");
-                  onChanged(`Costs are reported in ${value}.`);
-                }
-              });
-            }}
+      <Offcanvas
+        open={panel === "currency"}
+        title={current.currency ? "Change the reporting currency" : "Set the reporting currency"}
+        onClose={() => {
+          setPanel(null);
+        }}
+      >
+        <Problems messages={problems} />
+        <form
+          className="stack-3"
+          onSubmit={(event) => {
+            event.preventDefault();
+            const value = code.trim().toUpperCase();
+            void run(() => setCurrency(value, reason, csrf)).then((ok) => {
+              if (ok) {
+                setCode("");
+                setReason("");
+                setPanel(null);
+                onChanged(`Costs are reported in ${value}.`);
+              }
+            });
+          }}
+        >
+          <CurrencyField value={code} onChange={setCode} required />
+          <label className="fw-medium">
+            Reason
+            <input
+              value={reason}
+              maxLength={1000}
+              onChange={(event) => {
+                setReason(event.currentTarget.value);
+              }}
+              className="form-control mt-1"
+            />
+          </label>
+          <SubmitButton
+            busy={busy}
+            reason={firstReason([[code.trim().length !== 3, "Choose a currency."]])}
           >
-            <CurrencyField value={code} onChange={setCode} required />
-            <label className="fw-medium">
-              Reason
-              <input
-                value={reason}
-                maxLength={1000}
-                onChange={(event) => {
-                  setReason(event.currentTarget.value);
-                }}
-                className="form-control mt-1"
-              />
-            </label>
-            <button type="submit" className="btn" disabled={busy || code.trim().length !== 3}>
-              {current.currency ? "Change the currency" : "Set the currency"}
-            </button>
-          </form>
-        </>
-      )}
+            {current.currency
+              ? `Report costs in ${code.trim().toUpperCase() || "it"}`
+              : "Set the currency"}
+          </SubmitButton>
+        </form>
+      </Offcanvas>
     </section>
   );
 }
@@ -195,7 +224,7 @@ function nextStart(month: number): string {
   return `${String(year)}-${String(month).padStart(2, "0")}-01`;
 }
 
-function FiscalSection({ csrf, version, canManage, onChanged }: Section) {
+function FiscalSection({ csrf, version, canManage, onChanged, panel, setPanel }: Section) {
   const found = useLoad(`finance-fiscal#${String(version)}`, (signal) =>
     getFiscalCalendar(undefined, signal),
   );
@@ -210,10 +239,20 @@ function FiscalSection({ csrf, version, canManage, onChanged }: Section) {
   const period = current.period;
   return (
     <section aria-labelledby="fiscal-title" className={cardClass}>
-      <h2 id="fiscal-title" className="card-title">
-        Fiscal year
-      </h2>
-      <p>
+      <CardHeading id="fiscal-title" title="Fiscal year">
+        {canManage && (
+          <button
+            type="button"
+            className="btn"
+            onClick={() => {
+              setPanel("fiscal");
+            }}
+          >
+            Change the fiscal year
+          </button>
+        )}
+      </CardHeading>
+      <p className="mt-2">
         Fiscal years start in <strong>{monthNames[current.start_month - 1]}</strong>, with
         three-month quarters, and are named by the calendar year they end in. This month is in{" "}
         <strong>{period.quarter_label}</strong> ({period.year_start.slice(0, 7)} to{" "}
@@ -231,77 +270,82 @@ function FiscalSection({ csrf, version, canManage, onChanged }: Section) {
           ))}
         </ul>
       )}
-      {canManage && (
-        <>
-          <Problems messages={problems} />
-          <form
-            className="d-flex flex-wrap align-items-end gap-2"
-            onSubmit={(event) => {
-              event.preventDefault();
-              void run(() =>
-                setFiscalCalendar(
-                  { start_month: start, effective_from: from, reason: reason.trim() || null },
-                  csrf,
-                ),
-              ).then((ok) => {
-                if (!ok) return;
-                setReason("");
-                onChanged(`Fiscal years start in ${monthNames[start - 1]} from ${from}.`);
-              });
-            }}
-          >
-            <label className="fw-medium">
-              Start month
-              <select
-                value={String(start)}
-                onChange={(event) => {
-                  const month = Number(event.currentTarget.value);
-                  setStart(month);
-                  setFrom(nextStart(month));
-                }}
-                className="form-select mt-1"
-              >
-                {monthNames.map((name, index) => (
-                  <option key={name} value={String(index + 1)}>
-                    {name}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="fw-medium">
-              First fiscal year from
-              <input
-                type="date"
-                required
-                value={from}
-                onChange={(event) => {
-                  setFrom(event.currentTarget.value);
-                }}
-                className="form-control mt-1"
-              />
-            </label>
-            <label className="fw-medium">
-              Reason
-              <input
-                value={reason}
-                maxLength={1000}
-                onChange={(event) => {
-                  setReason(event.currentTarget.value);
-                }}
-                className="form-control mt-1"
-              />
-            </label>
-            <button type="submit" className="btn" disabled={busy || !from}>
-              Change the fiscal year
-            </button>
-          </form>
-        </>
-      )}
+      <Offcanvas
+        open={panel === "fiscal"}
+        title="Change the fiscal year"
+        onClose={() => {
+          setPanel(null);
+        }}
+      >
+        <Problems messages={problems} />
+        <form
+          className="stack-3"
+          onSubmit={(event) => {
+            event.preventDefault();
+            void run(() =>
+              setFiscalCalendar(
+                { start_month: start, effective_from: from, reason: reason.trim() || null },
+                csrf,
+              ),
+            ).then((ok) => {
+              if (!ok) return;
+              setReason("");
+              setPanel(null);
+              onChanged(`Fiscal years start in ${monthNames[start - 1]} from ${from}.`);
+            });
+          }}
+        >
+          <label className="fw-medium">
+            Start month
+            <select
+              value={String(start)}
+              onChange={(event) => {
+                const month = Number(event.currentTarget.value);
+                setStart(month);
+                setFrom(nextStart(month));
+              }}
+              className="form-select mt-1"
+            >
+              {monthNames.map((name, index) => (
+                <option key={name} value={String(index + 1)}>
+                  {name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="fw-medium">
+            First fiscal year from
+            <input
+              type="date"
+              required
+              value={from}
+              onChange={(event) => {
+                setFrom(event.currentTarget.value);
+              }}
+              className="form-control mt-1"
+            />
+          </label>
+          <label className="fw-medium">
+            Reason
+            <input
+              value={reason}
+              maxLength={1000}
+              onChange={(event) => {
+                setReason(event.currentTarget.value);
+              }}
+              className="form-control mt-1"
+            />
+          </label>
+          <SubmitButton busy={busy} reason={firstReason([[!from, "Choose when it starts."]])}>
+            Start fiscal years in {monthNames[start - 1]}
+          </SubmitButton>
+        </form>
+      </Offcanvas>
     </section>
   );
 }
 
-function PeopleSection({ csrf, version, canManage, onChanged }: Section) {
+function PeopleSection({ csrf, version, canManage, onChanged, panel, setPanel }: Section) {
   const found = useLoad(`finance-people#${String(version)}`, (signal) =>
     getPeopleRates(null, signal),
   );
@@ -332,7 +376,9 @@ function PeopleSection({ csrf, version, canManage, onChanged }: Section) {
           ` ${String(data.missing_conversions)} ${data.missing_conversions === 1 ? "rate has" : "rates have"} no exchange rate to the reporting currency.`}
       </p>
       {active.length === 0 ? (
-        <p>No people yet. Administrators add them on the People page.</p>
+        <EmptyState title="No people yet">
+          Rates belong to people. Administrators add them on the People page.
+        </EmptyState>
       ) : (
         <div className="table-responsive">
           <table className="table table-vcenter">
@@ -374,85 +420,116 @@ function PeopleSection({ csrf, version, canManage, onChanged }: Section) {
           </table>
         </div>
       )}
-      {canManage && active.length > 0 && (
-        <>
-          <h3 className="mt-3">Add a rate</h3>
-          <p className="text-secondary">
-            A rate applies from its date until a later one. Rates are never edited: add a new one,
-            or end one entered in error.
+      <Offcanvas
+        open={panel === "rate" && canManage}
+        title="Add a rate"
+        onClose={() => {
+          setPanel(null);
+        }}
+      >
+        {active.length === 0 && (
+          <p className="text-warning-emphasis">
+            There is nobody to give a rate to yet: administrators add people on the People page.
           </p>
-          <Problems messages={problems} />
-          <form
-            className="d-flex flex-wrap align-items-end gap-2"
-            onSubmit={(event) => {
-              event.preventDefault();
-              const person = active.find((p) => String(p.person_id) === personId);
-              void run(() =>
-                addRate(
-                  {
-                    person_id: Number(personId),
-                    kind,
-                    hourly_amount: amount.trim(),
-                    currency: code,
-                    loaded_factor: factor.trim() || "1",
-                    effective_from: from,
-                    note: note.trim() || null,
-                  },
-                  csrf,
-                ),
-              ).then((ok) => {
-                if (ok) {
-                  setAmount("");
-                  setNote("");
-                  onChanged(`${person?.display_name ?? "The person"} has a rate from ${from}.`);
-                }
-              });
-            }}
+        )}
+        <p className="text-secondary">
+          A rate applies from its date until a later one. Rates are never edited: add a new one, or
+          end one entered in error.
+        </p>
+        <Problems messages={problems} />
+        <form
+          className="stack-3"
+          onSubmit={(event) => {
+            event.preventDefault();
+            const person = active.find((p) => String(p.person_id) === personId);
+            void run(() =>
+              addRate(
+                {
+                  person_id: Number(personId),
+                  kind,
+                  hourly_amount: amount.trim(),
+                  currency: code,
+                  loaded_factor: factor.trim() || "1",
+                  effective_from: from,
+                  note: note.trim() || null,
+                },
+                csrf,
+              ),
+            ).then((ok) => {
+              if (ok) {
+                setAmount("");
+                setNote("");
+                setPanel(null);
+                onChanged(`${person?.display_name ?? "The person"} has a rate from ${from}.`);
+              }
+            });
+          }}
+        >
+          <label className="fw-medium">
+            Person
+            <select
+              required
+              value={personId}
+              onChange={(event) => {
+                setPersonId(event.currentTarget.value);
+              }}
+              className="form-select mt-1"
+            >
+              <option value="">Choose…</option>
+              {active.map((person) => (
+                <option key={person.person_id} value={String(person.person_id)}>
+                  {person.display_name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="fw-medium">
+            Kind
+            <select
+              value={kind}
+              onChange={(event) => {
+                setKind(event.currentTarget.value as RateKind);
+              }}
+              className="form-select mt-1"
+            >
+              <option value="employee">Employee</option>
+              <option value="contractor">Contractor</option>
+            </select>
+          </label>
+          <label className="fw-medium">
+            Hourly amount
+            <input
+              required
+              inputMode="decimal"
+              pattern="[0-9]+(\.[0-9]{1,4})?"
+              value={amount}
+              onChange={(event) => {
+                setAmount(event.currentTarget.value);
+              }}
+              className="form-control mt-1"
+            />
+          </label>
+          <label className="fw-medium">
+            From
+            <input
+              type="date"
+              required
+              value={from}
+              onChange={(event) => {
+                setFrom(event.currentTarget.value);
+              }}
+              className="form-control mt-1"
+            />
+          </label>
+          <MoreOptions
+            set={
+              [
+                currency.trim() !== "",
+                factor.trim() !== "1" && factor.trim() !== "",
+                note.trim() !== "",
+              ].filter(Boolean).length
+            }
           >
-            <label className="fw-medium">
-              Person
-              <select
-                required
-                value={personId}
-                onChange={(event) => {
-                  setPersonId(event.currentTarget.value);
-                }}
-                className="form-select mt-1"
-              >
-                <option value="">Choose…</option>
-                {active.map((person) => (
-                  <option key={person.person_id} value={String(person.person_id)}>
-                    {person.display_name}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="fw-medium">
-              Kind
-              <select
-                value={kind}
-                onChange={(event) => {
-                  setKind(event.currentTarget.value as RateKind);
-                }}
-                className="form-select mt-1"
-              >
-                <option value="employee">Employee</option>
-                <option value="contractor">Contractor</option>
-              </select>
-            </label>
-            <label className="fw-medium">
-              Hourly amount
-              <input
-                required
-                inputMode="decimal"
-                pattern="[0-9]+(\.[0-9]{1,4})?"
-                value={amount}
-                onChange={(event) => {
-                  setAmount(event.currentTarget.value);
-                }}
-                className="form-control mt-1"
-              />
-            </label>
             <CurrencyField
               value={currency}
               onChange={setCurrencyCode}
@@ -471,18 +548,10 @@ function PeopleSection({ csrf, version, canManage, onChanged }: Section) {
                 className="form-control mt-1"
               />
             </label>
-            <label className="fw-medium">
-              From
-              <input
-                type="date"
-                required
-                value={from}
-                onChange={(event) => {
-                  setFrom(event.currentTarget.value);
-                }}
-                className="form-control mt-1"
-              />
-            </label>
+            <p id="factor-help" className="small text-secondary mb-0">
+              The loaded factor covers benefits, taxes and overhead: 1.3 prices an hour at 130% of
+              the hourly amount. From 1 to 10.
+            </p>
             <label className="fw-medium">
               Note
               <input
@@ -494,20 +563,20 @@ function PeopleSection({ csrf, version, canManage, onChanged }: Section) {
                 className="form-control mt-1"
               />
             </label>
-            <button
-              type="submit"
-              className="btn"
-              disabled={busy || !personId || !amount.trim() || !from || code.length !== 3}
-            >
-              Add rate
-            </button>
-          </form>
-          <p id="factor-help" className="small text-secondary mt-1">
-            The loaded factor covers benefits, taxes and overhead: 1.3 prices an hour at 130% of the
-            hourly amount. From 1 to 10.
-          </p>
-        </>
-      )}
+          </MoreOptions>
+          <SubmitButton
+            busy={busy}
+            reason={firstReason([
+              [!personId, "Choose a person."],
+              [!amount.trim(), "Enter the hourly amount."],
+              [!from, "Choose when it starts."],
+              [code.length !== 3, "Set the reporting currency or choose one under More options."],
+            ])}
+          >
+            Add the rate
+          </SubmitButton>
+        </form>
+      </Offcanvas>
     </section>
   );
 }
@@ -599,7 +668,7 @@ function HistorySection({ csrf, version, canManage, onChanged }: Section) {
   );
 }
 
-function ExchangeSection({ csrf, version, canManage, onChanged }: Section) {
+function ExchangeSection({ csrf, version, canManage, onChanged, panel, setPanel }: Section) {
   const [ended, setEnded] = useState(false);
   const found = useLoad(`finance-exchange-${String(ended)}#${String(version)}`, (signal) =>
     listExchangeRates(ended, signal),
@@ -616,17 +685,30 @@ function ExchangeSection({ csrf, version, canManage, onChanged }: Section) {
         <h2 id="exchange-title" className="card-title mb-0">
           Exchange rates
         </h2>
-        <label className="form-check mb-0">
-          <input
-            type="checkbox"
-            className="form-check-input"
-            checked={ended}
-            onChange={(event) => {
-              setEnded(event.currentTarget.checked);
-            }}
-          />
-          <span className="form-check-label">Show ended rates</span>
-        </label>
+        <div className="d-flex flex-wrap align-items-center gap-3">
+          <label className="form-check mb-0">
+            <input
+              type="checkbox"
+              className="form-check-input"
+              checked={ended}
+              onChange={(event) => {
+                setEnded(event.currentTarget.checked);
+              }}
+            />
+            <span className="form-check-label">Show ended rates</span>
+          </label>
+          {canManage && (
+            <button
+              type="button"
+              className="btn"
+              onClick={() => {
+                setPanel("exchange");
+              }}
+            >
+              Add an exchange rate
+            </button>
+          )}
+        </div>
       </div>
       <p className="text-secondary mt-2">
         A cost uses the latest exchange rate on or before its work date. With none, it is left
@@ -638,7 +720,24 @@ function ExchangeSection({ csrf, version, canManage, onChanged }: Section) {
       ) : !found.data ? (
         <Loading label="Loading exchange rates…" rows={2} />
       ) : found.data.length === 0 ? (
-        <p>No exchange rates yet.</p>
+        <EmptyState
+          title={ended ? "No exchange rates" : "No exchange rates yet"}
+          action={
+            canManage && (
+              <button
+                type="button"
+                className="btn"
+                onClick={() => {
+                  setPanel("exchange");
+                }}
+              >
+                Add the first exchange rate
+              </button>
+            )
+          }
+        >
+          Rates in another currency need one to be priced.
+        </EmptyState>
       ) : (
         <div className="table-responsive">
           <table className="table table-vcenter">
@@ -686,9 +785,15 @@ function ExchangeSection({ csrf, version, canManage, onChanged }: Section) {
           </table>
         </div>
       )}
-      {canManage && (
+      <Offcanvas
+        open={panel === "exchange" && canManage}
+        title="Add an exchange rate"
+        onClose={() => {
+          setPanel(null);
+        }}
+      >
         <form
-          className="d-flex flex-wrap align-items-end gap-2 mt-2"
+          className="stack-3"
           onSubmit={(event) => {
             event.preventDefault();
             const code = currency.trim().toUpperCase();
@@ -706,6 +811,7 @@ function ExchangeSection({ csrf, version, canManage, onChanged }: Section) {
               if (ok) {
                 setRate("");
                 setSource("");
+                setPanel(null);
                 onChanged(`${code} has an exchange rate from ${from}.`);
               }
             });
@@ -750,15 +856,19 @@ function ExchangeSection({ csrf, version, canManage, onChanged }: Section) {
               className="form-control mt-1"
             />
           </label>
-          <button
-            type="submit"
-            className="btn"
-            disabled={busy || currency.trim().length !== 3 || !rate.trim() || !from || !source}
+          <SubmitButton
+            busy={busy}
+            reason={firstReason([
+              [currency.trim().length !== 3, "Choose a currency."],
+              [!rate.trim(), "Enter the rate."],
+              [!from, "Choose when it starts."],
+              [!source.trim(), "Say where the rate came from."],
+            ])}
           >
-            Add exchange rate
-          </button>
+            Add the exchange rate
+          </SubmitButton>
         </form>
-      )}
+      </Offcanvas>
     </section>
   );
 }
@@ -771,18 +881,32 @@ export function RatesPage() {
     session.status === "signed_in" && session.user.permissions.includes("rates:manage");
   const [version, setVersion] = useState(0);
   const [message, setMessage] = useState<string | null>(null);
+  const [panel, setPanel] = useState<Panel | null>(null);
 
   function changed(text: string) {
     setMessage(text);
     setVersion((value) => value + 1);
   }
 
-  const section = { csrf, version, canManage, onChanged: changed };
+  const section = { csrf, version, canManage, onChanged: changed, panel, setPanel };
   return (
     <div className="stack-3">
       <PageHeader
         title="Rates"
         subtitle="Hourly rates per person, the reporting currency, the fiscal year and exchange rates. Only finance sees this page."
+        actions={
+          canManage && (
+            <button
+              type="button"
+              className="btn btn-primary"
+              onClick={() => {
+                setPanel("rate");
+              }}
+            >
+              Add a rate
+            </button>
+          )
+        }
       />
       <p role="status" className="text-success-emphasis">
         {message ?? ""}

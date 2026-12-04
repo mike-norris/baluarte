@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { RouterProvider, createMemoryRouter } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -98,11 +98,13 @@ describe("CalendarsPage", () => {
     ).toBeInTheDocument();
 
     // Monthly is offered first; it starts on the first of a later month.
-    const from = screen.getAllByLabelText("From")[0];
-    if (!from) throw new Error("no date input");
-    await user.type(from, "2027-01-01");
-    await user.type(screen.getByLabelText("Reason"), "Finance closes monthly");
     await user.click(screen.getByRole("button", { name: "Change the period" }));
+    const periodPanel = screen.getByRole("dialog", { name: "Change the timesheet period" });
+    const make = within(periodPanel).getByRole("button", { name: "Make timesheets monthly" });
+    expect(make).toHaveAccessibleDescription("Choose a start on or after 2026-12-07.");
+    await user.type(within(periodPanel).getByLabelText("From"), "2027-01-01");
+    await user.type(within(periodPanel).getByLabelText("Reason"), "Finance closes monthly");
+    await user.click(make);
     expect(periodBody).toEqual({
       kind: "monthly",
       week_starts_on: null,
@@ -111,14 +113,15 @@ describe("CalendarsPage", () => {
     });
     expect(await screen.findByText("Timesheets are monthly from 2027-01-01.")).toBeInTheDocument();
 
-    expect(screen.getByText(/No schedules yet/)).toBeInTheDocument();
-    const [scheduleName] = screen.getAllByLabelText("Name");
-    if (!scheduleName) throw new Error("no name input");
-    await user.type(scheduleName, "Full time");
-    const friday = screen.getByLabelText("Friday hours");
+    // With no schedules, the empty list offers to add the first.
+    expect(screen.getByText("No schedules yet")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Add the first schedule" }));
+    const schedule = screen.getByRole("dialog", { name: "Add a schedule" });
+    await user.type(within(schedule).getByLabelText("Name"), "Full time");
+    const friday = within(schedule).getByLabelText("Friday hours");
     await user.clear(friday);
     await user.type(friday, "6.5");
-    await user.click(screen.getByRole("button", { name: "Add schedule" }));
+    await user.click(within(schedule).getByRole("button", { name: "Add the schedule" }));
     expect(scheduleBody).toEqual({
       name: "Full time",
       minutes: [480, 480, 480, 480, 390, 0, 0],
