@@ -339,7 +339,7 @@ describe("evidence export page", () => {
 
     const alert = await screen.findByRole("alert");
     expect(alert).toHaveTextContent("without leading or trailing slashes");
-    expect(alert).toHaveTextContent("whole numbers above zero");
+    expect(alert).toHaveTextContent("not a GitLab project ID");
     expect(alert).toHaveTextContent("must be before its end");
     expect(calls.some((call) => call.url === "/api/v1/evidence/exports")).toBe(false);
   });

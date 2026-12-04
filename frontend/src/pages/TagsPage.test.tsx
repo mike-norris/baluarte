@@ -2,6 +2,7 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { RouterProvider, createMemoryRouter } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { catalogLists, pick } from "../test/pickers";
 
 import type { Group, Page, Project } from "../api/gitlab";
 import type { CurrentUser } from "../auth/session";
@@ -263,8 +264,9 @@ describe("tags in the inventory", () => {
     expect(tags).toHaveTextContent("team=payments (from group acme/payments)");
   });
 
-  it("filters by a tag typed as key=value", async () => {
+  it("filters by a tag chosen from those defined", async () => {
     const calls = api(analyst, {
+      ...catalogLists({ tags: [["team", "payments"]] }),
       "GET /api/v1/gitlab/projects?limit=100": () => json(projects),
       "GET /api/v1/gitlab/projects?tag=team%3Apayments&limit=100": () =>
         json({ items: [projects.items[0]], next_after_id: null }),
@@ -273,7 +275,7 @@ describe("tags in the inventory", () => {
     const router = renderAt("/inventory");
 
     const form = await screen.findByRole("form", { name: "Filter projects" });
-    await user.type(within(form).getByLabelText("Tag"), "team=payments");
+    await pick(user, "Tag", "pay", "team=payments", form);
     await user.click(within(form).getByRole("button", { name: "Apply filters" }));
 
     expect(await screen.findByText("Showing 1 projects.")).toBeInTheDocument();

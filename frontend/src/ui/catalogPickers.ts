@@ -75,3 +75,17 @@ export const searchTaxonomyLabels = listSearch(async (signal) =>
     detail: label.description ?? undefined,
   })),
 );
+
+/** Actors in the audit trail by identifier, or by user name or email; the name is shown. */
+export const searchAuditActors: PickerSearch = async (query, signal) => {
+  const found = await getJson<{ actor: string; name: string | null }[]>(
+    "/api/v1/audit-events/actors",
+    { q: query || null, limit: 20 },
+    signal,
+  );
+  return found.map((row) => ({
+    value: row.actor,
+    label: row.actor,
+    detail: row.name ?? undefined,
+  }));
+};

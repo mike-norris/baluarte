@@ -1,4 +1,7 @@
 import { useId, useState, type ChangeEvent, type FormEvent } from "react";
+import { asOptions } from "../inventory/pickers";
+import { Picker } from "../ui/Picker";
+import { searchAcr, searchAmr } from "./mfaValues";
 
 import type { ApiError } from "../api/client";
 import {
@@ -458,26 +461,30 @@ export function OidcForm({
             The claim listing the user&apos;s groups, read from the ID token or userinfo. Add the
             scope your provider needs to release it.
           </p>
-          <label className="d-block fw-medium">
-            amr values that prove MFA
-            <input
-              name="mfa_amr"
-              value={fields.mfa_amr}
-              onChange={change}
-              placeholder={PRESETS[fields.preset].amr.join(", ")}
-              className="form-control mt-1"
-            />
-          </label>
-          <label className="d-block fw-medium">
-            acr_values to ask for MFA
-            <input
-              name="acr_values"
-              value={fields.acr_values}
-              onChange={change}
-              placeholder={PRESETS[fields.preset].acr ?? "none"}
-              className="form-control mt-1"
-            />
-          </label>
+          <Picker
+            label="amr values that prove MFA"
+            hint={`Empty uses the preset's: ${PRESETS[fields.preset].amr.join(", ")}.`}
+            multiple
+            search={searchAmr}
+            selected={asOptions(parseAmr(fields.mfa_amr))}
+            onChange={(chosen) => {
+              setFields((current) => ({
+                ...current,
+                mfa_amr: chosen.map((option) => option.value).join("\n"),
+              }));
+            }}
+            allowNew="A value your provider sends"
+          />
+          <Picker
+            label="acr_values to ask for MFA"
+            hint={`Empty uses the preset's: ${PRESETS[fields.preset].acr ?? "none"}.`}
+            search={searchAcr}
+            selected={asOptions(fields.acr_values.trim() ? [fields.acr_values.trim()] : [])}
+            onChange={(chosen) => {
+              setFields((current) => ({ ...current, acr_values: chosen[0]?.value ?? "" }));
+            }}
+            allowNew="A value your provider accepts"
+          />
           <p className="small text-secondary">Leave these empty to use the preset&apos;s.</p>
         </div>
       </details>

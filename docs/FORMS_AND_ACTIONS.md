@@ -12,7 +12,7 @@ A person who has never read the help should see what is asked of them, choose fr
 | Step | Delivers | Status |
 |---|---|---|
 | M21.1 | Waiting for you: one queue of every decision waiting on the signed-in person, with counts in the navigation and the browser title, a first card on the dashboard and a banner for overdue items | Done |
-| M21.2 | Pickers (M21.2a: groups and projects, done; M21.2b: the rest, planned): a searchable picker (one or several values), a tag picker and pattern chips, with search on people, controls, labels, templates and baselines; every field that names a group, project, person, control, label, tag, template, baseline or currency uses them | Planned |
+| M21.2 | Pickers (M21.2a: groups and projects; M21.2b: controls, currencies, tags, templates, baselines, labels, assignees, audit actors, sign-in values): a searchable picker (one or several values), a tag picker and pattern chips, with search on people, controls, labels, templates and baselines; every field that names a group, project, person, control, label, tag, template, baseline or currency uses them | Done |
 | M21.3 | Work item search: find an issue, epic or merge request by its words, replacing reference syntax (`group/project#12`, `group&5`, `!3`) in classifications, portfolio links and time entries | Planned |
 | M21.4 | Revealing forms: one primary action per page, forms in a side panel, steps for change sets, questions shown only when an earlier answer needs them, advanced options folded, submit buttons that name the outcome, and empty states with one action | Planned |
 | M21.5 | Words and acceptance: one-line page subtitles, plain labels for status codes, hint paragraphs removed where a picker, preview or check now does the job, and timed persona walks in the sandbox before and after | Planned |
@@ -73,6 +73,19 @@ A person who has never read the help should see what is asked of them, choose fr
   - finding IDs on new remediation plans;
   - every field naming a person, control, label, tag, template, baseline or currency.
 - The target picker, the inheritance tree and the template assignment search already list matches to choose from, and stay as they are.
+
+### As built (M21.2b)
+
+- **Controls:** `GET /api/v1/framework-controls` searches the current version of a framework by control ID or title. The control field waits for a framework and empties when the framework changes. Used by evidence exports, audit packages, evidence items (choosing a control adds it) and assessments.
+- **Currencies:** the browser's ISO 4217 list, found by code or name ("euro" offers EUR). Used three times on Rates; the picker's `required` blocks the form while nothing is chosen.
+- **Lists loaded once** (`ui/listSearch.ts`, half a minute): tags (`key=value`) and tag keys, templates, template versions (`name@version`), baselines and the taxonomy's labels. Used by change sets (tags, template in force, baseline, template version, tag keys for topics), the inventory and Tags page tag filter, and the label drift filter.
+- **Names in use:** `GET /api/v1/register/labels`, `GET /api/v1/register/assignees` and `GET /api/v1/time/labels` list the distinct labels and assignees Baluarte has read on issues, in the workspace or on the connection. `GET /api/v1/audit-events/actors` lists actors, found by identifier or by user name or email.
+- **"Add …"** is offered only where a value may name something not listed: register rule labels, the time report's and label drift's label filter, and the sign-in amr and acr values (amr from RFC 8176, acr from the presets). Everywhere else only listed values can be chosen.
+- **`PickerField`** is a picker that behaves as a plain form field, including clearing when its form is reset.
+- **Left as they are:**
+  - finding IDs on new remediation plans, which arrive from links on Findings;
+  - workspace groups, which can belong to any connection while inventory search reads the current one.
+- **People** were already chosen from lists (rates, capacity, finding owners), so they needed no picker.
 
 ## Work item search (M21.3)
 

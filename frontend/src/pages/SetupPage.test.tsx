@@ -2,6 +2,7 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { RouterProvider, createMemoryRouter } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { pick } from "../test/pickers";
 
 import type { GitLabConfig, GitLabTestResult, OidcConfig, SetupStatus } from "../api/setup";
 import { routes } from "../routes";
@@ -348,17 +349,18 @@ describe("identity provider step", () => {
     await user.type(screen.getByRole("textbox", { name: "Admin groups" }), "ops");
     await user.selectOptions(screen.getByRole("combobox", { name: "Provider preset" }), "okta");
     await user.click(screen.getByRole("checkbox", { name: "Require MFA" }));
-    expect(screen.getByRole("textbox", { name: "acr_values to ask for MFA" })).toHaveAttribute(
-      "placeholder",
-      "urn:okta:loa:2fa:any",
-    );
+    expect(
+      screen.getByRole("combobox", { name: "acr_values to ask for MFA" }),
+    ).toHaveAccessibleDescription("Empty uses the preset's: urn:okta:loa:2fa:any.");
+    // amr values are chosen by what they mean, not typed from memory.
+    await pick(user, "amr values that prove MFA", "one-time", "otp One-time password");
     await user.click(screen.getByRole("button", { name: "Save and continue" }));
 
     await screen.findByRole("heading", { name: "Step 2 of 3: GitLab" });
     expect(bodyOf(calls, "PUT /api/v1/setup/oidc")).toMatchObject({
       preset: "okta",
       require_mfa: true,
-      mfa_amr: [],
+      mfa_amr: ["otp"],
       acr_values: "",
     });
   });

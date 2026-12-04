@@ -1,5 +1,7 @@
 import type { FormEvent } from "react";
 import { useSearchParams } from "react-router";
+import { searchAuditActors } from "../ui/catalogPickers";
+import { PickerField } from "../ui/PickerField";
 
 import {
   listAuditActions,
@@ -123,16 +125,12 @@ function Filters({
           ))}
         </select>
       </label>
-      <label className="fw-medium">
-        Actor
-        <input
-          name="actor"
-          defaultValue={params.get("actor") ?? ""}
-          placeholder="user:12"
-          maxLength={300}
-          className="form-control mt-1"
-        />
-      </label>
+      <PickerField
+        name="actor"
+        label="Actor"
+        initial={params.get("actor") ?? ""}
+        search={searchAuditActors}
+      />
       <label className="fw-medium">
         From (UTC)
         <input
