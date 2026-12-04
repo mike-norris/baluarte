@@ -47,7 +47,11 @@ import { ErrorMessage } from "../components/ErrorMessage";
 import { asApiError, cardClass, Problems } from "../settings/parts";
 import { formatTime } from "../time";
 import { Badge } from "../ui/Badge";
+import { CardHeading } from "../ui/CardHeading";
+import { EmptyState } from "../ui/EmptyState";
+import { firstReason, SubmitButton } from "../ui/FormParts";
 import { Loading } from "../ui/Loading";
+import { Offcanvas } from "../ui/Offcanvas";
 import { PageHeader } from "../ui/PageHeader";
 
 function useCsrf(): string {
@@ -272,8 +276,7 @@ function AddPerson({
   }
 
   return (
-    <form onSubmit={(event) => void submit(event)} className="rounded border p-3 stack-3">
-      <h3 className="fw-medium">Add a person</h3>
+    <form onSubmit={(event) => void submit(event)} className="stack-3">
       <Problems messages={problems} />
       <label className="d-block fw-medium">
         Name
@@ -295,9 +298,9 @@ function AddPerson({
         onChange={setUserId}
         none="None: this person does not sign in"
       />
-      <button type="submit" disabled={busy || !name.trim()} className="btn btn-primary">
-        {busy ? "Adding…" : "Add person"}
-      </button>
+      <SubmitButton busy={busy} reason={firstReason([[!name.trim(), "Enter the person's name."]])}>
+        {busy ? "Adding…" : "Add the person"}
+      </SubmitButton>
     </form>
   );
 }
@@ -446,13 +449,22 @@ function UnitsSection({
   const [name, setName] = useState("");
   const [renaming, setRenaming] = useState<number | null>(null);
   const [newName, setNewName] = useState("");
+  const [adding, setAdding] = useState(false);
 
   return (
     <section aria-labelledby="units-title" className={cardClass}>
-      <h2 id="units-title" className="card-title">
-        Departments and cost centers
-      </h2>
-      <p className="text-secondary">
+      <CardHeading id="units-title" title="Departments and cost centers">
+        <button
+          type="button"
+          className="btn"
+          onClick={() => {
+            setAdding(true);
+          }}
+        >
+          Add a department or cost center
+        </button>
+      </CardHeading>
+      <p className="text-secondary mt-2">
         Reports group time and cost by the department and cost center each person was in on the work
         date.
       </p>
@@ -543,63 +555,79 @@ function UnitsSection({
           ))}
         </ul>
       )}
-      <form
-        className="d-flex flex-wrap align-items-end gap-2 mt-3"
-        onSubmit={(event) => {
-          event.preventDefault();
-          void run(() => createUnit({ kind, code: code.trim(), name: name.trim() }, csrf)).then(
-            (ok) => {
-              if (!ok) return;
-              onChanged(`${kindLabels[kind]} ${code.trim()} added.`);
-              setCode("");
-              setName("");
-            },
-          );
+      <Offcanvas
+        open={adding}
+        title="Add a department or cost center"
+        onClose={() => {
+          setAdding(false);
         }}
       >
-        <label className="fw-medium">
-          Kind
-          <select
-            value={kind}
-            onChange={(event) => {
-              setKind(event.currentTarget.value === "cost_center" ? "cost_center" : "department");
-            }}
-            className="form-select mt-1"
+        <Problems messages={problems} />
+        <form
+          className="stack-3"
+          onSubmit={(event) => {
+            event.preventDefault();
+            void run(() => createUnit({ kind, code: code.trim(), name: name.trim() }, csrf)).then(
+              (ok) => {
+                if (!ok) return;
+                onChanged(`${kindLabels[kind]} ${code.trim()} added.`);
+                setCode("");
+                setName("");
+                setAdding(false);
+              },
+            );
+          }}
+        >
+          <label className="fw-medium">
+            Kind
+            <select
+              value={kind}
+              onChange={(event) => {
+                setKind(event.currentTarget.value === "cost_center" ? "cost_center" : "department");
+              }}
+              className="form-select mt-1"
+            >
+              <option value="department">Department</option>
+              <option value="cost_center">Cost center</option>
+            </select>
+          </label>
+          <label className="fw-medium">
+            Code
+            <input
+              required
+              value={code}
+              maxLength={32}
+              pattern="[A-Za-z0-9][A-Za-z0-9._\-]*"
+              title="Letters, digits, dots, dashes or underscores"
+              onChange={(event) => {
+                setCode(event.currentTarget.value);
+              }}
+              className="form-control mt-1"
+            />
+          </label>
+          <label className="fw-medium">
+            Name
+            <input
+              required
+              value={name}
+              maxLength={200}
+              onChange={(event) => {
+                setName(event.currentTarget.value);
+              }}
+              className="form-control mt-1"
+            />
+          </label>
+          <SubmitButton
+            busy={busy}
+            reason={firstReason([
+              [!code.trim(), "Enter its code."],
+              [!name.trim(), "Enter its name."],
+            ])}
           >
-            <option value="department">Department</option>
-            <option value="cost_center">Cost center</option>
-          </select>
-        </label>
-        <label className="fw-medium">
-          Code
-          <input
-            required
-            value={code}
-            maxLength={32}
-            pattern="[A-Za-z0-9][A-Za-z0-9._\-]*"
-            title="Letters, digits, dots, dashes or underscores"
-            onChange={(event) => {
-              setCode(event.currentTarget.value);
-            }}
-            className="form-control mt-1"
-          />
-        </label>
-        <label className="fw-medium">
-          Name
-          <input
-            required
-            value={name}
-            maxLength={200}
-            onChange={(event) => {
-              setName(event.currentTarget.value);
-            }}
-            className="form-control mt-1"
-          />
-        </label>
-        <button type="submit" className="btn" disabled={busy || !code.trim() || !name.trim()}>
-          Add
-        </button>
-      </form>
+            Add the {kind === "cost_center" ? "cost center" : "department"}
+          </SubmitButton>
+        </form>
+      </Offcanvas>
     </section>
   );
 }
@@ -1068,6 +1096,7 @@ function PeopleList({
   connections,
   calendars,
   onChanged,
+  onAdd,
 }: {
   csrf: string;
   version: number;
@@ -1075,12 +1104,17 @@ function PeopleList({
   connections: Connection[];
   calendars: Calendars;
   onChanged: (message: string) => void;
+  onAdd: () => void;
 }) {
   const [state, setState] = useState<"active" | "all">("active");
-  const [open, setOpen] = useState<number | null>(null);
+  // The person being managed; kept while the list reloads after a change, so the panel stays.
+  const [shown, setShown] = useState<PersonRecord | null>(null);
+  // What the last change in the open panel did; the page's own status is behind the panel.
+  const [done, setDone] = useState("");
   const found = useLoad(`people-${state}#${String(version)}`, (signal) =>
     listPeople(state, signal),
   );
+  const managed = found.data?.items.find((person) => person.id === shown?.id) ?? shown;
 
   return (
     <section aria-labelledby="people-title" className={cardClass}>
@@ -1088,7 +1122,7 @@ function PeopleList({
         <h2 id="people-title" className="card-title mb-0">
           People
         </h2>
-        <label className="form-check">
+        <label className="form-check mb-0">
           <input
             type="checkbox"
             className="form-check-input"
@@ -1105,7 +1139,16 @@ function PeopleList({
       ) : !found.data ? (
         <Loading label="Loading people…" />
       ) : found.data.items.length === 0 ? (
-        <p className="text-secondary">No people yet. Add one below, or from a suggestion.</p>
+        <EmptyState
+          title={state === "all" ? "No people" : "No people yet"}
+          action={
+            <button type="button" className="btn" onClick={onAdd}>
+              Add the first person
+            </button>
+          }
+        >
+          Add someone whose time is recorded, or accept a suggestion above.
+        </EmptyState>
       ) : (
         <ul className="list-unstyled stack-2 mt-3">
           {found.data.items.map((person) => {
@@ -1129,28 +1172,45 @@ function PeopleList({
                   <button
                     type="button"
                     className="btn btn-sm ms-auto"
-                    aria-expanded={open === person.id}
+                    aria-label={`Manage ${person.display_name}`}
                     onClick={() => {
-                      setOpen(open === person.id ? null : person.id);
+                      setDone("");
+                      setShown(person);
                     }}
                   >
-                    {open === person.id ? "Close" : "Manage"}
+                    Manage
                   </button>
                 </div>
-                {open === person.id && (
-                  <PersonPanel
-                    person={person}
-                    csrf={csrf}
-                    users={users}
-                    connections={connections}
-                    calendars={calendars}
-                    onChanged={onChanged}
-                  />
-                )}
               </li>
             );
           })}
         </ul>
+      )}
+      {managed && (
+        <Offcanvas
+          open
+          title={`Manage ${managed.display_name}`}
+          wide
+          onClose={() => {
+            setShown(null);
+          }}
+        >
+          <p role="status" className="text-success-emphasis">
+            {done}
+          </p>
+          <PersonPanel
+            key={managed.id}
+            person={managed}
+            csrf={csrf}
+            users={users}
+            connections={connections}
+            calendars={calendars}
+            onChanged={(text) => {
+              setDone(text);
+              onChanged(text);
+            }}
+          />
+        </Offcanvas>
       )}
     </section>
   );
@@ -1161,6 +1221,7 @@ export function PeoplePage() {
   const csrf = useCsrf();
   const [version, setVersion] = useState(0);
   const [message, setMessage] = useState<string | null>(null);
+  const [adding, setAdding] = useState(false);
   const users = useLoad("people-users", (signal) => listUsers(signal));
   const connections = useLoad("people-connections", (signal) => listConnections(signal));
   const schedules = useLoad("people-schedules", (signal) => listSchedules(false, signal));
@@ -1177,6 +1238,17 @@ export function PeoplePage() {
       <PageHeader
         title="People"
         subtitle="Whose time is recorded: their provider usernames, where their issue time comes from, who approves it, and their department and cost center."
+        actions={
+          <button
+            type="button"
+            className="btn btn-primary"
+            onClick={() => {
+              setAdding(true);
+            }}
+          >
+            Add a person
+          </button>
+        }
       />
       <p role="status" className="text-success-emphasis">
         {message ?? ""}
@@ -1199,14 +1271,27 @@ export function PeoplePage() {
               units: units.data?.items ?? [],
             }}
             onChanged={changed}
+            onAdd={() => {
+              setAdding(true);
+            }}
           />
           <UnitsSection csrf={csrf} version={version} onChanged={changed} />
-          <section aria-labelledby="add-person-title" className={cardClass}>
-            <h2 id="add-person-title" className="visually-hidden">
-              Add a person
-            </h2>
-            <AddPerson csrf={csrf} users={users.data?.items ?? []} onChanged={changed} />
-          </section>
+          <Offcanvas
+            open={adding}
+            title="Add a person"
+            onClose={() => {
+              setAdding(false);
+            }}
+          >
+            <AddPerson
+              csrf={csrf}
+              users={users.data?.items ?? []}
+              onChanged={(text) => {
+                setAdding(false);
+                changed(text);
+              }}
+            />
+          </Offcanvas>
         </>
       )}
     </div>

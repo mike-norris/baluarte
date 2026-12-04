@@ -176,41 +176,52 @@ describe("PeoplePage", () => {
       await screen.findByText(/2 time logs, 1\.5 h, not linked to anyone/),
     ).toBeInTheDocument();
 
-    await user.click(screen.getByRole("button", { name: "Manage" }));
+    // Everything about one person opens in a side panel; its changes are reported there.
+    await user.click(screen.getByRole("button", { name: "Manage Dev One" }));
+    const panel = screen.getByRole("dialog", { name: "Manage Dev One" });
     // A person is never offered as their own approver.
-    const [approverUser] = screen.getAllByLabelText("User");
+    const [approverUser] = within(panel).getAllByLabelText("User");
     if (!approverUser) throw new Error("no approver select");
     expect(within(approverUser).queryByRole("option", { name: "Dev One" })).toBeNull();
     await user.selectOptions(approverUser, "3");
-    await user.click(screen.getByRole("button", { name: "Assign" }));
+    await user.click(within(panel).getByRole("button", { name: "Assign" }));
     expect(approverBody).toEqual({ user_id: 3, role: "primary" });
-    expect(await screen.findByText("The approver for Dev One was set.")).toBeInTheDocument();
+    expect(await within(panel).findByText("The approver for Dev One was set.")).toBeInTheDocument();
 
-    expect(screen.getByText("none, so no time is expected")).toBeInTheDocument();
-    await user.selectOptions(screen.getByLabelText("Work schedule"), "4");
-    await user.click(screen.getByRole("button", { name: "Set schedule" }));
+    expect(within(panel).getByText("none, so no time is expected")).toBeInTheDocument();
+    await user.selectOptions(within(panel).getByLabelText("Work schedule"), "4");
+    await user.click(within(panel).getByRole("button", { name: "Set schedule" }));
     expect(scheduleBody).toEqual({ schedule_id: 4, effective_from: expect.any(String) as string });
-    expect(await screen.findByText(/Dev One follows Full time from/)).toBeInTheDocument();
+    expect(await within(panel).findByText(/Dev One follows Full time from/)).toBeInTheDocument();
 
     // A department from a date.
-    expect(screen.getByText(/Department today:/)).toBeInTheDocument();
-    await user.selectOptions(screen.getByLabelText("To"), "7");
-    await user.click(screen.getByRole("button", { name: "Set department" }));
+    expect(within(panel).getByText(/Department today:/)).toBeInTheDocument();
+    await user.selectOptions(within(panel).getByLabelText("To"), "7");
+    await user.click(within(panel).getByRole("button", { name: "Set department" }));
     expect(orgBody).toEqual({
       kind: "department",
       org_unit_id: 7,
       effective_from: expect.any(String) as string,
       reason: null,
     });
-    expect(await screen.findByText(/Dev One is in ENG · Engineering from/)).toBeInTheDocument();
+    expect(
+      await within(panel).findByText(/Dev One is in ENG · Engineering from/),
+    ).toBeInTheDocument();
+
+    await user.click(within(panel).getByRole("button", { name: "Close" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
 
     // Departments and cost centers are kept on the same page.
     const units = screen.getByRole("region", { name: "Departments and cost centers" });
     expect(within(units).getByText("ENG · Engineering")).toBeInTheDocument();
-    await user.selectOptions(within(units).getByLabelText("Kind"), "cost_center");
-    await user.type(within(units).getByLabelText("Code"), "CC-1");
-    await user.type(within(units).getByLabelText("Name"), "R&D");
-    await user.click(within(units).getByRole("button", { name: "Add" }));
+    await user.click(
+      within(units).getByRole("button", { name: "Add a department or cost center" }),
+    );
+    const unitPanel = screen.getByRole("dialog", { name: "Add a department or cost center" });
+    await user.selectOptions(within(unitPanel).getByLabelText("Kind"), "cost_center");
+    await user.type(within(unitPanel).getByLabelText("Code"), "CC-1");
+    await user.type(within(unitPanel).getByLabelText("Name"), "R&D");
+    await user.click(within(unitPanel).getByRole("button", { name: "Add the cost center" }));
     expect(unitBody).toEqual({ kind: "cost_center", code: "CC-1", name: "R&D" });
     expect(await screen.findByText("Cost center CC-1 added.")).toBeInTheDocument();
 

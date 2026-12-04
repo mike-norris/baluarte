@@ -9,10 +9,19 @@ interface OffcanvasProps {
   onClose: () => void;
   children: ReactNode;
   placement?: "end" | "start" | "bottom";
+  /** Room for a panel holding several short forms, such as everything about one person. */
+  wide?: boolean;
 }
 
 /** A side panel for a form or details, keeping the page behind it in view. */
-export function Offcanvas({ open, title, onClose, children, placement = "end" }: OffcanvasProps) {
+export function Offcanvas({
+  open,
+  title,
+  onClose,
+  children,
+  placement = "end",
+  wide = false,
+}: OffcanvasProps) {
   const titleId = useId();
   const heading = useModal<HTMLHeadingElement>(open, onClose);
   if (!open) return null;
@@ -23,7 +32,9 @@ export function Offcanvas({ open, title, onClose, children, placement = "end" }:
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        style={{ visibility: "visible" }}
+        style={
+          wide ? { visibility: "visible", width: "min(52rem, 100vw)" } : { visibility: "visible" }
+        }
       >
         <div className="offcanvas-header">
           <h2 id={titleId} ref={heading} tabIndex={-1} className="offcanvas-title">
