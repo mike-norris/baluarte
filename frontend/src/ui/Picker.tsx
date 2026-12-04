@@ -222,7 +222,8 @@ export function Picker({
             role="listbox"
             aria-label={label}
             className="dropdown-menu show w-100 position-absolute overflow-auto"
-            style={{ maxHeight: "16rem", zIndex: 1050 }}
+            // At least wide enough to read a title beside a short field, never off a phone screen.
+            style={{ maxHeight: "16rem", minWidth: "min(24rem, 90vw)", zIndex: 1050 }}
           >
             {found.state === "loading" || found.state === "idle" ? (
               <div className="dropdown-item-text text-secondary">Searching…</div>
@@ -242,7 +243,7 @@ export function Picker({
                   role="option"
                   tabIndex={-1}
                   aria-selected={index === active}
-                  className={`dropdown-item${index === active ? " active" : ""}`}
+                  className={`dropdown-item text-wrap${index === active ? " active" : ""}`}
                   onMouseDown={(event) => {
                     event.preventDefault();
                     choose(option);
