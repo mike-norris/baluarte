@@ -127,13 +127,24 @@ describe("RatesPage", () => {
     expect(screen.getAllByText("65 USD")[0]).toBeInTheDocument();
     expect(await screen.findByText("1 EUR = 1.08 USD")).toBeInTheDocument();
 
-    await user.selectOptions(screen.getByLabelText("Person"), "11");
-    await user.selectOptions(screen.getByLabelText("Kind"), "contractor");
-    await user.type(screen.getByLabelText("Hourly amount"), "80");
-    const [rateFrom] = screen.getAllByLabelText("From");
-    if (!rateFrom) throw new Error("no date input");
-    await user.type(rateFrom, "2026-03-01");
-    await user.click(screen.getByRole("button", { name: "Add rate" }));
+    // The page's one primary action opens the form in a side panel; the submit button says
+    // what is missing until the form is complete.
+    await user.click(screen.getByRole("button", { name: "Add a rate" }));
+    const panel = screen.getByRole("dialog", { name: "Add a rate" });
+    const add = within(panel).getByRole("button", { name: "Add the rate" });
+    expect(add).toBeDisabled();
+    expect(add).toHaveAccessibleDescription("Choose a person.");
+    await user.selectOptions(within(panel).getByLabelText("Person"), "11");
+    await user.selectOptions(within(panel).getByLabelText("Kind"), "contractor");
+    await user.type(within(panel).getByLabelText("Hourly amount"), "80");
+    expect(add).toHaveAccessibleDescription("Choose when it starts.");
+    await user.type(within(panel).getByLabelText("From"), "2026-03-01");
+    // Currency, loaded factor and note are folded; nothing is set in them yet.
+    expect(within(panel).getByRole("button", { name: "More options" })).toHaveAttribute(
+      "aria-expanded",
+      "false",
+    );
+    await user.click(add);
     expect(rateBody).toEqual({
       person_id: 11,
       kind: "contractor",
@@ -144,12 +155,17 @@ describe("RatesPage", () => {
       note: null,
     });
     expect(await screen.findByText("Ben has a rate from 2026-03-01.")).toBeInTheDocument();
+    expect(screen.queryByRole("dialog")).toBeNull();
 
     // The fiscal year starts in another month from the first such year.
     const year = screen.getByRole("region", { name: "Fiscal year" });
     expect(within(year).getByText("FY2026 Q4")).toBeInTheDocument();
-    await user.selectOptions(within(year).getByLabelText("Start month"), "7");
     await user.click(within(year).getByRole("button", { name: "Change the fiscal year" }));
+    const fiscalPanel = screen.getByRole("dialog", { name: "Change the fiscal year" });
+    await user.selectOptions(within(fiscalPanel).getByLabelText("Start month"), "7");
+    await user.click(
+      within(fiscalPanel).getByRole("button", { name: "Start fiscal years in July" }),
+    );
     expect(fiscalBody).toEqual({
       start_month: 7,
       effective_from: expect.stringMatching(/^\d{4}-07-01$/) as string,
@@ -185,10 +201,12 @@ describe("RatesPage", () => {
     render(<RouterProvider router={router} />);
 
     const card = await screen.findByRole("region", { name: "Reporting currency" });
-    const set = within(card).getByRole("button", { name: "Set the currency" });
+    await user.click(within(card).getByRole("button", { name: "Set the currency" }));
+    const panel = screen.getByRole("dialog", { name: "Set the reporting currency" });
+    const set = within(panel).getByRole("button", { name: "Set the currency" });
     expect(set).toBeDisabled();
-    await user.type(within(card).getByRole("combobox", { name: "Currency" }), "euro");
-    await user.click(await within(card).findByRole("option", { name: "EUR Euro" }));
+    await user.type(within(panel).getByRole("combobox", { name: "Currency" }), "euro");
+    await user.click(await within(panel).findByRole("option", { name: "EUR Euro" }));
     await user.click(set);
 
     expect(await screen.findByText("Costs are reported in EUR.")).toBeInTheDocument();
@@ -211,8 +229,9 @@ describe("RatesPage", () => {
     render(<RouterProvider router={router} />);
 
     expect(await screen.findByText(/No reporting currency is set/)).toBeInTheDocument();
-    expect(await screen.findByText("No exchange rates yet.")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Add rate" })).toBeNull();
+    expect(await screen.findByText("No exchange rates yet")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Add a rate" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Add the first exchange rate" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Set the currency" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Change the fiscal year" })).toBeNull();
   });
