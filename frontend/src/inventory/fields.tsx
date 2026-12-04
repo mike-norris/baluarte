@@ -110,10 +110,10 @@ export function ProjectIdsField({
     void Promise.all(
       values.map((id) =>
         /^\d+$/.test(id)
-          ? getProject(Number(id), controller.signal).then(
-              (detail) => ({ value: id, label: detail.project.path_with_namespace }),
-              () => ({ value: id, label: `Project ${id}` }),
-            )
+          ? getProject(Number(id), controller.signal)
+              .then((detail) => ({ value: id, label: detail.project.path_with_namespace }))
+              // Any failure, including an unexpected answer, still shows the ID.
+              .catch(() => ({ value: id, label: `Project ${id}` }))
           : Promise.resolve({ value: id, label: id }),
       ),
     ).then((options) => {

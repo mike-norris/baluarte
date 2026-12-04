@@ -13,17 +13,18 @@ function tracked(extra: Record<string, unknown>) {
   };
 }
 
-/** Routes for the group and project pickers, answering every search with these paths. */
+/** Routes for the group and project pickers, answering every search with these paths (searches
+ * only: a single project's lookup is not matched, so it falls back to "Project N"). */
 export function inventorySearch(groups: string[], projects: string[] = [], firstProjectId = 100) {
   return {
-    "GET /api/v1/gitlab/groups*": () =>
+    "GET /api/v1/gitlab/groups?*": () =>
       json({
         items: groups.map((full_path, index) =>
           tracked({ gitlab_id: index + 1, full_path, parent_gitlab_id: null }),
         ),
         next_after_id: null,
       }),
-    "GET /api/v1/gitlab/projects*": () =>
+    "GET /api/v1/gitlab/projects?*": () =>
       json({
         items: projects.map((path_with_namespace, index) =>
           tracked({
