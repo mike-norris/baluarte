@@ -65,6 +65,7 @@ from baluarte.api.v1 import (
     timesheets,
     waiting,
     webhooks,
+    work_items,
     workspaces,
 )
 from baluarte.auth.dependencies import current_principal
@@ -143,6 +144,7 @@ protected.include_router(time.router)
 protected.include_router(issue_plans.router)
 protected.include_router(reviews.router)
 protected.include_router(waiting.router)
+protected.include_router(work_items.router)
 protected.include_router(templates.router)
 protected.include_router(release_practices.router)
 protected.include_router(release_exports.router)
