@@ -124,8 +124,8 @@ export const navItems: readonly NavItem[] = [
   },
   {
     path: "/reviews",
-    label: "Review queue",
-    description: "Changes, plans and exceptions waiting for a second person's decision.",
+    label: "Waiting for you",
+    description: "Every decision and task waiting for you, across all areas.",
     group: "Overview",
     icon: IconInbox,
     phoneBar: true,

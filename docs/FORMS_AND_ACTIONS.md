@@ -11,7 +11,7 @@ A person who has never read the help should see what is asked of them, choose fr
 
 | Step | Delivers | Status |
 |---|---|---|
-| M21.1 | Waiting for you: one queue of every decision waiting on the signed-in person, with counts in the navigation and the browser title, a first card on the dashboard and a banner for overdue items | Planned |
+| M21.1 | Waiting for you: one queue of every decision waiting on the signed-in person, with counts in the navigation and the browser title, a first card on the dashboard and a banner for overdue items | Done |
 | M21.2 | Pickers: a searchable picker (one or several values), a tag picker and pattern chips, with search on people, controls, labels, templates and baselines; every field that names a group, project, person, control, label, tag, template, baseline or currency uses them | Planned |
 | M21.3 | Work item search: find an issue, epic or merge request by its words, replacing reference syntax (`group/project#12`, `group&5`, `!3`) in classifications, portfolio links and time entries | Planned |
 | M21.4 | Revealing forms: one primary action per page, forms in a side panel, steps for change sets, questions shown only when an earlier answer needs them, advanced options folded, submit buttons that name the outcome, and empty states with one action | Planned |
@@ -37,6 +37,15 @@ A person who has never read the help should see what is asked of them, choose fr
 - **Counts follow the person:** a badge on the navigation entry and on each area, and the count in the browser title. Overdue items sort first, show in red, and raise a banner on every page until there are none.
 - **Acting in place:** a row expands where it is and the action runs there; the person does not leave the list.
 - **API:** `GET /api/v1/waiting` (the list) and `GET /api/v1/waiting/counts` (for badges), scoped to the caller's workspace.
+
+### As built (M21.1)
+
+- **Where:** the review queue's page (`/reviews`) became Waiting for you, with *Waiting for you* and *Proposed by you* tabs. The menu entry, the `g` `r` shortcut and the help say Waiting for you.
+- **Decisions:** the review queue (`GET /api/v1/reviews`) gained six kinds: template change sets, template exceptions, evidence items, control assessments, cost classifications and timesheets. Its rules hold for them: an item is listed for whoever may read its page, and `can_decide` applies the decide permission, the rule against deciding one's own proposal, and, for a sensitive change set, the rule that its two approvals come from two people. Classifications are listed only in the default workspace, like their page. The "waiting for review" notification still counts only the original ten kinds.
+- **Tasks:** a timesheet rejected or not submitted in the last 35 days (overdue once the reminder's grace days have passed), the month after the last close once it has ended (finance), and open findings the person owns that are due within 7 days or overdue.
+- **API:** `GET /api/v1/waiting` returns the decisions the caller may make, their tasks, and the counts; `GET /api/v1/waiting/counts` returns the counts alone. Both are computed on each request; nothing is stored.
+- **Counts:** read on every navigation and every minute. A blue badge beside the menu entry (red while anything is overdue), the count in front of the browser title (after the sandbox's mark), a first card on the dashboard, and a red banner on every other page while anything is overdue.
+- **Acting:** each row has one button named for the action, which opens the item where it is decided. Deciding in place, on the row itself, comes with the side panels of M21.4.
 
 ## Pickers (M21.2)
 

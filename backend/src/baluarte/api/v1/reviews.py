@@ -12,9 +12,14 @@ from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from baluarte.api.v1 import assessments as assessments_api
+from baluarte.api.v1 import change_sets as change_sets_api
+from baluarte.api.v1 import classifications as classifications_api
 from baluarte.api.v1 import controls as controls_api
+from baluarte.api.v1 import evidence_items as evidence_items_api
 from baluarte.api.v1 import exceptions as exceptions_api
 from baluarte.api.v1 import issue_plans as issue_plans_api
 from baluarte.api.v1 import labels as labels_api
@@ -22,10 +27,14 @@ from baluarte.api.v1 import policy_changes as policy_changes_api
 from baluarte.api.v1 import register_mappings as register_mappings_api
 from baluarte.api.v1 import remediation as remediation_api
 from baluarte.api.v1 import scope as scope_api
+from baluarte.api.v1 import template_drift as template_drift_api
 from baluarte.auth.dependencies import Principal, current_principal, database
 from baluarte.auth.roles import Permission
 from baluarte.compliance import exceptions as compliance_exceptions
+from baluarte.db.models import Person
+from baluarte.finance import classification as cls
 from baluarte.settings import own_decision_refused
+from baluarte.timecapture import timesheets
 
 router = APIRouter(prefix="/reviews", tags=["reviews"])
 
@@ -40,12 +49,19 @@ ReviewKind = Literal[
     "mapping_change",
     "control_exception",
     "issue_mapping",
+    "change_set",
+    "template_exception",
+    "evidence_item",
+    "assessment",
+    "classification",
+    "timesheet",
 ]
 
 # One page per kind; a kind with more waiting is listed in ``partial``.
 PAGE = 200
 
-READ: dict[ReviewKind, Permission] = {
+# None: any signed-in user; the source itself keeps to what the caller may decide.
+READ: dict[ReviewKind, Permission | None] = {
     "baseline_change": Permission.FINDINGS_READ,
     "taxonomy": Permission.FINDINGS_READ,
     "label_plan": Permission.FINDINGS_READ,
@@ -56,9 +72,15 @@ READ: dict[ReviewKind, Permission] = {
     "mapping_change": Permission.FINDINGS_READ,
     "control_exception": Permission.COMPLIANCE_READ,
     "issue_mapping": Permission.EVIDENCE_READ,
+    "change_set": Permission.FINDINGS_READ,
+    "template_exception": Permission.FINDINGS_READ,
+    "evidence_item": Permission.EVIDENCE_READ,
+    "assessment": Permission.EVIDENCE_READ,
+    "classification": Permission.CLASSIFICATIONS_PROPOSE,
+    "timesheet": None,
 }
 
-DECIDE: dict[ReviewKind, Permission] = {
+DECIDE: dict[ReviewKind, Permission | None] = {
     "baseline_change": Permission.POLICY_WRITE,
     "taxonomy": Permission.POLICY_WRITE,
     "label_plan": Permission.REMEDIATION_APPROVE,
@@ -69,7 +91,16 @@ DECIDE: dict[ReviewKind, Permission] = {
     "mapping_change": Permission.POLICY_WRITE,
     "control_exception": Permission.SETTINGS_MANAGE,
     "issue_mapping": Permission.POLICY_WRITE,
+    "change_set": Permission.CHANGES_APPROVE,
+    "template_exception": Permission.EXCEPTION_APPROVE,
+    "evidence_item": Permission.EVIDENCE_REVIEW,
+    "assessment": Permission.ASSESSMENTS_REVIEW,
+    "classification": Permission.CLASSIFICATIONS_APPROVE,
+    "timesheet": None,
 }
+
+# Kinds read and decided only from the default workspace, like their own pages.
+DEPLOYMENT_WIDE: frozenset[ReviewKind] = frozenset({"classification"})
 
 
 class Proposer(BaseModel):
@@ -112,6 +143,8 @@ class _Draft(BaseModel):
     control_id: str | None = None
     project_id: int | None = None
     iid: int | None = None
+    # Someone who already gave a first approval (a sensitive change set) cannot give the second.
+    approved_by: int | None = None
 
 
 Reader = Callable[[Principal, Session], tuple[list[_Draft], bool]]
@@ -315,6 +348,126 @@ def _control_exceptions(principal: Principal, db: Session) -> tuple[list[_Draft]
     ], False
 
 
+def _change_sets(principal: Principal, db: Session) -> tuple[list[_Draft], bool]:
+    found = change_sets_api.list_change_sets(principal, db, state="proposed").change_sets
+    return [
+        _Draft(
+            id=item.id,
+            title=item.title,
+            proposed_by=Proposer(
+                user_id=item.created_by.user_id if item.created_by else None,
+                display_name=item.created_by.display_name
+                if item.created_by
+                else ("Baluarte" if item.created_by_system else None),
+            ),
+            proposed_at=item.created_at,
+            expires_at=item.expires_at,
+            approved_by=item.first_approved_by.user_id if item.first_approved_by else None,
+        )
+        for item in found
+    ], len(found) >= PAGE
+
+
+def _template_exceptions(principal: Principal, db: Session) -> tuple[list[_Draft], bool]:
+    found = template_drift_api.list_exceptions(
+        principal, db, state="requested", project_id=None
+    ).exceptions
+    return [
+        _Draft(
+            id=item.id,
+            title=f"{item.setting} on {item.project_path}",
+            proposed_by=Proposer(
+                user_id=item.requested_by.user_id, display_name=item.requested_by.display_name
+            ),
+            proposed_at=item.requested_at,
+            expires_at=None,
+            project_id=item.project_id,
+        )
+        for item in found
+    ], False
+
+
+def _evidence_items(principal: Principal, db: Session) -> tuple[list[_Draft], bool]:
+    found = evidence_items_api.list_items(principal, db, state="submitted", control=None).items
+    return [
+        _Draft(
+            id=item.id,
+            title=item.title,
+            proposed_by=Proposer(
+                user_id=item.added_by.user_id, display_name=item.added_by.display_name
+            ),
+            proposed_at=item.submitted_at or item.added_at,
+            expires_at=None,
+        )
+        for item in found
+    ], False
+
+
+def _assessments(principal: Principal, db: Session) -> tuple[list[_Draft], bool]:
+    found = assessments_api.list_assessments(principal, db, state="submitted", control=None).items
+    return [
+        _Draft(
+            id=item.id,
+            title=f"{item.control.framework.upper()} {item.control.control_id}: "
+            f"{item.control.title}",
+            proposed_by=Proposer(
+                user_id=item.assessor.user_id, display_name=item.assessor.display_name
+            ),
+            proposed_at=item.submitted_at or item.created_at,
+            expires_at=None,
+            framework=item.control.framework,
+            control_id=item.control.control_id,
+        )
+        for item in found
+    ], False
+
+
+def _classifications(principal: Principal, db: Session) -> tuple[list[_Draft], bool]:
+    del principal  # the caller holds classifications:propose in the default workspace
+    found = classifications_api._classifications(db, list(cls.classifications(db, ["proposed"])))
+    return [
+        _Draft(
+            id=item.id,
+            title=f"{item.target}: {item.proposed_capex_percent}% capital",
+            proposed_by=Proposer(
+                user_id=item.proposed_by.user_id, display_name=item.proposed_by.display_name
+            ),
+            proposed_at=item.proposed_at,
+            expires_at=None,
+        )
+        for item in found
+    ], False
+
+
+def _timesheets(principal: Principal, db: Session) -> tuple[list[_Draft], bool]:
+    # As on the timesheets page: an approver's people, or everyone's for an administrator.
+    admin = Permission.SETTINGS_MANAGE in principal.permissions and principal.in_default_workspace
+    rows = timesheets.queue(db, principal.user_id, admin)
+    people = {
+        person.id: person
+        for person in db.scalars(select(Person).where(Person.id.in_({r.person_id for r in rows})))
+    }
+    drafts = []
+    for row in rows:
+        person = people.get(row.person_id)
+        drafts.append(
+            _Draft(
+                id=row.id,
+                title=f"{person.display_name if person else 'Someone'}: "
+                f"{row.period_start:%b} {row.period_start.day} to "
+                f"{row.period_end:%b} {row.period_end.day}"
+                + (" (correction)" if row.corrects_id else ""),
+                proposed_by=Proposer(
+                    user_id=person.user_id if person else None,
+                    display_name=person.display_name if person else None,
+                ),
+                proposed_at=row.submitted_at or datetime.now(UTC),
+                expires_at=None,
+            )
+        )
+    return drafts, False
+
+
 SOURCES: dict[ReviewKind, Reader] = {
     "baseline_change": _baseline_changes,
     "taxonomy": _taxonomies,
@@ -326,7 +479,28 @@ SOURCES: dict[ReviewKind, Reader] = {
     "mapping_change": _mapping_changes,
     "control_exception": _control_exceptions,
     "issue_mapping": _issue_mappings,
+    "change_set": _change_sets,
+    "template_exception": _template_exceptions,
+    "evidence_item": _evidence_items,
+    "assessment": _assessments,
+    "classification": _classifications,
+    "timesheet": _timesheets,
 }
+
+# The kinds the "waiting for review" notification counts (docs/NOTIFICATIONS.md); the kinds added
+# for Waiting for you (M21.1) have notifications of their own, or none yet.
+NOTIFIED: tuple[ReviewKind, ...] = (
+    "baseline_change",
+    "taxonomy",
+    "label_plan",
+    "issue_plan",
+    "remediation_plan",
+    "exception",
+    "scope_exclusion",
+    "mapping_change",
+    "control_exception",
+    "issue_mapping",
+)
 
 # Unexpiring items sort after any that expire.
 _NEVER = datetime.combine(date.max, time.min, tzinfo=UTC)
@@ -340,18 +514,23 @@ def queue(principal: Principal, db: Session, kinds: Iterable[ReviewKind]) -> Rev
     items: list[ReviewItem] = []
     partial: list[ReviewKind] = []
     for kind in kinds:
-        if READ[kind] not in principal.permissions:
+        read = READ[kind]
+        if read is not None and read not in principal.permissions:
+            continue
+        if kind in DEPLOYMENT_WIDE and not principal.in_default_workspace:
             continue
         drafts, more = SOURCES[kind](principal, db)
         if more:
             partial.append(kind)
-        allowed = DECIDE[kind] in principal.permissions
+        decide = DECIDE[kind]
+        allowed = decide is None or decide in principal.permissions
         items.extend(
             ReviewItem(
                 kind=kind,
                 can_decide=allowed
-                and not own_decision_refused(draft.proposed_by.user_id, principal.user_id),
-                **draft.model_dump(),
+                and not own_decision_refused(draft.proposed_by.user_id, principal.user_id)
+                and draft.approved_by != principal.user_id,
+                **draft.model_dump(exclude={"approved_by"}),
             )
             for draft in drafts
         )
@@ -364,8 +543,10 @@ def queue(principal: Principal, db: Session, kinds: Iterable[ReviewKind]) -> Rev
     response_model=ReviewQueue,
     summary="Everything waiting for a second person's decision",
     description="Baseline changes, label taxonomies, label, issue and remediation plans, "
-    "exceptions, monitoring exclusions, control mapping changes, compliance exceptions and "
-    "issue-to-control mappings that wait for review, soonest to expire first, then oldest. "
+    "exceptions, monitoring exclusions, control mapping changes, compliance exceptions, "
+    "issue-to-control mappings, template change sets and exceptions, evidence items, control "
+    "assessments, cost classifications and timesheets that wait for review, soonest to expire "
+    "first, then oldest. "
     "Only kinds the caller may read are included. `mine=true` keeps the caller's own "
     "proposals; `can_decide` says whether the "
     "caller may decide each item. Kinds with more than one page waiting are listed in `partial`.",

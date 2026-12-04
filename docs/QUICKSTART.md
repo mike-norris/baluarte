@@ -95,8 +95,8 @@ pass.
 2. Review the rules, then **Save and apply** to the whole instance.
 
 Two-person review is off on a new installation, so the baseline applies at once. Once you turn it
-on (Settings) or a compliance profile requires it, a second person approves changes in the
-**Review queue**.
+on (Settings) or a compliance profile requires it, a second person approves changes from
+**Waiting for you**.
 
 Evaluation runs straight away, and again after every collection.
 

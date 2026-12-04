@@ -21,6 +21,8 @@ import { SandboxBanner, useSandbox } from "./SandboxBanner";
 import { HelpButton } from "../help/HelpButton";
 import { JumpSearch } from "./JumpSearch";
 import { Shortcuts } from "./Shortcuts";
+import { OverdueBanner, WaitingBadge } from "../waiting/WaitingBadge";
+import { WaitingProvider } from "../waiting/WaitingProvider";
 
 function NavItems({ items, onNavigate }: { items: readonly NavItem[]; onNavigate?: () => void }) {
   const { pathname } = useLocation();
@@ -46,6 +48,7 @@ function NavItems({ items, onNavigate }: { items: readonly NavItem[]; onNavigate
                 <Icon size={20} className="icon" />
               </span>
               <span className="nav-link-title">{item.label}</span>
+              <WaitingBadge path={item.path} />
             </Link>
           </li>
         );
@@ -123,9 +126,14 @@ function BottomNav({ items }: { items: readonly NavItem[] }) {
             const Icon = item.icon;
             return (
               <li key={item.path} className="nav-item">
-                <NavLink to={item.path} end={item.path === "/"} className="nav-link">
+                <NavLink
+                  to={item.path}
+                  end={item.path === "/"}
+                  className="nav-link position-relative"
+                >
                   <Icon size={22} aria-hidden="true" />
                   {item.label}
+                  <WaitingBadge path={item.path} />
                 </NavLink>
               </li>
             );
@@ -241,47 +249,53 @@ function Shell() {
 
   return (
     <FreshnessProvider enabled={user !== null}>
-      <AsOfProvider>
-        <a href="#main" className="visually-hidden-focusable btn btn-primary position-absolute m-2">
-          Skip to main content
-        </a>
-        <div className={`page ${phone && user ? "page-has-bottom-nav" : ""}`}>
-          {user && !phone && <Sidebar items={items} />}
-          <div className="page-wrapper">
-            {sandbox && <SandboxBanner />}
-            {user?.development_mode === true && <DevelopmentModeBanner />}
-            <header className="navbar navbar-expand d-print-none border-bottom">
-              <div className="container-xl">
-                {(!user || phone) && (
-                  <span className="navbar-brand">
-                    <IconShieldLock size={24} className="me-2" aria-hidden="true" />
-                    Baluarte
-                  </span>
-                )}
-                {user && !phone && <JumpSearch items={items} />}
-                <div className="navbar-nav flex-row align-items-center gap-2 ms-auto">
-                  {user && !phone && <WorkspaceSwitcher />}
-                  {user && <AsOfPicker />}
-                  <FreshnessIndicator />
-                  {user && !phone && <HelpButton />}
-                  <ThemeToggle />
-                  <AccountMenu />
+      <WaitingProvider enabled={user !== null}>
+        <AsOfProvider>
+          <a
+            href="#main"
+            className="visually-hidden-focusable btn btn-primary position-absolute m-2"
+          >
+            Skip to main content
+          </a>
+          <div className={`page ${phone && user ? "page-has-bottom-nav" : ""}`}>
+            {user && !phone && <Sidebar items={items} />}
+            <div className="page-wrapper">
+              {sandbox && <SandboxBanner />}
+              {user?.development_mode === true && <DevelopmentModeBanner />}
+              <header className="navbar navbar-expand d-print-none border-bottom">
+                <div className="container-xl">
+                  {(!user || phone) && (
+                    <span className="navbar-brand">
+                      <IconShieldLock size={24} className="me-2" aria-hidden="true" />
+                      Baluarte
+                    </span>
+                  )}
+                  {user && !phone && <JumpSearch items={items} />}
+                  <div className="navbar-nav flex-row align-items-center gap-2 ms-auto">
+                    {user && !phone && <WorkspaceSwitcher />}
+                    {user && <AsOfPicker />}
+                    <FreshnessIndicator />
+                    {user && !phone && <HelpButton />}
+                    <ThemeToggle />
+                    <AccountMenu />
+                  </div>
                 </div>
-              </div>
-            </header>
-            {user && <AsOfBanner />}
-            {user && <CollectionAlertBanner />}
-            {user?.permissions.includes("compliance:read") === true && <ComplianceAlertBanner />}
-            <main id="main" tabIndex={-1} className="page-body">
-              <div className="container-xl">
-                <Outlet />
-              </div>
-            </main>
+              </header>
+              {user && <OverdueBanner />}
+              {user && <AsOfBanner />}
+              {user && <CollectionAlertBanner />}
+              {user?.permissions.includes("compliance:read") === true && <ComplianceAlertBanner />}
+              <main id="main" tabIndex={-1} className="page-body">
+                <div className="container-xl">
+                  <Outlet />
+                </div>
+              </main>
+            </div>
           </div>
-        </div>
-        {user && phone && <BottomNav items={items} />}
-        {user && !phone && <Shortcuts paths={paths} />}
-      </AsOfProvider>
+          {user && phone && <BottomNav items={items} />}
+          {user && !phone && <Shortcuts paths={paths} />}
+        </AsOfProvider>
+      </WaitingProvider>
     </FreshnessProvider>
   );
 }

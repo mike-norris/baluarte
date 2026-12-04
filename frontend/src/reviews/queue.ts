@@ -3,7 +3,7 @@ import { controlPath } from "../api/controls";
 import { issuePlanHref } from "../api/issuePlans";
 import { issueHref } from "../api/register";
 import type { CurrentUser } from "../auth/session";
-import { CHANGES_VIEW } from "../policies/format";
+import { CHANGE_SETS_VIEW, CHANGES_VIEW, TEMPLATES_VIEW } from "../policies/format";
 
 /** The kinds of item that wait for a second person's decision. */
 export type ReviewKind =
@@ -16,7 +16,13 @@ export type ReviewKind =
   | "scope_exclusion"
   | "mapping_change"
   | "control_exception"
-  | "issue_mapping";
+  | "issue_mapping"
+  | "change_set"
+  | "template_exception"
+  | "evidence_item"
+  | "assessment"
+  | "classification"
+  | "timesheet";
 
 export const kindLabels: Record<ReviewKind, string> = {
   baseline_change: "Baseline change",
@@ -29,6 +35,32 @@ export const kindLabels: Record<ReviewKind, string> = {
   mapping_change: "Control mapping change",
   control_exception: "Compliance exception",
   issue_mapping: "Issue-to-control mapping",
+  change_set: "Change set",
+  template_exception: "Template exception",
+  evidence_item: "Evidence item",
+  assessment: "Control assessment",
+  classification: "Cost classification",
+  timesheet: "Timesheet",
+};
+
+/** The button that settles each kind, named for what the person does there. */
+export const kindActions: Record<ReviewKind, string> = {
+  baseline_change: "Review",
+  taxonomy: "Review",
+  label_plan: "Approve or reject",
+  issue_plan: "Approve or reject",
+  remediation_plan: "Approve or reject",
+  exception: "Approve or reject",
+  scope_exclusion: "Review",
+  mapping_change: "Review",
+  control_exception: "Approve or reject",
+  issue_mapping: "Review",
+  change_set: "Approve or reject",
+  template_exception: "Approve or reject",
+  evidence_item: "Accept or reject",
+  assessment: "Approve or reject",
+  classification: "Approve or reject",
+  timesheet: "Approve or reject",
 };
 
 export interface ReviewItem {
@@ -51,7 +83,7 @@ export interface ReviewQueue {
   partial: ReviewKind[];
 }
 
-interface ReviewItemOut {
+export interface ReviewItemOut {
   kind: ReviewKind;
   id: number;
   title: string;
@@ -65,7 +97,7 @@ interface ReviewItemOut {
   iid?: number | null;
 }
 
-function href(item: ReviewItemOut): string {
+export function href(item: ReviewItemOut): string {
   const id = String(item.id);
   switch (item.kind) {
     case "baseline_change":
@@ -93,6 +125,18 @@ function href(item: ReviewItemOut): string {
       return item.project_id && item.iid
         ? issueHref(item.project_id, item.iid)
         : "/register/controls";
+    case "change_set":
+      return `${CHANGE_SETS_VIEW}?open=${id}`;
+    case "template_exception":
+      return TEMPLATES_VIEW;
+    case "evidence_item":
+      return "/evidence-items";
+    case "assessment":
+      return "/assessments";
+    case "classification":
+      return "/classifications";
+    case "timesheet":
+      return "/timesheets";
   }
 }
 
@@ -106,23 +150,22 @@ export async function loadReviewQueue(signal: AbortSignal): Promise<ReviewQueue>
     undefined,
     signal,
   );
+  return { partial: queue.partial, items: queue.items.map(reviewItem) };
+}
+
+export function reviewItem(item: ReviewItemOut): ReviewItem {
   return {
-    partial: queue.partial,
-    items: queue.items.map((item) => ({
-      kind: item.kind,
-      id: item.id,
-      title: item.title,
-      href: href(item),
-      proposedBy:
-        item.proposed_by.display_name ??
-        (item.proposed_by.user_id === null
-          ? "Unknown"
-          : `User ${String(item.proposed_by.user_id)}`),
-      proposerId: item.proposed_by.user_id,
-      proposedAt: item.proposed_at,
-      expiresAt: item.expires_at,
-      canDecide: item.can_decide,
-    })),
+    kind: item.kind,
+    id: item.id,
+    title: item.title,
+    href: href(item),
+    proposedBy:
+      item.proposed_by.display_name ??
+      (item.proposed_by.user_id === null ? "Unknown" : `User ${String(item.proposed_by.user_id)}`),
+    proposerId: item.proposed_by.user_id,
+    proposedAt: item.proposed_at,
+    expiresAt: item.expires_at,
+    canDecide: item.can_decide,
   };
 }
 
