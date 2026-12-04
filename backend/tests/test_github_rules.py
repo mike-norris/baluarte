@@ -55,9 +55,8 @@ spec:
 
 
 def upgrade(_: httpx.Request) -> httpx.Response:
-    return httpx.Response(
-        403, json={"message": "Upgrade to GitHub Pro or make this repository public."}
-    )
+    message = "Upgrade to GitHub Pro or make this repository public to enable this feature."
+    return httpx.Response(403, json={"message": message})
 
 
 def organization(**overrides: Any) -> Any:
