@@ -1012,13 +1012,15 @@ class FictionalGitHub:
         found = _user(username)
         return {"id": found["id"], "login": username}
 
-    def pull(self, r: GitHubRepo, c: Change) -> dict[str, Any]:
+    def pull(self, r: GitHubRepo, c: Change, *, single: bool = False) -> dict[str, Any]:
+        """A pull request as GitHub lists it; only the pull request itself says who merged it."""
+        merger = {"merged_by": self._github_user(c.approvers[0] if c.approvers else c.author)}
         return {
+            **(merger if single else {}),
             "number": c.iid,
             "title": c.title,
             "html_url": f"{GITHUB_URL}/{r.name}/pull/{c.iid}",
             "user": self._github_user(c.author),
-            "merged_by": self._github_user(c.approvers[0] if c.approvers else c.author),
             "created_at": self.at(c.merged_days_ago + 1),
             "updated_at": self.at(c.merged_days_ago),
             "closed_at": self.at(c.merged_days_ago),
@@ -1143,6 +1145,10 @@ class FictionalGitHub:
             return _json(
                 [self.pull(r, c) for c in sorted(r.pulls, key=lambda c: c.merged_days_ago)]
             )
+        if found := re.fullmatch(r"/pulls/(\d+)", rest):
+            change = next((c for c in r.pulls if c.iid == int(found[1])), None)
+            if change is not None:
+                return httpx.Response(200, json=self.pull(r, change, single=True))
         if found := re.fullmatch(r"/pulls/(\d+)/reviews", rest):
             change = next((c for c in r.pulls if c.iid == int(found[1])), None)
             if change is None:

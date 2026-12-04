@@ -52,6 +52,9 @@ the API or the database schema; the release notes say how to upgrade.
 
 ### Fixed
 
+- **GitHub mergers:** who merged a pull request was never recorded, because GitHub's pull request
+  listing leaves it out. Baluarte now reads it from each merged pull request. Found by recording a
+  real test organization (M22.1, M22.2).
 - **Light theme:** the sidebar (and its top bar on tablets) was white under white text, hiding the
   logo, the title and the navigation. It is dark in both themes now. The account avatar in the
   header has a tint, so its initials no longer fade into the header.

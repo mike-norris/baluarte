@@ -378,6 +378,14 @@ class GitHubReader:
             recorded = known.merge_requests.get(number)
             if recorded is not None and recorded[1] and merged_at < reread_since:
                 continue
+            if "merged_by" not in body:
+                # The pulls listing leaves out who merged (seen in the M22.1 recordings); the
+                # pull request itself says.
+                single = self.parts.read(
+                    "merge_requests", partial(self._body, f"{base}/pulls/{number}")
+                )
+                if single["status"] == "ok" and isinstance(single["body"], dict):
+                    payload["merged_by"] = _login(single["body"].get("merged_by"))
             payload["approvals"] = self.parts.read(
                 "approvals",
                 partial(self._reviews, f"{base}/pulls/{number}/reviews", payload["author"]),

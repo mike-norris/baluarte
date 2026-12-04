@@ -154,6 +154,9 @@ def organization(**overrides: Any) -> Any:
                 # Closed without merging.
                 pull(7, B1, None, None),
             ],
+            # The listing leaves out who merged; each pull request says.
+            "GET /repos/acme/api/pulls/5": {**pull(5, H5, M5, 3), "merged_by": {"login": "ada"}},
+            "GET /repos/acme/api/pulls/6": {**pull(6, H6, M6, 2), "merged_by": {"login": "ada"}},
             "GET /repos/acme/api/pulls/5/reviews": reviews[5],
             "GET /repos/acme/api/pulls/6/reviews": reviews[6],
             "GET /repos/acme/api/actions/runs": runs,
@@ -243,6 +246,13 @@ def test_pull_requests_runs_pushes_and_deployments_are_judged(
             assert row.observation_id is not None, (row.rule_id, row.reason)
     assert "no test report API" in found["tested"].reason
     assert found["reviewed"].observed["changes"] == 3
+    with Session(migrated_engine) as db:
+        mergers = {
+            row.payload.get("iid"): row.payload.get("merged_by")
+            for row in db.scalars(select(Observation))
+            if isinstance(row.payload, dict) and row.payload.get("kind") == "merge_request"
+        }
+    assert mergers == {5: "ada", 6: "ada"}
     # The commit author's email is never kept.
     with Session(migrated_engine) as db:
         assert "kept-out" not in str(db.scalars(select(Observation.payload)).all())
