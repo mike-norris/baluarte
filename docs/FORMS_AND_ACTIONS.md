@@ -14,7 +14,7 @@ A person who has never read the help should see what is asked of them, choose fr
 | M21.1 | Waiting for you: one queue of every decision waiting on the signed-in person, with counts in the navigation and the browser title, a first card on the dashboard and a banner for overdue items | Done |
 | M21.2 | Pickers (M21.2a: groups and projects; M21.2b: controls, currencies, tags, templates, baselines, labels, assignees, audit actors, sign-in values): a searchable picker (one or several values), a tag picker and pattern chips, with search on people, controls, labels, templates and baselines; every field that names a group, project, person, control, label, tag, template, baseline or currency uses them | Done |
 | M21.3 | Work item search: find an issue, epic or merge request by its words, replacing reference syntax (`group/project#12`, `group&5`, `!3`) in classifications, portfolio links and time entries | Done |
-| M21.4 | Revealing forms: one primary action per page, forms in a side panel, steps for change sets, questions shown only when an earlier answer needs them, advanced options folded, submit buttons that name the outcome, and empty states with one action | Planned |
+| M21.4 | Revealing forms: one primary action per page, forms in a side panel, steps for change sets, questions shown only when an earlier answer needs them, advanced options folded, submit buttons that name the outcome, and empty states with one action (M21.4a: Rates, Calendars and People, done; M21.4b: change sets in steps, planned) | In progress |
 | M21.5 | Words and acceptance: one-line page subtitles, plain labels for status codes, hint paragraphs removed where a picker, preview or check now does the job, and timed persona walks in the sandbox before and after | Planned |
 
 ## Waiting for you (M21.1)
@@ -110,6 +110,28 @@ A person who has never read the help should see what is asked of them, choose fr
 - A question that depends on an earlier answer appears only once that answer needs it. Advanced options sit under "More options", with a count of those set.
 - Submit buttons name the outcome ("Submit for approval", "Close September") and stay disabled with the reason shown until the form is complete.
 - An empty list says what goes there and offers the action that adds the first one.
+
+### As built (M21.4a)
+
+- **Shared parts** (`frontend/src/ui`):
+  - `SubmitButton`: named for its outcome, and disabled with the first missing answer shown beside it as its description;
+  - `MoreOptions`: closed by default, with "(n set)" on the toggle;
+  - `CardHeading`: a card's title with its filter and one action on the right;
+  - `Offcanvas`, now with a `wide` size for panels holding several short forms.
+- **In side panels:** fields take one line each. A panel that stays open after a change (Manage a person) shows the change's message at its top, kept in view while it scrolls; the page's own status line is behind the panel.
+- **Rates:**
+  - primary action: "Add a rate";
+  - secondary buttons: change the currency, change the fiscal year, add an exchange rate;
+  - currency, loaded factor and note are folded under More options.
+- **Calendars:**
+  - primary action: "Add a schedule";
+  - secondary buttons: change the period, add a calendar, add a leave type, add a category;
+  - holidays are still added under a calendar's Manage.
+- **People:**
+  - primary action: "Add a person";
+  - Manage opens a wide panel with everything about the person, which stays open while the list reloads;
+  - adding a department or cost center has its own panel.
+- **Empty lists** (exchange rates, schedules, holiday calendars, people) say what goes there and offer to add the first.
 
 ## Words and acceptance (M21.5)
 

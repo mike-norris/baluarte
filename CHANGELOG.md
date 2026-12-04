@@ -32,6 +32,11 @@ the API or the database schema; the release notes say how to upgrade.
   epic, issue or merge request by its title, showing its kind, reference and state, instead of
   asking for `group/project#12`-style references. A full reference can still be typed. New
   endpoint: `GET /api/v1/work-items`.
+- **Forms in side panels** (M21.4a): Rates, Calendars and People show their lists with one primary
+  action ("Add a rate", "Add a schedule", "Add a person"); every form opens in a side panel instead
+  of sitting on the page. Submit buttons say what they do and, while disabled, why. Rarely used
+  fields are folded under "More options", with a count of those set. Empty lists offer to add the
+  first item. Managing a person opens one wide panel that stays open as changes are made.
 
 ### Fixed
 
