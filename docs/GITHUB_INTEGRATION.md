@@ -13,6 +13,11 @@ Each fact names its source page on docs.github.com (REST API version `2022-11-28
 | M13.3 Settings and rules | Repository settings, branch protection and rulesets, required reviews, visibility, security features; each rule type declares the providers it supports, and GitHub results carry their evidence | Done: provider-aware evaluation, branch settings, visibility, protection, reviews and two-factor (M13.3a); security features and label drift (M13.3b). Fake-tested only; the **to verify** items need a live organization |
 | M13.4 Change evidence and webhooks | Pull requests, reviews, workflow runs, deployments and releases; signed webhooks processed once per delivery and de-duplicated against scheduled collection | Done, fake-tested only: change evidence by scheduled collection (M13.4a) and signed webhooks (M13.4b). Releases are not read |
 | M13.5 Issue register and acceptance | GitHub issues in the register (pull requests left out); one workspace with a GitLab and a GitHub connection evaluated by one baseline | Done, fake-tested only: issues, their evidence and the acceptance test ([ISSUE_REGISTER.md](ISSUE_REGISTER.md#github)) |
+| M22.1 Test organization and recordings | A test organization with throwaway repositories, a probe that records each read's real response with secrets and people replaced, and the fakes rebuilt from the recordings | Planned |
+| M22.2 Differences fixed | Every **to verify** row settled from the recordings; collection, rules and change evidence corrected where GitHub differs from its documentation | Planned |
+| M22.3 Install from Baluarte | The App created through GitHub's manifest flow and installed on the organization from the Connections page; its ID, private key, webhook secret and installation ID sealed without anyone typing or handling them | Planned |
+| M22.4 Releases | GitHub releases read into change evidence, and release practices and release checks judged on GitHub as on GitLab | Planned |
+| M22.5 Acceptance | One workspace with a GitLab connection and a live GitHub connection, evaluated by one baseline; signed webhooks delivered from GitHub; known limitations brought up to date | Planned |
 
 ## Authentication
 
@@ -135,6 +140,22 @@ Implemented in M13.2 (migration `0036`). Everything below is tested against a sc
 - **Webhooks** (M13.4b). Optional: they make the reads above happen within seconds of a change on GitHub ([Webhooks](#webhooks)).
 - **Issues** (M13.5). When the connection's workspace has an issue register, a collection run of kind `issues` reads each repository's issues, pull requests left out, and captures the evidence of the auditable ones ([ISSUE_REGISTER.md](ISSUE_REGISTER.md#github)). *Read issues now* and new rules queue it alone (`github.collect_issues`).
 - **Not yet.** The GitLab diagnostics (*Test connection*) are not offered for them.
+
+## Live organization (M22)
+
+Decided 2026-12-04 ([ADR-0025](architecture/ADR-0025-github-live-organization.md)). M13 was built against GitHub's documentation; M22 checks it against a real organization and fixes what differs.
+
+- **The test organization** is a free GitHub organization made only for Baluarte testing. Its repositories are throwaway, set up through the API to cover each rule: protected and unprotected default branches, classic protection and rulesets, required reviews, public and private visibility, security features on and off, labels, issues, pull requests, workflow runs, deployments and releases.
+- **Recordings** (M22.1). A probe makes each read Baluarte makes and records the response. Tokens, signatures, people's names and e-mail addresses and numeric IDs are replaced before anything is saved. The scripted GitHub used in tests is rebuilt from these recordings, so the tests stay offline.
+- **Settling to verify** (M22.2). Each row marked **to verify** on this page either cites a recording or stays marked. Where GitHub differs from its documentation, the recording wins and the difference is noted here.
+- **Install from Baluarte** (M22.3):
+  - *Create the App* posts a manifest to GitHub from the person's browser, asking only for the read permissions in [Authentication](#authentication) and the webhook events in [Webhooks](#webhooks).
+  - GitHub returns a one-time code. Baluarte exchanges it (`POST /app-manifests/{code}/conversions`) for the App's ID, private key and webhook secret, and seals them at once.
+  - *Install* sends the person to the App's installation page. GitHub returns the installation ID to Baluarte, which then tests the connection.
+  - The App ID and installation ID fields leave the form. Fine-grained tokens remain the fallback.
+- **Releases** (M22.4). Each repository's releases (`GET /repos/:owner/:repo/releases`) are read with their tag, author, dates and whether they are drafts or pre-releases. They are recorded as change evidence in the shape GitLab releases use, so release practices and release checks apply to GitHub.
+- **Acceptance** (M22.5). A workspace with the local GitLab connection and the test organization's GitHub connection is evaluated by one baseline, and every GitHub result cites recorded evidence. Signed webhooks from GitHub are received and processed once.
+- **Not in M22:** writes to GitHub settings, GitHub Enterprise Server, and behaviour that needs a paid plan unless a paid test organization becomes available.
 
 ## Open questions
 
