@@ -213,7 +213,7 @@ function SelectionFields({
   ].filter(Boolean).length;
   return (
     <fieldset className="stack-2">
-      <legend className="fw-medium">Which projects</legend>
+      <legend className="form-label">Which projects</legend>
       <p className="text-secondary small mb-0">
         A project must meet every criterion given. Only active, monitored, unarchived projects of
         this connection are ever chosen.
@@ -482,7 +482,7 @@ function BuildForm({
           }}
         >
           <fieldset className="stack-2">
-            <legend className="fw-medium">Wanted values</legend>
+            <legend className="form-label">Wanted values</legend>
             {changeKinds.map(([value, label]) => (
               <label key={value} className="form-check">
                 <input
@@ -626,7 +626,7 @@ function BuildForm({
               ))}
             </ul>
           </div>
-          <MoreOptions set={0}>
+          <MoreOptions set={0} label="Save these criteria for later">
             <div className="d-flex flex-wrap gap-2 align-items-end">
               <label className="form-label mb-0">
                 Save these criteria as
