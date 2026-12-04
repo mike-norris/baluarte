@@ -46,7 +46,16 @@ export function firstReason(checks: [boolean, string][]): string | null {
  * Options most people leave alone, folded under "More options" and closed by default. The count
  * of those already set shows on the toggle, so nothing set is ever hidden without a sign.
  */
-export function MoreOptions({ set, children }: { set: number; children: ReactNode }) {
+export function MoreOptions({
+  set,
+  children,
+  label = "More options",
+}: {
+  set: number;
+  children: ReactNode;
+  /** What the toggle offers, when the folded part is one thing rather than several options. */
+  label?: string;
+}) {
   const [open, setOpen] = useState(false);
   const id = useId();
   return (
@@ -60,7 +69,7 @@ export function MoreOptions({ set, children }: { set: number; children: ReactNod
           setOpen((value) => !value);
         }}
       >
-        {open ? "Fewer options" : "More options"}
+        {open && label === "More options" ? "Fewer options" : label}
         {set > 0 && ` (${String(set)} set)`}
       </button>
       <div id={id} hidden={!open} className="stack-3 mt-2">
