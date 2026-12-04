@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { Link, useSearchParams } from "react-router";
+import { GroupField } from "../inventory/fields";
 
 import type { ApiError } from "../api/client";
 import { listTags, parseTagParam, tagParam, tagText } from "../api/tags";
@@ -136,16 +137,7 @@ function Filters({ filters, by }: { filters: TimeFilters; by: TimeGrouping }) {
         To
         <input name="to" type="date" defaultValue={filters.to} className="form-control mt-1" />
       </label>
-      <label className="fw-medium">
-        Group path
-        <input
-          name="group"
-          defaultValue={filters.group ?? ""}
-          maxLength={LABEL_LIMIT}
-          placeholder="group/subgroup"
-          className="form-control mt-1"
-        />
-      </label>
+      <GroupField name="group" label="Group" initial={filters.group ?? ""} />
       <label className="fw-medium">
         Tag
         <select name="tag" defaultValue={filters.tag ?? ""} className="form-select mt-1">

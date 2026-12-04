@@ -1,5 +1,6 @@
 import { useId, useState, type FormEvent } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
+import { GroupsField } from "../inventory/fields";
 
 import { ApiError } from "../api/client";
 import {
@@ -135,17 +136,16 @@ function CreatePlan() {
           misplaced labels and labels not in the taxonomy are listed for you to fix by hand; nothing
           is ever deleted.
         </p>
-        <label className="form-label" htmlFor={`${id}-groups`}>
-          Top-level groups (comma-separated; leave empty for the taxonomy's whole scope)
-          <input
-            id={`${id}-groups`}
-            value={groups}
-            onChange={(event) => {
-              setGroups(event.target.value);
-            }}
-            className="form-control mt-1"
-          />
-        </label>
+        <GroupsField
+          name="groups"
+          label="Top-level groups"
+          hint="Leave empty for the taxonomy's whole scope."
+          initial=""
+          top
+          onChange={(values) => {
+            setGroups(values.join(","));
+          }}
+        />
         {failure && (
           <p role="alert" className="alert alert-danger text-body">
             {failure}

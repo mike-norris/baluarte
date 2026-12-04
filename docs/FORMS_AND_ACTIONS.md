@@ -12,7 +12,7 @@ A person who has never read the help should see what is asked of them, choose fr
 | Step | Delivers | Status |
 |---|---|---|
 | M21.1 | Waiting for you: one queue of every decision waiting on the signed-in person, with counts in the navigation and the browser title, a first card on the dashboard and a banner for overdue items | Done |
-| M21.2 | Pickers: a searchable picker (one or several values), a tag picker and pattern chips, with search on people, controls, labels, templates and baselines; every field that names a group, project, person, control, label, tag, template, baseline or currency uses them | Planned |
+| M21.2 | Pickers (M21.2a: groups and projects, done; M21.2b: the rest, planned): a searchable picker (one or several values), a tag picker and pattern chips, with search on people, controls, labels, templates and baselines; every field that names a group, project, person, control, label, tag, template, baseline or currency uses them | Planned |
 | M21.3 | Work item search: find an issue, epic or merge request by its words, replacing reference syntax (`group/project#12`, `group&5`, `!3`) in classifications, portfolio links and time entries | Planned |
 | M21.4 | Revealing forms: one primary action per page, forms in a side panel, steps for change sets, questions shown only when an earlier answer needs them, advanced options folded, submit buttons that name the outcome, and empty states with one action | Planned |
 | M21.5 | Words and acceptance: one-line page subtitles, plain labels for status codes, hint paragraphs removed where a picker, preview or check now does the job, and timed persona walks in the sandbox before and after | Planned |
@@ -55,6 +55,24 @@ A person who has never read the help should see what is asked of them, choose fr
 - **Search:** group and project search already exist on the inventory API. People, controls, labels, templates and baselines get a `q` filter. Every search is scoped to the caller's workspace and permissions.
 - **Fields converted:** listed in the review that preceded this plan. They include evidence scope (numeric project IDs today), control codes in evidence, assessments and packages, change set targeting, settings and template versions, assignees, audit log actors, labels, tags, currencies and the sign-in `amr` and `acr` values.
 - **The API does not change.** Pickers send the values the fields sent before, so scripts and saved links keep working.
+
+### As built (M21.2a)
+
+- **The picker** (`frontend/src/ui/Picker.tsx`): a combobox in the WAI-ARIA pattern. Typing searches after a short pause, options show a name and a second line (a state, archived), arrows and Enter choose, Escape closes, and Backspace in an empty field removes the last chip. One value or several; a chosen value is not offered again. It writes the chosen values into a hidden field in the format the text box used, so the forms and the API are unchanged.
+- **Group and project fields** (`frontend/src/inventory/fields.tsx`) search the monitored inventory through `GET /api/v1/gitlab/groups` and `/projects` (`search`, 20 at a time). Project fields that send GitLab IDs show paths; IDs carried in from a link are looked up and shown by path, or as "Project 105" when the lookup fails.
+- **Fields converted:**
+  - evidence exports: the group, and the projects (numeric IDs before);
+  - the auditor report and audit package: groups (comma-separated before);
+  - label plans: top-level groups, and issue plans: groups;
+  - change sets: groups and projects;
+  - new remediation plans: the project filter;
+  - the time report: the group filter;
+  - the project filter on findings, exceptions and code changes (numeric ID before).
+- **Left for M21.2b:**
+  - workspace groups, which can belong to any connection while the inventory search reads the primary one;
+  - finding IDs on new remediation plans;
+  - every field naming a person, control, label, tag, template, baseline or currency.
+- The target picker, the inheritance tree and the template assignment search already list matches to choose from, and stay as they are.
 
 ## Work item search (M21.3)
 

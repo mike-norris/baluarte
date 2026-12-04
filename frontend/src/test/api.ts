@@ -21,6 +21,7 @@ export interface Call {
 /**
  * Replace fetch with a handler keyed on "METHOD /path"; returns the recorded calls.
  * Handlers receive the request options, for tests that need the body or the abort signal.
+ * A key ending in "*" matches any request starting with the rest (searches as one types).
  */
 export function mockApi(
   routes: Record<string, (init?: RequestInit) => Response | Promise<Response>>,
@@ -30,7 +31,11 @@ export function mockApi(
     const url = input instanceof Request ? input.url : input.toString();
     calls.push({ url, init });
     const key = `${init?.method ?? "GET"} ${url}`;
-    const handler = routes[key];
+    const handler =
+      routes[key] ??
+      Object.entries(routes).find(
+        ([pattern]) => pattern.endsWith("*") && key.startsWith(pattern.slice(0, -1)),
+      )?.[1];
     return handler
       ? Promise.resolve(handler(init))
       : Promise.reject(new TypeError(`unexpected fetch: ${key}`));

@@ -2,6 +2,7 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { RouterProvider, createMemoryRouter } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { inventorySearch, pick } from "../test/pickers";
 
 import { routes } from "../routes";
 import { analyst, json, mockApi, type Call } from "../test/api";
@@ -12,6 +13,7 @@ const AS_OF = "2026-10-01T00:00:00Z";
 
 function api(routes: Record<string, () => Response>): Call[] {
   return mockApi({
+    ...inventorySearch([], ["acme/api"], 105),
     "GET /api/v1/auth/me": () => json(analyst),
     "GET /api/v1/gitlab/freshness": () => json(freshness()),
     [EVALUATION_FRESHNESS]: () => json(evaluationFreshness()),
@@ -111,7 +113,7 @@ describe("changes page", () => {
     const router = renderAt("/changes");
 
     const form = await screen.findByRole("form", { name: "Filter changes" });
-    await user.type(within(form).getByLabelText("Project GitLab ID"), "105");
+    await pick(user, "Project", "acme/api");
     await user.selectOptions(within(form).getByLabelText("Kind"), "direct_push");
     await user.selectOptions(within(form).getByLabelText("Status"), "fail");
     await user.type(within(form).getByLabelText("From (UTC)"), "2026-10-01T00:00");

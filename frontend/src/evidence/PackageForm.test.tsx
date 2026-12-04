@@ -2,6 +2,7 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { RouterProvider, createMemoryRouter } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { inventorySearch, pick } from "../test/pickers";
 
 import type { CurrentUser } from "../auth/session";
 import { routes } from "../routes";
@@ -44,6 +45,7 @@ function api(
     "GET /api/v1/auth/me": () => json(user),
     "GET /api/v1/gitlab/freshness": () => json(freshness()),
     [EVALUATION_FRESHNESS]: () => json(evaluationFreshness()),
+    ...inventorySearch(["acme/payments", "acme/platform"]),
     ...routes,
   });
 }
@@ -169,7 +171,7 @@ describe("audit package form", () => {
     const form = await screen.findByRole("form", { name: "Create an audit package" });
     await user.type(within(form).getByLabelText("From (UTC)"), "2026-07-01T00:00");
     await user.type(within(form).getByLabelText("Up to (UTC)"), "2026-10-01T00:00");
-    await user.type(within(form).getByLabelText("Group paths"), "acme/payments");
+    await pick(user, "Groups", "acme/payments", "acme/payments", form);
     await user.click(within(form).getByRole("button", { name: "Create package" }));
 
     expect(
