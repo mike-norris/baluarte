@@ -208,3 +208,20 @@
 .card.card-body > :not(:last-child) {
   margin-bottom: 1rem;
 }
+
+/* A form in a side panel: one field per line, full width (M21.4). */
+.offcanvas-body form label.fw-medium {
+  display: block;
+}
+
+/* What the last change in a panel did stays in view while the panel scrolls. */
+.offcanvas-body > [role="status"]:not(:empty) {
+  position: sticky;
+  /* Stuck at the panel body's edge, covering its top padding so nothing shows above it. */
+  top: calc(-1 * var(--tblr-offcanvas-padding-y));
+  margin-top: calc(-1 * var(--tblr-offcanvas-padding-y));
+  padding-top: var(--tblr-offcanvas-padding-y);
+  padding-bottom: 0.5rem;
+  z-index: 1;
+  background: var(--tblr-offcanvas-bg, var(--tblr-bg-surface));
+}
