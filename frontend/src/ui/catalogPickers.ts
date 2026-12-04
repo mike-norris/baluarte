@@ -1,7 +1,10 @@
+import { getJson } from "../api/client";
+import { getTaxonomy } from "../api/labels";
 import { listPolicies } from "../api/policies";
 import { listTags, tagText } from "../api/tags";
 import { listTemplates } from "../api/templates";
 import { listSearch } from "./listSearch";
+import type { PickerSearch } from "./Picker";
 
 /** Tags as ``key=value``, with their description. */
 export const searchTags = listSearch(async (signal) =>
@@ -44,5 +47,31 @@ export const searchBaselines = listSearch(async (signal) =>
     value: policy.name,
     label: policy.name,
     detail: `Version ${String(policy.latest_version)}`,
+  })),
+);
+
+/** Names the server finds as one types (``{items: string[]}``), such as labels read on issues. */
+function namesSearch(url: string): PickerSearch {
+  return async (query, signal) => {
+    const found = await getJson<{ items: string[] }>(url, { q: query || null, limit: 20 }, signal);
+    return found.items.map((name) => ({ value: name, label: name }));
+  };
+}
+
+/** Labels on issues in the register. */
+export const searchRegisterLabels = namesSearch("/api/v1/register/labels");
+
+/** GitLab usernames assigned to issues in the register. */
+export const searchRegisterAssignees = namesSearch("/api/v1/register/assignees");
+
+/** Labels on issues with logged time. */
+export const searchTimeLabels = namesSearch("/api/v1/time/labels");
+
+/** Labels of the taxonomy in force, with their description. */
+export const searchTaxonomyLabels = listSearch(async (signal) =>
+  ((await getTaxonomy(null, signal)).current?.spec?.labels ?? []).map((label) => ({
+    value: label.name,
+    label: label.name,
+    detail: label.description ?? undefined,
   })),
 );

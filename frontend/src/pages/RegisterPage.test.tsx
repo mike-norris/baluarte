@@ -2,6 +2,7 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { RouterProvider, createMemoryRouter } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { pick } from "../test/pickers";
 
 import type { RegisterIssue, RegisterPage, Rule } from "../api/register";
 import type { CurrentUser } from "../auth/session";
@@ -89,6 +90,8 @@ function api(user: CurrentUser, extra: Routes = {}): Call[] {
     [EVALUATION_FRESHNESS]: () => json(evaluationFreshness()),
     "GET /api/v1/register/issues": () => json(page()),
     "GET /api/v1/register/rules": () => json({ rules: [rule] }),
+    "GET /api/v1/register/labels": () => json({ items: ["remediation", "security"] }),
+    "GET /api/v1/register/assignees": () => json({ items: ["grace"] }),
     "GET /api/v1/gitlab/projects": () =>
       json({
         items: [{ id: 5, gitlab_id: 42, path_with_namespace: "acme/api", name: "api" }],
@@ -193,6 +196,9 @@ describe("RegisterPage", () => {
     await userEvent.selectOptions(within(form).getByLabelText("Category"), "exception");
     await userEvent.type(within(form).getByLabelText("Open between"), "2026-01-01");
     await userEvent.click(within(form).getByLabelText("Show excluded issues"));
+    const user = userEvent.setup();
+    await pick(user, "Label", "sec", "security", form);
+    await pick(user, "Assignee", "gr", "grace", form);
     await userEvent.click(within(form).getByRole("button", { name: "Apply filters" }));
 
     await screen.findAllByRole("link", { name: /acme\/api#/ });
@@ -200,6 +206,8 @@ describe("RegisterPage", () => {
     expect(last?.url).toContain("category=exception");
     expect(last?.url).toContain("period_start=2026-01-01T00%3A00%3A00Z");
     expect(last?.url).toContain("include_excluded=true");
+    expect(last?.url).toContain("label=security");
+    expect(last?.url).toContain("assignee=grace");
   });
 
   it("excludes an issue with a reason", async () => {
@@ -288,13 +296,25 @@ describe("RegisterRulesPage", () => {
     await userEvent.type(within(form).getByLabelText("Name"), "Incidents");
     await userEvent.selectOptions(within(form).getByLabelText("Category"), "remediation");
     await userEvent.click(within(form).getByLabelText("Incident"));
+    const user = userEvent.setup();
+    await pick(user, "Labels (any of)", "sec", "security", form);
+    // A label no issue carries yet can still be named.
+    await pick(
+      user,
+      "Labels (any of)",
+      "incident-review",
+      "Add “incident-review” A label not on any issue read yet",
+      form,
+    );
     await userEvent.click(within(form).getByRole("button", { name: "Add rule" }));
 
     expect(await screen.findByText(/Rule Incidents added/)).toBeInTheDocument();
+    // The form is emptied for the next rule, chips included.
+    expect(within(form).queryByRole("button", { name: "Remove security" })).not.toBeInTheDocument();
     expect(body(calls.find((c) => c.init?.method === "POST"))).toEqual({
       name: "Incidents",
       category: "remediation",
-      labels: [],
+      labels: ["security", "incident-review"],
       project_ids: [],
       issue_types: ["incident"],
     });

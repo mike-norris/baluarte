@@ -276,6 +276,14 @@ def test_summaries_by_each_grouping(logged: Engine) -> None:
     assert bad.status_code == 422 and bad.json()["detail"]["code"] == "invalid_grouping"
 
 
+def test_labels_with_logged_time_are_offered_for_choosing(logged: Engine) -> None:
+    client = as_user(logged, user(logged, "aud"), Role.AUDITOR)
+    listed = client.get("/api/v1/time/labels")
+    assert listed.status_code == 200, listed.text
+    assert listed.json()["items"] == ["bug", "ops"]
+    assert client.get("/api/v1/time/labels", params={"q": "O"}).json()["items"] == ["ops"]
+
+
 def test_removed_entries_are_not_counted(logged: Engine) -> None:
     collect(logged, server({"acme/team/web": [timelog(1, ago(3), 3600, issue=7)]}))
     client = as_user(logged, user(logged, "aud"), Role.AUDITOR)

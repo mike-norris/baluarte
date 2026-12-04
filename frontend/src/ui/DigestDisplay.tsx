@@ -35,7 +35,11 @@ export function DigestDisplay({ value, label = "Digest" }: DigestDisplayProps) {
           aria-label={copied ? `${label} copied` : `Copy ${label.toLowerCase()}`}
           onClick={copy}
         >
-          {copied ? <IconCheck size={16} aria-hidden="true" /> : <IconCopy size={16} aria-hidden="true" />}
+          {copied ? (
+            <IconCheck size={16} aria-hidden="true" />
+          ) : (
+            <IconCopy size={16} aria-hidden="true" />
+          )}
         </button>
       </div>
       <code className="d-block text-break bg-transparent p-0" title={value}>

@@ -2,6 +2,7 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { RouterProvider, createMemoryRouter } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { pick } from "../test/pickers";
 
 import type { CurrentUser } from "../auth/session";
 import { routes } from "../routes";
@@ -58,6 +59,7 @@ describe("time summary", () => {
 
   it("filters and regroups through the URL", async () => {
     const calls = api(auditor, {
+      "GET /api/v1/time/labels?*": () => json({ items: ["type::bug"] }),
       [`GET /api/v1/time/summary?${PERIOD}&tag=team%3Apayments&label=type%3A%3Abug&by=tag%3Ateam`]:
         () => json(timeSummary({ by: "tag:team", rows: [] })),
     });
@@ -67,7 +69,7 @@ describe("time summary", () => {
     const form = await screen.findByRole("form", { name: "Filter time" });
     await screen.findByRole("option", { name: "team=payments" });
     await user.selectOptions(within(form).getByLabelText("Tag"), "team:payments");
-    await user.type(within(form).getByLabelText("Label"), "type::bug");
+    await pick(user, "Label", "bug", "type::bug", form);
     await user.selectOptions(within(form).getByLabelText("Group by"), "tag:team");
     await user.click(within(form).getByRole("button", { name: "Apply" }));
 

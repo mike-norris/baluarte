@@ -31,6 +31,9 @@ interface PickerProps {
   disabled?: boolean | undefined;
   /** The form cannot be sent until something is chosen (the browser says so, as for any field). */
   required?: boolean | undefined;
+  /** Offer what was typed as a new value ("Add …") when nothing matches it exactly, with this
+   * line under it; only where a value may name something not listed, such as a GitLab label. */
+  allowNew?: string | undefined;
   /** How long typing must pause before searching. */
   delayMs?: number;
 }
@@ -58,6 +61,7 @@ export function Picker({
   placeholder,
   disabled = false,
   required = false,
+  allowNew,
   delayMs = 200,
 }: PickerProps) {
   const id = useId();
@@ -92,10 +96,23 @@ export function Picker({
   }, [open, query, delayMs]);
 
   const chosen = new Set(selected.map((option) => option.value));
-  const options =
+  const typed = query.trim();
+  const listed =
     found.state === "done" ? found.options.filter((option) => !chosen.has(option.value)) : [];
+  const fresh =
+    allowNew !== undefined &&
+    found.state === "done" &&
+    typed !== "" &&
+    !chosen.has(typed) &&
+    !found.options.some((option) => option.value === typed);
+  const adding: PickerOption | null = fresh
+    ? { value: typed, label: `Add “${typed}”`, detail: allowNew }
+    : null;
+  const options = adding ? [...listed, adding] : listed;
 
-  function choose(option: PickerOption) {
+  function choose(picked: PickerOption) {
+    // A new value is shown by itself once chosen, not as "Add …".
+    const option = picked === adding ? { value: picked.value, label: picked.value } : picked;
     onChange(multiple ? [...selected, option] : [option]);
     setQuery("");
     if (!multiple) setOpen(false);
@@ -215,7 +232,7 @@ export function Picker({
               </div>
             ) : options.length === 0 ? (
               <div className="dropdown-item-text text-secondary">
-                {query.trim() ? `Nothing matches “${query.trim()}”` : "Nothing to choose"}
+                {typed ? `Nothing matches “${typed}”` : "Nothing to choose"}
               </div>
             ) : (
               options.map((option, index) => (

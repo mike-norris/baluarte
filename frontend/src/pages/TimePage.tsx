@@ -1,6 +1,8 @@
 import { useState, type FormEvent } from "react";
 import { Link, useSearchParams } from "react-router";
 import { GroupField } from "../inventory/fields";
+import { searchTimeLabels } from "../ui/catalogPickers";
+import { PickerField } from "../ui/PickerField";
 
 import type { ApiError } from "../api/client";
 import { listTags, parseTagParam, tagParam, tagText } from "../api/tags";
@@ -149,15 +151,13 @@ function Filters({ filters, by }: { filters: TimeFilters; by: TimeGrouping }) {
           ))}
         </select>
       </label>
-      <label className="fw-medium">
-        Label
-        <input
-          name="label"
-          defaultValue={filters.label ?? ""}
-          maxLength={LABEL_LIMIT}
-          className="form-control mt-1"
-        />
-      </label>
+      <PickerField
+        name="label"
+        label="Label"
+        initial={filters.label ?? ""}
+        search={searchTimeLabels}
+        allowNew="Filter by this label anyway"
+      />
       <label className="fw-medium">
         Milestone
         <input

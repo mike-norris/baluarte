@@ -13,6 +13,7 @@ from sqlalchemy import Engine, select, text
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.orm import Session
 
+from baluarte import workspaces
 from baluarte.auth.dependencies import Principal, auth_settings, current_principal, database_engine
 from baluarte.auth.roles import Role
 from baluarte.db.models import (
@@ -33,6 +34,7 @@ from baluarte.integrations.gitlab import register_issues
 from baluarte.integrations.gitlab.client import GitLabClient
 from baluarte.integrations.gitlab.jobs import COLLECT_ISSUES, make_collect_issues, queue_issues
 from baluarte.jobs.worker import Worker
+from baluarte.labels.names import distinct_names
 from baluarte.main import create_app
 from baluarte.workspaces import default_workspace_id
 
@@ -458,6 +460,32 @@ def test_rules_and_decisions_are_ended_never_rewritten_or_deleted(
         db.commit()
     with Session(migrated_engine) as db, pytest.raises(DBAPIError, match="cannot be deleted"):
         db.execute(text("DELETE FROM register_decision"))
+
+
+def test_labels_in_use_are_offered_for_choosing_and_stay_in_their_workspace(
+    migrated_engine: Engine, collected: dict[str, int]
+) -> None:
+    client = client_as(migrated_engine, Role.MANAGER)
+
+    def names(**params: Any) -> list[str]:
+        response = client.get("/api/v1/register/labels", params=params)
+        assert response.status_code == 200, response.text
+        found: list[str] = response.json()["items"]
+        return found
+
+    assert names() == ["docs", "remediation", "security"]
+    assert names(q="REM") == ["remediation"]
+    assert names(limit=1) == ["docs"]
+    assert names(q="_") == []
+    assignees = client.get("/api/v1/register/assignees", params={"q": "gr"})
+    assert assignees.json()["items"] == ["grace"]
+
+    with Session(migrated_engine) as db:
+        acme = Workspace(slug="acme", name="Acme")
+        db.add(acme)
+        db.commit()
+        workspaces.use(db, acme.id)
+        assert distinct_names(db, RegisterIssue.labels) == []
 
 
 def test_another_workspace_s_register_is_separate(

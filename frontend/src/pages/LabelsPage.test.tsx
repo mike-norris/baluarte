@@ -2,6 +2,7 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { RouterProvider, createMemoryRouter } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { inventorySearch, pick } from "../test/pickers";
 
 import type { CurrentUser } from "../auth/session";
 import { routes } from "../routes";
@@ -129,6 +130,7 @@ describe("labels page", () => {
     const calls = api(analyst, {
       [TAXONOMY]: () => json(taxonomyView()),
       [DRIFT]: () => json(driftPage([drift("color")])),
+      ...inventorySearch(["acme", "acme/web"]),
       "GET /api/v1/labels/drift?group=acme&kind=missing&limit=50": () =>
         json(driftPage([drift("missing")], { next_after: "project:105:missing:priority::high" })),
       [`GET /api/v1/labels/drift?group=acme&kind=missing&after=${encodeURIComponent("project:105:missing:priority::high")}&limit=50`]:
@@ -141,7 +143,7 @@ describe("labels page", () => {
     const router = renderAt("/labels");
 
     const form = await screen.findByRole("form", { name: "Filter label drift" });
-    await user.type(within(form).getByLabelText("Top-level group"), "acme");
+    await pick(user, "Top-level group", "acme", "acme", form);
     await user.selectOptions(within(form).getByLabelText("Kind"), "missing");
     await user.click(within(form).getByRole("button", { name: "Apply filters" }));
 

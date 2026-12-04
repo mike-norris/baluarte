@@ -35,6 +35,7 @@ from baluarte.evidence.observations import verify
 from baluarte.integrations.gitlab.issue_evidence import SOURCE as EVIDENCE_SOURCE
 from baluarte.integrations.gitlab.jobs import COLLECT_ISSUES, GITHUB_COLLECT_ISSUES
 from baluarte.jobs import queue
+from baluarte.labels.names import MAX_NAMES, distinct_names
 from baluarte.register import selection
 from baluarte.workspaces import current_workspace_id
 
@@ -183,6 +184,43 @@ def _active(db: Session, workspace_id: int) -> bool:
         )
     ).first()
     return rule is not None or decision is not None
+
+
+class Names(BaseModel):
+    items: list[str]
+
+
+@router.get(
+    "/labels",
+    response_model=Names,
+    summary="Labels on issues Baluarte has read",
+    description="For choosing a label: the distinct labels of the issues read in this "
+    "workspace, containing `q` (any case), sorted, at most `limit`.",
+)
+def register_labels(
+    _: Reader,
+    db: Annotated[Session, Depends(database)],
+    q: str | None = Query(default=None, max_length=255),
+    limit: Annotated[int, Query(ge=1, le=MAX_NAMES)] = 20,
+) -> Names:
+    # The workspace's connections only: issues are filtered by connection automatically.
+    return Names(items=distinct_names(db, RegisterIssue.labels, q=q, limit=limit))
+
+
+@router.get(
+    "/assignees",
+    response_model=Names,
+    summary="Assignees of issues Baluarte has read",
+    description="For choosing an assignee: the distinct GitLab usernames assigned to the issues "
+    "read in this workspace, containing `q` (any case), sorted, at most `limit`.",
+)
+def register_assignees(
+    _: Reader,
+    db: Annotated[Session, Depends(database)],
+    q: str | None = Query(default=None, max_length=255),
+    limit: Annotated[int, Query(ge=1, le=MAX_NAMES)] = 20,
+) -> Names:
+    return Names(items=distinct_names(db, RegisterIssue.assignees, q=q, limit=limit))
 
 
 @router.get(
