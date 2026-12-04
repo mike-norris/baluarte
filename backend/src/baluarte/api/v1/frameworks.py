@@ -8,9 +8,9 @@ its own use; descriptions are kept per workspace, audited, and never part of the
 from datetime import datetime
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Path, status
+from fastapi import APIRouter, Depends, HTTPException, Path, Query, status
 from pydantic import BaseModel, Field
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from baluarte.auth.dependencies import Principal, database, require
@@ -67,6 +67,18 @@ class FrameworkControlOut(BaseModel):
 
 class VersionDetail(VersionOut):
     items: list[FrameworkControlOut]
+
+
+class ControlMatch(BaseModel):
+    control_id: str
+    title: str
+    area: str
+
+
+class ControlMatches(BaseModel):
+    framework: FrameworkId
+    version: str
+    items: list[ControlMatch]
 
 
 class DescriptionIn(BaseModel):
@@ -139,6 +151,42 @@ def list_versions(
     )
     return VersionsPage(
         versions=[_version_out(row, counts.get(row.id, 0)) for row in versions.versions(db)]
+    )
+
+
+def _contains(text: str) -> str:
+    return "%" + text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
+
+
+@router.get(
+    "/framework-controls",
+    response_model=ControlMatches,
+    summary="Search the controls of a framework's current version",
+    description="For choosing a control by ID or title: controls whose ID or title contains `q` "
+    "(any case), in catalogue order, at most `limit`. Without `q`, the first `limit` controls.",
+)
+def search_controls(
+    framework: FrameworkId,
+    _: Annotated[Principal, Depends(require(Permission.FINDINGS_READ))],
+    db: Annotated[Session, Depends(database)],
+    q: Annotated[str | None, Query(min_length=1, max_length=100)] = None,
+    limit: Annotated[int, Query(ge=1, le=100)] = 20,
+) -> ControlMatches:
+    owner = versions.current(db, framework)
+    statement = select(FrameworkControl).where(FrameworkControl.framework_version_id == owner.id)
+    if q is not None:
+        pattern = _contains(q.strip())
+        statement = statement.where(
+            or_(
+                FrameworkControl.control_id.ilike(pattern, escape="\\"),
+                FrameworkControl.title.ilike(pattern, escape="\\"),
+            )
+        )
+    rows = db.scalars(statement.order_by(FrameworkControl.id).limit(limit))
+    return ControlMatches(
+        framework=framework,
+        version=owner.version,
+        items=[ControlMatch(control_id=r.control_id, title=r.title, area=r.area) for r in rows],
     )
 
 

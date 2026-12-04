@@ -52,3 +52,17 @@ export async function pick(
   await user.type(within(container).getByRole("combobox", { name: label }), typed);
   await user.click(await screen.findByRole("option", { name: option }));
 }
+
+/** Routes for control pickers: every search answers with these controls (ID and title). */
+export function controlSearch(
+  controls: [string, string][] = [["CC8.1", "Changes are authorized"]],
+) {
+  return {
+    "GET /api/v1/framework-controls?*": () =>
+      json({
+        framework: "soc2",
+        version: "2017-r2022",
+        items: controls.map(([control_id, title]) => ({ control_id, title, area: "Change" })),
+      }),
+  };
+}

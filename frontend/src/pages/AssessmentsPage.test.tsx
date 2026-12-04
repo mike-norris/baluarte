@@ -2,6 +2,7 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { RouterProvider, createMemoryRouter } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { controlSearch, pick } from "../test/pickers";
 
 import type { Assessment } from "../api/assessments";
 import type { CurrentUser } from "../auth/session";
@@ -51,6 +52,7 @@ const assessment: Assessment = {
 
 function api(user: CurrentUser, routes: Record<string, (init?: RequestInit) => Response> = {}) {
   return mockApi({
+    ...controlSearch(),
     [ME]: () => json(user),
     "GET /api/v1/gitlab/freshness": () => json(freshness()),
     [EVALUATION_FRESHNESS]: () => json(evaluationFreshness()),
@@ -106,7 +108,7 @@ describe("AssessmentsPage", () => {
     renderPage();
 
     const form = await screen.findByRole("form", { name: "Assess a control" });
-    await user.type(within(form).getByLabelText("Control"), "CC8.1");
+    await pick(user, "Control", "CC8", "CC8.1 Changes are authorized", form);
     await user.type(within(form).getByLabelText("Period from"), "2026-07-01");
     await user.type(within(form).getByLabelText("Period to"), "2026-09-30");
     await user.type(within(form).getByLabelText("What was tested and how"), NARRATIVE);

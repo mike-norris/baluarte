@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { GroupsField } from "../inventory/fields";
+import { ControlField } from "../controls/ControlField";
+import type { FrameworkId } from "../api/controls";
 
 import { ApiError } from "../api/client";
 import { frameworkIds } from "../api/controls";
@@ -186,6 +188,8 @@ export function PackageForm({
   const { refresh } = useAuth();
   const [errors, setErrors] = useState<string[]>([]);
   const [run, setRun] = useState<Run>({ status: "idle" });
+  const [framework, setFramework] = useState<FrameworkId | "">("");
+  const [control, setControl] = useState("");
   const controller = useRef<AbortController | null>(null);
 
   useEffect(
@@ -267,7 +271,15 @@ export function PackageForm({
           />
           <label className="fw-medium">
             Framework
-            <select name="framework" defaultValue="" className="form-select mt-1">
+            <select
+              name="framework"
+              value={framework}
+              onChange={(event) => {
+                setFramework(event.target.value as FrameworkId | "");
+                setControl("");
+              }}
+              className="form-select mt-1"
+            >
               <option value="">Any</option>
               {frameworkIds.map((framework) => (
                 <option key={framework} value={framework}>
@@ -276,15 +288,12 @@ export function PackageForm({
               ))}
             </select>
           </label>
-          <label className="fw-medium">
-            Control ID
-            <input
-              name="control"
-              maxLength={20}
-              placeholder="CC8.1"
-              className="form-control mt-1"
-            />
-          </label>
+          <ControlField
+            name="control"
+            framework={framework}
+            value={control}
+            onChange={setControl}
+          />
         </fieldset>
         <fieldset className="d-grid gap-3 cols-sm-2">
           <legend className="fw-medium">Sample of changes</legend>

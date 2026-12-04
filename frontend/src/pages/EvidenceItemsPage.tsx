@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from "react";
+import { ControlField } from "../controls/ControlField";
 
-import { frameworkIds } from "../api/controls";
+import { frameworkIds, type FrameworkId } from "../api/controls";
 import {
   addEvidenceItem,
   deleteEvidenceItem,
@@ -78,18 +79,15 @@ function AddForm({ onAdded }: { onAdded: (item: EvidenceItem) => void }) {
   const [validUntil, setValidUntil] = useState("");
   const [restricted, setRestricted] = useState(false);
   const [framework, setFramework] = useState<string>("soc2");
-  const [controlId, setControlId] = useState("");
   const [controls, setControls] = useState<ControlInput[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
-  function addControl() {
-    const id = controlId.trim();
+  function addControl(id: string) {
     if (!id) return;
     if (!controls.some((c) => c.framework === framework && c.control_id === id)) {
       setControls([...controls, { framework, control_id: id }]);
     }
-    setControlId("");
   }
 
   async function submit(event: FormEvent) {
@@ -216,21 +214,14 @@ function AddForm({ onAdded }: { onAdded: (item: EvidenceItem) => void }) {
               ))}
             </select>
           </label>
-          <label className="form-label mb-0">
-            Control
-            <input
-              className="form-control mt-1"
-              value={controlId}
-              maxLength={20}
-              placeholder="CC8.1"
-              onChange={(event) => {
-                setControlId(event.target.value);
-              }}
+          <div className="flex-grow-1">
+            <ControlField
+              label="Add a control"
+              framework={framework as FrameworkId}
+              value=""
+              onChange={addControl}
             />
-          </label>
-          <button type="button" className="btn" onClick={addControl}>
-            Add control
-          </button>
+          </div>
         </div>
         {controls.length > 0 && (
           <ul aria-label="Controls to link" className="list-inline mt-2 mb-0">

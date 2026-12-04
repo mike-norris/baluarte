@@ -2,6 +2,7 @@ import { fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { RouterProvider, createMemoryRouter } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { controlSearch, pick } from "../test/pickers";
 
 import type { CurrentUser } from "../auth/session";
 import {
@@ -30,6 +31,7 @@ function api(
   user: CurrentUser = auditor,
 ): Call[] {
   return mockApi({
+    ...controlSearch(),
     [ME]: () => json(user),
     [FRESHNESS]: () => json(freshness()),
     [EVALUATION_FRESHNESS]: () => json(evaluationFreshness()),
@@ -192,7 +194,7 @@ describe("evidence export page", () => {
     expect(within(form).getByRole("combobox", { name: "Framework" })).toHaveValue(
       "nist_800_53_moderate",
     );
-    expect(within(form).getByRole("textbox", { name: "Control ID" })).toHaveValue("AC-6(5)");
+    expect(within(form).getByRole("button", { name: "Remove AC-6(5)" })).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Export" }));
 
     expect(await screen.findByText(/^Downloaded /)).toBeInTheDocument();
