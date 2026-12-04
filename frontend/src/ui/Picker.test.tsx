@@ -15,10 +15,18 @@ function search(query: string): Promise<PickerOption[]> {
   return Promise.resolve(all.filter((option) => option.value.includes(query)));
 }
 
+let submitted = 0;
+
 function Harness({ multiple = false, failing = false }: { multiple?: boolean; failing?: boolean }) {
   const [selected, setSelected] = useState<PickerOption[]>([]);
   return (
-    <form aria-label="Form">
+    <form
+      aria-label="Form"
+      onSubmit={(event) => {
+        event.preventDefault();
+        submitted += 1;
+      }}
+    >
       <Picker
         label="Groups"
         hint="Subgroups are included."
@@ -77,6 +85,9 @@ describe("picker", () => {
 
     await user.type(box, "nowhere");
     expect(await screen.findByText("Nothing matches “nowhere”")).toBeInTheDocument();
+    // Enter with nothing to choose does not send the form.
+    await user.keyboard("{Enter}");
+    expect(submitted).toBe(0);
     await user.keyboard("{Escape}");
     expect(box).toHaveAttribute("aria-expanded", "false");
     expect(sent()).toBe("tools");

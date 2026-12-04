@@ -351,8 +351,7 @@ function AddEntry({
         </button>
       </form>
       <p className="text-secondary mt-2 mb-0">
-        Write time as 1:30, 90, 1.5h or 45m. Name a work item as group/project, group/project#12 for
-        an issue, group/project!3 for a merge request or group&amp;5 for an epic.
+        Write time as 1:30, 90, 1.5h or 45m. Find a work item by its title, or type its reference.
       </p>
     </section>
   );
