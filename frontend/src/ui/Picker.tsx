@@ -29,6 +29,8 @@ interface PickerProps {
   separator?: string;
   placeholder?: string;
   disabled?: boolean | undefined;
+  /** The form cannot be sent until something is chosen (the browser says so, as for any field). */
+  required?: boolean | undefined;
   /** How long typing must pause before searching. */
   delayMs?: number;
 }
@@ -55,6 +57,7 @@ export function Picker({
   separator = ",",
   placeholder,
   disabled = false,
+  required = false,
   delayMs = 200,
 }: PickerProps) {
   const id = useId();
@@ -173,6 +176,9 @@ export function Picker({
             placeholder ?? (multiple || selected.length === 0 ? "Type to search" : "Type to change")
           }
           disabled={disabled}
+          // Only an empty field blocks the form: what is chosen lives in the chips.
+          required={required && selected.length === 0}
+          aria-required={required || undefined}
           aria-expanded={open}
           aria-controls={listId}
           aria-autocomplete="list"

@@ -2,7 +2,7 @@ import { fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { RouterProvider, createMemoryRouter } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { controlSearch, pick } from "../test/pickers";
+import { controlSearch } from "../test/pickers";
 
 import type { CurrentUser } from "../auth/session";
 import {
