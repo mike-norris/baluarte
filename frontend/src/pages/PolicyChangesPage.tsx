@@ -83,9 +83,6 @@ function Diff({ id }: { id: number }) {
           </span>
         ))}
       </pre>
-      <p className="small text-secondary">
-        Lines starting with + are added, and lines starting with - are removed.
-      </p>
     </figure>
   );
 }

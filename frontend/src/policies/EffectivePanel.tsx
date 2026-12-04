@@ -104,9 +104,6 @@ export function LookupPanel({ version }: { version: number }) {
       <h2 id="lookup" className="card-title">
         Check a project or group
       </h2>
-      <p className="text-secondary">
-        Find what is checked for one project or group, and where each baseline comes from.
-      </p>
       <fieldset>
         <legend className="fw-medium">Look up a</legend>
         <div className="mt-1 d-flex gap-3">

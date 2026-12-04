@@ -984,10 +984,7 @@ function EvidenceCheck({ checks }: { checks: Verification[] }) {
   return (
     <div>
       <h3 className="h4">Evidence check</h3>
-      <p className="text-secondary">
-        Each applied change compared with what discovery collected after the write. Discovery runs
-        after every stage.
-      </p>
+      <p className="text-secondary">Discovery runs after every stage.</p>
       <ResponsiveTable
         caption="Applied changes against collected evidence"
         columns={columns}

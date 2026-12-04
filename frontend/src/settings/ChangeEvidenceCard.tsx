@@ -171,10 +171,7 @@ export function ChangeEvidenceCard({ csrf }: { csrf: string }) {
       <h2 id="change-evidence-title" className="card-title">
         Change evidence
       </h2>
-      <p className="text-secondary">
-        Which merge requests, direct pushes and deployments are read for each monitored project.
-        Every change to these settings is recorded in the audit log.
-      </p>
+      <p className="text-secondary">Every change to these settings is recorded in the audit log.</p>
       {loaded.error ? (
         <ErrorMessage error={loaded.error} retry={loaded.retry} />
       ) : loaded.data ? (

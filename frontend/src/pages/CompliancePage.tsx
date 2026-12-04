@@ -372,10 +372,7 @@ function Exceptions({
       <h2 id="exceptions-heading" className="card-title">
         Exceptions
       </h2>
-      <p className="text-secondary">
-        Time-limited permission to run below one control&apos;s requirement. Requests, decisions and
-        revocations are audited.
-      </p>
+      <p className="text-secondary">Requests, decisions and revocations are audited.</p>
       {csrf &&
         (requesting ? (
           <ExceptionRequestForm
