@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
 import { CurrencyField } from "../ui/CurrencyField";
 
 import {
@@ -23,6 +23,7 @@ import { useAuth } from "../auth/context";
 import { ErrorMessage } from "../components/ErrorMessage";
 import { asApiError, cardClass, Problems } from "../settings/parts";
 import { Badge } from "../ui/Badge";
+import { CardHeading } from "../ui/CardHeading";
 import { EmptyState } from "../ui/EmptyState";
 import { firstReason, MoreOptions, SubmitButton } from "../ui/FormParts";
 import { Loading } from "../ui/Loading";
@@ -69,18 +70,6 @@ interface Section {
   /** The form panel open on the page, if any; one at a time. */
   panel: Panel | null;
   setPanel: (panel: Panel | null) => void;
-}
-
-/** A card's heading with its one secondary action on the right. */
-function CardHeading({ id, title, action }: { id: string; title: string; action?: ReactNode }) {
-  return (
-    <div className="d-flex flex-wrap justify-content-between align-items-center gap-2">
-      <h2 id={id} className="card-title mb-0">
-        {title}
-      </h2>
-      {action}
-    </div>
-  );
 }
 
 const KINDS: Record<RateKind, string> = { employee: "Employee", contractor: "Contractor" };
@@ -146,23 +135,19 @@ function CurrencySection({ csrf, version, canManage, onChanged, panel, setPanel 
   const current = found.data;
   return (
     <section aria-labelledby="currency-title" className={cardClass}>
-      <CardHeading
-        id="currency-title"
-        title="Reporting currency"
-        action={
-          canManage && (
-            <button
-              type="button"
-              className="btn"
-              onClick={() => {
-                setPanel("currency");
-              }}
-            >
-              {current.currency ? "Change the currency" : "Set the currency"}
-            </button>
-          )
-        }
-      />
+      <CardHeading id="currency-title" title="Reporting currency">
+        {canManage && (
+          <button
+            type="button"
+            className="btn"
+            onClick={() => {
+              setPanel("currency");
+            }}
+          >
+            {current.currency ? "Change the currency" : "Set the currency"}
+          </button>
+        )}
+      </CardHeading>
       <p className="mt-2">
         {current.currency ? (
           <>
@@ -254,23 +239,19 @@ function FiscalSection({ csrf, version, canManage, onChanged, panel, setPanel }:
   const period = current.period;
   return (
     <section aria-labelledby="fiscal-title" className={cardClass}>
-      <CardHeading
-        id="fiscal-title"
-        title="Fiscal year"
-        action={
-          canManage && (
-            <button
-              type="button"
-              className="btn"
-              onClick={() => {
-                setPanel("fiscal");
-              }}
-            >
-              Change the fiscal year
-            </button>
-          )
-        }
-      />
+      <CardHeading id="fiscal-title" title="Fiscal year">
+        {canManage && (
+          <button
+            type="button"
+            className="btn"
+            onClick={() => {
+              setPanel("fiscal");
+            }}
+          >
+            Change the fiscal year
+          </button>
+        )}
+      </CardHeading>
       <p className="mt-2">
         Fiscal years start in <strong>{monthNames[current.start_month - 1]}</strong>, with
         three-month quarters, and are named by the calendar year they end in. This month is in{" "}
