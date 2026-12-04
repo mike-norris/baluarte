@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { WorkItemField } from "../ui/WorkItemField";
 
 import {
   PHASES,
@@ -402,19 +403,28 @@ function ProposeSection({ csrf, onChanged }: Section) {
             <option value="category">A work category</option>
           </select>
         </label>
-        <label className="fw-medium">
-          {on === "item" ? "Reference" : "Category key"}
-          <input
-            required
+        {on === "item" ? (
+          <WorkItemField
             value={target}
-            placeholder={on === "item" ? "group/project, group/project#12 or group&5" : "meeting"}
-            maxLength={500}
-            onChange={(event) => {
-              setTarget(event.currentTarget.value);
-            }}
-            className="form-control mt-1"
+            onChange={setTarget}
+            kinds={["project", "epic", "issue"]}
+            required
           />
-        </label>
+        ) : (
+          <label className="fw-medium">
+            Category key
+            <input
+              required
+              value={target}
+              placeholder="meeting"
+              maxLength={500}
+              onChange={(event) => {
+                setTarget(event.currentTarget.value);
+              }}
+              className="form-control mt-1"
+            />
+          </label>
+        )}
         <TreatmentFields
           treatment={treatment}
           percent={percent}
@@ -491,17 +501,11 @@ function AppliesSection() {
           });
         }}
       >
-        <label className="fw-medium">
-          Work item
-          <input
-            value={reference}
-            maxLength={500}
-            onChange={(event) => {
-              setReference(event.currentTarget.value);
-            }}
-            className="form-control mt-1"
-          />
-        </label>
+        <WorkItemField
+          value={reference}
+          onChange={setReference}
+          kinds={["project", "epic", "issue"]}
+        />
         <label className="fw-medium">
           Category
           <input

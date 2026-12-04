@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { WorkItemField as WorkItemPicker } from "../ui/WorkItemField";
 
 import { getPeriod, listLeaveTypes, type LeaveType } from "../api/calendars";
 import { getMe, getMyExpected } from "../api/people";
@@ -86,18 +87,11 @@ function Elapsed({ since }: { since: string }) {
 
 function WorkItemField({ value, onChange }: { value: string; onChange: (value: string) => void }) {
   return (
-    <label className="fw-medium">
-      Work item
-      <input
-        value={value}
-        maxLength={500}
-        placeholder="group/project#12"
-        onChange={(event) => {
-          onChange(event.currentTarget.value);
-        }}
-        className="form-control mt-1"
-      />
-    </label>
+    <WorkItemPicker
+      value={value}
+      onChange={onChange}
+      kinds={["issue", "merge_request", "epic", "project"]}
+    />
   );
 }
 
