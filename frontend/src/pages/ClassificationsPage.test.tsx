@@ -2,6 +2,7 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { RouterProvider, createMemoryRouter } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { pick } from "../test/pickers";
 
 import type { Classification, Policy, Queue } from "../api/classifications";
 import type { CurrentUser } from "../auth/session";
@@ -133,6 +134,18 @@ describe("ClassificationsPage", () => {
         permissions: [...analyst.permissions, "classifications:propose"],
       },
       {
+        "GET /api/v1/work-items?*": () =>
+          json({
+            items: [
+              {
+                kind: "epic",
+                reference: "acme&5",
+                title: "Payments revamp",
+                container: "acme",
+                state: null,
+              },
+            ],
+          }),
         "POST /api/v1/finance/classifications": (init) => {
           body = JSON.parse(String(init?.body));
           return json(proposal, 201);
@@ -146,7 +159,8 @@ describe("ClassificationsPage", () => {
     expect(screen.queryByRole("button", { name: "Add policy" })).toBeNull();
 
     const form = screen.getByRole("region", { name: "Propose a classification" });
-    await user.type(within(form).getByLabelText("Reference"), "acme&5");
+    // The epic is found by its title; the form sends its reference.
+    await pick(user, "Work item", "revamp", "Payments revamp Epic · acme&5", form);
     await user.selectOptions(within(form).getByLabelText("Treatment"), "mixed");
     await user.clear(within(form).getByLabelText("CapEx %"));
     await user.type(within(form).getByLabelText("CapEx %"), "60");

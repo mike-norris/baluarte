@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { WorkItemField as WorkItemPicker } from "../ui/WorkItemField";
 
 import { getPeriod, listLeaveTypes, type LeaveType } from "../api/calendars";
 import { getMe, getMyExpected } from "../api/people";
@@ -86,18 +87,11 @@ function Elapsed({ since }: { since: string }) {
 
 function WorkItemField({ value, onChange }: { value: string; onChange: (value: string) => void }) {
   return (
-    <label className="fw-medium">
-      Work item
-      <input
-        value={value}
-        maxLength={500}
-        placeholder="group/project#12"
-        onChange={(event) => {
-          onChange(event.currentTarget.value);
-        }}
-        className="form-control mt-1"
-      />
-    </label>
+    <WorkItemPicker
+      value={value}
+      onChange={onChange}
+      kinds={["issue", "merge_request", "epic", "project"]}
+    />
   );
 }
 
@@ -357,8 +351,7 @@ function AddEntry({
         </button>
       </form>
       <p className="text-secondary mt-2 mb-0">
-        Write time as 1:30, 90, 1.5h or 45m. Name a work item as group/project, group/project#12 for
-        an issue, group/project!3 for a merge request or group&amp;5 for an epic.
+        Write time as 1:30, 90, 1.5h or 45m. Find a work item by its title, or type its reference.
       </p>
     </section>
   );

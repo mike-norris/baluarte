@@ -79,7 +79,7 @@ Provider data is read, never written. GitLab and GitHub remain the systems of re
   - Each link holds the work's key (`project:<id>`, `epic:<group id>:<iid>`, `issue:<project id>:<iid>` or `merge_request:<project id>:<iid>`), its connection, the reference as entered, and the dates it is in force (`effective_from` to `effective_to`, inclusive).
   - A partial unique index allows one open link per key and scope (initiative or milestone).
   - A trigger lets an open link be ended once, and refuses rewrites and deletes.
-- **References** resolve against the inventory as time records do, on GitLab and GitHub alike: `group/project`, `group&5`, `group/project#12` and `group/project!3` (pull requests use `!` too). A path on more than one connection needs `connection_id`.
+- **References** resolve against the inventory as time records do, on GitLab and GitHub alike: `group/project`, `group&5`, `group/project#12` and `group/project!3` (pull requests use `!` too). A path on more than one connection needs `connection_id`. Forms find them by title with the work item search (M21.3, [Forms and actions](FORMS_AND_ACTIONS.md#as-built-m213)); a reference typed in full still works.
 - **Adding a link:**
   - The work must not be linked already (409 `linked`, naming where it is).
   - A new link for work linked before starts after the earlier link ended (409 `overlap`).
