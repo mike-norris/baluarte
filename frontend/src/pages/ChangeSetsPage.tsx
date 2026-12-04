@@ -2,6 +2,13 @@ import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { useSearchParams } from "react-router";
 import { asOptions, searchGroups, searchProjects } from "../inventory/pickers";
 import { Picker } from "../ui/Picker";
+import {
+  searchBaselines,
+  searchTagKeys,
+  searchTags,
+  searchTemplateVersions,
+  searchTemplates,
+} from "../ui/catalogPickers";
 
 import {
   applyChangeSet,
@@ -181,32 +188,6 @@ function SelectionFields({
   form: SelectionForm;
   onChange: (form: SelectionForm) => void;
 }) {
-  const id = useId();
-  const text = (
-    key: "groups" | "projects" | "tags" | "template" | "policy",
-    label: string,
-    hint: string,
-    rows = 1,
-  ) => (
-    <div>
-      <label htmlFor={`${id}-${key}`} className="form-label">
-        {label}
-      </label>
-      <textarea
-        id={`${id}-${key}`}
-        className="form-control"
-        rows={rows}
-        value={form[key]}
-        aria-describedby={`${id}-${key}-hint`}
-        onChange={(event) => {
-          onChange({ ...form, [key]: event.target.value });
-        }}
-      />
-      <p id={`${id}-${key}-hint`} className="form-hint">
-        {hint}
-      </p>
-    </div>
-  );
   return (
     <fieldset className="stack-1">
       <legend className="fw-medium">Which projects</legend>
@@ -233,9 +214,34 @@ function SelectionFields({
           onChange({ ...form, projects: chosen.map((option) => option.value).join("\n") });
         }}
       />
-      {text("tags", "Tags", "key=value, separated by commas; owner and business unit are tags.")}
-      {text("template", "Template in force", "Projects where this template decides a setting.")}
-      {text("policy", "Baseline", "With findings: only this baseline's findings count.")}
+      <Picker
+        label="Tags"
+        hint="Owner and business unit are tags."
+        multiple
+        search={searchTags}
+        selected={asOptions(list(form.tags))}
+        onChange={(chosen) => {
+          onChange({ ...form, tags: chosen.map((option) => option.value).join(", ") });
+        }}
+      />
+      <Picker
+        label="Template in force"
+        hint="Projects where this template decides a setting."
+        search={searchTemplates}
+        selected={asOptions(list(form.template))}
+        onChange={(chosen) => {
+          onChange({ ...form, template: chosen[0]?.value ?? "" });
+        }}
+      />
+      <Picker
+        label="Baseline"
+        hint="With findings: only this baseline's findings count."
+        search={searchBaselines}
+        selected={asOptions(list(form.policy))}
+        onChange={(chosen) => {
+          onChange({ ...form, policy: chosen[0]?.value ?? "" });
+        }}
+      />
       <div>
         <span className="form-label">Drift</span>
         <div className="d-flex flex-wrap gap-3">
@@ -544,40 +550,30 @@ function BuildForm({
           </label>
         </div>
         {kind === "topics" ? (
-          <label className="form-label">
-            Tag keys to synchronize (comma-separated)
-            <input
-              type="text"
-              className="form-control mt-1"
-              placeholder="team, tier"
-              value={topicKeys}
-              onChange={(event) => {
-                setTopicKeys(event.target.value);
-              }}
-            />
-            <span className="form-hint">
-              Each project gets a key:value topic for each of these tags it carries. Topics of these
-              keys that no longer match a tag are removed; other topics are kept.
-            </span>
-          </label>
+          <Picker
+            label="Tag keys to synchronize"
+            hint="Each project gets a key:value topic for each of these tags it carries. Topics of these keys that no longer match a tag are removed; other topics are kept."
+            multiple
+            search={searchTagKeys}
+            selected={asOptions(list(topicKeys))}
+            onChange={(chosen) => {
+              setTopicKeys(chosen.map((option) => option.value).join(", "));
+            }}
+          />
         ) : kind === "effective" ? (
           <p className="small text-secondary mb-0">
             Each project gets the settings its own templates and overrides put in force, so drift is
             put right without choosing one template for all.
           </p>
         ) : kind === "template" ? (
-          <label className="form-label">
-            Template version
-            <input
-              type="text"
-              className="form-control mt-1"
-              placeholder="base-repository@2"
-              value={template}
-              onChange={(event) => {
-                setTemplate(event.target.value);
-              }}
-            />
-          </label>
+          <Picker
+            label="Template version"
+            search={searchTemplateVersions}
+            selected={asOptions(list(template))}
+            onChange={(chosen) => {
+              setTemplate(chosen[0]?.value ?? "");
+            }}
+          />
         ) : (
           <label className="form-label">
             Settings (JSON)

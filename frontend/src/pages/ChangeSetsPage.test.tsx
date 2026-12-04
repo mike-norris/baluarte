@@ -8,7 +8,7 @@ import type { CurrentUser } from "../auth/session";
 import { routes } from "../routes";
 import { analyst, json, mockApi, type Call } from "../test/api";
 import { EVALUATION_FRESHNESS, evaluationFreshness, freshness } from "../test/freshness";
-import { inventorySearch, pick } from "../test/pickers";
+import { catalogLists, inventorySearch, pick } from "../test/pickers";
 import { selectionFrom } from "./ChangeSetsPage";
 
 const ME = "GET /api/v1/auth/me";
@@ -134,6 +134,14 @@ function api(user: CurrentUser, routes: Record<string, (init?: RequestInit) => R
     [SAVED]: () => json({ selections: [] }),
     "GET /api/v1/template-change-sets/7": () => json(changeSet),
     ...inventorySearch(["platform", "tools"], ["platform/site", "platform/api"]),
+    ...catalogLists({
+      tags: [
+        ["team", "payments"],
+        ["tier", "1"],
+      ],
+      templates: [["service", [1]]],
+      baselines: ["corporate-default"],
+    }),
     ...routes,
   });
 }
@@ -226,6 +234,27 @@ describe("ChangeSetsPage", () => {
     await screen.findByText("Withdrew change set Tighten platform.");
   });
 
+  it("selects projects by tag, template in force and baseline, all chosen from lists", async () => {
+    const user = userEvent.setup();
+    const calls = api(planner, {
+      [PREVIEW]: () => json({ projects: 1, listed: [], truncated: false }),
+    });
+    renderPage();
+
+    const form = await screen.findByRole("form", { name: "Build a change set" });
+    await pick(user, "Tags", "pay", "team=payments", form);
+    await pick(user, "Template in force", "serv", "service", form);
+    await pick(user, "Baseline", "corp", "corporate-default Version 1", form);
+    await user.click(within(form).getByRole("button", { name: "Preview projects" }));
+
+    await within(form).findByRole("region", { name: "Selected projects" });
+    expect(bodyOf(calls, PREVIEW)).toEqual({
+      tags: ["team=payments"],
+      template: "service",
+      policy: "corporate-default",
+    });
+  });
+
   it("previews a selection and builds a change set from a template version", async () => {
     const user = userEvent.setup();
     const calls = api(planner, {
@@ -254,7 +283,7 @@ describe("ChangeSetsPage", () => {
     expect(within(region).getByText("2 projects selected")).toBeInTheDocument();
     expect(bodyOf(calls, PREVIEW)).toEqual({ groups: ["platform"], drift: ["drift"] });
 
-    await user.type(within(form).getByLabelText("Template version"), "service@1");
+    await pick(user, "Template version", "serv", "service@1", form);
     await user.click(build);
     await screen.findByText("Built change set Tighten platform: 2 changes.");
     expect(bodyOf(calls, CREATE)).toEqual({
@@ -381,7 +410,8 @@ describe("ChangeSetsPage", () => {
     await user.click(within(form).getByRole("radio", { name: "Tags to GitLab topics" }));
     const build = within(form).getByRole("button", { name: "Build change set" });
     expect(build).toBeDisabled();
-    await user.type(within(form).getByLabelText(/Tag keys to synchronize/), "team, tier");
+    await pick(user, "Tag keys to synchronize", "te", "team", form);
+    await pick(user, "Tag keys to synchronize", "ti", "tier", form);
     await user.click(build);
     await screen.findByText(/Built change set Tighten platform/);
     expect(bodyOf(calls, CREATE)).toEqual({

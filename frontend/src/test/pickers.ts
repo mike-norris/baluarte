@@ -66,3 +66,32 @@ export function controlSearch(
       }),
   };
 }
+
+/** Routes for tag, template and baseline pickers, which load their whole list once. */
+export function catalogLists({
+  tags = [] as [string, string][],
+  templates = [] as [string, number[]][],
+  baselines = [] as string[],
+} = {}) {
+  return {
+    "GET /api/v1/tags": () =>
+      json({
+        items: tags.map(([key, value], index) => ({
+          id: index + 1,
+          key,
+          value,
+          description: null,
+        })),
+      }),
+    "GET /api/v1/templates": () =>
+      json({
+        templates: templates.map(([name, versions]) => ({
+          name,
+          description: null,
+          versions: versions.map((version) => ({ name, version, extends: null })),
+        })),
+      }),
+    "GET /api/v1/policies": () =>
+      json(baselines.map((name) => ({ name, latest_version: 1, versions: 1 }))),
+  };
+}
