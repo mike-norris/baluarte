@@ -1565,7 +1565,8 @@ export const helpTopics: readonly HelpTopic[] = [
   {
     slug: "people",
     title: "People",
-    summary: "Whose time is recorded, where it comes from, who approves it, and where they sit.",
+    summary:
+      "Whose time is recorded: their provider usernames, where their issue time comes from, who approves it, and their department and cost center.",
     group: "Administration",
     paths: ["/people"],
     body: (
