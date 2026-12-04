@@ -13,7 +13,7 @@ Each fact names its source page on docs.github.com (REST API version `2022-11-28
 | M13.3 Settings and rules | Repository settings, branch protection and rulesets, required reviews, visibility, security features; each rule type declares the providers it supports, and GitHub results carry their evidence | Done: provider-aware evaluation, branch settings, visibility, protection, reviews and two-factor (M13.3a); security features and label drift (M13.3b). Fake-tested only; the **to verify** items need a live organization |
 | M13.4 Change evidence and webhooks | Pull requests, reviews, workflow runs, deployments and releases; signed webhooks processed once per delivery and de-duplicated against scheduled collection | Done, fake-tested only: change evidence by scheduled collection (M13.4a) and signed webhooks (M13.4b). Releases are not read |
 | M13.5 Issue register and acceptance | GitHub issues in the register (pull requests left out); one workspace with a GitLab and a GitHub connection evaluated by one baseline | Done, fake-tested only: issues, their evidence and the acceptance test ([ISSUE_REGISTER.md](ISSUE_REGISTER.md#github)) |
-| M22.1 Test organization and recordings | A test organization with throwaway repositories, a probe that records each read's real response with secrets and people replaced, and the fakes rebuilt from the recordings | Planned |
+| M22.1 Test organization and recordings | A test organization with throwaway repositories, a probe that records each read's real response with secrets and people replaced, and the fakes rebuilt from the recordings | Done: 80 reads of four throwaway repositories recorded, and replayed offline by new tests; the hand-written fakes stay, and M22.2 corrects them where the recordings differ. See [As built (M22.1)](#as-built-m221) |
 | M22.2 Differences fixed | Every **to verify** row settled from the recordings; collection, rules and change evidence corrected where GitHub differs from its documentation | Planned |
 | M22.3 Install from Baluarte | The App created through GitHub's manifest flow and installed on the organization from the Connections page; its ID, private key, webhook secret and installation ID sealed without anyone typing or handling them | Planned |
 | M22.4 Releases | GitHub releases read into change evidence, and release practices and release checks judged on GitHub as on GitLab | Planned |
@@ -156,6 +156,42 @@ Decided 2026-12-04 ([ADR-0025](architecture/ADR-0025-github-live-organization.md
 - **Releases** (M22.4). Each repository's releases (`GET /repos/:owner/:repo/releases`) are read with their tag, author, dates and whether they are drafts or pre-releases. They are recorded as change evidence in the shape GitLab releases use, so release practices and release checks apply to GitHub.
 - **Acceptance** (M22.5). A workspace with the local GitLab connection and the test organization's GitHub connection is evaluated by one baseline, and every GitHub result cites recorded evidence. Signed webhooks from GitHub are received and processed once.
 - **Not in M22:** writes to GitHub settings, GitHub Enterprise Server, and behaviour that needs a paid plan unless a paid test organization becomes available.
+
+### As built (M22.1)
+
+- **The test organization** is on GitHub's free plan. It has four throwaway repositories, each made through the API:
+
+  | Repository | Visibility | What it covers |
+  |---|---|---|
+  | `beta-classic` | public | Classic protection on `main` with one required review, stale reviews dismissed, admins included. Secret scanning, push protection and Dependabot security updates on. Labels, issues, a merged pull request, a push straight to `main`, a workflow, a production deployment and a release |
+  | `beta-ruleset` | public | A repository ruleset on the default branch: pull requests with one approval, no deletion, no force push. A merged pull request, a workflow and a release |
+  | `beta-open` | public | No protection, security features off, a push straight to `main`, labels and issues |
+  | `beta-private` | private | Nothing can protect it on the free plan. Issues and a push straight to `main` |
+
+- **Recording.** `backend/tests/test_github_recorded.py::test_record_the_test_organization` runs Baluarte's own collection jobs (capabilities, discovery, settings, change evidence and the issue register) with a transport that sends each request through `gh api`. The GitHub CLI keeps its token, and the token never reaches Baluarte or a recording. It runs only when asked, with `gh` signed in to an account in the organization:
+
+  ```sh
+  BALUARTE_RECORD_GITHUB=<organization> pytest tests/test_github_recorded.py -k record
+  ```
+
+- **Redaction** (`backend/tests/github_recording.py`) happens before anything is saved:
+  - the organization becomes `testorg`;
+  - people's logins become `member-N`, their names `Member N`, and their e-mail addresses `member-N@example.invalid`;
+  - numeric IDs are renumbered from 1001, and node IDs become `N_00001` and so on.
+
+  Each replacement is applied wherever the value appears, in URLs and paths too, so the recordings still join up. Only `content-type`, `link`, `x-ratelimit-resource` and `x-accepted-github-permissions` are kept from the headers. The recording test fails if the organization's login or any e-mail address other than GitHub's own `noreply@github.com` survives.
+
+- **Replay.** `RecordedGitHub` answers from `backend/tests/recordings/github/organization.json` and lists any request it has no recording for. A `since` parameter is ignored when matching, because it is worked out from the time of the read. The replay tests insist that:
+  - nothing Baluarte asked for went unrecorded;
+  - only GET requests were made;
+  - every collection run succeeded;
+  - the shared baseline judges each repository as it is really set up. Classic protection and the ruleset both protect the default branch, one required review is not two, the organization does not require two-factor authentication, and the private repository's protection is `unsupported`.
+
+- **What GitHub answered**, quoted as GitHub wrote it, for M22.2 to settle against the rows above:
+  - Classic protection of an unprotected branch: `404 Branch not protected`.
+  - Classic protection of a private repository on the free plan: `403 Upgrade to GitHub Pro or make this repository public to enable this feature.`
+  - Code scanning with no analysis: `404 no analysis found`. On a private repository without Advanced Security: `403 Advanced Security must be enabled for this repository to use code scanning.`
+  - Commits made through the web or the API are committed by GitHub's `web-flow` account, with `noreply@github.com`.
 
 ## Open questions
 
