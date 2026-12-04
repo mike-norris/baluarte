@@ -40,6 +40,7 @@ As built (M15.1):
 |---|---|---|
 | `GET /api/v1/frameworks` | `findings:read` | Every framework version with its edition, publisher, licence note, `text_redistributable`, `current` and number of controls |
 | `GET /api/v1/frameworks/{framework}/{version}` | `findings:read` | One version and its controls (`items`), each with the organization's description in force or null; 404 for an unknown version |
+| `GET /api/v1/framework-controls?framework=&q=&limit=` | `findings:read` | For control pickers: controls of the framework's current version whose ID or title contains `q`, in catalogue order (default 20, at most 100) |
 | `PUT /api/v1/frameworks/{framework}/{version}/controls/{control_id}/description` | `policy:write` + CSRF | Body `{description}`, at most 4,000 characters; empty clears it. 404 for an unknown version or control |
 
 `GET /api/v1/controls/{framework}/{control_id}` adds `framework_version` (the current version) and `description`.

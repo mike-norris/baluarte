@@ -21,6 +21,13 @@ the API or the database schema; the release notes say how to upgrade.
   by path. This covers evidence exports, the auditor report, audit packages, label and issue
   plans, change sets, new remediation plans, the time report and the findings, exceptions and code
   changes filters. Forms send the same values as before.
+- **Pickers for everything else that named something** (M21.2b): controls (by ID or title),
+  currencies (by code or name), tags, template versions, baselines, labels, assignees, audit log
+  actors and the sign-in amr and acr values are chosen from what exists. Labels a rule may name
+  before any issue carries them can still be added. New read endpoints:
+  `GET /api/v1/framework-controls`, `GET /api/v1/register/labels`,
+  `GET /api/v1/register/assignees`, `GET /api/v1/time/labels` and
+  `GET /api/v1/audit-events/actors`.
 
 ## [0.2.0]
 

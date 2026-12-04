@@ -5,14 +5,7 @@ import type { Icon } from "@tabler/icons-react";
  * badges and solid green or yellow do not, so they are not offered.
  */
 export type Tone =
-  | "success"
-  | "danger"
-  | "warning"
-  | "info"
-  | "primary"
-  | "secondary"
-  | "indigo"
-  | "purple";
+  "success" | "danger" | "warning" | "info" | "primary" | "secondary" | "indigo" | "purple";
 
 /** Indigo and purple have no subtle variant; their solid badges pass contrast. */
 const SOLID: ReadonlySet<Tone> = new Set(["indigo", "purple"]);

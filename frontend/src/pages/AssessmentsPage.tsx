@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from "react";
+import { ControlField } from "../controls/ControlField";
 
 import {
   assessmentAction,
@@ -16,7 +17,7 @@ import {
   type CitationKind,
   type Conclusion,
 } from "../api/assessments";
-import { frameworkIds } from "../api/controls";
+import { frameworkIds, type FrameworkId } from "../api/controls";
 import { conclusionTones } from "../assessments/format";
 import { useLoad } from "../api/useLoad";
 import { useAuth } from "../auth/context";
@@ -116,6 +117,7 @@ function StartForm({ onStarted }: { onStarted: (a: Assessment) => void }) {
             value={framework}
             onChange={(event) => {
               setFramework(event.target.value);
+              setControlId("");
             }}
           >
             {frameworkIds.map((id) => (
@@ -125,18 +127,11 @@ function StartForm({ onStarted }: { onStarted: (a: Assessment) => void }) {
             ))}
           </select>
         </label>
-        <label className="form-label mb-0">
-          Control
-          <input
-            className="form-control mt-1"
-            value={controlId}
-            maxLength={20}
-            placeholder="CC8.1"
-            onChange={(event) => {
-              setControlId(event.target.value);
-            }}
-          />
-        </label>
+        <ControlField
+          framework={framework as FrameworkId}
+          value={controlId}
+          onChange={setControlId}
+        />
         <label className="form-label mb-0">
           Period from
           <input

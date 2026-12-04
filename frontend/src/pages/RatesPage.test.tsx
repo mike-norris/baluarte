@@ -164,6 +164,37 @@ describe("RatesPage", () => {
     expect(endBody).toEqual({ reason: "Typo" });
   });
 
+  it("sets the reporting currency chosen by name", async () => {
+    const user = userEvent.setup();
+    let sent: unknown = null;
+    mockApi({
+      "GET /api/v1/auth/me": () => json(finance),
+      "GET /api/v1/gitlab/freshness": () => json(freshness()),
+      [EVALUATION_FRESHNESS]: () => json(evaluationFreshness()),
+      "GET /api/v1/finance/currency": () => json({ currency: null, history: [] }),
+      "POST /api/v1/finance/currency": (init) => {
+        sent = JSON.parse(String(init?.body));
+        return json({ currency: "EUR", history: [] }, 201);
+      },
+      "GET /api/v1/organization/fiscal-calendar": () => json(fiscal),
+      "GET /api/v1/finance/people": () => json({ ...people, reporting_currency: null }),
+      "GET /api/v1/finance/rates?include_ended=false": () => json([anaRate]),
+      "GET /api/v1/finance/exchange-rates?include_ended=false": () => json([]),
+    });
+    const router = createMemoryRouter(routes, { initialEntries: ["/rates"] });
+    render(<RouterProvider router={router} />);
+
+    const card = await screen.findByRole("region", { name: "Reporting currency" });
+    const set = within(card).getByRole("button", { name: "Set the currency" });
+    expect(set).toBeDisabled();
+    await user.type(within(card).getByRole("combobox", { name: "Currency" }), "euro");
+    await user.click(await within(card).findByRole("option", { name: "EUR Euro" }));
+    await user.click(set);
+
+    expect(await screen.findByText("Costs are reported in EUR.")).toBeInTheDocument();
+    expect(sent).toEqual({ currency: "EUR", reason: null });
+  });
+
   it("is read-only without rates:manage", async () => {
     mockApi({
       "GET /api/v1/auth/me": () =>

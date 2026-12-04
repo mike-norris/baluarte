@@ -157,11 +157,13 @@ export function validateExport(form: ExportForm): Validated {
   if (ids.length > 0) {
     const numbers = ids.map(Number);
     if (numbers.some((id) => !Number.isSafeInteger(id) || id <= 0)) {
-      errors.push("Project GitLab IDs: use whole numbers above zero, separated by commas.");
+      errors.push(
+        "Projects: a link named a project that is not a GitLab project ID (a whole number above zero).",
+      );
     } else {
       const unique = [...new Set(numbers)];
       if (unique.length > MAX_PROJECTS) {
-        errors.push(`Project GitLab IDs: at most ${String(MAX_PROJECTS)} projects.`);
+        errors.push(`Projects: at most ${String(MAX_PROJECTS)} projects.`);
       } else {
         scope.projects = unique;
       }

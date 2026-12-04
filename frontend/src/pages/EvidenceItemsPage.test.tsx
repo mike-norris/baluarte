@@ -2,6 +2,7 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { RouterProvider, createMemoryRouter } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { controlSearch, pick } from "../test/pickers";
 
 import type { EvidenceItem } from "../api/evidenceItems";
 import type { CurrentUser } from "../auth/session";
@@ -59,6 +60,7 @@ const item: EvidenceItem = {
 
 function api(user: CurrentUser, routes: Record<string, (init?: RequestInit) => Response> = {}) {
   return mockApi({
+    ...controlSearch(),
     [ME]: () => json(user),
     "GET /api/v1/gitlab/freshness": () => json(freshness()),
     [EVALUATION_FRESHNESS]: () => json(evaluationFreshness()),
@@ -101,8 +103,7 @@ describe("EvidenceItemsPage", () => {
 
     const form = await screen.findByRole("form", { name: "Add evidence" });
     await user.type(within(form).getByLabelText("Title"), "Change board minutes");
-    await user.type(within(form).getByLabelText("Control"), "CC8.1");
-    await user.click(within(form).getByRole("button", { name: "Add control" }));
+    await pick(user, "Add a control", "CC8", "CC8.1 Changes are authorized", form);
     await user.click(within(form).getByRole("button", { name: "Add as draft" }));
     expect(await screen.findByText("Added Change board minutes as a draft.")).toBeInTheDocument();
     expect(bodyOf(calls, "POST /api/v1/evidence-items")).toMatchObject({

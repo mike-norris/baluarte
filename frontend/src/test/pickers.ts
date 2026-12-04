@@ -52,3 +52,46 @@ export async function pick(
   await user.type(within(container).getByRole("combobox", { name: label }), typed);
   await user.click(await screen.findByRole("option", { name: option }));
 }
+
+/** Routes for control pickers: every search answers with these controls (ID and title). */
+export function controlSearch(
+  controls: [string, string][] = [["CC8.1", "Changes are authorized"]],
+) {
+  return {
+    "GET /api/v1/framework-controls?*": () =>
+      json({
+        framework: "soc2",
+        version: "2017-r2022",
+        items: controls.map(([control_id, title]) => ({ control_id, title, area: "Change" })),
+      }),
+  };
+}
+
+/** Routes for tag, template and baseline pickers, which load their whole list once. */
+export function catalogLists({
+  tags = [] as [string, string][],
+  templates = [] as [string, number[]][],
+  baselines = [] as string[],
+} = {}) {
+  return {
+    "GET /api/v1/tags": () =>
+      json({
+        items: tags.map(([key, value], index) => ({
+          id: index + 1,
+          key,
+          value,
+          description: null,
+        })),
+      }),
+    "GET /api/v1/templates": () =>
+      json({
+        templates: templates.map(([name, versions]) => ({
+          name,
+          description: null,
+          versions: versions.map((version) => ({ name, version, extends: null })),
+        })),
+      }),
+    "GET /api/v1/policies": () =>
+      json(baselines.map((name) => ({ name, latest_version: 1, versions: 1 }))),
+  };
+}

@@ -20,6 +20,8 @@ from baluarte.api.v1.scope import _instance_id
 from baluarte.api.v1.tags import tag_filters
 from baluarte.auth.dependencies import Principal, database, require, require_deployment
 from baluarte.auth.roles import Permission
+from baluarte.db.models import TimeEntry
+from baluarte.labels.names import MAX_NAMES, distinct_names
 from baluarte.manager.scopes import PeopleScope, people_scope
 from baluarte.settings import ConfigurationError
 from baluarte.timetracking import settings as time_settings
@@ -255,6 +257,31 @@ FromQuery = Annotated[date | None, Query(alias="from")]
 GroupQuery = Annotated[str | None, Query(max_length=1000)]
 TagQuery = Annotated[list[str] | None, Query(max_length=20)]
 TextQuery = Annotated[str | None, Query(max_length=255)]
+
+
+class LabelNames(BaseModel):
+    items: list[str]
+
+
+@router.get(
+    "/time/labels",
+    response_model=LabelNames,
+    summary="Labels on issues with logged time",
+    description="For choosing a label to filter time by: the distinct labels on time entries "
+    "of the current connection, containing `q` (any case), sorted, at most `limit`.",
+)
+def read_labels(
+    _: Annotated[Principal, Depends(require(Permission.TIME_READ))],
+    db: Annotated[Session, Depends(database)],
+    q: TextQuery = None,
+    limit: Annotated[int, Query(ge=1, le=MAX_NAMES)] = 20,
+) -> LabelNames:
+    instance_id = _instance_id(db)
+    return LabelNames(
+        items=distinct_names(
+            db, TimeEntry.labels, TimeEntry.instance_id == instance_id, q=q, limit=limit
+        )
+    )
 
 
 @router.get(

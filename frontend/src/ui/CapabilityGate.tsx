@@ -26,7 +26,12 @@ export const LARGER_SCREEN = "Available on a larger screen.";
  * on phones only for decisions. This is a usability rule, not a security control; the API
  * enforces permissions and separation of duties regardless.
  */
-export function CapabilityGate({ capability, permission, children, fallback }: CapabilityGateProps) {
+export function CapabilityGate({
+  capability,
+  permission,
+  children,
+  fallback,
+}: CapabilityGateProps) {
   const { session } = useAuth();
   const asOf = useAsOf();
   const device = useDeviceClass();

@@ -1,5 +1,8 @@
 import { useState, type FormEvent, type ReactNode } from "react";
 import { Link, useSearchParams } from "react-router";
+import { asOptions } from "../inventory/pickers";
+import { searchTags } from "../ui/catalogPickers";
+import { Picker } from "../ui/Picker";
 
 import {
   getFreshness,
@@ -260,16 +263,9 @@ function Filters({ view, filters }: { view: InventoryView; filters: InventoryFil
           </label>
         </>
       )}
-      <label className="form-label col-6 col-md-3 col-xl-2 mb-0">
-        Tag
-        <input
-          name="tag"
-          defaultValue={filters.tag.replace(":", "=")}
-          maxLength={127}
-          placeholder="team=payments"
-          className="form-control mt-1"
-        />
-      </label>
+      <div className="col-6 col-md-3 col-xl-2">
+        <TagFilter initial={filters.tag.replace(":", "=")} />
+      </div>
       <label className="form-check col-12 col-md-auto mb-0 ms-2">
         <input
           name="has_error"
@@ -741,5 +737,13 @@ export function InventoryPage() {
         )}
       </div>
     </section>
+  );
+}
+
+/** One tag to filter by, chosen from those defined; sent as ``key=value`` like the old field. */
+function TagFilter({ initial }: { initial: string }) {
+  const [selected, setSelected] = useState(() => asOptions(initial ? [initial] : []));
+  return (
+    <Picker label="Tag" name="tag" search={searchTags} selected={selected} onChange={setSelected} />
   );
 }

@@ -1,7 +1,8 @@
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { RouterProvider, createMemoryRouter } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { catalogLists, pick } from "../test/pickers";
 
 import type { Group, Page, Project } from "../api/gitlab";
 import { routes } from "../routes";
@@ -222,6 +223,24 @@ describe("inventory", () => {
 
     await user.click(screen.getByRole("link", { name: "Clear" }));
     expect(router.state.location.search).toBe("");
+  });
+
+  it("filters by a tag chosen from those defined, and keeps it from the URL", async () => {
+    const user = userEvent.setup();
+    api({
+      ...catalogLists({ tags: [["team", "payments"]] }),
+      "GET /api/v1/gitlab/projects?*": () => json(page([])),
+    });
+    const router = renderAt("/inventory");
+
+    await screen.findByRole("button", { name: "Apply filters" });
+    await pick(user, "Tag", "pay", "team=payments");
+    await user.click(screen.getByRole("button", { name: "Apply filters" }));
+
+    await waitFor(() => {
+      expect(new URLSearchParams(router.state.location.search).get("tag")).toBe("team:payments");
+    });
+    expect(screen.getByRole("button", { name: "Remove team=payments" })).toBeInTheDocument();
   });
 
   it("switches to groups and keeps the shared filters", async () => {

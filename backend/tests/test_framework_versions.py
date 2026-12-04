@@ -85,6 +85,33 @@ def test_frameworks_are_listed_with_their_controls(migrated_engine: Engine) -> N
     assert auditor(migrated_engine).get("/api/v1/frameworks/iso27001/2013").status_code == 404
 
 
+def test_controls_are_searched_by_id_or_title_for_pickers(migrated_engine: Engine) -> None:
+    client = auditor(migrated_engine)
+    soc2 = [c for c in CONTROLS if c.framework == "soc2"]
+
+    first = client.get("/api/v1/framework-controls", params={"framework": "soc2", "limit": 3})
+    assert first.status_code == 200, first.text
+    assert first.json()["version"] == "2017-r2022"
+    assert [c["control_id"] for c in first.json()["items"]] == [c.id for c in soc2[:3]]
+
+    by_id = client.get("/api/v1/framework-controls", params={"framework": "soc2", "q": "cc8"})
+    assert [c["control_id"] for c in by_id.json()["items"]] == [
+        c.id for c in soc2 if "cc8" in c.id.lower() or "cc8" in c.title.lower()
+    ]
+    assert "CC8.1" in {c["control_id"] for c in by_id.json()["items"]}
+
+    word = soc2[0].title.split()[0]
+    by_title = client.get("/api/v1/framework-controls", params={"framework": "soc2", "q": word})
+    assert soc2[0].id in {c["control_id"] for c in by_title.json()["items"]}
+
+    # LIKE wildcards are matched literally, and another framework's controls never appear.
+    wild = client.get("/api/v1/framework-controls", params={"framework": "soc2", "q": "%"})
+    assert wild.json()["items"] == []
+    iso = client.get("/api/v1/framework-controls", params={"framework": "iso27001", "q": "A.8.32"})
+    assert [c["control_id"] for c in iso.json()["items"]] == ["A.8.32"]
+    assert client.get("/api/v1/framework-controls", params={"framework": "pci"}).status_code == 422
+
+
 def test_an_organization_describes_a_control_in_its_own_words(migrated_engine: Engine) -> None:
     words = "Our change advisory board approves every production change; see the CAB charter."
     assert auditor(migrated_engine).put(DESCRIBE, json={"description": words}).status_code == 403

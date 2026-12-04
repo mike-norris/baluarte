@@ -10,13 +10,13 @@ from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, Query
 from pydantic import AwareDatetime, BaseModel
-from sqlalchemy import select
+from sqlalchemy import String, cast, func, or_, select
 from sqlalchemy.orm import Session
 
 from baluarte.audit import details_digest
 from baluarte.auth.dependencies import Principal, database, require
 from baluarte.auth.roles import Permission
-from baluarte.db.models import AuditEvent
+from baluarte.db.models import AppUser, AuditEvent
 
 router = APIRouter(prefix="/audit-events", tags=["audit"])
 
@@ -89,3 +89,50 @@ def list_actions(
     db: Annotated[Session, Depends(database)],
 ) -> list[str]:
     return list(db.scalars(select(AuditEvent.action).distinct().order_by(AuditEvent.action)))
+
+
+class ActorOut(BaseModel):
+    actor: str
+    # The user's name or email for ``user:<id>``; null for system actors and unknown users.
+    name: str | None
+
+
+def _contains(text: str) -> str:
+    return "%" + text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
+
+
+@router.get(
+    "/actors",
+    response_model=list[ActorOut],
+    summary="Actors in the audit trail, for filtering",
+    description="Distinct actors whose identifier (`user:12`, `system:scheduler`) or, for "
+    "users, name or email contains `q` (any case), sorted, at most `limit`.",
+)
+def list_actors(
+    _: Annotated[Principal, Depends(require(Permission.AUDIT_LOG_READ))],
+    db: Annotated[Session, Depends(database)],
+    q: Annotated[str | None, Query(max_length=200)] = None,
+    limit: Annotated[int, Query(ge=1, le=100)] = 20,
+) -> list[ActorOut]:
+    statement = select(AuditEvent.actor).distinct()
+    if q and q.strip():
+        pattern = _contains(q.strip())
+        named = select(func.concat("user:", cast(AppUser.id, String))).where(
+            or_(
+                AppUser.display_name.ilike(pattern, escape="\\"),
+                AppUser.email.ilike(pattern, escape="\\"),
+            )
+        )
+        statement = statement.where(
+            or_(AuditEvent.actor.ilike(pattern, escape="\\"), AuditEvent.actor.in_(named))
+        )
+    actors = list(db.scalars(statement.order_by(AuditEvent.actor).limit(limit)))
+    ids = {int(a.removeprefix("user:")) for a in actors if a.removeprefix("user:").isdigit()}
+    users = {u.id: u for u in db.scalars(select(AppUser).where(AppUser.id.in_(ids)))}
+
+    def name(actor: str) -> str | None:
+        raw = actor.removeprefix("user:")
+        user = users.get(int(raw)) if actor.startswith("user:") and raw.isdigit() else None
+        return (user.display_name or user.email) if user else None
+
+    return [ActorOut(actor=actor, name=name(actor)) for actor in actors]

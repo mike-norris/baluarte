@@ -1,5 +1,8 @@
 import type { FormEvent } from "react";
 import { Link, useSearchParams } from "react-router";
+import { searchTopGroups } from "../inventory/pickers";
+import { searchTaxonomyLabels } from "../ui/catalogPickers";
+import { PickerField } from "../ui/PickerField";
 
 import { ISSUE_PLANS } from "../api/issuePlans";
 import {
@@ -283,10 +286,12 @@ function Filters({ filters }: { filters: DriftFilters }) {
       aria-label="Filter label drift"
       className="d-flex flex-wrap align-items-end gap-3 rounded border p-3"
     >
-      <label className="fw-medium">
-        Top-level group
-        <input name="group" defaultValue={filters.group ?? ""} className="form-control mt-1" />
-      </label>
+      <PickerField
+        name="group"
+        label="Top-level group"
+        initial={filters.group ?? ""}
+        search={searchTopGroups}
+      />
       <label className="fw-medium">
         Kind
         <select name="kind" defaultValue={filters.kind ?? ""} className="form-select mt-1">
@@ -298,10 +303,13 @@ function Filters({ filters }: { filters: DriftFilters }) {
           ))}
         </select>
       </label>
-      <label className="fw-medium">
-        Label
-        <input name="label" defaultValue={filters.label ?? ""} className="form-control mt-1" />
-      </label>
+      <PickerField
+        name="label"
+        label="Label"
+        initial={filters.label ?? ""}
+        search={searchTaxonomyLabels}
+        allowNew="A label outside the taxonomy"
+      />
       <button type="submit" className="btn btn-primary">
         Apply filters
       </button>

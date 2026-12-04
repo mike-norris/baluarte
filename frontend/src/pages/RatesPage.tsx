@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { CurrencyField } from "../ui/CurrencyField";
 
 import {
   addExchangeRate,
@@ -165,20 +166,7 @@ function CurrencySection({ csrf, version, canManage, onChanged }: Section) {
               });
             }}
           >
-            <label className="fw-medium">
-              Currency
-              <input
-                required
-                value={code}
-                maxLength={3}
-                pattern="[A-Za-z]{3}"
-                title="A three-letter ISO 4217 code, such as USD"
-                onChange={(event) => {
-                  setCode(event.currentTarget.value);
-                }}
-                className="form-control mt-1"
-              />
-            </label>
+            <CurrencyField value={code} onChange={setCode} required />
             <label className="fw-medium">
               Reason
               <input
@@ -465,19 +453,11 @@ function PeopleSection({ csrf, version, canManage, onChanged }: Section) {
                 className="form-control mt-1"
               />
             </label>
-            <label className="fw-medium">
-              Currency
-              <input
-                value={currency}
-                placeholder={data.reporting_currency ?? "USD"}
-                maxLength={3}
-                pattern="[A-Za-z]{3}"
-                onChange={(event) => {
-                  setCurrencyCode(event.currentTarget.value);
-                }}
-                className="form-control mt-1"
-              />
-            </label>
+            <CurrencyField
+              value={currency}
+              onChange={setCurrencyCode}
+              hint={`Empty means ${data.reporting_currency ?? "the reporting currency"}.`}
+            />
             <label className="fw-medium">
               Loaded factor
               <input
@@ -731,19 +711,7 @@ function ExchangeSection({ csrf, version, canManage, onChanged }: Section) {
             });
           }}
         >
-          <label className="fw-medium">
-            Currency
-            <input
-              required
-              value={currency}
-              maxLength={3}
-              pattern="[A-Za-z]{3}"
-              onChange={(event) => {
-                setCurrencyCode(event.currentTarget.value);
-              }}
-              className="form-control mt-1"
-            />
-          </label>
+          <CurrencyField value={currency} onChange={setCurrencyCode} required />
           <label className="fw-medium">
             Rate
             <input

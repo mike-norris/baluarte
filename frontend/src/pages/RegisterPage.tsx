@@ -1,5 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { Link } from "react-router";
+import { searchRegisterAssignees, searchRegisterLabels } from "../ui/catalogPickers";
+import { PickerField } from "../ui/PickerField";
 
 import { getJson } from "../api/client";
 import type { Page, Project } from "../api/gitlab";
@@ -291,14 +293,8 @@ export function RegisterPage() {
           and
           <input type="date" name="period_end" className="form-control mt-1" />
         </label>
-        <label className="fw-medium">
-          Label
-          <input name="label" className="form-control mt-1" />
-        </label>
-        <label className="fw-medium">
-          Assignee
-          <input name="assignee" placeholder="Username" className="form-control mt-1" />
-        </label>
+        <PickerField name="label" label="Label" search={searchRegisterLabels} />
+        <PickerField name="assignee" label="Assignee" search={searchRegisterAssignees} />
         <label className="fw-medium">
           Title contains
           <input name="q" className="form-control mt-1" />
@@ -716,15 +712,14 @@ function NewRuleForm({ onCreated }: { onCreated: (message: string) => void }) {
             ))}
           </select>
         </label>
-        <label className="fw-medium">
-          Labels (any of)
-          <textarea
-            name="labels"
-            rows={2}
-            placeholder="One label per line"
-            className="form-control mt-1"
-          />
-        </label>
+        <PickerField
+          name="labels"
+          label="Labels (any of)"
+          search={searchRegisterLabels}
+          multiple
+          separator={"\n"}
+          allowNew="A label not on any issue read yet"
+        />
         <label className="fw-medium">
           Projects
           <select name="project_ids" multiple className="form-select mt-1">

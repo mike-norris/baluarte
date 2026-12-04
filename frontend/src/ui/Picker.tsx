@@ -29,6 +29,11 @@ interface PickerProps {
   separator?: string;
   placeholder?: string;
   disabled?: boolean | undefined;
+  /** The form cannot be sent until something is chosen (the browser says so, as for any field). */
+  required?: boolean | undefined;
+  /** Offer what was typed as a new value ("Add …") when nothing matches it exactly, with this
+   * line under it; only where a value may name something not listed, such as a GitLab label. */
+  allowNew?: string | undefined;
   /** How long typing must pause before searching. */
   delayMs?: number;
 }
@@ -55,6 +60,8 @@ export function Picker({
   separator = ",",
   placeholder,
   disabled = false,
+  required = false,
+  allowNew,
   delayMs = 200,
 }: PickerProps) {
   const id = useId();
@@ -89,10 +96,23 @@ export function Picker({
   }, [open, query, delayMs]);
 
   const chosen = new Set(selected.map((option) => option.value));
-  const options =
+  const typed = query.trim();
+  const listed =
     found.state === "done" ? found.options.filter((option) => !chosen.has(option.value)) : [];
+  const fresh =
+    allowNew !== undefined &&
+    found.state === "done" &&
+    typed !== "" &&
+    !chosen.has(typed) &&
+    !found.options.some((option) => option.value === typed);
+  const adding: PickerOption | null = fresh
+    ? { value: typed, label: `Add “${typed}”`, detail: allowNew }
+    : null;
+  const options = adding ? [...listed, adding] : listed;
 
-  function choose(option: PickerOption) {
+  function choose(picked: PickerOption) {
+    // A new value is shown by itself once chosen, not as "Add …".
+    const option = picked === adding ? { value: picked.value, label: picked.value } : picked;
     onChange(multiple ? [...selected, option] : [option]);
     setQuery("");
     if (!multiple) setOpen(false);
@@ -173,6 +193,9 @@ export function Picker({
             placeholder ?? (multiple || selected.length === 0 ? "Type to search" : "Type to change")
           }
           disabled={disabled}
+          // Only an empty field blocks the form: what is chosen lives in the chips.
+          required={required && selected.length === 0}
+          aria-required={required || undefined}
           aria-expanded={open}
           aria-controls={listId}
           aria-autocomplete="list"
@@ -199,7 +222,8 @@ export function Picker({
             role="listbox"
             aria-label={label}
             className="dropdown-menu show w-100 position-absolute overflow-auto"
-            style={{ maxHeight: "16rem", zIndex: 1050 }}
+            // At least wide enough to read a title beside a short field, never off a phone screen.
+            style={{ maxHeight: "16rem", minWidth: "min(24rem, 90vw)", zIndex: 1050 }}
           >
             {found.state === "loading" || found.state === "idle" ? (
               <div className="dropdown-item-text text-secondary">Searching…</div>
@@ -209,7 +233,7 @@ export function Picker({
               </div>
             ) : options.length === 0 ? (
               <div className="dropdown-item-text text-secondary">
-                {query.trim() ? `Nothing matches “${query.trim()}”` : "Nothing to choose"}
+                {typed ? `Nothing matches “${typed}”` : "Nothing to choose"}
               </div>
             ) : (
               options.map((option, index) => (
@@ -219,7 +243,7 @@ export function Picker({
                   role="option"
                   tabIndex={-1}
                   aria-selected={index === active}
-                  className={`dropdown-item${index === active ? " active" : ""}`}
+                  className={`dropdown-item text-wrap${index === active ? " active" : ""}`}
                   onMouseDown={(event) => {
                     event.preventDefault();
                     choose(option);

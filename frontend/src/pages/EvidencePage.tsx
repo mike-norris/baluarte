@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useSearchParams } from "react-router";
+import { ControlField } from "../controls/ControlField";
 
 import { ApiError } from "../api/client";
 import { frameworkIds } from "../api/controls";
@@ -66,6 +67,8 @@ function formValues(form: FormData): ExportForm {
 }
 
 function ScopeFields({ initial, disabled }: { initial: ExportForm; disabled: boolean }) {
+  const [framework, setFramework] = useState(initial.framework);
+  const [control, setControl] = useState(initial.control);
   return (
     <fieldset disabled={disabled} className="d-grid gap-3 cols-sm-2 cols-lg-3">
       <legend className="visually-hidden">Scope</legend>
@@ -147,7 +150,15 @@ function ScopeFields({ initial, disabled }: { initial: ExportForm; disabled: boo
       </label>
       <label className="fw-medium">
         Framework
-        <select name="framework" defaultValue={initial.framework} className="form-select mt-1">
+        <select
+          name="framework"
+          value={framework}
+          onChange={(event) => {
+            setFramework(event.target.value as ExportForm["framework"]);
+            setControl("");
+          }}
+          className="form-select mt-1"
+        >
           <option value="">Any</option>
           {frameworkIds.map((framework) => (
             <option key={framework} value={framework}>
@@ -156,22 +167,13 @@ function ScopeFields({ initial, disabled }: { initial: ExportForm; disabled: boo
           ))}
         </select>
       </label>
-      <div>
-        <label className="fw-medium">
-          Control ID
-          <input
-            name="control"
-            defaultValue={initial.control}
-            maxLength={20}
-            placeholder="CC8.1"
-            aria-describedby="control-help"
-            className="form-control mt-1"
-          />
-        </label>
-        <p id="control-help" className="mt-1 small text-secondary">
-          With a framework: findings of the rules mapped to that control.
-        </p>
-      </div>
+      <ControlField
+        name="control"
+        framework={framework}
+        value={control}
+        onChange={setControl}
+        hint="Findings of the rules mapped to that control."
+      />
     </fieldset>
   );
 }

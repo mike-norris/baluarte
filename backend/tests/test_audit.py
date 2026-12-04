@@ -16,7 +16,7 @@ from baluarte.auth.dependencies import (
     database_engine,
 )
 from baluarte.auth.roles import Role
-from baluarte.db.models import AuditEvent
+from baluarte.db.models import AppUser, AuditEvent
 from baluarte.logs import REDACTED
 from baluarte.main import create_app
 
@@ -143,6 +143,34 @@ def test_audit_events_filters_and_paging(migrated_engine: Engine, events: list[i
     assert {item["actor"] for item in by_actor["items"]} == {"user:1"}
     assert [item["id"] for item in rest["items"]] == [events[0]]
     assert rest["next_before_id"] is None
+
+
+def test_actors_are_offered_by_identifier_or_user_name(migrated_engine: Engine) -> None:
+    with Session(migrated_engine) as db:
+        grace = AppUser(issuer="https://idp.example", subject="grace", display_name="Grace Hopper")
+        db.add(grace)
+        db.flush()
+        for actor in (f"user:{grace.id}", "system:scheduler", "user:999999"):
+            audit.record(db, actor=actor, action="auth.login", resource_type="session")
+            db.flush()
+        db.commit()
+        grace_actor = f"user:{grace.id}"
+    client = client_as(migrated_engine, Role.AUDITOR)
+
+    def actors(**params: Any) -> list[tuple[str, str | None]]:
+        response = client.get("/api/v1/audit-events/actors", params=params)
+        assert response.status_code == 200, response.text
+        return [(a["actor"], a["name"]) for a in response.json()]
+
+    assert actors(q="hopper") == [(grace_actor, "Grace Hopper")]
+    assert actors(q="SCHED") == [("system:scheduler", None)]
+    assert ("user:999999", None) in actors(q="999999")
+    assert actors(q="%") == []
+    assert len(actors(limit=2)) == 2
+    assert (
+        client_as(migrated_engine, Role.ANALYST).get("/api/v1/audit-events/actors").status_code
+        == 403
+    )
 
 
 def test_audit_events_time_window(migrated_engine: Engine, events: list[int]) -> None:

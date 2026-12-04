@@ -2,6 +2,7 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { RouterProvider, createMemoryRouter } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { pick } from "../test/pickers";
 
 import type { AuditEvent } from "../api/audit";
 import type { CurrentUser } from "../auth/session";
@@ -82,6 +83,8 @@ describe("audit log", () => {
 
   it("filters by action, actor and UTC dates", async () => {
     const calls = api(auditor, {
+      "GET /api/v1/audit-events/actors?q=grace&limit=20": () =>
+        json([{ actor: "user:7", name: "Grace Hopper" }]),
       "GET /api/v1/audit-events?action=auth.login&actor=user%3A7&since=2026-10-01T00%3A00%3A00Z&until=2026-11-01T00%3A00%3A00.000Z&limit=50":
         () =>
           json({
@@ -95,7 +98,7 @@ describe("audit log", () => {
     const form = await screen.findByRole("form", { name: "Filter the audit log" });
     await within(form).findByRole("option", { name: "auth.login" });
     await user.selectOptions(within(form).getByLabelText("Action"), "auth.login");
-    await user.type(within(form).getByLabelText("Actor"), "user:7");
+    await pick(user, "Actor", "grace", "user:7 Grace Hopper", form);
     await user.type(within(form).getByLabelText("From (UTC)"), "2026-10-01");
     await user.type(within(form).getByLabelText("To (UTC, inclusive)"), "2026-10-31");
     await user.click(within(form).getByRole("button", { name: "Apply" }));
