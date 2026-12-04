@@ -27,6 +27,7 @@ import { Problems } from "../settings/parts";
 import { Badge, type Tone } from "../ui/Badge";
 import { Loading } from "../ui/Loading";
 import { usePlanChange } from "./usePlanChange";
+import { stateLabel } from "../ui/stateLabel";
 
 const STATUS_TONES: Record<Status, Tone> = {
   on_track: "success",
@@ -485,7 +486,7 @@ function Assumptions({ id, version, canManage, csrf, onChanged }: Omit<Props, "l
         <ul>
           {found.data.map((a) => (
             <li key={a.id}>
-              {a.statement}: {a.state}
+              {a.statement}: {stateLabel(a.state).toLowerCase()}
               {a.check_by ? `, check by ${a.check_by}` : ""}
               {a.check_due && (
                 <>

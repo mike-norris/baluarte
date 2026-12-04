@@ -69,11 +69,20 @@ export function failureText(error: unknown, fallback: string): string {
 }
 
 export const driftLabels: Record<DriftStatus, string> = {
-  aligned: "Aligned",
-  drift: "Drift",
-  excepted: "Excepted",
-  unknown: "Unknown",
-  unsupported: "Unsupported",
+  aligned: "Matches",
+  drift: "Differs",
+  excepted: "Exception approved",
+  unknown: "Cannot tell",
+  unsupported: "Not on this provider",
+};
+
+/** Drift counts as words: "2 differ, 5 match". */
+export const driftCountWords: Record<DriftStatus, string> = {
+  aligned: "match",
+  drift: "differ",
+  excepted: "excepted",
+  unknown: "cannot tell",
+  unsupported: "not on this provider",
 };
 
 export const driftTones: Record<DriftStatus, Tone> = {

@@ -14,6 +14,7 @@ import { asApiError, Problems } from "../settings/parts";
 import { formatTime } from "../time";
 import { Badge, type Tone } from "../ui/Badge";
 import { Notice } from "../ui/Notice";
+import { stateLabel } from "../ui/stateLabel";
 
 const statusTones: Record<WebhookDelivery["status"], Tone> = {
   queued: "info",
@@ -141,7 +142,7 @@ export function WebhookPanel({ connectionId, csrf }: { connectionId: number; csr
                     {delivery.action ? ` (${delivery.action})` : ""}
                   </td>
                   <td>
-                    <Badge tone={statusTones[delivery.status]}>{delivery.status}</Badge>
+                    <Badge tone={statusTones[delivery.status]}>{stateLabel(delivery.status)}</Badge>
                     {delivery.error && (
                       <div className="small text-secondary text-break">{delivery.error}</div>
                     )}

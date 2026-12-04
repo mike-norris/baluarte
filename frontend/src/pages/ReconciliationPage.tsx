@@ -9,6 +9,7 @@ import { cardClass } from "../settings/parts";
 import { Badge } from "../ui/Badge";
 import { Loading } from "../ui/Loading";
 import { PageHeader } from "../ui/PageHeader";
+import { stateLabel } from "../ui/stateLabel";
 
 function View({
   id,
@@ -188,7 +189,7 @@ export function ReconciliationPage() {
                           <td>{line.reference ?? line.category ?? ""}</td>
                           <td>{plain(line.hours)}</td>
                           <td>{line.reporting_amount ? plain(line.reporting_amount) : ""}</td>
-                          <td>{line.state}</td>
+                          <td>{stateLabel(line.state)}</td>
                           <td className="text-secondary">
                             timesheet {String(line.timesheet_id)} v{String(line.timesheet_version)}
                             {line.rate_id ? `, rate ${String(line.rate_id)}` : ""}

@@ -302,7 +302,7 @@ describe("ChangeSetsPage", () => {
     const where = within(panel).getByRole("form", { name: "Where" });
     await pick(user, "Groups", "platform", "platform", where);
     await user.click(within(where).getByRole("button", { name: "More options" }));
-    await user.click(within(where).getByRole("checkbox", { name: "drift" }));
+    await user.click(within(where).getByRole("checkbox", { name: "Differs" }));
     await user.click(within(where).getByRole("button", { name: "Preview the projects" }));
 
     // 3. Review the projects it touches.
@@ -312,7 +312,7 @@ describe("ChangeSetsPage", () => {
     await user.click(within(panel).getByRole("button", { name: "Continue to submit" }));
 
     // 4. Submit for approval, with a title and reason.
-    expect(within(panel).getByText("groups platform; drift drift")).toBeInTheDocument();
+    expect(within(panel).getByText("groups platform; drift: differs")).toBeInTheDocument();
     const submit = within(panel).getByRole("button", { name: "Submit for approval" });
     expect(submit).toHaveAccessibleDescription("Give the change set a title.");
     await user.type(within(panel).getByLabelText("Title"), "Tighten platform");
@@ -375,7 +375,7 @@ describe("ChangeSetsPage", () => {
     );
     await user.click(within(panel).getByRole("button", { name: "Continue to where" }));
     await user.click(within(panel).getByRole("button", { name: "More options" }));
-    await user.click(within(panel).getByRole("checkbox", { name: "drift" }));
+    await user.click(within(panel).getByRole("checkbox", { name: "Differs" }));
     await user.click(within(panel).getByRole("button", { name: "Preview the projects" }));
     await user.click(await within(panel).findByRole("button", { name: "Continue to submit" }));
     await user.type(within(panel).getByLabelText("Title"), "Fix drift");

@@ -33,6 +33,7 @@ import { asApiError, cardClass, Problems } from "../settings/parts";
 import { Badge } from "../ui/Badge";
 import { Loading } from "../ui/Loading";
 import { PageHeader } from "../ui/PageHeader";
+import { stateLabel } from "../ui/stateLabel";
 
 /** Runs a change, collecting its error as problems; resolves true when it succeeded. */
 function useChange(): {
@@ -601,7 +602,7 @@ function ApprovedSection({ version }: Section) {
                       ? ` (proposed ${treatmentLabel(item.proposed_treatment, item.proposed_capex_percent)})`
                       : ""}
                   </td>
-                  <td>{item.state}</td>
+                  <td>{stateLabel(item.state)}</td>
                   <td>
                     {item.decided_by ? personName(item.decided_by) : "Waiting"}
                     {item.decision_note ? `: ${item.decision_note}` : ""}

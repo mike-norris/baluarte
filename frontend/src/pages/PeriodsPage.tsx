@@ -11,6 +11,7 @@ import { asApiError, cardClass, Problems } from "../settings/parts";
 import { Badge } from "../ui/Badge";
 import { Loading } from "../ui/Loading";
 import { PageHeader } from "../ui/PageHeader";
+import { stateLabel } from "../ui/stateLabel";
 
 const KINDS = { added: "Added", changed: "Changed", removed: "Removed" } as const;
 
@@ -173,7 +174,7 @@ export function PeriodsPage() {
                         <td>
                           {KINDS[a.kind]}
                           {a.previous_state && a.state && a.previous_state !== a.state
-                            ? ` (${a.previous_state} to ${a.state})`
+                            ? ` (${stateLabel(a.previous_state).toLowerCase()} to ${stateLabel(a.state).toLowerCase()})`
                             : ""}
                         </td>
                         <td>{plain(a.amount_delta)}</td>
