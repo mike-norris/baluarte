@@ -24,8 +24,8 @@ from baluarte.configuration.crypto import SecretUnavailable, load_secret_box
 from baluarte.configuration.store import delete_secret, secret_stored, write_secret
 from baluarte.connections import ConnectionConflict, ConnectionRefused
 from baluarte.db.models import GitLabInstance, WebhookDelivery
-from baluarte.integrations.github import webhooks
-from baluarte.integrations.gitlab.client import GitLabClient
+from baluarte.integrations.github import app_setup, webhooks
+from baluarte.integrations.gitlab.client import GitLabClient, GitLabError
 from baluarte.integrations.gitlab.diagnostics import DiagnosticsReport, run_diagnostics
 from baluarte.integrations.gitlab.freshness import (
     Freshness,
@@ -235,6 +235,183 @@ def add_github_connection(
         raise _refused(exc) from exc
     db.commit()
     return _out(db, row, configured_settings())
+
+
+# Creating and installing the GitHub App from here (roadmap M22.3) -------------------------------
+
+
+def github_transport() -> httpx.BaseTransport | None:
+    """The HTTP transport for GitHub App setup calls; None uses the network. Overridden in
+    tests."""
+    return None
+
+
+class GitHubAppStart(BaseModel):
+    organization: str = Field(min_length=1, max_length=39)
+    # Empty gives "Baluarte <organization>"; GitHub needs it unique and at most 34 characters.
+    name: str = Field(default="", max_length=34)
+
+
+class GitHubAppStarted(BaseModel):
+    # The page on github.com to post the manifest to, as a form field named ``manifest``.
+    action: str
+    manifest: str
+
+
+class GitHubAppCode(BaseModel):
+    code: str = Field(min_length=1, max_length=200)
+    state: str = Field(min_length=1, max_length=200)
+
+
+class GitHubAppOut(BaseModel):
+    id: int
+    organization: str
+    app_id: int
+    slug: str
+    created_at: AwareDatetime
+    install_url: str
+
+
+class GitHubAppInstallation(BaseModel):
+    installation_id: int = Field(ge=1)
+
+
+def _app_out(row: Any) -> GitHubAppOut:
+    return GitHubAppOut(
+        id=row.id,
+        organization=row.organization,
+        app_id=row.app_id,
+        slug=row.slug,
+        created_at=row.created_at,
+        install_url=app_setup.install_url(row.slug),
+    )
+
+
+def _github_failed(exc: GitLabError) -> HTTPException:
+    return HTTPException(status.HTTP_502_BAD_GATEWAY, f"GitHub: {exc}")
+
+
+@router.post(
+    "/github/app",
+    response_model=GitHubAppStarted,
+    summary="Start creating the GitHub App for an organization",
+    description="Gives the github.com page to post the App's manifest to. The App asks for read "
+    "permissions only and its webhook is off. GitHub sends the browser back to "
+    "`/connections/github-app` with a one-time code. Requires the `X-CSRF-Token` header.",
+    responses=_ERRORS,
+)
+def start_github_app(
+    body: GitHubAppStart,
+    principal: Annotated[Principal, Depends(require(Permission.SETTINGS_MANAGE))],
+    db: Annotated[Session, Depends(database)],
+    settings: Annotated[AuthSettings, Depends(auth_settings)],
+) -> GitHubAppStarted:
+    try:
+        started = app_setup.start(
+            db,
+            organization=body.organization,
+            name=body.name,
+            public_url=settings.public_url,
+            events=WEBHOOK_EVENTS,
+            actor=principal.actor,
+        )
+    except (ConnectionRefused, ConnectionConflict) as exc:
+        raise _refused(exc) from exc
+    db.commit()
+    return GitHubAppStarted(action=started.action, manifest=started.manifest)
+
+
+@router.post(
+    "/github/app/conversion",
+    response_model=GitHubAppOut,
+    summary="Exchange GitHub's code for the App just created",
+    description="Only the admin who started the setup, within an hour. The App's private key "
+    "and webhook secret are sealed and never returned. Requires the `X-CSRF-Token` header.",
+    responses=_ERRORS,
+)
+def convert_github_app(
+    body: GitHubAppCode,
+    principal: Annotated[Principal, Depends(require(Permission.SETTINGS_MANAGE))],
+    db: Annotated[Session, Depends(database)],
+    transport: Annotated[httpx.BaseTransport | None, Depends(github_transport)],
+) -> GitHubAppOut:
+    try:
+        created = app_setup.convert(
+            db, code=body.code, state=body.state, actor=principal.actor, transport=transport
+        )
+    except (ConnectionRefused, ConnectionConflict) as exc:
+        raise _refused(exc) from exc
+    except GitLabError as exc:
+        raise _github_failed(exc) from exc
+    db.commit()
+    return _app_out(created.setup)
+
+
+@router.get(
+    "/github/app",
+    response_model=list[GitHubAppOut],
+    summary="GitHub Apps created here and waiting to be installed",
+    responses=_ERRORS,
+)
+def list_github_apps(
+    _: Annotated[Principal, Depends(require(Permission.SETTINGS_MANAGE))],
+    db: Annotated[Session, Depends(database)],
+) -> list[GitHubAppOut]:
+    return [_app_out(row) for row in app_setup.waiting(db)]
+
+
+@router.post(
+    "/github/app/installation",
+    status_code=status.HTTP_201_CREATED,
+    response_model=ConnectionOut,
+    summary="Connect the organization through the App's installation",
+    description="GitHub sends the browser back with `installation_id`, which anyone could "
+    "change, so it is checked with GitHub as the App: it must be an installation of an App "
+    "created here, on the organization it was created for. Requires the `X-CSRF-Token` header.",
+    responses=_ERRORS,
+)
+def install_github_app(
+    body: GitHubAppInstallation,
+    principal: Annotated[Principal, Depends(require(Permission.SETTINGS_MANAGE))],
+    db: Annotated[Session, Depends(database)],
+    transport: Annotated[httpx.BaseTransport | None, Depends(github_transport)],
+) -> ConnectionOut:
+    defaults = GitHubConnectionCreate.model_fields
+    try:
+        row = app_setup.install(
+            db,
+            installation_id=body.installation_id,
+            actor=principal.actor,
+            timeout_seconds=defaults["timeout_seconds"].default,
+            sync_interval_minutes=defaults["sync_interval_minutes"].default,
+            transport=transport,
+        )
+    except (ConnectionRefused, ConnectionConflict) as exc:
+        raise _refused(exc) from exc
+    except GitLabError as exc:
+        raise _github_failed(exc) from exc
+    db.commit()
+    return _out(db, row, configured_settings())
+
+
+@router.delete(
+    "/github/app/{setup_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    summary="Forget a GitHub App created here but never installed",
+    description="Its sealed key is deleted. The App stays on GitHub until someone deletes it "
+    "there. Requires the `X-CSRF-Token` header.",
+    responses=_ERRORS,
+)
+def forget_github_app(
+    setup_id: Annotated[int, Path(ge=1)],
+    principal: Annotated[Principal, Depends(require(Permission.SETTINGS_MANAGE))],
+    db: Annotated[Session, Depends(database)],
+) -> None:
+    try:
+        app_setup.forget(db, setup_id, principal.actor)
+    except (ConnectionRefused, ConnectionConflict) as exc:
+        raise _refused(exc) from exc
+    db.commit()
 
 
 @router.patch(

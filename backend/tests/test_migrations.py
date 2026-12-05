@@ -34,6 +34,7 @@ TABLES = {
     "evaluation_run",
     "export_job",
     "finding",
+    "github_app_setup",
     "gitlab_group",
     "gitlab_instance",
     "gitlab_project",
