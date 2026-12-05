@@ -194,7 +194,7 @@ export function ChangeDetailPage() {
             <code className="text-break">{change.sha}</code>
           </Field>
           {change.web_path && (
-            <Field term="In GitLab">
+            <Field term={change.provider === "github" ? "On GitHub" : "In GitLab"}>
               <code>{change.web_path}</code>
             </Field>
           )}

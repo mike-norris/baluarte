@@ -348,6 +348,48 @@ class WebhookDelivery(Base):
     error: Mapped[str | None] = mapped_column(Text)
 
 
+class GitHubAppSetup(Base):
+    """A GitHub App created and installed from Baluarte (roadmap M22.3).
+
+    Started by *Create the App* with the SHA-256 of the one-time ``state`` sent to GitHub; then
+    the App GitHub created once its manifest code is exchanged (``app_id``, ``slug``); then the
+    connection made when it is installed (``instance_id``, ``installation_id``). The private key
+    and webhook secret are sealed in ``stored_secret`` under the row's id, never here.
+    """
+
+    __tablename__ = "github_app_setup"
+    __table_args__ = (
+        UniqueConstraint("state_sha256"),
+        UniqueConstraint("app_id"),
+        sha256_hex("state_sha256"),
+        CheckConstraint(
+            "(app_id IS NULL) = (slug IS NULL) AND (app_id IS NULL) = (created_at IS NULL)",
+            name="created_together",
+        ),
+        CheckConstraint(
+            "(instance_id IS NULL) = (installation_id IS NULL) "
+            "AND (instance_id IS NULL) = (installed_at IS NULL)",
+            name="installed_together",
+        ),
+        CheckConstraint(
+            "instance_id IS NULL OR app_id IS NOT NULL", name="installed_after_created"
+        ),
+    )
+
+    id: Mapped[int] = pk()
+    workspace_id: Mapped[int] = mapped_column(ForeignKey("workspace.id"), index=True)
+    organization: Mapped[str] = mapped_column(Text)
+    state_sha256: Mapped[str] = mapped_column(Text)
+    requested_by: Mapped[str] = mapped_column(Text)
+    requested_at: Mapped[datetime] = utc_now()
+    app_id: Mapped[int | None] = mapped_column(BigInteger)
+    slug: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    instance_id: Mapped[int | None] = mapped_column(ForeignKey("gitlab_instance.id"))
+    installation_id: Mapped[int | None] = mapped_column(BigInteger)
+    installed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
 class ProviderMembership(Base):
     """Who belongs to the organization (``subject_kind`` ``organization``) or a team, and their
     role there, as last listed (roadmap M13.2). Someone no longer listed is ``missing``."""
@@ -3379,7 +3421,9 @@ class StoredSecret(Base):
     __table_args__ = (
         CheckConstraint(
             "name IN ({}) OR name ~ '^connection_token:[1-9][0-9]*$' "
-            "OR name ~ '^connection_webhook_secret:[1-9][0-9]*$'".format(
+            "OR name ~ '^connection_webhook_secret:[1-9][0-9]*$' "
+            "OR name ~ '^github_app_key:[1-9][0-9]*$' "
+            "OR name ~ '^github_app_webhook_secret:[1-9][0-9]*$'".format(
                 ", ".join(f"'{name}'" for name in SECRET_NAMES)
             ),
             name="name_allowed",

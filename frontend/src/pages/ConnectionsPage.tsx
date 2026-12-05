@@ -7,10 +7,13 @@ import {
   changeConnection,
   collectConnection,
   connectionName,
+  fetchGitHubApps,
+  forgetGitHubApp,
   listConnections,
   providerLabels,
   removeConnection,
   sourceLabels,
+  startGitHubApp,
   testConnection,
   type Connection,
   type Diagnostics,
@@ -171,11 +174,25 @@ function NewConnectionForm({ onAdded }: { onAdded: (message: string) => void }) 
   );
 }
 
+/** Post the App's manifest to github.com: a top-level form submission, so GitHub's page opens. */
+function postManifest(action: string, manifest: string) {
+  const form = document.createElement("form");
+  form.method = "post";
+  form.action = action;
+  const field = document.createElement("input");
+  field.type = "hidden";
+  field.name = "manifest";
+  field.value = manifest;
+  form.append(field);
+  document.body.append(form);
+  form.submit();
+}
+
 function NewGitHubForm({ onAdded }: { onAdded: (message: string) => void }) {
   const csrf = useCsrf();
   const [problems, setProblems] = useState<string[]>([]);
   const [saving, setSaving] = useState(false);
-  const [kind, setKind] = useState<"token" | "app">("token");
+  const [kind, setKind] = useState<"app" | "token">("app");
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -185,30 +202,29 @@ function NewGitHubForm({ onAdded }: { onAdded: (message: string) => void }) {
       const entry = data.get(name);
       return typeof entry === "string" ? entry.trim() : "";
     };
-    const body: NewGitHubConnection = {
-      name: text("name"),
-      organization: text("organization"),
-      auth_kind: kind,
-      secret: text("secret"),
-      timeout_seconds: Number(text("timeout_seconds") || "15"),
-      sync_interval_minutes: Number(text("sync_interval_minutes") || "360"),
-      ...(kind === "app"
-        ? { app_id: Number(text("app_id")), installation_id: Number(text("installation_id")) }
-        : {}),
-    };
+    const organization = text("organization");
     const found: string[] = [];
-    if (!body.organization) found.push("Enter the organization's name on github.com.");
-    if (!body.secret)
-      found.push(kind === "app" ? "Paste the App's private key." : "Enter a fine-grained token.");
-    if (kind === "app" && !(body.app_id && body.installation_id))
-      found.push("Enter the App ID and the installation ID.");
+    if (!organization) found.push("Enter the organization's name on github.com.");
+    if (kind === "token" && !text("secret")) found.push("Enter a fine-grained token.");
     setProblems(found);
     if (found.length > 0) return;
     setSaving(true);
     try {
+      if (kind === "app") {
+        const started = await startGitHubApp(organization, text("app_name"), csrf);
+        postManifest(started.action, started.manifest);
+        return;
+      }
+      const body: NewGitHubConnection = {
+        name: text("name"),
+        organization,
+        auth_kind: "token",
+        secret: text("secret"),
+        timeout_seconds: Number(text("timeout_seconds") || "15"),
+        sync_interval_minutes: Number(text("sync_interval_minutes") || "360"),
+      };
       const added = await addGitHubConnection(body, csrf);
       form.reset();
-      setKind("token");
       onAdded(`${connectionName(added)} added. Collect it now or wait for its schedule.`);
     } catch (error) {
       setProblems(failure(error));
@@ -228,10 +244,6 @@ function NewGitHubForm({ onAdded }: { onAdded: (message: string) => void }) {
       <Problems messages={problems} />
       <div className="d-grid gap-3 cols-sm-2">
         <label className="fw-medium">
-          Name (optional)
-          <input name="name" maxLength={200} className="form-control mt-1" />
-        </label>
-        <label className="fw-medium">
           Organization on github.com
           <input
             name="organization"
@@ -241,70 +253,152 @@ function NewGitHubForm({ onAdded }: { onAdded: (message: string) => void }) {
             className="form-control mt-1"
           />
         </label>
-        <label className="fw-medium span-sm-2">
-          Sign in with
+        <label className="fw-medium">
+          Read it with
           <select
             name="auth_kind"
             className="form-select mt-1"
             value={kind}
-            onChange={(event) => setKind(event.target.value === "app" ? "app" : "token")}
+            onChange={(event) => setKind(event.target.value === "token" ? "token" : "app")}
           >
+            <option value="app">A GitHub App Baluarte creates (recommended)</option>
             <option value="token">A fine-grained personal access token</option>
-            <option value="app">A GitHub App installation</option>
           </select>
         </label>
-        {kind === "app" && (
+        {kind === "app" ? (
+          <label className="fw-medium span-sm-2">
+            App name (optional)
+            <input
+              name="app_name"
+              maxLength={34}
+              placeholder="Baluarte and the organization's name"
+              className="form-control mt-1"
+            />
+            <span className="form-hint">
+              Unique on GitHub, at most 34 characters. You can change it on GitHub's page too.
+            </span>
+          </label>
+        ) : (
           <>
             <label className="fw-medium">
-              App ID
-              <input name="app_id" type="number" min={1} className="form-control mt-1" />
+              Name (optional)
+              <input name="name" maxLength={200} className="form-control mt-1" />
             </label>
             <label className="fw-medium">
-              Installation ID
-              <input name="installation_id" type="number" min={1} className="form-control mt-1" />
+              Token
+              <input
+                name="secret"
+                type="password"
+                autoComplete="off"
+                className="form-control mt-1"
+              />
+            </label>
+            <label className="fw-medium">
+              Collect every (minutes, 0 for never)
+              <input
+                name="sync_interval_minutes"
+                type="number"
+                min={0}
+                max={10080}
+                defaultValue={360}
+                className="form-control mt-1"
+              />
+            </label>
+            <label className="fw-medium">
+              Timeout (seconds)
+              <input
+                name="timeout_seconds"
+                type="number"
+                min={1}
+                max={120}
+                defaultValue={15}
+                className="form-control mt-1"
+              />
             </label>
           </>
         )}
-        <label className="fw-medium span-sm-2">
-          {kind === "app" ? "Private key (PEM)" : "Token"}
-          {kind === "app" ? (
-            <textarea name="secret" rows={4} autoComplete="off" className="form-control mt-1" />
-          ) : (
-            <input name="secret" type="password" autoComplete="off" className="form-control mt-1" />
-          )}
-        </label>
-        <label className="fw-medium">
-          Collect every (minutes, 0 for never)
-          <input
-            name="sync_interval_minutes"
-            type="number"
-            min={0}
-            max={10080}
-            defaultValue={360}
-            className="form-control mt-1"
-          />
-        </label>
-        <label className="fw-medium">
-          Timeout (seconds)
-          <input
-            name="timeout_seconds"
-            type="number"
-            min={1}
-            max={120}
-            defaultValue={15}
-            className="form-control mt-1"
-          />
-        </label>
       </div>
-      <p className="small text-secondary">
-        Grant read access only: organization members and administration, and repository
-        administration, metadata, pull requests, actions, deployments and issues. The credential is
-        sealed in the database and never shown again. Baluarte only reads from GitHub.
-      </p>
+      {kind === "app" ? (
+        <p className="small text-secondary">
+          GitHub opens with the App filled in: private to the organization, read access only, no
+          webhook. Create it there, then install it. Its private key goes from GitHub straight into
+          Baluarte, sealed, and is never shown. You need to be an owner of the organization.
+        </p>
+      ) : (
+        <p className="small text-secondary">
+          Grant read access only: organization members and administration, and repository
+          administration, contents, metadata, pull requests, actions, deployments and issues. The
+          token is sealed in the database and never shown again. Baluarte only reads from GitHub.
+        </p>
+      )}
       <button type="submit" disabled={saving} className="btn btn-primary">
-        {saving ? "Adding…" : "Add organization"}
+        {kind === "app"
+          ? saving
+            ? "Opening GitHub…"
+            : "Create the App on GitHub"
+          : saving
+            ? "Adding…"
+            : "Add organization"}
       </button>
     </form>
+  );
+}
+
+function WaitingApps({ onChanged }: { onChanged: (message: string) => void }) {
+  const csrf = useCsrf();
+  const loaded = useLoad("github-apps", fetchGitHubApps);
+  const [forgetting, setForgetting] = useState<number | null>(null);
+  const [problems, setProblems] = useState<string[]>([]);
+  const apps = loaded.data ?? [];
+  if (apps.length === 0) return null;
+
+  async function forget(id: number) {
+    try {
+      await forgetGitHubApp(id, csrf);
+      setForgetting(null);
+      loaded.retry();
+      onChanged("The App's key is forgotten. Delete the App on GitHub too.");
+    } catch (error) {
+      setProblems(failure(error));
+    }
+  }
+
+  return (
+    <section className="card card-body stack-3" aria-label="GitHub Apps waiting to be installed">
+      <h2 className="fw-semibold">GitHub Apps waiting to be installed</h2>
+      <Problems messages={problems} />
+      {apps.map((app) => (
+        <div key={app.id} className="d-flex flex-wrap align-items-center gap-2">
+          <span className="me-auto">
+            <strong>{app.slug}</strong> for {app.organization}, created {formatTime(app.created_at)}
+          </span>
+          {forgetting === app.id ? (
+            <>
+              <span className="small">Forget its key? The App stays on GitHub.</span>
+              <button
+                type="button"
+                className="btn btn-danger btn-sm"
+                onClick={() => void forget(app.id)}
+              >
+                Forget
+              </button>
+              <button type="button" className="btn btn-sm" onClick={() => setForgetting(null)}>
+                Keep
+              </button>
+            </>
+          ) : (
+            <>
+              <a className="btn btn-primary btn-sm" href={app.install_url}>
+                Install on GitHub
+              </a>
+              <button type="button" className="btn btn-sm" onClick={() => setForgetting(app.id)}>
+                Forget…
+              </button>
+            </>
+          )}
+        </div>
+      ))}
+    </section>
   );
 }
 
@@ -553,6 +647,7 @@ export function ConnectionsPage() {
         />
       ))}
       {manage && <NewConnectionForm onAdded={changed} />}
+      {manage && <WaitingApps onChanged={changed} />}
       {manage && <NewGitHubForm onAdded={changed} />}
     </div>
   );
