@@ -9,6 +9,15 @@ the API or the database schema; the release notes say how to upgrade.
 
 ### Added
 
+- **GitHub App from Baluarte** (M22.3): *Create the App on GitHub* on the Connections page opens
+  GitHub with a private, read-only App already filled in. An owner of the organization creates it
+  there, then installs it. GitHub hands the App's private key straight to Baluarte, which seals
+  it, so nobody copies an App ID, an installation ID or a key. The installation GitHub reports is
+  checked with GitHub before it is trusted. An App created but not installed waits on the
+  Connections page to be installed or forgotten. The App has no webhook, because most
+  deployments sit on a private network GitHub cannot reach. Migration `0071`. The page's
+  `form-action` policy now allows `https://github.com`. New endpoints under
+  `/api/v1/connections/github/app`.
 - **Waiting for you** (M21.1): one page, `/reviews`, lists every decision and task waiting for
   the signed-in person, with the action that settles each. The review queue now also holds
   template change sets and exceptions, evidence items, control assessments, cost classifications
@@ -52,6 +61,8 @@ the API or the database schema; the release notes say how to upgrade.
 
 ### Fixed
 
+- **GitHub change links:** a GitHub change's detail page labelled its link "In GitLab"; it now
+  says "On GitHub".
 - **GitHub mergers:** who merged a pull request was never recorded, because GitHub's pull request
   listing leaves it out. Baluarte now reads it from each merged pull request. Found by recording a
   real test organization (M22.1, M22.2).

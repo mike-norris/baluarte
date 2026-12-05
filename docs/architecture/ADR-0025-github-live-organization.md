@@ -20,3 +20,13 @@ GitHub support (M13) is tested against scripted fakes of GitHub's documented API
 - The manifest flow adds the second non-GET request to GitHub (the conversion of the manifest code), next to the installation token exchange. Both are allowlisted.
 - Behaviour that depends on a paid plan can be recorded only if a paid test organization is available; until then it stays **to verify**.
 - Live webhook delivery needs an address GitHub can reach. A local deployment can test signed delivery only through GitHub's redelivery of recorded payloads or a tunnel, chosen in M22.5.
+
+## Amendment (2026-12-05, M22.3)
+
+Most deployments run inside a private corporate network that GitHub cannot reach. So:
+
+- The App is created **without a webhook**. Scheduled collection is the main path.
+- A deployment that GitHub can reach adds the webhook in the App's settings on GitHub.
+- M22.5's acceptance is to be re-planned around scheduled collection, with webhooks optional.
+- The manifest and install redirects go through the person's browser, so they work on a private network. GitHub accepted `http://127.0.0.1`.
+
