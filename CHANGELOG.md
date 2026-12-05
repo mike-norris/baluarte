@@ -9,6 +9,13 @@ the API or the database schema; the release notes say how to upgrade.
 
 ### Added
 
+- **GitHub releases** (M22.4): release practices and the release rules now judge GitHub
+  repositories. Each production deployment made by an Actions workflow is recorded with whether
+  it deployed a tag, who pushed it, who approved the environment and when the job was released,
+  who deployed it and the GitHub release. Each repository's tag rulesets and environments
+  (required reviewers, *Prevent self-review*) are read with change evidence. On GitHub,
+  `gitlab.deployment.triggerer_cannot_approve` judges *Prevent self-review* on production
+  environments. Read-only; no migration and no new App permission.
 - **GitHub App from Baluarte** (M22.3): *Create the App on GitHub* on the Connections page opens
   GitHub with a private, read-only App already filled in. An owner of the organization creates it
   there, then installs it. GitHub hands the App's private key straight to Baluarte, which seals

@@ -28,6 +28,7 @@ from baluarte.integrations.github.branches import read_branches, unconfirmed
 from baluarte.integrations.github.capabilities import detect
 from baluarte.integrations.github.client import Auth, GitHubClient, organization_of
 from baluarte.integrations.github.discovery import discover_organization
+from baluarte.integrations.github.release_protections import read_release_protections
 from baluarte.integrations.github.repositories import read_all_labels, read_repositories, unread
 from baluarte.integrations.gitlab import changes as gitlab_changes
 from baluarte.integrations.gitlab import issue_evidence, register_issues
@@ -58,8 +59,9 @@ def collect_changes(
     transport: httpx.BaseTransport | None,
 ) -> None:
     """The ``changes`` run: pull requests, workflow runs, direct pushes and deployments
-    (``baluarte.integrations.github.changes``). A failure is recorded on the run; the rest of the
-    collection still counts."""
+    (``baluarte.integrations.github.changes``), then each repository's release protections
+    (``baluarte.integrations.github.release_protections``). A failure is recorded on the run; the
+    rest of the collection still counts."""
     run_id = start_run(engine, url, "changes", job)
     try:
         with Session(engine) as db:
@@ -75,10 +77,24 @@ def collect_changes(
                 reader=github_changes.reader(client),
                 provider="GitHub",
             )
+            protections: dict[str, int] = {}
+            if not result.rejected:
+                protections = read_release_protections(
+                    client,
+                    engine,
+                    connection,
+                    options.production_environments,
+                    Provenance(run_id, job.id),
+                )
     except Exception as error:
         finish_run(engine, run_id, "failed", error=f"unexpected error: {type(error).__name__}")
         raise
     problems = []
+    unread_protections = sum(
+        count for status, count in protections.items() if status not in ("ok", "unsupported")
+    )
+    if unread_protections:
+        problems.append(f"release protections of {unread_protections} repositories were not read")
     if result.failed_projects:
         problems.append(f"changes of {result.failed_projects} repositories could not be listed")
     failed_parts = sum(count for key, count in result.parts.items() if key.endswith(":failed"))
@@ -94,7 +110,7 @@ def collect_changes(
         run_id,
         outcome,
         seen=result.projects,
-        counts=result.as_counts(),
+        counts={**result.as_counts(), "release_protections": protections},
         error="; ".join(problems) or None,
     )
 

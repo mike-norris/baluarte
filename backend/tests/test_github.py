@@ -111,6 +111,10 @@ def github(**overrides: Any) -> FakeGitHub:
         "GET /repos/acme/web/commits": [],
         "GET /repos/acme/api/deployments": [],
         "GET /repos/acme/web/deployments": [],
+        "GET /repos/acme/api/rulesets": [],
+        "GET /repos/acme/web/rulesets": [],
+        "GET /repos/acme/api/environments": {"total_count": 0, "environments": []},
+        "GET /repos/acme/web/environments": {"total_count": 0, "environments": []},
         "GET /user": {"login": "ada"},
         "GET /user/memberships/orgs/acme": {"role": "admin"},
     }

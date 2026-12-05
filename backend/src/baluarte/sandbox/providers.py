@@ -1196,4 +1196,25 @@ class FictionalGitHub:
             return _json({"total_count": len(runs), "workflow_runs": runs})
         if rest == "/issues":
             return _json([])
+        # Release evidence (M22.4): fictional deployments ship the default branch from no
+        # workflow run; no tag rulesets, and a production environment without reviewers.
+        if rest == "/git/ref/heads/main":
+            return _json({"ref": "refs/heads/main", "object": {"type": "commit"}})
+        if rest.startswith("/git/ref/tags/"):
+            return _json({"message": "Not Found"}, 404)
+        if rest == "/rulesets":
+            return _json([])
+        if rest == "/environments":
+            return _json(
+                {
+                    "total_count": 1,
+                    "environments": [
+                        {
+                            "name": "production",
+                            "protection_rules": [],
+                            "deployment_branch_policy": None,
+                        }
+                    ],
+                }
+            )
         return None
