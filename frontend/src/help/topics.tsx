@@ -2294,14 +2294,22 @@ export const helpTopics: readonly HelpTopic[] = [
             metadata addresses are always refused, and the check runs again before every collection.
           </li>
           <li>
-            <strong>GitHub organizations</strong> on github.com are added with a fine-grained
-            personal access token or a GitHub App installation (its App ID, installation ID and
-            private key). Grant read access only. Baluarte collects the organization, its
-            repositories, teams and members, branch settings, security features, labels and changes,
-            and evaluates them like GitLab&apos;s. A <strong>webhook</strong> on a GitHub connection
-            makes Baluarte read a repository again within seconds of a change: set it up on the
-            connection and copy its URL and secret, shown once, into the organization&apos;s
-            settings on GitHub.
+            <strong>GitHub organizations</strong> on github.com are best added with{" "}
+            <strong>Create the App on GitHub</strong>. GitHub opens with a private, read-only App
+            already filled in; an owner of the organization creates it there, then installs it.
+            GitHub hands the App&apos;s private key straight to Baluarte, which seals it, so nobody
+            copies or sees it. An App created but not installed yet waits on this page with an{" "}
+            <strong>Install on GitHub</strong> button. A fine-grained personal access token works
+            too. Baluarte collects the organization, its repositories, teams and members, branch
+            settings, security features, labels and changes, and evaluates them like GitLab&apos;s
+            on its schedule.
+          </li>
+          <li>
+            A <strong>webhook</strong> on a GitHub connection is optional. It makes Baluarte read a
+            repository again within seconds of a change, but only if GitHub can reach Baluarte,
+            which a deployment on a private network usually cannot. The App is created without one.
+            To add one, set it up on the connection and copy its URL and secret, shown once, into
+            the organization&apos;s settings on GitHub.
           </li>
           <li>
             <strong>Pause</strong> stops scheduled collection; <strong>Remove</strong> also forgets

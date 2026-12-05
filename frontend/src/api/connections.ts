@@ -177,3 +177,63 @@ export async function setWebhook(id: number, csrf: string): Promise<WebhookSecre
 export async function removeWebhook(id: number, csrf: string): Promise<void> {
   await sendJson("DELETE", `/api/v1/connections/${String(id)}/webhook`, undefined, csrf);
 }
+
+// The GitHub App, created and installed from Baluarte (roadmap M22.3).
+
+export interface GitHubAppStarted {
+  /** The github.com page to post the manifest to, as a form field named `manifest`. */
+  action: string;
+  manifest: string;
+}
+
+export interface GitHubApp {
+  id: number;
+  organization: string;
+  app_id: number;
+  slug: string;
+  created_at: string;
+  install_url: string;
+}
+
+export async function startGitHubApp(
+  organization: string,
+  name: string,
+  csrf: string,
+): Promise<GitHubAppStarted> {
+  return (await sendJson<GitHubAppStarted>(
+    "POST",
+    "/api/v1/connections/github/app",
+    { organization, name },
+    csrf,
+  )) as GitHubAppStarted;
+}
+
+export async function convertGitHubApp(
+  code: string,
+  state: string,
+  csrf: string,
+): Promise<GitHubApp> {
+  return (await sendJson<GitHubApp>(
+    "POST",
+    "/api/v1/connections/github/app/conversion",
+    { code, state },
+    csrf,
+  )) as GitHubApp;
+}
+
+export function fetchGitHubApps(): Promise<GitHubApp[]> {
+  return getJson<GitHubApp[]>("/api/v1/connections/github/app");
+}
+
+export async function installGitHubApp(installationId: number, csrf: string): Promise<Connection> {
+  return (await sendJson<Connection>(
+    "POST",
+    "/api/v1/connections/github/app/installation",
+    { installation_id: installationId },
+    csrf,
+  )) as Connection;
+}
+
+export async function forgetGitHubApp(id: number, csrf: string): Promise<void> {
+  await sendJson("DELETE", `/api/v1/connections/github/app/${String(id)}`, undefined, csrf);
+}

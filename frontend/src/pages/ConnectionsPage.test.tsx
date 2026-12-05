@@ -223,15 +223,12 @@ describe("ConnectionsPage", () => {
     expect(await screen.findByText("Collection of EU GitLab queued.")).toBeInTheDocument();
     expect(calls.some((call) => call.url.endsWith("/connections/2/collect"))).toBe(true);
   });
-  it("adds a GitHub organization through an App installation", async () => {
+  it("adds a GitHub organization with a fine-grained token", async () => {
     const added = connection(4, {
       provider: "github",
       url: "https://github.com/acme",
       primary: false,
       source: "connections_page",
-      auth_kind: "app",
-      app_id: 77,
-      installation_id: 88,
       version: "github.com",
       edition: null,
     });
@@ -239,15 +236,13 @@ describe("ConnectionsPage", () => {
     renderAt("/connections");
     const form = await screen.findByRole("form", { name: "Add a GitHub organization" });
 
+    await userEvent.selectOptions(within(form).getByLabelText("Read it with"), "token");
     await userEvent.click(within(form).getByRole("button", { name: "Add organization" }));
     expect(await within(form).findByText(/organization's name/)).toBeInTheDocument();
     expect(calls.some((call) => call.init?.method === "POST")).toBe(false);
 
     await userEvent.type(within(form).getByLabelText("Organization on github.com"), "acme");
-    await userEvent.selectOptions(within(form).getByLabelText("Sign in with"), "app");
-    await userEvent.type(within(form).getByLabelText("App ID"), "77");
-    await userEvent.type(within(form).getByLabelText("Installation ID"), "88");
-    await userEvent.type(within(form).getByLabelText("Private key (PEM)"), "-----BEGIN KEY-----");
+    await userEvent.type(within(form).getByLabelText("Token"), "github_pat_example");
     await userEvent.click(within(form).getByRole("button", { name: "Add organization" }));
 
     expect(await screen.findByText(/github\.com\/acme added/)).toBeInTheDocument();
@@ -255,13 +250,73 @@ describe("ConnectionsPage", () => {
     expect(body(post)).toEqual({
       name: "",
       organization: "acme",
-      auth_kind: "app",
-      secret: "-----BEGIN KEY-----",
-      app_id: 77,
-      installation_id: 88,
+      auth_kind: "token",
+      secret: "github_pat_example",
       timeout_seconds: 15,
       sync_interval_minutes: 360,
     });
+  });
+
+  it("creates the GitHub App by posting its manifest to github.com", async () => {
+    const posted: { action: string; manifest: string | null }[] = [];
+    const submit = vi.spyOn(HTMLFormElement.prototype, "submit").mockImplementation(function (
+      this: HTMLFormElement,
+    ) {
+      posted.push({
+        action: this.action,
+        manifest: new FormData(this).get("manifest") as string | null,
+      });
+    });
+    const action = "https://github.com/organizations/acme/settings/apps/new?state=s1";
+    const calls = api(admin, {
+      "POST /api/v1/connections/github/app": () => json({ action, manifest: '{"name":"x"}' }),
+    });
+    renderAt("/connections");
+    const form = await screen.findByRole("form", { name: "Add a GitHub organization" });
+    expect(within(form).queryByLabelText(/App ID|Installation ID|Private key/)).toBeNull();
+
+    await userEvent.type(within(form).getByLabelText("Organization on github.com"), "acme");
+    await userEvent.click(within(form).getByRole("button", { name: "Create the App on GitHub" }));
+
+    await vi.waitFor(() => expect(posted).toHaveLength(1));
+    expect(posted[0]).toEqual({ action, manifest: '{"name":"x"}' });
+    const start = calls.find(
+      (call) => call.init?.method === "POST" && call.url.endsWith("/connections/github/app"),
+    );
+    expect(body(start)).toEqual({ organization: "acme", name: "" });
+    submit.mockRestore();
+  });
+
+  it("lists Apps waiting to be installed, to install or forget", async () => {
+    let waiting = [
+      {
+        id: 3,
+        organization: "acme",
+        app_id: 42,
+        slug: "baluarte-acme",
+        created_at: "2026-12-05T10:00:00Z",
+        install_url: "https://github.com/apps/baluarte-acme/installations/new",
+      },
+    ];
+    const calls = api(admin, {
+      "GET /api/v1/connections/github/app": () => json(waiting),
+      "DELETE /api/v1/connections/github/app/3": () => {
+        waiting = [];
+        return new Response(null, { status: 204 });
+      },
+    });
+    renderAt("/connections");
+    const card = await screen.findByRole("region", {
+      name: "GitHub Apps waiting to be installed",
+    });
+    expect(within(card).getByRole("link", { name: "Install on GitHub" })).toHaveAttribute(
+      "href",
+      "https://github.com/apps/baluarte-acme/installations/new",
+    );
+    await userEvent.click(within(card).getByRole("button", { name: "Forget…" }));
+    await userEvent.click(within(card).getByRole("button", { name: "Forget" }));
+    expect(await screen.findByText(/Delete the App on GitHub too/)).toBeInTheDocument();
+    expect(calls.some((call) => call.init?.method === "DELETE")).toBe(true);
   });
 
   it("shows a GitHub connection without GitLab's diagnostics", async () => {

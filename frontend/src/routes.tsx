@@ -127,6 +127,11 @@ export const routes: RouteObject[] = [
             ),
           })),
           {
+            // Where GitHub sends the browser back to while the App is created and installed.
+            path: "/connections/github-app",
+            element: page(() => import("./pages/GitHubAppReturnPage"), "GitHubAppReturnPage"),
+          },
+          {
             path: "/inventory/projects/:gitlabId",
             element: page(() => import("./pages/InventoryItemPage"), "ProjectPage"),
           },

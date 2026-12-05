@@ -74,7 +74,7 @@ export interface Change {
   iid: number | null;
   sha: string;
   title: string | null;
-  /** The merge request's or commit's path in GitLab, without the host. */
+  /** The merge request's, pull request's or commit's path on its provider, without the host. */
   web_path: string | null;
   author: string | null;
   merged_by: string | null;

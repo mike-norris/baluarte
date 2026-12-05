@@ -133,7 +133,7 @@ def install(engine: Engine, github: FakeGitHub, installation: int = INSTALLATION
     )
 
 
-def test_the_manifest_asks_to_read_only_with_the_webhook_off(
+def test_the_manifest_asks_to_read_only_with_no_webhook(
     migrated_engine: Engine, environment: None
 ) -> None:
     started = start(migrated_engine)
@@ -146,7 +146,7 @@ def test_the_manifest_asks_to_read_only_with_the_webhook_off(
     manifest = json.loads(started["manifest"])
     assert manifest["name"] == "Baluarte acme"
     assert manifest["public"] is False
-    assert manifest["hook_attributes"]["active"] is False
+    assert "hook_attributes" not in manifest and "default_events" not in manifest
     assert set(manifest["default_permissions"].values()) == {"read"}
     assert manifest["default_permissions"] == PERMISSIONS
     assert manifest["redirect_url"].endswith("/connections/github-app")

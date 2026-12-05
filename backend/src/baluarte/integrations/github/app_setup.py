@@ -2,7 +2,7 @@
 
 Three steps, each started by an admin in their browser:
 
-1. ``start``: Baluarte writes the App's manifest (read permissions only, its webhook off) and a
+1. ``start``: Baluarte writes the App's manifest (read permissions only, no webhook) and a
    one-time ``state``, keeping only the state's SHA-256. The browser posts the manifest to the
    organization's *new App* page on github.com, where the admin creates the App.
 2. ``convert``: GitHub sends the browser back with a one-time code and the state. Baluarte checks
@@ -14,7 +14,7 @@ Three steps, each started by an admin in their browser:
    signed as the App, for the installation (``GET /app/installations/{id}``), and connects only
    when it belongs to this App and the organization the App was created for.
 
-The App's webhook is created switched off: most deployments sit on a private network that GitHub
+The App is created without a webhook: most deployments sit on a private network that GitHub
 cannot reach, and scheduled collection reads everything anyway.
 
 Requests: the code exchange and the installation lookup. With the installation token exchange in
@@ -102,12 +102,12 @@ def default_name(organization: str) -> str:
     return f"Baluarte {organization}"[:NAME_LIMIT].rstrip()
 
 
-def manifest(organization: str, name: str, public_url: str, events: list[str]) -> dict[str, Any]:
-    """The App GitHub is asked to create: private to the organization, read only, webhook off.
+def manifest(organization: str, name: str, public_url: str) -> dict[str, Any]:
+    """The App GitHub is asked to create: private to the organization, read only, no webhook.
 
-    ``events`` are listed so turning the webhook on later needs no change to the App; GitHub
-    delivers nothing while it is off. The webhook URL is Baluarte's, though GitHub may never
-    reach it.
+    The webhook is left out rather than sent switched off: GitHub may refuse a webhook URL it
+    cannot reach, and most deployments are on a private network. A deployment GitHub can reach
+    adds the webhook, its secret and its events in the App's settings on GitHub later.
     """
     base = public_url.rstrip("/")
     return {
@@ -119,9 +119,7 @@ def manifest(organization: str, name: str, public_url: str, events: list[str]) -
         "setup_url": f"{base}/connections/github-app",
         "setup_on_update": False,
         "request_oauth_on_install": False,
-        "hook_attributes": {"url": f"{base}/api/v1/webhooks/github", "active": False},
         "default_permissions": dict(PERMISSIONS),
-        "default_events": sorted(events),
     }
 
 
@@ -154,7 +152,6 @@ def start(
     organization: str,
     name: str,
     public_url: str,
-    events: list[str],
     actor: str,
 ) -> Started:
     """Begin creating the App for ``organization``; the caller commits."""
@@ -180,7 +177,7 @@ def start(
     )
     db.flush()
     action = f"https://{WEB_HOST}/organizations/{login}/settings/apps/new?state={state}"
-    body = json.dumps(manifest(login, chosen, public_url, events), separators=(",", ":"))
+    body = json.dumps(manifest(login, chosen, public_url), separators=(",", ":"))
     return Started(action=action, manifest=body, state=state)
 
 

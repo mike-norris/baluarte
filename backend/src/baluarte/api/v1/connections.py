@@ -296,7 +296,7 @@ def _github_failed(exc: GitLabError) -> HTTPException:
     response_model=GitHubAppStarted,
     summary="Start creating the GitHub App for an organization",
     description="Gives the github.com page to post the App's manifest to. The App asks for read "
-    "permissions only and its webhook is off. GitHub sends the browser back to "
+    "permissions only and has no webhook. GitHub sends the browser back to "
     "`/connections/github-app` with a one-time code. Requires the `X-CSRF-Token` header.",
     responses=_ERRORS,
 )
@@ -312,7 +312,6 @@ def start_github_app(
             organization=body.organization,
             name=body.name,
             public_url=settings.public_url,
-            events=WEBHOOK_EVENTS,
             actor=principal.actor,
         )
     except (ConnectionRefused, ConnectionConflict) as exc:
