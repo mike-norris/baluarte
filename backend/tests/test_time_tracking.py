@@ -284,7 +284,6 @@ def test_labels_with_logged_time_are_offered_for_choosing(logged: Engine) -> Non
     assert client.get("/api/v1/time/labels", params={"q": "O"}).json()["items"] == ["ops"]
 
 
-
 def test_milestones_with_logged_time_are_offered_for_choosing(logged: Engine) -> None:
     client = as_user(logged, user(logged, "aud"), Role.AUDITOR)
     listed = client.get("/api/v1/time/milestones")
