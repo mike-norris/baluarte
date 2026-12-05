@@ -219,14 +219,15 @@ Acceptance: in the sandbox, each persona finds every decision waiting for them f
 
 ### M22 — GitHub against a live organization
 
-Decided 2026-12-04 ([ADR-0025](architecture/ADR-0025-github-live-organization.md)); five steps (M22.1 to M22.5), with steps and status in [GITHUB_INTEGRATION.md](GITHUB_INTEGRATION.md#live-organization-m22).
+Decided 2026-12-04 ([ADR-0025](architecture/ADR-0025-github-live-organization.md)); six steps (M22.1 to M22.6), with steps and status in [GITHUB_INTEGRATION.md](GITHUB_INTEGRATION.md#live-organization-m22).
 
 - A test organization made only for Baluarte, and recordings of GitHub's real responses that the offline tests are rebuilt from.
 - Every **to verify** item settled, and collection, rules and change evidence fixed where GitHub differs from its documentation.
 - The GitHub App created and installed from Baluarte, with no IDs typed and no private key handled by a person.
 - GitHub releases read, so release practices and release checks apply to GitHub.
+- For deployments GitHub cannot reach (most sit on a private network): webhooks through a relay outside the network that Baluarte pulls from, with a ready-made Supabase relay and a guide for non-technical implementers.
 
-Acceptance: one workspace with a GitLab connection and a live GitHub connection is evaluated by one baseline, every GitHub result cites recorded evidence, and signed webhooks from GitHub are processed once. GitHub writes and Enterprise Server stay for later milestones.
+Acceptance: one workspace with a GitLab connection and a live GitHub connection is evaluated by one baseline, every GitHub result cites recorded evidence, and GitHub changes arrive both by scheduled collection and through the relay, each signed delivery processed once. GitHub writes and Enterprise Server stay for later milestones.
 
 ## Each milestone also
 
