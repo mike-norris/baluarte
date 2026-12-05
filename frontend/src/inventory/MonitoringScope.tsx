@@ -56,9 +56,14 @@ function ExclusionItem({
   );
 }
 
+function plural(count: number, one: string, many: string): string {
+  return `${String(count)} ${count === 1 ? one : many}`;
+}
+
 /**
  * What is out of monitoring and why: exclusions in force and waiting for review, with actions to
- * include a target again and to exclude every personal-namespace project.
+ * include a target again and to exclude every personal-namespace project. Excluding is usually
+ * deliberate and needs nothing more, so the list is folded into one line until asked for.
  */
 export function MonitoringScope({
   reload,
@@ -73,6 +78,7 @@ export function MonitoringScope({
   // Phones read the scope; proposing a change needs a larger screen.
   const canWrite = canWritePolicies(user) && device !== "phone";
   const [intent, setIntent] = useState<ScopeIntent | null>(null);
+  const [shown, setShown] = useState(false);
   const active = useLoad(`scope:active#${String(reload)}`, (signal) =>
     listExclusions("active", signal),
   );
@@ -99,7 +105,30 @@ export function MonitoringScope({
             them.
           </p>
         ) : (
-          <ul aria-label="Exclusions">
+          <div className="d-flex flex-wrap align-items-center gap-2">
+            <p className="text-secondary mb-0">
+              {plural(items.length, "exclusion keeps", "exclusions keep")} projects or groups out of
+              monitoring
+              {proposed.data?.items.length
+                ? `; ${plural(proposed.data.items.length, "waits", "wait")} for review`
+                : ""}
+              .
+            </p>
+            <button
+              type="button"
+              className="btn btn-sm"
+              aria-expanded={shown}
+              aria-controls="scope-exclusions"
+              onClick={() => {
+                setShown(!shown);
+              }}
+            >
+              {shown ? "Hide exclusions" : "Show exclusions"}
+            </button>
+          </div>
+        )}
+        {items.length > 0 && shown && (
+          <ul aria-label="Exclusions" id="scope-exclusions">
             {items.map((exclusion) => (
               <ExclusionItem
                 key={exclusion.id}

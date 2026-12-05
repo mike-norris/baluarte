@@ -67,6 +67,9 @@ export const searchRegisterAssignees = namesSearch("/api/v1/register/assignees")
 /** Labels on issues with logged time. */
 export const searchTimeLabels = namesSearch("/api/v1/time/labels");
 
+/** Milestones of issues with logged time. */
+export const searchTimeMilestones = namesSearch("/api/v1/time/milestones");
+
 /** Labels of the taxonomy in force, with their description. */
 export const searchTaxonomyLabels = listSearch(async (signal) =>
   ((await getTaxonomy(null, signal)).current?.spec?.labels ?? []).map((label) => ({

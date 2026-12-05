@@ -30,3 +30,21 @@ def distinct_names(
     if q and q.strip():
         statement = statement.where(names.c.name.ilike(_contains(q.strip()), escape="\\"))
     return list(db.scalars(statement.order_by(names.c.name).limit(min(limit, MAX_NAMES))))
+
+
+def distinct_values(
+    db: Session,
+    column: InstrumentedAttribute[str | None],
+    *where: ColumnElement[Any],
+    q: str | None = None,
+    limit: int = 20,
+) -> list[str]:
+    """Distinct non-empty values of a text column (``milestone``) of rows matching ``where``."""
+    statement = select(column).distinct().where(*where, column.is_not(None), column != "")
+    if q and q.strip():
+        statement = statement.where(column.ilike(_contains(q.strip()), escape="\\"))
+    return [
+        value
+        for value in db.scalars(statement.order_by(column).limit(min(limit, MAX_NAMES)))
+        if value is not None
+    ]

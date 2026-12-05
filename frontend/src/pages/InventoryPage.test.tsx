@@ -614,7 +614,13 @@ describe("inventory: monitoring scope", () => {
     renderAt("/inventory");
 
     const scope = await screen.findByRole("region", { name: "Monitoring scope" });
-    const list = await within(scope).findByRole("list", { name: "Exclusions" });
+    // Folded to one line: excluding is deliberate and asks nothing more of anyone.
+    expect(
+      await within(scope).findByText(/1 exclusion keeps projects or groups out of monitoring/),
+    ).toBeInTheDocument();
+    expect(within(scope).queryByRole("list", { name: "Exclusions" })).not.toBeInTheDocument();
+    await user.click(within(scope).getByRole("button", { name: "Show exclusions" }));
+    const list = within(scope).getByRole("list", { name: "Exclusions" });
     expect(list).toHaveTextContent("Project acme/research/prototype");
     expect(list).toHaveTextContent(why);
     expect(list).toHaveTextContent("Excluded by Ada Lovelace");
@@ -652,6 +658,7 @@ describe("inventory: monitoring scope", () => {
   });
 
   it("shows read-only users the badges but no way to change the scope", async () => {
+    const user = userEvent.setup();
     mockApi({
       [ME]: () => json(auditor),
       [FRESHNESS]: () => json(freshness()),
@@ -670,7 +677,8 @@ describe("inventory: monitoring scope", () => {
       screen.queryByRole("button", { name: "Exclude from monitoring" }),
     ).not.toBeInTheDocument();
     const scope = screen.getByRole("region", { name: "Monitoring scope" });
-    expect(await within(scope).findByText(why)).toBeInTheDocument();
+    await user.click(await within(scope).findByRole("button", { name: "Show exclusions" }));
+    expect(within(scope).getByText(why)).toBeInTheDocument();
     expect(within(scope).queryByRole("button", { name: /Include again/ })).not.toBeInTheDocument();
     expect(
       within(scope).queryByRole("button", { name: "Exclude all personal-namespace projects" }),
