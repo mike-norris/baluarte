@@ -403,7 +403,7 @@ def evaluate_project(
         provider,
         changes=bool(types & set(CHANGE_RULE_TYPES)),
         labels=LABELS_RULE_TYPE in types,
-        release=provider == "gitlab" and bool({RELEASE_RULE_TYPE, TRIGGERER_RULE_TYPE} & types),
+        release=bool({RELEASE_RULE_TYPE, TRIGGERER_RULE_TYPE} & types),
     )
     evaluators = PROVIDER_EVALUATORS[provider]
     results: list[RuleResult] = []

@@ -8,9 +8,26 @@ deployments as ``deployment`` changes. Every request is a GET.
 
 - Deployments: for each production environment, ``GET /repos/:owner/:repo/deployments`` (newest
   first, read back to the cursor and at least ``redeploy_days``) and, for each not yet recorded,
-  its newest status (``GET .../deployments/:id/statuses``). Only a deployment whose newest status
-  is ``success`` is recorded, finished when that status was created; one still in progress is
-  recorded at a later collection once it succeeds.
+  its statuses (``GET .../deployments/:id/statuses``, newest first). Only a deployment whose
+  newest status is ``success`` is recorded, finished when that status was created; one still in
+  progress is recorded at a later collection once it succeeds.
+- Release evidence for each deployment recorded (M22.4; docs/RELEASE_GOVERNANCE.md#github), in
+  GitLab's parts so the release checks are shared:
+
+  - ``tag``: whether the ref deployed is a tag (``GET .../git/ref/tags/:ref``, then
+    ``.../git/ref/heads/:ref``); None when it is neither any more.
+  - ``deployer``: the deployment's ``creator``.
+  - ``trigger``: the Actions workflow run the deployment ran in, named by its statuses' log URL
+    (``GET .../actions/runs/:id``). Whoever started the release is the run's ``actor`` (for a
+    tag push, who pushed the tag); ``triggered_by`` is who started this attempt.
+  - ``deployment_approvals``: the run's review history (``GET .../actions/runs/:id/approvals``)
+    for the deployment's environment. GitHub gives no time for a review; an environment's
+    required reviewers hold the job until approved, so a review is dated when the deployment left
+    ``waiting`` (its next status), and ``created_at_source`` says so.
+  - ``release``: the GitHub release of a tag (``GET .../releases/tags/:tag``), when there is one.
+
+  A deployment not made by an Actions run has no run to read: ``trigger`` and
+  ``deployment_approvals`` are ``not_supported``.
 - Pull requests merged into the default branch: ``GET /repos/:owner/:repo/pulls?state=closed
   &base=:branch&sort=updated&direction=desc``, read back to the cursor (and again for
   ``redeploy_days``). For each: its reviews (``GET .../pulls/:number/reviews``; a reviewer's
@@ -28,11 +45,12 @@ succeeded. No runs is ``none``, judged as no pipeline. GitHub has no test report
 ``tests_status`` is ``none``.
 """
 
+import re
 from collections.abc import Callable, Iterable, Mapping
 from datetime import datetime, timedelta
 from functools import partial
 from typing import Any
-from urllib.parse import urlparse
+from urllib.parse import quote, urlparse
 
 from baluarte.changes import assess
 from baluarte.changes.settings import ChangeEvidenceSettings
@@ -40,6 +58,7 @@ from baluarte.integrations.github.client import GitHubClient
 from baluarte.integrations.gitlab.changes import (
     COMMIT_OVERLAP,
     DEPLOYMENT_OVERLAP,
+    MAX_NOTES,
     MAX_REREAD,
     Known,
     Parts,
@@ -200,6 +219,108 @@ def pull_request_fields(body: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+_RUN_URL = re.compile(r"/actions/runs/(\d+)(?:/|$)")
+NO_RUN = "the deployment was not made by a GitHub Actions workflow run"
+
+
+def run_of(statuses: Iterable[Any]) -> int | None:
+    """The workflow run a deployment ran in, from its statuses' log or target URL."""
+    for status in statuses:
+        if not isinstance(status, dict):
+            continue
+        for key in ("log_url", "target_url"):
+            found = _RUN_URL.search(urlparse(_text(status.get(key)) or "").path)
+            if found:
+                return int(found.group(1))
+    return None
+
+
+def approved_at(statuses: list[Any]) -> str | None:
+    """When the deployment left ``waiting``: the status after its latest ``waiting`` one."""
+    oldest_first = [s for s in reversed(statuses) if isinstance(s, dict)]
+    moment: str | None = None
+    for index, status in enumerate(oldest_first):
+        if status.get("state") == "waiting" and index + 1 < len(oldest_first):
+            moment = _text(oldest_first[index + 1].get("created_at"))
+    return moment
+
+
+def approvals_part(body: Any, environment: str | None, statuses: list[Any]) -> dict[str, Any]:
+    """The run's reviews of the deployment's environment, as GitLab's deployment approvals."""
+    if not isinstance(body, list):
+        raise InvalidResponse("GET .../actions/runs/:id/approvals did not return a list")
+    moment = approved_at(statuses)
+    approvals = []
+    for entry in body:
+        if not isinstance(entry, dict):
+            continue
+        names = [
+            _text(item.get("name"))
+            for item in entry.get("environments") or []
+            if isinstance(item, dict)
+        ]
+        if environment not in names:
+            continue
+        approvals.append(
+            {
+                "username": _login(entry.get("user")),
+                "status": _text(entry.get("state")),
+                "created_at": moment,
+                "comment": _text(entry.get("comment")) or None,
+            }
+        )
+    return {
+        "status": "ok",
+        "approvals": approvals,
+        "created_at_source": "deployment_status" if approvals else None,
+    }
+
+
+def trigger_part(body: Any, tag: bool | None) -> dict[str, Any]:
+    """Who started the workflow run a deployment ran in: for a tag push, who pushed the tag."""
+    if not isinstance(body, dict):
+        raise InvalidResponse("GET .../actions/runs/:id did not return an object")
+    return {
+        "status": "ok",
+        "id": _int(body.get("id")),
+        "user": _login(body.get("actor")),
+        "triggered_by": _login(body.get("triggering_actor")),
+        "source": _text(body.get("event")),
+        "ref": _text(body.get("head_branch")),
+        "tag": tag,
+        "created_at": _text(body.get("created_at")),
+        "run_attempt": _int(body.get("run_attempt")),
+    }
+
+
+def release_part(body: Any) -> dict[str, Any]:
+    """A tag's GitHub release: its notes, author and assets, in GitLab's release shape."""
+    if not isinstance(body, dict):
+        raise InvalidResponse("GET .../releases/tags/:tag did not return an object")
+    notes = _text(body.get("body"))
+    return {
+        "status": "ok",
+        "tag_name": _text(body.get("tag_name")),
+        "name": _text(body.get("name")),
+        "author": _login(body.get("author")),
+        "created_at": _text(body.get("created_at")),
+        "released_at": _text(body.get("published_at")),
+        "notes": notes[:MAX_NOTES] if notes is not None else None,
+        "notes_truncated": notes is not None and len(notes) > MAX_NOTES,
+        "prerelease": body.get("prerelease") if isinstance(body.get("prerelease"), bool) else None,
+        "evidences": [],
+        "links": [
+            {
+                "name": _text(asset.get("name")),
+                "link_type": "asset",
+                "url": _text(asset.get("browser_download_url")),
+            }
+            for asset in body.get("assets") or []
+            if isinstance(asset, dict)
+        ],
+    }
+
+
 def deployment_payload(body: dict[str, Any], status: dict[str, Any]) -> dict[str, Any] | None:
     deployment_id = _int(body.get("id"))
     sha = _text(body.get("sha"))
@@ -216,6 +337,9 @@ def deployment_payload(body: dict[str, Any], status: dict[str, Any]) -> dict[str
         "sha": sha,
         "created_at": _text(body.get("created_at")),
         "finished_at": _text(status.get("created_at")),
+        "deployer": _login(body.get("creator")),
+        "tag": None,
+        "pipeline_id": None,
     }
 
 
@@ -305,7 +429,7 @@ class GitHubReader:
                     continue
                 status = self.parts.read(
                     "deployment_statuses",
-                    partial(self._items, f"{base}/deployments/{deployment_id}/statuses", 1),
+                    partial(self._items, f"{base}/deployments/{deployment_id}/statuses", 100),
                 )
                 if status["status"] != "ok":
                     deployment_state = status
@@ -319,6 +443,7 @@ class GitHubReader:
                 payload = deployment_payload(body, newest)
                 if payload is None:
                     continue
+                self.release_parts(base, payload, statuses)
                 deployments[deployment_id] = payload
                 result.changes.append(payload)
                 finished = parse_time(payload["finished_at"])
@@ -445,6 +570,56 @@ class GitHubReader:
                 result.last_commit_at = latest
         result.listed["commits"] = commit_state
         return result
+
+    def is_tag(self, base: str, ref: str | None) -> bool | None:
+        """Whether ``ref`` names a tag; None when it is neither a tag nor a branch, or unread."""
+        if ref is None:
+            return None
+        for prefix, answer in (("tags", True), ("heads", False)):
+            found = self.parts.read(
+                "refs",
+                partial(self._body, f"{base}/git/ref/{prefix}/{quote(ref, safe='/')}"),
+            )
+            if found["status"] == "ok":
+                return answer
+            if found["status"] != "not_found":
+                return None
+        return None
+
+    def release_parts(self, base: str, payload: dict[str, Any], statuses: list[Any]) -> None:
+        """Fill a deployment's release parts (see the module docstring)."""
+        tag = self.is_tag(base, payload["ref"])
+        payload["tag"] = tag
+        run_id = run_of(statuses)
+        payload["pipeline_id"] = run_id
+        if run_id is None:
+            unread = {"status": "not_supported", "error": NO_RUN}
+            payload["trigger"] = dict(unread)
+            payload["deployment_approvals"] = dict(unread)
+        else:
+            path = f"{base}/actions/runs/{run_id}"
+            payload["trigger"] = self.parts.read(
+                "pipelines", lambda: trigger_part(self.client.get_json(path), tag)
+            )
+            environment = payload["environment"]
+            payload["deployment_approvals"] = self.parts.read(
+                "deployment_details",
+                lambda: approvals_part(
+                    self.client.get_json(f"{path}/approvals"), environment, statuses
+                ),
+            )
+        ref = payload["ref"]
+        if tag is not True or ref is None:
+            payload["release"] = {"status": "none"}
+            return
+        found = self.parts.read(
+            "releases",
+            lambda: release_part(
+                self.client.get_json(f"{base}/releases/tags/{quote(ref, safe='')}")
+            ),
+        )
+        # A tag without a release is an answer, not a failure.
+        payload["release"] = {"status": "none"} if found["status"] == "not_found" else found
 
     def pipeline(self, base: str, sha: str | None, branch: str | None) -> dict[str, Any]:
         if sha is None:

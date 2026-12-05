@@ -1,13 +1,14 @@
 """Judging one production release against its practice (RG.3, docs/RELEASE_GOVERNANCE.md).
 
-Pure functions over a deployment's observation (``baluarte.integrations.gitlab.changes``) and the
-project's release protections (``baluarte.integrations.gitlab.release_protections``), used by the
-``gitlab.release.follows_practice`` rule. People are as GitLab records them:
+Pure functions over a deployment's observation (``baluarte.integrations.gitlab.changes``, or
+``baluarte.integrations.github.changes`` in the same shape) and the project's release protections
+(``baluarte.integrations.gitlab.release_protections`` or its GitHub counterpart), used by the
+``gitlab.release.follows_practice`` rule. People are as the provider records them:
 
 - whoever **started** the release is the user of the pipeline it ran in (for a tag, the tag's
-  creator);
+  creator); on GitHub, the workflow run's actor;
 - the **approvers** are the deployment's approvals with status ``approved``;
-- the **deployer** is the deployment's user.
+- the **deployer** is the deployment's user (on GitHub, its creator).
 
 Each check gives pass, fail or unknown; a check that cannot be read is unknown, never a pass.
 """
@@ -35,15 +36,36 @@ class Release:
     deployer: str | None
 
 
-def protected_tags(protections: Mapping[str, Any] | None) -> list[str] | None:
-    """The project's protected tag patterns, or None when they were not read."""
+def protected_tags(protections: Mapping[str, Any] | None) -> list[dict[str, Any]] | None:
+    """The project's protected tag patterns (``name``, and on GitHub ``exclude``), or None when
+    they were not read."""
     part = (protections or {}).get("protected_tags")
     if not isinstance(part, dict) or part.get("status") != "ok":
         return None
     items = part.get("items")
     if not isinstance(items, list):
         return None
-    return [item["name"] for item in items if isinstance(item, dict) and "name" in item]
+    return [item for item in items if isinstance(item, dict) and isinstance(item.get("name"), str)]
+
+
+def tag_protected(patterns: list[dict[str, Any]], tag: str) -> bool:
+    """Whether a pattern covers ``tag`` and none of that pattern's exclusions does."""
+    return any(
+        matches(item["name"], tag)
+        and not any(
+            matches(excluded, tag)
+            for excluded in item.get("exclude") or []
+            if isinstance(excluded, str)
+        )
+        for item in patterns
+    )
+
+
+def _tags_unread(protections: Mapping[str, Any] | None) -> str:
+    part = (protections or {}).get("protected_tags")
+    if isinstance(part, dict) and part.get("status") == "unsupported":
+        return "the repository's plan does not offer tag rulesets, so its tags cannot be protected"
+    return "the project's protected tags were not read"
 
 
 def _part(payload: Mapping[str, Any], name: str) -> dict[str, Any] | None:
@@ -57,7 +79,9 @@ def _approvals(payload: Mapping[str, Any]) -> tuple[list[dict[str, Any]] | None,
     if part is None:
         return None, "its approvals were not read"
     if part.get("status") == "not_supported":
-        return None, "GitLab did not report its approvals (Premium or Ultimate)"
+        return None, part.get(
+            "error"
+        ) or "GitLab did not report its approvals (Premium or Ultimate)"
     if part.get("status") != "ok" or not isinstance(part.get("approvals"), list):
         return None, f"its approvals could not be read ({part.get('status')})"
     approved = [
@@ -72,11 +96,13 @@ def _started_by(payload: Mapping[str, Any]) -> tuple[str | None, str | None]:
     part = _part(payload, "trigger")
     if part is None:
         return None, "who started it was not read"
+    if part.get("status") == "not_supported" and part.get("error"):
+        return None, f"who started it is not known: {part['error']}"
     if part.get("status") != "ok":
         return None, f"who started it could not be read ({part.get('status')})"
     user = part.get("user")
     if not isinstance(user, str):
-        return None, "GitLab did not record who started it"
+        return None, "who started it was not recorded"
     return user, None
 
 
@@ -110,8 +136,8 @@ def judge(
         if settings.production_from == "tag":
             patterns = protected_tags(protections)
             if patterns is None:
-                checks.append(("unknown", "the project's protected tags were not read"))
-            elif not any(matches(pattern, ref or "") for pattern in patterns):
+                checks.append(("unknown", _tags_unread(protections)))
+            elif not tag_protected(patterns, ref or ""):
                 checks.append(("fail", f"the tag {ref} of {name} is not protected"))
             else:
                 checks.append(("pass", f"the tag {ref} is protected"))
@@ -154,7 +180,7 @@ def judge(
                 )
         if not settings.deployer_may_approve:
             if deployer is None:
-                checks.append(("unknown", f"GitLab did not record who deployed {name}"))
+                checks.append(("unknown", f"who deployed {name} was not recorded"))
             elif deployer in approvers:
                 checks.append(("fail", f"{name} was deployed by {deployer}, who also approved it"))
 

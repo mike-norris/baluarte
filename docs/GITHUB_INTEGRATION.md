@@ -11,12 +11,12 @@ Each fact names its source page on docs.github.com (REST API version `2022-11-28
 | M13.1 Feasibility spike | This page: authentication, versions, endpoints, permissions, plans and rate limits per collection and rule, and the step plan | Done |
 | M13.2 Provider layer and connection | Provider on connections and normalized records; GitHub App and fine-grained token connections for GitHub.com (Enterprise Server later); capability probes; rate limits and retries; organization, team, repository and membership discovery | Done |
 | M13.3 Settings and rules | Repository settings, branch protection and rulesets, required reviews, visibility, security features; each rule type declares the providers it supports, and GitHub results carry their evidence | Done: provider-aware evaluation, branch settings, visibility, protection, reviews and two-factor (M13.3a); security features and label drift (M13.3b). Checked against a live organization's recordings in M22.1 and M22.2 |
-| M13.4 Change evidence and webhooks | Pull requests, reviews, workflow runs, deployments and releases; signed webhooks processed once per delivery and de-duplicated against scheduled collection | Done, fake-tested only: change evidence by scheduled collection (M13.4a) and signed webhooks (M13.4b). Releases are not read |
+| M13.4 Change evidence and webhooks | Pull requests, reviews, workflow runs, deployments and releases; signed webhooks processed once per delivery and de-duplicated against scheduled collection | Done, fake-tested only: change evidence by scheduled collection (M13.4a) and signed webhooks (M13.4b). Releases read since M22.4 |
 | M13.5 Issue register and acceptance | GitHub issues in the register (pull requests left out); one workspace with a GitLab and a GitHub connection evaluated by one baseline | Done, fake-tested only: issues, their evidence and the acceptance test ([ISSUE_REGISTER.md](ISSUE_REGISTER.md#github)) |
 | M22.1 Test organization and recordings | A test organization with throwaway repositories, a probe that records each read's real response with secrets and people replaced, and the fakes rebuilt from the recordings | Done: 80 reads of four throwaway repositories recorded, and replayed offline by new tests; the hand-written fakes stay, and M22.2 corrects them where the recordings differ. See [As built (M22.1)](#as-built-m221) |
 | M22.2 Differences fixed | Every **to verify** row settled from the recordings; collection, rules and change evidence corrected where GitHub differs from its documentation | Done: rows settled from the recordings and probes, with those that need the App or a second account kept marked; who merged a pull request is now read from the pull request. See [As built (M22.2)](#as-built-m222) |
 | M22.3 Install from Baluarte | The App created through GitHub's manifest flow and installed on the organization from the Connections page; its ID, private key, webhook secret and installation ID sealed without anyone typing or handling them | Done: created and installed on the test organization from a local deployment, and collected through the App. See [As built (M22.3)](#as-built-m223) |
-| M22.4 Releases | GitHub releases read into change evidence, and release practices and release checks judged on GitHub as on GitLab | Planned |
+| M22.4 Releases | GitHub releases read into change evidence, and release practices and release checks judged on GitHub as on GitLab | Done: a tag release approved by a second account checked on the test organization. See [As built (M22.4)](#as-built-m224) |
 | M22.5 Webhook relay | For deployments GitHub cannot reach: webhook deliveries are stored at a small relay outside the network and pulled by Baluarte. A ready-made Supabase relay with a click-by-click guide, and an open relay contract for other hosts | Planned |
 | M22.6 Acceptance | One workspace with a GitLab connection and a live GitHub connection, evaluated by one baseline, with GitHub changes arriving both by scheduled collection and through the relay; known limitations brought up to date | Planned |
 
@@ -99,7 +99,7 @@ Webhook reads are not collection runs: their observations and changes name the j
 | Issues | `GET /repos/{owner}/{repo}/issues?state=all&since=…` | repository `issues` read | Pull requests come back too and carry a `pull_request` key; Baluarte drops them from the register. `since` filters on last update, which suits incremental reads. The page is unclear on the default `state`, so Baluarte always sends `state=all`. *Source: Issues* |
 | Pull requests, reviews | `GET /repos/{owner}/{repo}/pulls?state=closed&base=…&sort=updated&direction=desc`, `GET …/pulls/{number}/reviews`, `GET …/pulls/{number}`, `GET …/commits/{sha}/pulls` | repository `pull_requests` read (and `contents` read for commits) | M13.4a. The pulls listing has no `updated_after`, so it is read newest first back to the cursor. *Recorded (M22.2).* **The listing leaves out `merged_by`**, so Baluarte reads each merged pull request in the window to learn who merged it. A squash merge's `merge_commit_sha` is the squash commit on the base branch. Commits made through the web or the API are committed by `web-flow` |
 | Workflow runs | `GET /repos/{owner}/{repo}/actions/runs?head_sha=…` | repository `actions` read | M13.4a. *Recorded (M22.2).* Each run has `event` (`push` or `pull_request`), `status`, `conclusion` and the workflow `name`. A pull request's runs are found by its head SHA, and a push's runs by `branch` and `head_sha` |
-| Deployments, releases | `GET /repos/{owner}/{repo}/deployments?environment=…`, `GET …/deployments/{id}/statuses` | repository `deployments` read; releases (M22.4) | M13.4a: deployments only. A deployment counts once its newest status is `success`. *Recorded (M22.2).* Deployments and their statuses read as documented. Releases are not read yet (M22.4) |
+| Deployments, releases | `GET /repos/{owner}/{repo}/deployments?environment=…`, `GET …/deployments/{id}/statuses` | repository `deployments` read; releases (M22.4) | M13.4a: deployments only. A deployment counts once its newest status is `success`. *Recorded (M22.2).* Deployments and their statuses read as documented. *M22.4:* every status is read (for the run and the approval time), with the run, its reviews, the tag or branch, and the tag's release; see [As built (M22.4)](#as-built-m224) |
 | Secret scanning alerts | `GET /repos/{owner}/{repo}/secret-scanning/alerts` | Repository or organization administrator; App `secret_scanning_alerts` | *Probed (M22.2).* A public repository with secret scanning on gives `200` and a list, which can be empty. A repository with it off, including a private one on the free plan, gives `404 Secret scanning is disabled on this repository.` The documentation's "404 when public" did not hold. Baluarte does not read alerts. Licensing for private repositories on paid plans stays **to verify**. *Source: Secret scanning* |
 | Code scanning alerts | `GET /repos/{owner}/{repo}/code-scanning/alerts` | App `security_events` | Gives 403 when GitHub Advanced Security is not enabled for the repository. *Source: Code scanning* |
 
@@ -238,6 +238,37 @@ The sandbox refuses every step. The App ID, installation ID and key fields left 
 - the organization's two-factor setting (`false`).
 
 GitHub refused none of the App's reads.
+
+### As built (M22.4)
+
+GitHub releases are judged by the release rules as on GitLab; [RELEASE_GOVERNANCE.md](RELEASE_GOVERNANCE.md#github) has the rules. Every request is a GET.
+
+- **Change evidence.** Each production deployment recorded also gets, in the `changes` run:
+  - all its statuses (`per_page=100`): the newest decides success as before; the log URL names the workflow run; the status after `waiting` dates the approval;
+  - `GET …/git/ref/tags/:ref`, then `…/git/ref/heads/:ref`;
+  - `GET …/actions/runs/:id` and `GET …/actions/runs/:id/approvals`;
+  - `GET …/releases/tags/:tag` for a tag.
+- **Release protections.** After the changes, for each repository in monitoring scope: `GET …/rulesets?targets=tag&includes_parents=true`, each tag ruleset (`GET …/rulesets/:id`), and `GET …/environments`.
+- **The App needs no new permission.** `actions` covers runs and reviews, `deployments` the deployments and statuses, `administration` the rulesets and `contents` the refs and releases.
+
+**Checked against the test organization.** A public repository, set up by a local script, has a tag ruleset protecting `*-release`, a `production` environment that requires the second test account with *Prevent self-review* on, and a workflow that deploys a pushed `*-release` tag to `production`. Pushing `v1.0.0-release` showed:
+
+- The deployment is created when the job is queued, with status `waiting`, and its `creator` is whoever pushed the tag.
+- The pusher could not approve (`current_user_can_approve: false`). The second account approved with a comment.
+- The statuses were then `queued`, `in_progress` and `success`, about 26 minutes after `waiting`.
+- The run's `actor` and `triggering_actor` are the pusher, and its review history has the approval, its comment and environment, but no time.
+- `GET …/git/ref/heads/<tag>` answers 404 and `…/tags/<tag>` 200.
+- The tag ruleset lists as `target: tag`, `enforcement: active`, with `refs/tags/*-release` included.
+- The private repository's rulesets answer `403 Upgrade to GitHub Pro …`; its environments list empty.
+
+A collection through the App then recorded all of it:
+- the deployment as a tag, with its run, pusher, approver and release;
+- the approval dated when the job was released;
+- the ruleset's `*-release` pattern;
+- the environment's one reviewer with self-review prevented;
+- the private repository's tags as `unsupported`.
+
+Judged against a tag practice, the release passed. Requiring two approvals failed it ("had 1 approval before it was deployed; 2 required"), and a default-branch practice failed it for deploying a tag. On this repository, Prevent self-review reads as on, so `gitlab.deployment.triggerer_cannot_approve` passes.
 
 ## Open questions
 

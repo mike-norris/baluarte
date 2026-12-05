@@ -34,6 +34,16 @@ Change rules (roadmap M13.4a): ``gitlab.change.reviewed``, ``gitlab.change.pipel
 ``gitlab.change.deployed_after_review`` judge pull requests, Actions workflow runs, direct pushes
 and deployments recorded in GitLab's change shape (``baluarte.integrations.github.changes``).
 GitHub has no test report API, so ``pipeline_passed`` with ``require_tests`` is ``unsupported``.
+
+Release rules (roadmap M22.4; docs/RELEASE_GOVERNANCE.md#github):
+
+- ``gitlab.release.follows_practice`` is judged as on GitLab, from the release parts the GitHub
+  change reader records for each deployment and the repository's release protections.
+- ``gitlab.deployment.triggerer_cannot_approve``: GitHub's equivalent of GitLab's project setting
+  is **Prevent self-review** on an environment's required reviewers. It passes when every
+  production environment that requires reviewers prevents self-review and fails when one does
+  not. With no production environment requiring reviewers nobody approves a deployment, so the
+  rule is ``unsupported`` for the repository; the release rule judges whether approval is needed.
 """
 
 from dataclasses import replace
@@ -47,8 +57,11 @@ from baluarte.policy.evaluation.changes import (
     CHANGE_DEPLOYED_AFTER_REVIEW,
     CHANGE_PIPELINE_PASSED,
     CHANGE_REVIEWED,
+    RELEASE_FOLLOWS_PRACTICE,
 )
 from baluarte.policy.evaluation.default_branch import DEFAULT_BRANCH_PROTECTED
+from baluarte.policy.evaluation.deployments import TRIGGERER_CANNOT_APPROVE
+from baluarte.policy.evaluation.deployments import _part as _triggerer_part
 from baluarte.policy.evaluation.engine import ProjectFacts, ProjectObservation, RuleEvaluator
 from baluarte.policy.evaluation.labels import LABELS_CONSISTENT
 from baluarte.policy.evaluation.visibility import VISIBILITY
@@ -383,6 +396,52 @@ def _no_test_reports(rule: Rule, _project: ProjectFacts) -> str | None:
 
 CHANGE_PIPELINE_PASSED_GITHUB = replace(CHANGE_PIPELINE_PASSED, unsupported=_no_test_reports)
 
+
+def _self_review_judge(_rule: Rule, observed: Any) -> tuple[bool, str]:
+    if observed["allowed"]:
+        return (
+            False,
+            "A production environment lets whoever started a workflow run approve its deployment "
+            "(Prevent self-review is off), so a tag's pusher can approve their own release.",
+        )
+    return True, "Every production environment that requires reviewers prevents self-review."
+
+
+def _self_review_unknown(project: ProjectFacts) -> str:
+    part = _triggerer_part(project)
+    if project.release is None or project.release.protections is None:
+        return (
+            f"The release protections of repository {project.path} have not been read yet; they "
+            "are read with change evidence."
+        )
+    if part is None:
+        return f"The release protections of repository {project.path} do not include reviewers."
+    detail = f": {part['error']}" if part.get("error") else ""
+    return (
+        f"The environments of repository {project.path} could not be read "
+        f"({part.get('status')}){detail}."
+    )
+
+
+def _no_reviewers(_rule: Rule, project: ProjectFacts) -> str | None:
+    part = _triggerer_part(project)
+    if part is not None and part.get("status") == "ok" and part.get("allowed") is None:
+        return (
+            f"No production environment of repository {project.path} requires reviewers, so "
+            "nobody approves its deployments; the release check judges whether approval is "
+            "required."
+        )
+    return None
+
+
+TRIGGERER_CANNOT_APPROVE_GITHUB = replace(
+    TRIGGERER_CANNOT_APPROVE,
+    judge=_self_review_judge,
+    value_unknown=_self_review_unknown,
+    unsupported=_no_reviewers,
+)
+
+
 EVALUATORS: tuple[RuleEvaluator, ...] = (
     VISIBILITY_GITHUB,
     DEFAULT_BRANCH_PROTECTED_GITHUB,
@@ -393,6 +452,8 @@ EVALUATORS: tuple[RuleEvaluator, ...] = (
     CHANGE_REVIEWED,
     CHANGE_PIPELINE_PASSED_GITHUB,
     CHANGE_DEPLOYED_AFTER_REVIEW,
+    RELEASE_FOLLOWS_PRACTICE,
+    TRIGGERER_CANNOT_APPROVE_GITHUB,
 )
 
 

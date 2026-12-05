@@ -1001,6 +1001,12 @@ export const helpTopics: readonly HelpTopic[] = [
           template setting <code>deployments.forbid_pipeline_triggerer_approval</code> turns it off
           through a change set.
         </p>
+        <p>
+          GitHub repositories are judged the same way. Who started a release is whoever pushed its
+          tag, the approvers are the reviewers of its production environment, and the rule checks
+          that the environment has <strong>Prevent self-review</strong> on. Only deployments made by
+          GitHub Actions workflows record who approved them.
+        </p>
       </>
     ),
   },

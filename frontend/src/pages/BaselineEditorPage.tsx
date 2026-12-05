@@ -169,7 +169,8 @@ function YamlHelp() {
         </li>
         <li>
           Rule <code className="font-monospace">gitlab.deployment.triggerer_cannot_approve</code>{" "}
-          with no settings; it needs GitLab Premium or Ultimate.
+          with no settings; it needs GitLab Premium or Ultimate, and on GitHub judges Prevent
+          self-review on production environments.
         </li>
         <li>
           Each rule has a unique <code className="font-monospace">id</code> and an optional{" "}

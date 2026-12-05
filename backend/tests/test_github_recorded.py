@@ -31,6 +31,7 @@ from baluarte.jobs.worker import Worker
 from baluarte.policy.assignments import Target, assign
 from baluarte.policy.evaluation.runner import EVALUATE, evaluate
 from baluarte.policy.store import save_version
+from baluarte.releases import practices
 
 pytestmark = pytest.mark.db
 
@@ -95,6 +96,7 @@ def test_the_recorded_organization_is_read_without_gaps(
             f"{ORGANIZATION}/beta-ruleset": "public",
             f"{ORGANIZATION}/beta-open": "public",
             f"{ORGANIZATION}/beta-private": "private",
+            f"{ORGANIZATION}/beta-release": "public",
         }
         # The pulls listing leaves out who merged; it is read from each pull request.
         mergers = {
@@ -102,7 +104,7 @@ def test_the_recorded_organization_is_read_without_gaps(
             for row in db.scalars(select(Observation))
             if isinstance(row.payload, dict) and row.payload.get("kind") == "merge_request"
         }
-        assert mergers == {1: "member-1", 3: "member-1"}
+        assert mergers == {1: "member-2", 3: "member-2"}
         failed = [
             (r.kind, r.status, r.error)
             for r in db.scalars(select(CollectionRun))
@@ -158,4 +160,59 @@ def test_the_shared_baseline_on_the_recorded_organization(
         ("beta-private", "no-override"): "unsupported",
         ("beta-private", "two-factor"): "fail",
         ("beta-private", "few-maintainers"): "unsupported",
+        ("beta-release", "private-only"): "fail",
+        ("beta-release", "protected"): "fail",
+        ("beta-release", "two-reviews"): "fail",
+        ("beta-release", "no-override"): "unsupported",
+        ("beta-release", "two-factor"): "fail",
+        ("beta-release", "few-maintainers"): "unsupported",
     }
+
+
+RELEASES = """\
+apiVersion: baluarte.io/v1alpha1
+kind: GitLabBaseline
+metadata:
+  name: recorded-releases
+spec:
+  scope:
+    groups: ["*"]
+  rules:
+    - id: releases
+      type: gitlab.release.follows_practice
+    - id: self-review
+      type: gitlab.deployment.triggerer_cannot_approve
+"""
+
+
+def test_the_recorded_release_is_judged_against_a_tag_practice(
+    migrated_engine: Engine, environment: None
+) -> None:
+    """M22.4: a tag pushed by one account and approved by another, deployed by a workflow."""
+    github = RecordedGitHub(RECORDING)
+    connection_id = _collect_all(migrated_engine, github.transport, ORGANIZATION)
+    with Session(migrated_engine) as db:
+        instance = db.get_one(GitLabInstance, connection_id)
+        target = Target(
+            target_type="instance", target_id=instance.id, path=instance.base_url, state=None
+        )
+        assign(db, instance.id, save_version(db, RELEASES).policy, target)
+        found = practices.create(
+            db, "tags", "release_tag", {"require_merge_request_review": False}, None, "test"
+        )
+        practices.assign(db, instance, found, target, "test")
+        db.commit()
+    assert Worker(migrated_engine, {EVALUATE: evaluate}).run_once()
+    table = {
+        (path.removeprefix(f"{ORGANIZATION}/"), rule): row
+        for (path, rule), row in outcomes(migrated_engine, connection_id).items()
+    }
+    release = table[("beta-release", "releases")]
+    assert release.outcome == "pass", release.reason
+    assert release.observed is not None
+    assert release.observed["changes"] == 1
+    assert table[("beta-release", "self-review")].outcome == "pass"
+    # A deployment of a commit, not a tag or a branch: its kind is not known.
+    assert table[("beta-classic", "releases")].outcome == "unknown"
+    # No production environment requires reviewers.
+    assert table[("beta-open", "self-review")].outcome == "unsupported"
