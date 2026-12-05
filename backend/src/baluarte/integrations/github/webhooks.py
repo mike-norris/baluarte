@@ -1,7 +1,9 @@
 """Signed GitHub webhooks (roadmap M13.4b; docs/GITHUB_INTEGRATION.md#webhooks).
 
 A GitHub connection with a webhook secret (``connection_webhook_secret:<id>``, sealed like its
-token) accepts deliveries at ``POST /api/v1/webhooks/github/<connection id>``:
+token) accepts deliveries at ``POST /api/v1/webhooks/github/<connection id>``, or pulls them from
+a relay outside the network (``baluarte.integrations.github.relay``, M22.5); both go through
+``accept``:
 
 1. The body is read, at most ``MAX_BODY`` bytes, and its ``X-Hub-Signature-256`` checked: the
    HMAC-SHA256 of the raw body under the secret, compared in constant time. Nothing is parsed or
@@ -32,6 +34,7 @@ never duplicate a record. Each read queues an evaluation of the connection.
 
 import hashlib
 import hmac
+import json
 import logging
 import re
 from datetime import datetime, timedelta
@@ -44,6 +47,7 @@ from sqlalchemy.orm import Session
 
 from baluarte.changes import settings as change_settings
 from baluarte.configuration.crypto import SecretUnavailable, load_secret_box
+from baluarte.configuration.store import read_secret_value
 from baluarte.connections import (
     CONNECTION,
     ConnectionRefused,
@@ -134,6 +138,60 @@ def _repository_id(payload: dict[str, Any]) -> int | None:
     return found if type(found) is int else None
 
 
+class Refused(Exception):
+    """A delivery that is not accepted, with the HTTP status a direct delivery is answered with.
+
+    ``permanent`` is False when the delivery may be accepted later (the secret cannot be read).
+    """
+
+    def __init__(self, status: int, message: str, permanent: bool = True) -> None:
+        super().__init__(message)
+        self.status = status
+        self.permanent = permanent
+
+
+NOT_SET_UP = "No webhook is set up at this address"
+Outcome = Literal["queued", "ignored", "duplicate"]
+
+
+def accept(
+    db: Session,
+    connection_id: int,
+    body: bytes,
+    supplied: str | None,
+    event: str | None,
+    delivery_id: str | None,
+    via: Literal["direct", "relay"] = "direct",
+) -> Outcome:
+    """Verify one delivery and record it (``receive``), or raise ``Refused``. The caller commits.
+
+    Nothing is parsed before the signature matches.
+    """
+    if not valid_headers(event, delivery_id):
+        raise Refused(400, "X-GitHub-Event and X-GitHub-Delivery are required")
+    if len(body) > MAX_BODY:
+        raise Refused(413, "The delivery is too large")
+    connection = db.get(GitLabInstance, connection_id)
+    if connection is None or connection.provider != "github" or connection.removed_at:
+        raise Refused(404, NOT_SET_UP)
+    try:
+        secret = read_secret_value(db, secret_name(connection_id), load_secret_box())
+    except SecretUnavailable as error:
+        raise Refused(503, "The webhook secret cannot be read", permanent=False) from error
+    if secret is None:
+        raise Refused(404, NOT_SET_UP)
+    if not verified(secret, body, supplied):
+        raise Refused(401, "The signature does not match")
+    try:
+        payload: Any = json.loads(body)
+    except ValueError as error:
+        raise Refused(400, "The body is not JSON") from error
+    if not isinstance(payload, dict):
+        raise Refused(400, "The body is not a JSON object")
+    outcome, _ = receive(db, connection, str(delivery_id), str(event), body, payload, via)
+    return outcome
+
+
 def receive(
     db: Session,
     connection: GitLabInstance,
@@ -141,7 +199,8 @@ def receive(
     event: str,
     body: bytes,
     payload: dict[str, Any],
-) -> tuple[Literal["queued", "ignored", "duplicate"], int | None]:
+    via: Literal["direct", "relay"] = "direct",
+) -> tuple[Outcome, int | None]:
     """Record a verified delivery once and queue its work. The caller commits."""
     action = payload.get("action")
     read = None if connection.paused else read_of(event, payload)
@@ -157,6 +216,7 @@ def receive(
             body_sha256=hashlib.sha256(body).hexdigest(),
             status=status,
             error="the connection is paused" if connection.paused else None,
+            via=via,
         )
         .on_conflict_do_nothing(index_elements=["instance_id", "delivery_id"])
         .returning(WebhookDelivery.id)

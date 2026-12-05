@@ -2312,10 +2312,40 @@ export const helpTopics: readonly HelpTopic[] = [
           </li>
           <li>
             A <strong>webhook</strong> on a GitHub connection is optional. It makes Baluarte read a
-            repository again within seconds of a change, but only if GitHub can reach Baluarte,
-            which a deployment on a private network usually cannot. The App is created without one.
-            To add one, set it up on the connection and copy its URL and secret, shown once, into
-            the organization&apos;s settings on GitHub.
+            repository again within seconds of a change. The App is created without one. Choose how
+            GitHub reaches Baluarte in the connection&apos;s Webhook panel:
+            <ul>
+              <li>
+                <strong>Directly</strong>, when Baluarte has an address GitHub can reach from the
+                internet: set up the webhook and copy its URL and secret, shown once, to GitHub.
+              </li>
+              <li>
+                <strong>Through a relay</strong>, when Baluarte is on a private network (the usual
+                case). GitHub sends each delivery to a small relay on the internet, and Baluarte
+                collects it from inside the network every few seconds; nothing inbound is opened,
+                and Baluarte still checks GitHub&apos;s signature. A ready-made relay runs on a free
+                Supabase project and is set up entirely in web pages, in about 20 minutes:
+                <ol>
+                  <li>
+                    In Supabase, create a project, run the relay&apos;s SQL in the SQL Editor, and
+                    deploy its function as <code>baluarte-relay</code>, then turn off Verify JWT
+                    (the function&apos;s Details, Function configuration).
+                  </li>
+                  <li>
+                    Here, choose <strong>Through a relay</strong>, paste the function&apos;s address
+                    and copy the pull token, shown once, to the function&apos;s secret{" "}
+                    <code>PULL_TOKEN</code>. <strong>Test relay</strong> confirms it.
+                  </li>
+                  <li>
+                    Click <strong>Set up webhook</strong> and, in the GitHub App&apos;s settings,
+                    turn its webhook on with the relay&apos;s address, the secret and the events
+                    listed.
+                  </li>
+                </ol>
+                The SQL, the function and the full guide are in the deployment&apos;s{" "}
+                <code>deploy/webhook-relay</code> folder and <code>docs/WEBHOOK_RELAY.md</code>.
+              </li>
+            </ul>
           </li>
           <li>
             <strong>Pause</strong> stops scheduled collection; <strong>Remove</strong> also forgets

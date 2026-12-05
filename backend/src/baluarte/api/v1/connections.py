@@ -12,7 +12,7 @@ from typing import Annotated, Any, Literal
 import httpx
 from fastapi import APIRouter, Depends, HTTPException, Path, status
 from pydantic import AwareDatetime, BaseModel, Field
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from baluarte import audit, connections
@@ -21,10 +21,15 @@ from baluarte.auth.dependencies import Principal, auth_settings, database, requi
 from baluarte.auth.roles import Permission
 from baluarte.auth.settings import AuthSettings
 from baluarte.configuration.crypto import SecretUnavailable, load_secret_box
-from baluarte.configuration.store import delete_secret, secret_stored, write_secret
+from baluarte.configuration.store import (
+    delete_secret,
+    read_secret_value,
+    secret_stored,
+    write_secret,
+)
 from baluarte.connections import ConnectionConflict, ConnectionRefused
-from baluarte.db.models import GitLabInstance, WebhookDelivery
-from baluarte.integrations.github import app_setup, webhooks
+from baluarte.db.models import GitLabInstance, WebhookDelivery, WebhookRelay
+from baluarte.integrations.github import app_setup, relay, webhooks
 from baluarte.integrations.gitlab.client import GitLabClient, GitLabError
 from baluarte.integrations.gitlab.diagnostics import DiagnosticsReport, run_diagnostics
 from baluarte.integrations.gitlab.freshness import (
@@ -566,6 +571,26 @@ class WebhookDeliveryOut(BaseModel):
     received_at: AwareDatetime
     processed_at: AwareDatetime | None
     error: str | None
+    # ``direct`` from GitHub, or pulled from the relay (M22.5).
+    via: Literal["direct", "relay"]
+
+
+class RelayOut(BaseModel):
+    """Where deliveries wait outside the network, and how the last pulls went (M22.5)."""
+
+    url: str
+    created_by: str
+    created_at: AwareDatetime
+    last_pulled_at: AwareDatetime | None
+    last_success_at: AwareDatetime | None
+    last_error: str | None
+    # How many deliveries the relay still held after the last pull, when it says.
+    waiting: int | None
+    pulled: int
+    refused: int
+    # Why the latest refused delivery was refused, and when.
+    last_refused_at: AwareDatetime | None
+    last_refusal: str | None
 
 
 class WebhookOut(BaseModel):
@@ -575,6 +600,29 @@ class WebhookOut(BaseModel):
     # The events Baluarte acts on; subscribe the webhook to these.
     events: list[str]
     deliveries: list[WebhookDeliveryOut]
+    # Set when deliveries are pulled from a relay instead of sent to ``url``.
+    relay: RelayOut | None = None
+
+
+class RelayIn(BaseModel):
+    url: str = Field(min_length=9, max_length=2000, description="The relay's HTTPS address")
+    new_token: bool = Field(
+        default=False, description="Generate a new pull token; the old one stops working at once"
+    )
+
+
+class RelaySetOut(BaseModel):
+    url: str
+    # Shown once, when generated: the relay needs it as its pull token. Sealed, never returned
+    # again.
+    pull_token: str | None
+    contract: str
+
+
+class RelayTestOut(BaseModel):
+    ok: bool
+    waiting: int | None
+    error: str | None
 
 
 class WebhookSecretOut(BaseModel):
@@ -632,10 +680,156 @@ def read_webhook(
                 received_at=item.received_at,
                 processed_at=item.processed_at,
                 error=item.error,
+                via=item.via,  # type: ignore[arg-type]
             )
             for item in recent
         ],
+        relay=_relay_out(db.scalar(select(WebhookRelay).where(WebhookRelay.instance_id == row.id))),
     )
+
+
+def _relay_out(row: WebhookRelay | None) -> RelayOut | None:
+    if row is None:
+        return None
+    return RelayOut(
+        url=row.url,
+        created_by=row.created_by,
+        created_at=row.created_at,
+        last_pulled_at=row.last_pulled_at,
+        last_success_at=row.last_success_at,
+        last_error=row.last_error,
+        waiting=row.waiting,
+        pulled=row.pulled,
+        refused=row.refused,
+        last_refused_at=row.last_refused_at,
+        last_refusal=row.last_refusal,
+    )
+
+
+def relay_resolver() -> connections.Resolver | None:
+    """The DNS lookup for relay addresses; None uses the system's. Overridden in tests."""
+    return None
+
+
+@router.put(
+    "/{connection_id}/webhook/relay",
+    response_model=RelaySetOut,
+    summary="Pull a GitHub connection's webhook deliveries from a relay",
+    description="For a deployment GitHub cannot reach (docs/WEBHOOK_RELAY.md). Saves the relay's "
+    "HTTPS address; the worker pulls its deliveries every few seconds and verifies each as a "
+    "direct delivery. A pull token is generated the first time, or with `new_token`, and "
+    "returned once; give it to the relay. Requires the `X-CSRF-Token` header. Audited (never the "
+    "token).",
+    responses=_ERRORS,
+)
+def set_relay(
+    connection_id: ConnectionId,
+    body: RelayIn,
+    principal: Annotated[Principal, Depends(require(Permission.SETTINGS_MANAGE))],
+    db: Annotated[Session, Depends(database)],
+    resolve: Annotated[connections.Resolver | None, Depends(relay_resolver)],
+) -> RelaySetOut:
+    row = _github(db, connection_id)
+    box = load_secret_box()
+    if box is None:
+        raise _refused(ConnectionRefused("A relay needs BALUARTE_SECRET_KEY_FILE to be set"))
+    try:
+        url = relay.check_relay_url(body.url, resolve)
+    except ConnectionRefused as error:
+        raise _refused(error) from error
+    found = db.scalar(select(WebhookRelay).where(WebhookRelay.instance_id == row.id))
+    token_name = connections.relay_token_name(row.id)
+    token: str | None = None
+    if found is None or body.new_token or not secret_stored(db, token_name):
+        token = secrets.token_urlsafe(32)
+        write_secret(db, token_name, token, box, principal.actor)
+    if found is None:
+        found = WebhookRelay(instance_id=row.id, url=url, created_by=principal.actor)
+        db.add(found)
+    previous = found.url
+    found.url = url
+    found.last_error = None
+    found.next_pull_at = db.execute(select(func.now())).scalar_one()
+    audit.record(
+        db,
+        actor=principal.actor,
+        action="connection.webhook_relay_set",
+        resource_type="gitlab_instance",
+        resource_id=str(row.id),
+        details={
+            "url": row.base_url,
+            "relay": url,
+            "previous_relay": previous if previous != url else None,
+            "new_token": token is not None,
+        },
+    )
+    db.commit()
+    return RelaySetOut(url=url, pull_token=token, contract=relay.CONTRACT)
+
+
+@router.post(
+    "/{connection_id}/webhook/relay/test",
+    response_model=RelayTestOut,
+    summary="Test a GitHub connection's relay",
+    description="Asks the relay for one delivery with the pull token, without accepting or "
+    "acknowledging it, and says whether that worked and how many deliveries wait. Requires the "
+    "`X-CSRF-Token` header.",
+    responses=_ERRORS,
+)
+def test_relay(
+    connection_id: ConnectionId,
+    _: Annotated[Principal, Depends(require(Permission.SETTINGS_MANAGE))],
+    db: Annotated[Session, Depends(database)],
+    transport: Annotated[httpx.BaseTransport | None, Depends(github_transport)],
+    resolve: Annotated[connections.Resolver | None, Depends(relay_resolver)],
+) -> RelayTestOut:
+    row = _github(db, connection_id)
+    found = db.scalar(select(WebhookRelay).where(WebhookRelay.instance_id == row.id))
+    if found is None:
+        raise _refused(LookupError(connection_id))
+    try:
+        token = read_secret_value(db, connections.relay_token_name(row.id), load_secret_box())
+    except SecretUnavailable:
+        token = None
+    if token is None:
+        return RelayTestOut(ok=False, waiting=None, error="The pull token cannot be read")
+    url = found.url
+    db.rollback()  # no transaction open while the relay is asked
+    try:
+        waiting = relay.test(url, token, transport, resolve)
+    except (relay.RelayError, ConnectionRefused) as error:
+        return RelayTestOut(ok=False, waiting=None, error=str(error))
+    return RelayTestOut(ok=True, waiting=waiting, error=None)
+
+
+@router.delete(
+    "/{connection_id}/webhook/relay",
+    status_code=status.HTTP_204_NO_CONTENT,
+    summary="Stop pulling a GitHub connection's relay",
+    description="Forgets the relay and its pull token; what is still stored there stays until "
+    "the relay deletes it (7 days). Requires the `X-CSRF-Token` header. Audited.",
+    responses=_ERRORS,
+)
+def remove_relay(
+    connection_id: ConnectionId,
+    principal: Annotated[Principal, Depends(require(Permission.SETTINGS_MANAGE))],
+    db: Annotated[Session, Depends(database)],
+) -> None:
+    row = _github(db, connection_id)
+    found = db.scalar(select(WebhookRelay).where(WebhookRelay.instance_id == row.id))
+    if found is None:
+        return
+    db.delete(found)
+    delete_secret(db, connections.relay_token_name(row.id))
+    audit.record(
+        db,
+        actor=principal.actor,
+        action="connection.webhook_relay_removed",
+        resource_type="gitlab_instance",
+        resource_id=str(row.id),
+        details={"url": row.base_url, "relay": found.url},
+    )
+    db.commit()
 
 
 @router.post(

@@ -27,6 +27,7 @@ from baluarte.compliance.retention import RetentionSchedule
 from baluarte.compliance.shipping import ShippingSchedule
 from baluarte.config import ConfigurationError, database_url
 from baluarte.db.migrate import head_revisions, wait_for_database
+from baluarte.integrations.github.relay import RelaySchedule
 from baluarte.integrations.gitlab.jobs import (
     AddedConnectionsSchedule,
     CollectionHealth,
@@ -232,6 +233,7 @@ def main(argv: list[str] | None = None) -> int:
             RetentionSchedule(engine),
             ShippingSchedule(engine),
             NotificationSchedule(engine),
+            RelaySchedule(engine),
         )
     worker = Worker(
         engine,
