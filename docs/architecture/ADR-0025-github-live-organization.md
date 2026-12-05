@@ -27,6 +27,10 @@ Most deployments run inside a private corporate network that GitHub cannot reach
 
 - The App is created **without a webhook**. Scheduled collection is the main path.
 - A deployment that GitHub can reach adds the webhook in the App's settings on GitHub.
-- M22.5's acceptance is to be re-planned around scheduled collection, with webhooks optional.
+- Webhooks reach a deployment on a private network through a **relay**: a small service on the internet stores each delivery exactly as GitHub sent it, and Baluarte pulls from it. Nothing inbound is opened, and Baluarte still verifies GitHub's signature. This is the preferred setup without inbound internet access.
+  - It is built into Baluarte.
+  - It ships ready-made on Supabase with a guide for non-technical implementers, and as an open contract for other hosts.
+  - The relay deletes each delivery once Baluarte acknowledges it, and purges any delivery left uncollected after 7 days.
+  - It is added as M22.5. Acceptance moves to M22.6 and proves both scheduled collection and the relay.
 - The manifest and install redirects go through the person's browser, so they work on a private network. GitHub accepted `http://127.0.0.1`.
 
