@@ -60,7 +60,8 @@ describe("time summary", () => {
   it("filters and regroups through the URL", async () => {
     const calls = api(auditor, {
       "GET /api/v1/time/labels?*": () => json({ items: ["type::bug"] }),
-      [`GET /api/v1/time/summary?${PERIOD}&tag=team%3Apayments&label=type%3A%3Abug&by=tag%3Ateam`]:
+      "GET /api/v1/time/milestones?*": () => json({ items: ["2026.12"] }),
+      [`GET /api/v1/time/summary?${PERIOD}&tag=team%3Apayments&label=type%3A%3Abug&milestone=2026.12&by=tag%3Ateam`]:
         () => json(timeSummary({ by: "tag:team", rows: [] })),
     });
     const user = userEvent.setup();
@@ -70,12 +71,14 @@ describe("time summary", () => {
     await screen.findByRole("option", { name: "team=payments" });
     await user.selectOptions(within(form).getByLabelText("Tag"), "team:payments");
     await pick(user, "Label", "bug", "type::bug", form);
+    // Chosen from the milestones with logged time, never typed in.
+    await pick(user, "Milestone", "2026", "2026.12", form);
     await user.selectOptions(within(form).getByLabelText("Group by"), "tag:team");
     await user.click(within(form).getByRole("button", { name: "Apply" }));
 
     expect(await screen.findByText("No time was logged in this period.")).toBeInTheDocument();
     expect(router.state.location.search).toBe(
-      `?${PERIOD}&tag=team%3Apayments&label=type%3A%3Abug&by=tag%3Ateam`,
+      `?${PERIOD}&tag=team%3Apayments&label=type%3A%3Abug&milestone=2026.12&by=tag%3Ateam`,
     );
     expect(calls.at(-1)?.url).toContain("by=tag%3Ateam");
   });
