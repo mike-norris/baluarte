@@ -310,6 +310,7 @@ class ProviderTeam(Base):
 
 
 WEBHOOK_STATUSES = ("queued", "processed", "ignored", "failed")
+WEBHOOK_VIA = ("direct", "relay")
 
 
 class WebhookDelivery(Base):
@@ -323,6 +324,7 @@ class WebhookDelivery(Base):
     __table_args__ = (
         UniqueConstraint("instance_id", "delivery_id"),
         one_of("status", WEBHOOK_STATUSES),
+        one_of("via", WEBHOOK_VIA),
         CheckConstraint("char_length(delivery_id) BETWEEN 1 AND 100", name="delivery_id_length"),
         sha256_hex("body_sha256"),
         Index(
@@ -346,6 +348,44 @@ class WebhookDelivery(Base):
     received_at: Mapped[datetime] = utc_now()
     processed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     error: Mapped[str | None] = mapped_column(Text)
+    # ``direct`` from GitHub, or pulled from the connection's ``relay`` (M22.5).
+    via: Mapped[str] = mapped_column(Text, server_default="direct")
+
+
+class WebhookRelay(Base):
+    """Where a connection's webhook deliveries wait outside the network (roadmap M22.5).
+
+    The worker pulls deliveries from ``url`` with the pull token sealed as
+    ``connection_relay_token:<instance id>``; ``lease_owner`` and ``lease_until`` keep two workers
+    from pulling the same relay at once. The rest says how the last pulls went.
+    """
+
+    __tablename__ = "webhook_relay"
+    __table_args__ = (
+        UniqueConstraint("instance_id"),
+        CheckConstraint("url ~ '^https://'", name="https"),
+        CheckConstraint(
+            "pulled >= 0 AND refused >= 0 AND (waiting IS NULL OR waiting >= 0)", name="counts"
+        ),
+    )
+
+    id: Mapped[int] = pk()
+    instance_id: Mapped[int] = mapped_column(ForeignKey("gitlab_instance.id"))
+    url: Mapped[str] = mapped_column(Text)
+    created_by: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[datetime] = utc_now()
+    next_pull_at: Mapped[datetime] = utc_now()
+    lease_owner: Mapped[str | None] = mapped_column(Text)
+    lease_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    last_pulled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    last_success_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    last_error: Mapped[str | None] = mapped_column(Text)
+    waiting: Mapped[int | None] = mapped_column(Integer)
+    pulled: Mapped[int] = mapped_column(BigInteger, server_default="0")
+    refused: Mapped[int] = mapped_column(BigInteger, server_default="0")
+    # Why the latest refused delivery was refused, and when: refusals are not recorded.
+    last_refused_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    last_refusal: Mapped[str | None] = mapped_column(Text)
 
 
 class GitHubAppSetup(Base):
@@ -3423,7 +3463,8 @@ class StoredSecret(Base):
             "name IN ({}) OR name ~ '^connection_token:[1-9][0-9]*$' "
             "OR name ~ '^connection_webhook_secret:[1-9][0-9]*$' "
             "OR name ~ '^github_app_key:[1-9][0-9]*$' "
-            "OR name ~ '^github_app_webhook_secret:[1-9][0-9]*$'".format(
+            "OR name ~ '^github_app_webhook_secret:[1-9][0-9]*$' "
+            "OR name ~ '^connection_relay_token:[1-9][0-9]*$'".format(
                 ", ".join(f"'{name}'" for name in SECRET_NAMES)
             ),
             name="name_allowed",

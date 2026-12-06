@@ -82,8 +82,9 @@ function body(call: Call | undefined): unknown {
   return JSON.parse(String(call?.init?.body ?? "null"));
 }
 
-function webhook(configured: boolean) {
+function webhook(configured: boolean, relay: unknown = null) {
   return {
+    relay,
     configured,
     url: "https://baluarte.example.test/api/v1/webhooks/github/5",
     events: ["pull_request", "push"],
@@ -98,6 +99,7 @@ function webhook(configured: boolean) {
             received_at: "2026-11-21T10:00:00Z",
             processed_at: "2026-11-21T10:00:20Z",
             error: null,
+            via: "relay",
           },
         ]
       : [],
@@ -378,5 +380,60 @@ describe("ConnectionsPage", () => {
     expect(within(panel).getByRole("button", { name: "Rotate secret" })).toBeInTheDocument();
     const post = calls.find((call) => call.init?.method === "POST");
     expect(post?.url).toMatch(/\/connections\/5\/webhook$/);
+  });
+
+  it("pulls deliveries through a relay, shows the pull token once and tests it", async () => {
+    const org = connection(5, {
+      provider: "github",
+      url: "https://github.com/acme",
+      primary: false,
+      source: "connections_page",
+      version: "github.com",
+      edition: null,
+    });
+    const address = "https://abc.supabase.co/functions/v1/baluarte-relay";
+    let relay: unknown = null;
+    const calls = api(admin, {
+      "GET /api/v1/connections": () => json({ connections: [org] }),
+      "GET /api/v1/connections/5/webhook": () => json(webhook(true, relay)),
+      "PUT /api/v1/connections/5/webhook/relay": () => {
+        relay = {
+          url: address,
+          created_by: "admin",
+          created_at: "2026-12-05T10:00:00Z",
+          last_pulled_at: "2026-12-05T10:00:10Z",
+          last_success_at: "2026-12-05T10:00:10Z",
+          last_error: null,
+          waiting: 0,
+          pulled: 3,
+          refused: 1,
+          last_refused_at: "2026-12-05T10:00:10Z",
+          last_refusal: "delivery d-4: the signature does not match",
+        };
+        return json({ url: address, pull_token: "pull-t0ken", contract: "baluarte-relay/v1" });
+      },
+      "POST /api/v1/connections/5/webhook/relay/test": () =>
+        json({ ok: true, waiting: 2, error: null }),
+    });
+    renderAt("/connections");
+    const panel = await screen.findByRole("region", { name: "Webhook" });
+    await userEvent.click(await within(panel).findByLabelText(/Through a relay/));
+    await userEvent.type(within(panel).getByLabelText("Relay address"), address);
+    await userEvent.click(within(panel).getByRole("button", { name: "Use this relay" }));
+
+    expect(await within(panel).findByText("pull-t0ken")).toBeInTheDocument();
+    expect(await within(panel).findByText("3 accepted, 1 refused")).toBeInTheDocument();
+    expect(
+      within(panel).getByText(/delivery d-4: the signature does not match/),
+    ).toBeInTheDocument();
+    expect(within(panel).getByText(address, { selector: "code" })).toBeInTheDocument();
+    const put = calls.find((call) => call.init?.method === "PUT");
+    expect(body(put)).toEqual({ url: address, new_token: false });
+
+    await userEvent.click(within(panel).getByRole("button", { name: "Test relay" }));
+    expect(
+      await within(panel).findByText("The relay answered with 2 waiting."),
+    ).toBeInTheDocument();
+    expect(within(panel).getByText("Relay")).toBeInTheDocument();
   });
 });

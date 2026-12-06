@@ -5,8 +5,7 @@ body is parsed. An address with no webhook set up and a signature that does not 
 same kind of answer whatever the reason, and neither is recorded.
 """
 
-import json
-from typing import Annotated, Any, Literal
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Path, Request, status
 from fastapi.concurrency import run_in_threadpool
@@ -15,9 +14,6 @@ from sqlalchemy import Engine
 from sqlalchemy.orm import Session
 
 from baluarte.auth.dependencies import database_engine
-from baluarte.configuration.crypto import SecretUnavailable, load_secret_box
-from baluarte.configuration.store import read_secret_value
-from baluarte.db.models import GitLabInstance
 from baluarte.integrations.github import webhooks
 
 router = APIRouter(prefix="/webhooks", tags=["webhooks"])
@@ -25,9 +21,6 @@ router = APIRouter(prefix="/webhooks", tags=["webhooks"])
 
 class WebhookReceived(BaseModel):
     status: Literal["queued", "ignored", "duplicate"]
-
-
-_NOT_SET_UP = HTTPException(status.HTTP_404_NOT_FOUND, "No webhook is set up at this address")
 
 
 async def _body(request: Request) -> bytes:
@@ -53,26 +46,10 @@ def _accept(
     delivery_id: str,
 ) -> WebhookReceived:
     with Session(engine, expire_on_commit=False) as db:
-        connection = db.get(GitLabInstance, connection_id)
-        if connection is None or connection.provider != "github" or connection.removed_at:
-            raise _NOT_SET_UP
         try:
-            secret = read_secret_value(db, webhooks.secret_name(connection_id), load_secret_box())
-        except SecretUnavailable as error:
-            raise HTTPException(
-                status.HTTP_503_SERVICE_UNAVAILABLE, "The webhook secret cannot be read"
-            ) from error
-        if secret is None:
-            raise _NOT_SET_UP
-        if not webhooks.verified(secret, body, supplied):
-            raise HTTPException(status.HTTP_401_UNAUTHORIZED, "The signature does not match")
-        try:
-            payload: Any = json.loads(body)
-        except ValueError as error:
-            raise HTTPException(status.HTTP_400_BAD_REQUEST, "The body is not JSON") from error
-        if not isinstance(payload, dict):
-            raise HTTPException(status.HTTP_400_BAD_REQUEST, "The body is not a JSON object")
-        outcome, _ = webhooks.receive(db, connection, delivery_id, event, body, payload)
+            outcome = webhooks.accept(db, connection_id, body, supplied, event, delivery_id)
+        except webhooks.Refused as refused:
+            raise HTTPException(refused.status, str(refused)) from refused
         db.commit()
         return WebhookReceived(status=outcome)
 

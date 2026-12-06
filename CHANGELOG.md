@@ -9,6 +9,15 @@ the API or the database schema; the release notes say how to upgrade.
 
 ### Added
 
+- **Webhooks through a relay** (M22.5): a deployment GitHub cannot reach can still get webhooks
+  in seconds. GitHub sends each delivery to a small relay on the internet, and the worker pulls
+  it from inside the network every few seconds, checks GitHub's signature and processes it as a
+  direct delivery; nothing inbound is opened. The Webhook panel on a GitHub connection offers
+  *Directly* or *Through a relay*, with *Test relay*, the relay's health and a pull token shown
+  once. A ready-made relay for a free Supabase project (`deploy/webhook-relay/supabase`) and a
+  guide for implementers who do not use a command line (`docs/WEBHOOK_RELAY.md`), with the open
+  relay contract for other hosts. Migration `0072`. New endpoints under
+  `/api/v1/connections/{id}/webhook/relay`; `BALUARTE_RELAY_POLL_SECONDS` (default 10).
 - **GitHub releases** (M22.4): release practices and the release rules now judge GitHub
   repositories. Each production deployment made by an Actions workflow is recorded with whether
   it deployed a tag, who pushed it, who approved the environment and when the job was released,

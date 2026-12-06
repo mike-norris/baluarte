@@ -25,13 +25,13 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 from urllib.parse import urlsplit
 
-from sqlalchemy import Engine, func, select
+from sqlalchemy import Engine, delete, func, select
 from sqlalchemy.orm import Session
 
 from baluarte import audit
 from baluarte.configuration.crypto import SecretBox, SecretUnavailable, load_secret_box
 from baluarte.configuration.store import delete_secret, read_secret_value, write_secret
-from baluarte.db.models import GitLabInstance
+from baluarte.db.models import GitLabInstance, WebhookRelay
 from baluarte.integrations.gitlab.settings import (
     GitLabSettings,
     checked_interval,
@@ -62,6 +62,10 @@ def token_name(connection_id: int) -> str:
 
 def webhook_secret_name(connection_id: int) -> str:
     return f"connection_webhook_secret:{connection_id}"
+
+
+def relay_token_name(connection_id: int) -> str:
+    return f"connection_relay_token:{connection_id}"
 
 
 def dns_lookup(host: str) -> list[str]:
@@ -529,8 +533,11 @@ def remove(db: Session, connection_id: int, actor: str) -> None:
         )
     connection.removed_at = db.execute(select(func.now())).scalar_one()
     forget_token(db, connection.id)
-    # Its webhook stops being accepted too (``baluarte.integrations.github.webhooks``).
+    # Its webhook stops being accepted too (``baluarte.integrations.github.webhooks``), and its
+    # relay stops being pulled (``baluarte.integrations.github.relay``).
     delete_secret(db, webhook_secret_name(connection.id))
+    delete_secret(db, relay_token_name(connection.id))
+    db.execute(delete(WebhookRelay).where(WebhookRelay.instance_id == connection.id))
     audit.record(
         db,
         actor=actor,

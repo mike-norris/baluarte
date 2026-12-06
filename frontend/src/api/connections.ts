@@ -143,6 +143,36 @@ export interface WebhookDelivery {
   received_at: string;
   processed_at: string | null;
   error: string | null;
+  /** Sent by GitHub directly, or pulled from the relay (M22.5). */
+  via: "direct" | "relay";
+}
+
+/** Where deliveries wait outside the network, and how the last pulls went (M22.5). */
+export interface WebhookRelay {
+  url: string;
+  created_by: string;
+  created_at: string;
+  last_pulled_at: string | null;
+  last_success_at: string | null;
+  last_error: string | null;
+  waiting: number | null;
+  pulled: number;
+  refused: number;
+  last_refused_at: string | null;
+  last_refusal: string | null;
+}
+
+/** Shown once, when the pull token is generated. */
+export interface WebhookRelaySet {
+  url: string;
+  pull_token: string | null;
+  contract: string;
+}
+
+export interface WebhookRelayTest {
+  ok: boolean;
+  waiting: number | null;
+  error: string | null;
 }
 
 export interface Webhook {
@@ -152,6 +182,8 @@ export interface Webhook {
   /** The events to subscribe the webhook to. */
   events: string[];
   deliveries: WebhookDelivery[];
+  /** Set when deliveries are pulled from a relay. */
+  relay: WebhookRelay | null;
 }
 
 /** Shown once, when the secret is set or rotated. */
@@ -236,4 +268,31 @@ export async function installGitHubApp(installationId: number, csrf: string): Pr
 
 export async function forgetGitHubApp(id: number, csrf: string): Promise<void> {
   await sendJson("DELETE", `/api/v1/connections/github/app/${String(id)}`, undefined, csrf);
+}
+
+export async function setRelay(
+  id: number,
+  url: string,
+  newToken: boolean,
+  csrf: string,
+): Promise<WebhookRelaySet> {
+  return (await sendJson<WebhookRelaySet>(
+    "PUT",
+    `/api/v1/connections/${String(id)}/webhook/relay`,
+    { url, new_token: newToken },
+    csrf,
+  )) as WebhookRelaySet;
+}
+
+export async function testRelay(id: number, csrf: string): Promise<WebhookRelayTest> {
+  return (await sendJson<WebhookRelayTest>(
+    "POST",
+    `/api/v1/connections/${String(id)}/webhook/relay/test`,
+    undefined,
+    csrf,
+  )) as WebhookRelayTest;
+}
+
+export async function removeRelay(id: number, csrf: string): Promise<void> {
+  await sendJson("DELETE", `/api/v1/connections/${String(id)}/webhook/relay`, undefined, csrf);
 }

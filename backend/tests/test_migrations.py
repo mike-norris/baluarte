@@ -136,6 +136,7 @@ TABLES = {
     "time_period",
     "work_schedule",
     "webhook_delivery",
+    "webhook_relay",
     "workspace",
 }
 
