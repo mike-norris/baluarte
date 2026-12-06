@@ -12,7 +12,9 @@ import {
   reviewText,
   targetText,
   targetTypeLabels,
+  wholeName,
 } from "./format";
+import { useProvider } from "../components/WorkspaceSwitcher";
 
 const cell = "align-top";
 const dangerClass = "btn btn-danger btn-sm";
@@ -37,6 +39,7 @@ export function AppliedToList({
   onChanged: (message: string) => void;
 }) {
   const { session, refresh } = useAuth();
+  const provider = useProvider();
   const user = session.status === "signed_in" ? session.user : null;
   const canWrite = canWritePolicies(user);
   const [confirming, setConfirming] = useState<number | null>(null);
@@ -101,7 +104,7 @@ export function AppliedToList({
             {assignments.map((assignment) => {
               const where =
                 assignment.target_type === "instance"
-                  ? "Whole instance"
+                  ? `Whole ${wholeName(provider)}`
                   : (assignment.target_path ?? `GitLab ID ${String(assignment.target_id)}`);
               const note = assignment.target_state
                 ? stateNotes[assignment.target_state]

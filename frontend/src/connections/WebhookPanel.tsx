@@ -335,6 +335,12 @@ function RelaySection({
               {relay.last_error}
             </Notice>
           )}
+          <p className="text-secondary">
+            <strong>Test relay</strong> checks that Baluarte can reach the relay. To check the whole
+            path from GitHub, add a label to any repository on GitHub (<em>Issues</em>, then{" "}
+            <em>Labels</em>, then <em>New label</em>). It appears under <em>Latest deliveries</em>{" "}
+            within a few seconds.
+          </p>
           <div className="d-flex flex-wrap gap-2">
             <button type="button" className="btn" disabled={busy} onClick={onTest}>
               Test relay

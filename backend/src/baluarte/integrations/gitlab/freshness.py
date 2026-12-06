@@ -180,8 +180,23 @@ def kinds_at(
     }
 
 
-def population(snapshot: dict[str, Any] | None) -> Population:
+def population(
+    snapshot: dict[str, Any] | None, provider: str = "gitlab", auth_kind: str = "token"
+) -> Population:
     """The population statement for the token in an instance's capability ``snapshot``."""
+    if provider == "github":
+        # GitHub has no administrator view of an organization: an App installation or a token
+        # sees only the repositories it was granted.
+        who = "GitHub App installation" if auth_kind == "app" else "token"
+        return Population(
+            basis="token_visibility",
+            token_username=None,
+            is_admin=None,
+            statement=(
+                f"Inventory covers the organization's repositories that the {who} can read. "
+                "Repositories it cannot read are not included and are not checked."
+            ),
+        )
     user = (snapshot or {}).get("token_user")
     if not isinstance(user, dict):
         user = {}
@@ -341,7 +356,11 @@ def report(
         collections=collections,
         resources=resources,
         alert=alert(collections, bool(settings.sync_interval_minutes), limit, now),
-        population=population(instance.capability_snapshot if instance is not None else None),
+        population=(
+            population(instance.capability_snapshot, instance.provider, instance.auth_kind)
+            if instance is not None
+            else population(None)
+        ),
     )
 
 

@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 
 import type { PolicyChange } from "../api/policies";
-import { approvedMessage } from "./format";
+import { rememberProvider } from "../api/workspace";
+import { approvedMessage, targetText, wholeName } from "./format";
 
 const approvedVersion: PolicyChange = {
   id: 5,
@@ -66,5 +67,17 @@ describe("approvedMessage", () => {
         target_path: "acme/platform",
       }),
     ).toMatch(/^Approved: Stop checking acme-baseline v1 on .+\. It is no longer checked there\.$/);
+  });
+});
+
+describe("wholeName", () => {
+  it("calls a GitHub connection an organization", () => {
+    expect(wholeName("gitlab")).toBe("instance");
+    expect(wholeName("github")).toBe("organization");
+    rememberProvider("github");
+    expect(targetText({ target_type: "instance", target_path: null, target_id: 0 })).toBe(
+      "the whole organization",
+    );
+    rememberProvider("gitlab");
   });
 });

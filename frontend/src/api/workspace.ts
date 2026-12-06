@@ -10,6 +10,21 @@ export interface ConnectionChoice {
   name: string | null;
   url: string;
   primary: boolean;
+  provider?: Provider;
+}
+
+export type Provider = "gitlab" | "github";
+
+// Switching connection reloads the page, so one value serves the whole page.
+let provider: Provider = "gitlab";
+
+/** The provider of the connection in use, for text built outside components. */
+export function currentProvider(): Provider {
+  return provider;
+}
+
+export function rememberProvider(next: Provider): void {
+  provider = next;
 }
 
 export type WorkspaceRole = "admin" | "analyst" | "auditor" | "manager" | "finance";

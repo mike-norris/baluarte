@@ -357,6 +357,18 @@ def test_a_failed_detection_keeps_the_last_known_token_user(migrated_engine: Eng
         }
 
 
+def test_population_on_github_names_what_the_connection_can_read() -> None:
+    app = population({"tier": "free"}, "github", "app")
+    token = population(None, "github", "token")
+    assert (app.basis, app.token_username) == ("token_visibility", None)
+    assert app.statement == (
+        "Inventory covers the organization's repositories that the GitHub App installation can "
+        "read. Repositories it cannot read are not included and are not checked."
+    )
+    assert "that the token can read" in token.statement
+    assert "GitLab" not in app.statement + token.statement
+
+
 def test_population_statements() -> None:
     admin = population({"token_user": {"username": "root", "is_admin": True, "admin_access": True}})
     held_back = population(

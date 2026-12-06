@@ -3,7 +3,9 @@ import {
   choose,
   chosenConnection,
   listWorkspaces,
+  rememberProvider,
   type ConnectionChoice,
+  type Provider,
   type WorkspaceInfo,
 } from "../api/workspace";
 import { useAuth } from "../auth/context";
@@ -17,24 +19,38 @@ export function defaultConnection(workspace: WorkspaceInfo): ConnectionChoice | 
   return workspace.connections.find((c) => c.primary) ?? workspace.connections[0];
 }
 
+/** The workspaces the signed-in user may open, and the workspace and connection in use. */
+function useChoice() {
+  const { session } = useAuth();
+  const user = session.status === "signed_in" ? session.user : null;
+  const loaded = useLoad(`workspaces:${user?.workspace ?? ""}`, listWorkspaces);
+  const mine = (loaded.data?.workspaces ?? []).filter((w) => w.roles.length > 0);
+  const current = mine.find((w) => w.slug === user?.workspace) ?? mine[0];
+  const chosen = chosenConnection();
+  const connection =
+    current?.connections.find((c) => c.id === chosen) ??
+    (current ? defaultConnection(current) : undefined);
+  return { user, mine, current, connection };
+}
+
+/** The provider of the connection in use; GitLab until the connections have loaded. */
+export function useProvider(): Provider {
+  const provider = useChoice().connection?.provider ?? "gitlab";
+  rememberProvider(provider);
+  return provider;
+}
+
 /**
  * Chooses the workspace and connection to work in. Shown only when there is a choice: more than
  * one workspace, or more than one connection. Switching starts again from the dashboard, since
  * records differ between workspaces.
  */
 export function WorkspaceSwitcher() {
-  const { session } = useAuth();
-  const user = session.status === "signed_in" ? session.user : null;
-  const loaded = useLoad(`workspaces:${user?.workspace ?? ""}`, listWorkspaces);
-  const mine = (loaded.data?.workspaces ?? []).filter((w) => w.roles.length > 0);
+  const { user, mine, current, connection } = useChoice();
+  rememberProvider(connection?.provider ?? "gitlab");
   const choices = mine.reduce((count, w) => count + Math.max(w.connections.length, 1), 0);
   if (!user || choices < 2) return null;
 
-  const current = mine.find((w) => w.slug === user.workspace) ?? mine[0];
-  const chosen = chosenConnection();
-  const connection =
-    current?.connections.find((c) => c.id === chosen) ??
-    (current ? defaultConnection(current) : undefined);
   const value = `${current?.slug ?? ""}:${connection ? String(connection.id) : ""}`;
 
   function change(next: string) {

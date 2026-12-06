@@ -9,6 +9,14 @@ the API or the database schema; the release notes say how to upgrade.
 
 ### Added
 
+- **GitHub accepted against a live organization** (M22.6): one baseline evaluates a GitLab
+  instance and a GitHub organization in the same workspace, with GitHub changes arriving through
+  scheduled collection and through the relay. On a GitHub connection the baseline pages and
+  policy changes say *organization* rather than *instance*, and the dashboard's coverage note says
+  which repositories the App installation can read. Policy changes in the API now carry their
+  connection's `provider`, and the workspace list carries each connection's `provider`. The
+  Webhook panel says how to check the whole path from GitHub.
+
 - **Webhooks through a relay** (M22.5): a deployment GitHub cannot reach can still get webhooks
   in seconds. GitHub sends each delivery to a small relay on the internet, and the worker pulls
   it from inside the network every few seconds, checks GitHub's signature and processes it as a

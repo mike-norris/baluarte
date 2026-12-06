@@ -33,6 +33,7 @@ from baluarte.users import display_names
 router = APIRouter(prefix="/policy-changes", tags=["policies"])
 
 ChangeState = Literal["proposed", "approved", "rejected"]
+Provider = Literal["gitlab", "github"]
 Note = Annotated[str, Field(max_length=MAX_NOTE)]
 
 
@@ -74,6 +75,8 @@ class PolicyChangeOut(BaseModel):
     target_id: int | None
     target_path: str | None
     assignment_id: int | None
+    # The provider of the connection an ``assign`` or ``unassign`` targets.
+    provider: Provider | None = None
     review_required: bool
     self_approved: bool
     migrated: bool
@@ -167,10 +170,22 @@ def _versions(db: Session, rows: Sequence[PolicyChange]) -> dict[int, int]:
     return dict(db.execute(select(Policy.id, Policy.version).where(Policy.id.in_(ids))).all())
 
 
+def _providers(db: Session, rows: Sequence[PolicyChange]) -> dict[int, Provider]:
+    ids = {row.instance_id for row in rows if row.instance_id is not None}
+    if not ids:
+        return {}
+    found = select(GitLabInstance.id, GitLabInstance.provider).where(GitLabInstance.id.in_(ids))
+    return {
+        instance_id: "github" if provider == "github" else "gitlab"
+        for instance_id, provider in db.execute(found).tuples()
+    }
+
+
 def change_out(db: Session, rows: Sequence[PolicyChange]) -> list[PolicyChangeOut]:
     names = _names(db, rows)
     paths = _paths(db, rows)
     versions = _versions(db, rows)
+    providers = _providers(db, rows)
     out: list[PolicyChangeOut] = []
     for row in rows:
         out.append(
@@ -190,6 +205,11 @@ def change_out(db: Session, rows: Sequence[PolicyChange]) -> list[PolicyChangeOu
                     else None
                 ),
                 assignment_id=row.assignment_id,
+                provider=(
+                    providers.get(row.instance_id, "gitlab")
+                    if row.instance_id is not None
+                    else None
+                ),
                 review_required=row.review_required,
                 self_approved=row.self_approved,
                 migrated=row.migrated,

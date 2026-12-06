@@ -15,9 +15,10 @@ import { useLoad } from "../api/useLoad";
 import { useAuth } from "../auth/context";
 import { ErrorMessage } from "../components/ErrorMessage";
 import { appliedMessage } from "./AssignForm";
-import { baselineHref, canWritePolicies, editorHref, proposedMessage } from "./format";
+import { baselineHref, canWritePolicies, editorHref, proposedMessage, wholeName } from "./format";
 import { buildTree, matches, type Effect, type GroupNode } from "./inheritance";
 import { useDeviceClass } from "../ui/device";
+import { useProvider } from "../components/WorkspaceSwitcher";
 
 const EXPAND_ALL_UP_TO = 50;
 
@@ -354,6 +355,7 @@ export function InheritanceTree({
   version: number;
   onChanged: (message: string) => void;
 }) {
+  const provider = useProvider();
   const { session } = useAuth();
   const device = useDeviceClass();
   // Phones read where baselines apply; assigning needs a larger screen.
@@ -400,10 +402,12 @@ export function InheritanceTree({
         <ul aria-label="Where baselines apply">
           <li className="py-1">
             <div className="d-flex flex-wrap align-items-start column-gap-3 row-gap-1 rounded px-2 py-1">
-              <span className="minw-12 fw-semibold">This instance</span>
+              <span className="minw-12 fw-semibold">This {wholeName(provider)}</span>
               <div className="flex-grow-1">
                 {instanceNames.length === 0 ? (
-                  <p className="text-secondary">Nothing applied to the whole instance</p>
+                  <p className="text-secondary">
+                    Nothing applied to the whole {wholeName(provider)}
+                  </p>
                 ) : (
                   <ul className="stack-05">
                     {instanceNames.map((item) => (

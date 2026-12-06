@@ -4,8 +4,9 @@ import { Link } from "react-router";
 import { effectivePolicies, type Resolution } from "../api/policies";
 import { useLoad } from "../api/useLoad";
 import { ErrorMessage } from "../components/ErrorMessage";
-import { baselineHref, gapReasons, outcomeLabels, targetTypeLabels } from "./format";
+import { baselineHref, gapReasons, outcomeLabels, targetTypeLabels, wholeName } from "./format";
 import { TargetPicker, type Picked } from "./TargetPicker";
+import { useProvider } from "../components/WorkspaceSwitcher";
 
 function where(step: { target_type: string; path: string }): string {
   return step.target_type === "instance" ? "This instance" : step.path;
@@ -30,6 +31,7 @@ function Result({ picked, version }: { picked: Picked; version: number }) {
 /** One resolution: the inheritance chain, what is in effect and where from, and what isn't. */
 export function ResolutionView({ resolution }: { resolution: Resolution }) {
   const here = resolution.target;
+  const provider = useProvider();
   // The API lists the path nearest first; people read it top down, from the instance.
   const chain = [...resolution.path].reverse().map(where);
   const notInEffect = resolution.considered.filter((item) => item.outcome !== "effective");
@@ -58,7 +60,7 @@ export function ResolutionView({ resolution }: { resolution: Resolution }) {
       )}
       {resolution.policies.length === 0 ? (
         <p className="rounded border border-dashed p-3 text-secondary">
-          {`Nothing is checked for ${resolution.target.path} yet. Apply a baseline to it, to one of its groups, or to the whole instance.`}
+          {`Nothing is checked for ${resolution.target.path} yet. Apply a baseline to it, to one of its groups, or to the whole ${wholeName(provider)}.`}
         </p>
       ) : (
         <div>

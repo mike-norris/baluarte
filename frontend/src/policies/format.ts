@@ -14,6 +14,7 @@ import type {
   ResolutionOutcome,
   TargetType,
 } from "../api/policies";
+import { currentProvider, type Provider } from "../api/workspace";
 import type { CurrentUser } from "../auth/session";
 
 export const CAN_WRITE = "policy:write";
@@ -42,11 +43,17 @@ export const gapReasons: Record<string, string> = {
   too_deep: "nested deeper than GitLab allows",
 };
 
+/** What a whole connection is: a GitLab instance or a GitHub organization. */
+export function wholeName(provider: Provider = currentProvider()): string {
+  return provider === "github" ? "organization" : "instance";
+}
+
 /** Where an assignment applies, in words: "the whole instance", "group platform", … */
 export function targetText(
   assignment: Pick<Assignment, "target_type" | "target_path" | "target_id">,
+  provider?: Provider | null,
 ): string {
-  if (assignment.target_type === "instance") return "the whole instance";
+  if (assignment.target_type === "instance") return `the whole ${wholeName(provider ?? undefined)}`;
   const noun = assignment.target_type === "group" ? "group" : "project";
   return assignment.target_path
     ? `${noun} ${assignment.target_path}`
@@ -79,11 +86,14 @@ export function changeText(change: PolicyChange): string {
       : `New version of ${change.policy_name}${became} (replaces v${String(change.base_version)})`;
   }
   const what = `${change.policy_name} v${String(change.version ?? "?")}`;
-  const where = targetText({
-    target_type: change.target_type ?? "instance",
-    target_path: change.target_path,
-    target_id: change.target_id ?? 0,
-  });
+  const where = targetText(
+    {
+      target_type: change.target_type ?? "instance",
+      target_path: change.target_path,
+      target_id: change.target_id ?? 0,
+    },
+    change.provider,
+  );
   return change.kind === "assign"
     ? `Apply ${what} to ${where}`
     : `Stop checking ${what} on ${where}`;
