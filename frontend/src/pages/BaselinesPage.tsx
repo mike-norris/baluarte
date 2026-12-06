@@ -29,6 +29,7 @@ import { GovernanceHeader } from "../policies/GovernanceTabs";
 import { ResultLine, ResultsAsOf, total } from "../policies/results";
 import { readableRules, recommendedBaseline, severityLabels, toDocument } from "../policies/yaml";
 import { useDeviceClass } from "../ui/device";
+import { plural } from "../plural";
 
 const cell = "align-top";
 const SHOWN_TARGETS = 3;
@@ -147,7 +148,7 @@ function BaselineTable({
                 <th scope="row" className={`${cell} fw-medium`}>
                   <Link to={baselineHref(policy.name)}>{policy.name}</Link>
                   <span className="d-block small fw-normal text-secondary">
-                    {`${String(policy.versions)} ${policy.versions === 1 ? "version" : "versions"}`}
+                    {plural(policy.versions, "version")}
                   </span>
                   {canWrite && <AddRecommended policy={policy} coverage={coverage} />}
                 </th>

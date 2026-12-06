@@ -1,4 +1,4 @@
-/** Production releases and audit release packages (docs/RELEASE_GOVERNANCE.md, RG.4). */
+/** Production releases and audit release packages (docs/RELEASE_GOVERNANCE.md). */
 
 import { exportFilename } from "../evidence/scope";
 import { getJson } from "./client";

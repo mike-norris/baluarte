@@ -39,7 +39,7 @@ function Review({
   return <TimesheetPanel view={found.data} csrf={csrf} review onChanged={onChanged} />;
 }
 
-/** Ended periods not submitted or short of schedule, and unallocated time (M16.5). */
+/** Ended periods not submitted or short of schedule, and unallocated time. */
 function MissingSection({ data }: { data: MissingTime }) {
   const flagged = data.periods.filter((p) => p.missing || p.short_minutes > 0);
   return (
@@ -121,7 +121,7 @@ function MissingSection({ data }: { data: MissingTime }) {
   );
 }
 
-/** Submitted timesheets waiting for the signed-in user's decision (M16.4). */
+/** Submitted timesheets waiting for the signed-in user's decision. */
 export function TimesheetsPage() {
   const { session } = useAuth();
   const csrf = session.status === "signed_in" ? session.user.csrf_token : "";

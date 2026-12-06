@@ -7,6 +7,7 @@ import { changePerson } from "../controls/format";
 import { ErrorMessage } from "../components/ErrorMessage";
 import { canWritePolicies } from "../policies/format";
 import { useDeviceClass } from "../ui/device";
+import { plural } from "../plural";
 import { formatTime } from "../time";
 import { ScopeForm, type ScopeIntent } from "./ScopeForm";
 
@@ -54,10 +55,6 @@ function ExclusionItem({
       </div>
     </li>
   );
-}
-
-function plural(count: number, one: string, many: string): string {
-  return `${String(count)} ${count === 1 ? one : many}`;
 }
 
 /**

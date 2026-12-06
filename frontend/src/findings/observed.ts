@@ -6,6 +6,8 @@
  * caller falls back to the JSON.
  */
 
+import { plural } from "../plural";
+
 type Payload = Record<string, unknown>;
 
 function isRecord(value: unknown): value is Payload {
@@ -14,10 +16,6 @@ function isRecord(value: unknown): value is Payload {
 
 function records(value: unknown): Payload[] {
   return Array.isArray(value) ? value.filter(isRecord) : [];
-}
-
-function count(n: number, one: string, many: string): string {
-  return `${String(n)} ${n === 1 ? one : many}`;
 }
 
 function whole(value: unknown): number | null {
@@ -34,7 +32,7 @@ function approvals(observed: Payload): string | null {
   parts.push(
     rules.length === 0
       ? "No approval rules"
-      : `${count(rules.length, "approval rule", "approval rules")}, requiring at most ${count(Math.max(0, ...required), "approval", "approvals")}`,
+      : `${plural(rules.length, "approval rule")}, requiring at most ${plural(Math.max(0, ...required), "approval")}`,
   );
   const flags: [string, boolean, string, string][] = [
     [
@@ -90,11 +88,11 @@ function members(observed: Payload): string | null {
     .slice(0, 10);
   const more = privileged.length > names.length ? ", …" : "";
   const parts = [
-    `${count(privilegedCount, "member", "members")} with Maintainer or Owner access${names.length > 0 ? ` (${names.join(", ")}${more})` : ""}`,
+    `${plural(privilegedCount, "member")} with Maintainer or Owner access${names.length > 0 ? ` (${names.join(", ")}${more})` : ""}`,
   ];
   if (inactive.length > 0) {
     parts.push(
-      `${count(inactive.length, "account", "accounts")} not active: ${inactive
+      `${plural(inactive.length, "account")} not active: ${inactive
         .map((member) => `${String(member.username)} (${String(member.state)})`)
         .join(", ")}`,
     );
@@ -121,14 +119,14 @@ function tokens(observed: unknown): string | null {
   // The backend lists only active tokens; older or other shapes may carry the flags.
   const active = list.filter((token) => token.active !== false && token.revoked !== true);
   if (active.length === 0) return "No active project access tokens.";
-  const parts = [count(active.length, "active token", "active tokens")];
+  const parts = [plural(active.length, "active token")];
   const noExpiry = active.filter((token) => typeof token.expires_at !== "string");
   if (noExpiry.length > 0) parts.push(`${String(noExpiry.length)} without an expiry date`);
   const lifetimes = active
     .map((token) => days(token.created_on ?? token.created_at, token.expires_at))
     .filter((n): n is number => n !== null);
   if (lifetimes.length > 0) {
-    parts.push(`longest lifetime ${count(Math.max(...lifetimes), "day", "days")}`);
+    parts.push(`longest lifetime ${plural(Math.max(...lifetimes), "day")}`);
   }
   const unused = active.filter(
     (token) => typeof (token.last_used_on ?? token.last_used_at) !== "string",
@@ -167,12 +165,12 @@ function twoFactor(observed: Payload): string | null {
   if (enforcedBy === "instance") {
     const instance = isRecord(observed.instance) ? observed.instance : {};
     const grace = whole(instance.two_factor_grace_period);
-    return `Required by the instance setting${grace === null ? "" : `, grace period ${count(grace, "hour", "hours")}`}.`;
+    return `Required by the instance setting${grace === null ? "" : `, grace period ${plural(grace, "hour")}`}.`;
   }
   if (typeof enforcedBy === "string" && enforcedBy) {
     const group = groups.find((item) => item.path === enforcedBy);
     const grace = whole(group?.two_factor_grace_period);
-    return `Required by ${enforcedBy}${grace === null ? "" : `, grace period ${count(grace, "hour", "hours")}`}.`;
+    return `Required by ${enforcedBy}${grace === null ? "" : `, grace period ${plural(grace, "hour")}`}.`;
   }
   if (groups.length === 0 && !isRecord(observed.instance)) return null;
   const instance = isRecord(observed.instance)
@@ -184,7 +182,7 @@ function twoFactor(observed: Payload): string | null {
       : instance === false
         ? " Nor does the instance."
         : "";
-  return `No group above the project requires two-factor authentication (${count(groups.length, "group", "groups")} checked).${instanceText}`;
+  return `No group above the project requires two-factor authentication (${plural(groups.length, "group")} checked).${instanceText}`;
 }
 
 /** A sentence for a rule type's observed value, or null to show the value as it is. */
@@ -196,7 +194,7 @@ function changes(observed: Payload): string | null {
   const parts = (["passed", "failed", "unknown"] as const).map(
     (key) => `${String(whole(observed[key]) ?? 0)} ${key}`,
   );
-  return `${count(total, "change", "changes")} in the window: ${parts.join(", ")}`;
+  return `${plural(total, "change")} in the window: ${parts.join(", ")}`;
 }
 
 function releases(observed: Payload): string | null {
@@ -208,7 +206,7 @@ function releases(observed: Payload): string | null {
   const parts = (["passed", "failed", "unknown"] as const).map(
     (key) => `${String(whole(observed[key]) ?? 0)} ${key}`,
   );
-  return `${count(total, "release", "releases")} in the window${under}: ${parts.join(", ")}`;
+  return `${plural(total, "release")} in the window${under}: ${parts.join(", ")}`;
 }
 
 export function observedSummary(ruleType: string, observed: unknown): string | null {

@@ -10,6 +10,7 @@ import {
   type ExclusionTarget,
 } from "../api/scope";
 import { useAuth } from "../auth/context";
+import { plural } from "../plural";
 
 /** What the form changes: targets to exclude, or exclusions to end. */
 export type ScopeIntent =
@@ -22,15 +23,11 @@ export type ScopeIntent =
     }
   | { mode: "include"; ids: number[]; labels: string[] };
 
-function count(n: number, one: string, many: string): string {
-  return `${String(n)} ${n === 1 ? one : many}`;
-}
-
 /** What happened, in a sentence: applied at once, or waiting for someone else. */
 export function excludedText(batch: ExclusionBatch, fallback: number): string {
   const items = Array.isArray(batch.items) ? batch.items : [];
   const total = items.length > 0 ? items.length : fallback;
-  const what = count(total, "exclusion", "exclusions");
+  const what = plural(total, "exclusion");
   if (items.some((item) => item.state === "proposed")) {
     return `Proposed for review: ${what}. Monitoring changes once someone else approves.`;
   }
@@ -83,7 +80,7 @@ export function ScopeForm({
       } else {
         await endExclusions(intent.ids, justification.trim(), user.csrf_token);
         onDone(
-          `Included in monitoring again: ${count(intent.ids.length, "exclusion", "exclusions")} ended. The next evaluation checks them.`,
+          `Included in monitoring again: ${plural(intent.ids.length, "exclusion")} ended. The next evaluation checks them.`,
         );
       }
     } catch (error) {

@@ -608,7 +608,7 @@ function Detail({
   );
 }
 
-/** Portfolios, programs, initiatives and milestones (M18.1). */
+/** Portfolios, programs, initiatives and milestones. */
 export function PortfolioPage() {
   const { session } = useAuth();
   const csrf = session.status === "signed_in" ? session.user.csrf_token : "";

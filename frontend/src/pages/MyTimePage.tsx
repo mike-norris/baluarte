@@ -487,7 +487,7 @@ function Period({
   );
 }
 
-/** The signed-in user's own time: the timer, entries for a period, and expected time (M16.3). */
+/** The signed-in user's own time: the timer, entries for a period, and expected time. */
 export function MyTimePage() {
   const csrf = useCsrf();
   const [version, setVersion] = useState(0);

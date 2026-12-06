@@ -819,7 +819,7 @@ function PoliciesSection({ csrf, version, canKeep, onChanged }: Section) {
   );
 }
 
-/** CapEx/OpEx classification (M17.2): engineering proposes, finance approves. */
+/** CapEx/OpEx classification: engineering proposes, finance approves. */
 export function ClassificationsPage() {
   const { session } = useAuth();
   const user = session.status === "signed_in" ? session.user : null;

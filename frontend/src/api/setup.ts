@@ -199,10 +199,6 @@ export async function startSetupSession(code: string): Promise<string> {
   return body.csrf_token;
 }
 
-export async function endSetupSession(csrfToken: string): Promise<void> {
-  await sendJson("DELETE", "/api/v1/setup/session", undefined, csrfToken);
-}
-
 /** Null when nothing is stored yet (404). */
 async function getOrNull<T>(path: string, signal?: AbortSignal): Promise<T | null> {
   try {

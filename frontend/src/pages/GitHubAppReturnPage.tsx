@@ -21,9 +21,9 @@ type Outcome =
   | { kind: "failed"; problems: string[] };
 
 /**
- * Where GitHub sends the browser back to (roadmap M22.3): with `code` and `state` once the App is
- * created, and with `installation_id` once it is installed. Each is sent to Baluarte once; the
- * code works only once and the installation is checked with GitHub.
+ * Where GitHub sends the browser back to: with `code` and `state` once the App is created, and with
+ * `installation_id` once it is installed. Each is sent to Baluarte once; the code works only once
+ * and the installation is checked with GitHub.
  */
 export function GitHubAppReturnPage() {
   const [params] = useSearchParams();

@@ -3,6 +3,7 @@ import { Link } from "react-router";
 
 import { useLoad } from "../api/useLoad";
 import { kindActions } from "../reviews/queue";
+import { plural } from "../plural";
 import { loadWaiting, taskActions, taskHref } from "./api";
 import { WAITING_PATH } from "./path";
 import { useWaitingCounts } from "./WaitingProvider";
@@ -15,7 +16,7 @@ export function WaitingCard() {
     return <p className="text-secondary mb-3">Nothing is waiting for you.</p>;
   }
   const late = counts.overdue > 0;
-  const things = counts.total === 1 ? "1 thing is" : `${String(counts.total)} things are`;
+  const things = plural(counts.total, "thing is", "things are");
   return (
     <section
       aria-labelledby="waiting-card"

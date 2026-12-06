@@ -1,4 +1,4 @@
-/** Evidence gaps per control and period (roadmap M15.4). */
+/** Evidence gaps per control and period. */
 
 import { getJson } from "./client";
 

@@ -567,7 +567,7 @@ function Assumptions({ id, version, canManage, csrf, onChanged }: Omit<Props, "l
   );
 }
 
-/** Status, dependencies, risks and assumptions of an initiative or milestone (M18.3). */
+/** Status, dependencies, risks and assumptions of an initiative or milestone. */
 export function Standing({ level, ...props }: Props) {
   return (
     <>

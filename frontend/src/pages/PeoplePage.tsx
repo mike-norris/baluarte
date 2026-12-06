@@ -308,11 +308,11 @@ function AddPerson({
 interface Calendars {
   schedules: Schedule[];
   holidays: HolidayCalendar[];
-  /** Departments and cost centers not archived (M19.1). */
+  /** Departments and cost centers not archived. */
   units: OrgUnit[];
 }
 
-/** The department and cost center a person is in, each from a date (M19.1). */
+/** The department and cost center a person is in, each from a date. */
 function Organization({
   person,
   csrf,

@@ -1,6 +1,6 @@
 /**
- * Client for rates (roadmap M17.1): the reporting currency, exchange rates and each person's
- * rate. Finance only; amounts arrive as decimal strings and are shown as given.
+ * Client for rates: the reporting currency, exchange rates and each person's rate. Finance only;
+ * amounts arrive as decimal strings and are shown as given.
  */
 
 import { ApiError, getJson } from "./client";

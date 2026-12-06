@@ -8,12 +8,12 @@ import { leavesOwnToOthers, type CurrentUser } from "../auth/session";
 import { ErrorMessage } from "../components/ErrorMessage";
 import { lineDiff } from "../policies/diff";
 import { canWritePolicies, personText } from "../policies/format";
+import { plural } from "../plural";
 import { formatTime } from "../time";
 
 function versionText(version: TaxonomyVersion): string {
   const count = version.spec?.labels.length;
-  const labels =
-    count === undefined ? "" : `, ${String(count)} ${count === 1 ? "label" : "labels"}`;
+  const labels = count === undefined ? "" : `, ${plural(count, "label")}`;
   return `Label taxonomy ${version.name} v${String(version.version)}${labels}`;
 }
 

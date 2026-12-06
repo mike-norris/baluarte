@@ -32,7 +32,7 @@ const TEMPLATE_TOKEN: WriteTokenKind = {
   remove: removeTemplateWriteToken,
 };
 
-/** The separate, write-capable token that applies approved template change sets (M14.4). */
+/** The separate, write-capable token that applies approved template change sets. */
 export function TemplateWriteTokenCard({
   csrf,
   secretKey,

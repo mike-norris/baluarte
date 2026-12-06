@@ -1,6 +1,6 @@
 /**
- * Client for calendars (roadmap M16.2): the deployment-wide timesheet period, work schedules,
- * holiday calendars and leave types.
+ * Client for calendars: the deployment-wide timesheet period, work schedules, holiday calendars and
+ * leave types.
  */
 
 import { ApiError, getJson } from "./client";

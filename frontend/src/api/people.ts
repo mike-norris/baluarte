@@ -1,6 +1,6 @@
 /**
- * Client for people (roadmap M16.1): the people whose time is recorded, their provider links,
- * their source of record for issue time, and their time approvers. Administrators keep them.
+ * Client for people: the people whose time is recorded, their provider links, their source of
+ * record for issue time, and their time approvers. Administrators keep them.
  */
 
 import { ApiError, getJson } from "./client";
@@ -70,12 +70,12 @@ export interface PersonRecord {
   identities: Identity[];
   sources: SourceRecord[];
   approvers: Approver[];
-  /** The work schedule and holiday calendar today, and their history (M16.2). */
+  /** The work schedule and holiday calendar today, and their history. */
   schedule: Assignment | null;
   calendar: Assignment | null;
   schedules: Assignment[];
   calendars: Assignment[];
-  /** The department and cost center today, and their history (M19.1). */
+  /** The department and cost center today, and their history. */
   department: OrgUnitRef | null;
   cost_center: OrgUnitRef | null;
   organization: OrgAssignment[];

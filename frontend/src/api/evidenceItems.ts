@@ -1,4 +1,4 @@
-/** Evidence items people add: uploads and references (roadmap M15.2). */
+/** Evidence items people add: uploads and references. */
 
 import { ApiError, getJson } from "./client";
 import { changeFailure, detailMessage, readDetail, sendJson } from "./send";

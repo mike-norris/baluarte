@@ -46,7 +46,7 @@ function Summary({ totals, currency }: { totals: CostTotals; currency: string })
   );
 }
 
-/** Approved time priced and classified (M17.3). Finance only. */
+/** Approved time priced and classified. Finance only. */
 export function CostsPage() {
   const [month, setMonth] = useState(() => new Date().toISOString().slice(0, 7));
   const { since, until } = monthOf(`${month}-01`);

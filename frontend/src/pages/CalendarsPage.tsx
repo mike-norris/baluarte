@@ -883,7 +883,7 @@ function CategoriesSection({ csrf, version, onChanged, panel, setPanel }: Sectio
   );
 }
 
-/** The timesheet period, work schedules, holiday calendars and leave types (M16.2). */
+/** The timesheet period, work schedules, holiday calendars and leave types. */
 export function CalendarsPage() {
   const csrf = useCsrf();
   const [version, setVersion] = useState(0);

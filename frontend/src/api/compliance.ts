@@ -226,10 +226,6 @@ export async function decideControlException(
   );
 }
 
-export function listAttestations(controlId: string, signal?: AbortSignal): Promise<Attestation[]> {
-  return getJson(`${BASE}/attestations`, { control_id: controlId }, signal);
-}
-
 export function attest(
   request: { control_id: string; statement: string },
   csrfToken: string,

@@ -48,6 +48,7 @@ import {
 import { PageHeader } from "../ui/PageHeader";
 import { useDeviceClass } from "../ui/device";
 import { EmptyState } from "../ui/EmptyState";
+import { plural } from "../plural";
 
 const errorClass = "alert alert-danger text-body";
 const okClass = "alert alert-success text-body";
@@ -79,9 +80,7 @@ function FeedbackBox({ feedback }: { feedback: Feedback }) {
     case "errors":
       return (
         <div className={errorClass}>
-          <p className="fw-medium">
-            {`Not valid: ${String(feedback.errors.length)} ${feedback.errors.length === 1 ? "problem" : "problems"}.`}
-          </p>
+          <p className="fw-medium">{`Not valid: ${plural(feedback.errors.length, "problem")}.`}</p>
           <ul className="mt-1 ps-3 stack-1">
             {feedback.errors.map((error, index) => (
               <li key={`${error.path}-${String(index)}`}>

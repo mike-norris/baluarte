@@ -44,6 +44,7 @@ import {
   typeLabels,
 } from "../security-policies/format";
 import { ItemTags } from "../manager/parts";
+import { plural } from "../plural";
 import { formatTime } from "../time";
 import { badgeClass, type Tone } from "../ui/Badge";
 import { EmptyState } from "../ui/EmptyState";
@@ -521,7 +522,7 @@ export function GroupPage() {
         </Fact>
         <Fact term="Visibility">{visibilityLabel(group.visibility)}</Fact>
         <Fact term="Contains">
-          {`${String(subgroups)} ${subgroups === 1 ? "subgroup" : "subgroups"}, ${String(projects)} ${projects === 1 ? "project" : "projects"} directly. `}
+          {`${plural(subgroups, "subgroup")}, ${plural(projects, "project")} directly. `}
           <Link to={inventorySearch}>Find them in the inventory</Link>
         </Fact>
         {group.tags && group.tags.length > 0 && (

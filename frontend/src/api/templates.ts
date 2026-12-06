@@ -198,7 +198,7 @@ export async function unassignTemplate(id: number, csrfToken: string): Promise<v
   await sendJson("DELETE", `/api/v1/template-assignments/${String(id)}`, undefined, csrfToken);
 }
 
-// --- drift (M14.2) ---
+// --- drift ---
 
 export type DriftStatus = "aligned" | "drift" | "excepted" | "unknown" | "unsupported";
 

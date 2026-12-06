@@ -1,4 +1,4 @@
-/** Workspaces and the connections in them (roadmap M11.4). */
+/** Workspaces and the connections in them. */
 
 import { getJson } from "./client";
 import { sendJson } from "./send";

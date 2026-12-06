@@ -2,14 +2,7 @@ import { useEffect, useState } from "react";
 
 import { getProject } from "../api/gitlab";
 import { Picker, type PickerOption } from "../ui/Picker";
-import {
-  asOptions,
-  searchGroups,
-  searchProjectIds,
-  searchProjects,
-  searchTopGroups,
-  splitList,
-} from "./pickers";
+import { asOptions, searchGroups, searchProjectIds, searchTopGroups, splitList } from "./pickers";
 
 interface FieldProps {
   /** The form field the values are sent as. */
@@ -65,23 +58,6 @@ export function GroupsField({
       name={name}
       multiple
       search={top ? searchTopGroups : searchGroups}
-      selected={selected}
-      onChange={change}
-      disabled={disabled}
-    />
-  );
-}
-
-/** Several monitored projects, chosen by path and sent as paths. */
-export function ProjectsField({ name, label, hint, initial, disabled, onChange }: FieldProps) {
-  const [selected, change] = useChosen(initial, onChange);
-  return (
-    <Picker
-      label={label}
-      hint={hint}
-      name={name}
-      multiple
-      search={searchProjects}
       selected={selected}
       onChange={change}
       disabled={disabled}

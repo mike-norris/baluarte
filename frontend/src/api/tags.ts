@@ -156,8 +156,3 @@ export function tagProblems(tag: NewTag): Partial<Record<keyof NewTag, string>> 
   if (tag.color && !COLOR.test(tag.color)) problems.color = "Use a colour such as #1f6feb.";
   return problems;
 }
-
-/** How a tag reaches an item, in words. */
-export function tagVia(tag: ItemTag): string {
-  return tag.via === "group" ? `from group ${tag.from_path ?? "(unknown)"}` : "on the project";
-}

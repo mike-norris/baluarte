@@ -1,4 +1,4 @@
-/** Template change sets and saved selections (roadmap M14.3). */
+/** Template change sets and saved selections. */
 
 import { ApiError, getJson } from "./client";
 import type { WriteTokenStatus } from "./labels";

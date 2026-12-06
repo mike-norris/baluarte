@@ -72,7 +72,7 @@ function View({
   );
 }
 
-/** A month's cost by person and by project and epic, which reconcile (M17.5). Finance only. */
+/** A month's cost by person and by project and epic, which reconcile. Finance only. */
 export function ReconciliationPage() {
   const { session } = useAuth();
   const canExport =

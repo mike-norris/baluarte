@@ -1,6 +1,6 @@
 /**
- * Client for labor cost (roadmap M17.3): approved time priced at the rate in force and split by
- * the classification that applies. Amounts arrive as decimal strings and are shown as given.
+ * Client for labor cost: approved time priced at the rate in force and split by the classification
+ * that applies. Amounts arrive as decimal strings and are shown as given.
  */
 
 import { getJson } from "./client";
@@ -56,7 +56,7 @@ export interface Costs {
   since: string;
   until: string;
   reporting_currency: string | null;
-  // Months up to this day are closed (M17.4).
+  // Months up to this day are closed.
   closed_through: string | null;
   leave_hours: string;
   totals: CostTotals;

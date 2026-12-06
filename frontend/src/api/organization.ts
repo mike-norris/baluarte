@@ -1,7 +1,7 @@
 /**
- * Client for organization and fiscal dimensions (roadmap M19.1): departments and cost centers
- * kept by administrators and set on people from dates, and the month the fiscal year starts in,
- * set by finance.
+ * Client for organization and fiscal dimensions: departments and cost centers kept by
+ * administrators and set on people from dates, and the month the fiscal year starts in, set by
+ * finance.
  */
 
 import { ApiError, getJson } from "./client";

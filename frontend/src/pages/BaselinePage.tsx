@@ -31,6 +31,7 @@ import {
 } from "../policies/format";
 import { ResultLine, ResultsAsOf, total } from "../policies/results";
 import { readableRules, scopeGroups } from "../policies/yaml";
+import { plural } from "../plural";
 import { formatTime } from "../time";
 import type { SavedState } from "./BaselineEditorPage";
 import { PageHeader } from "../ui/PageHeader";
@@ -229,7 +230,7 @@ function RolloutBanner({
     onDone(results.join(" "));
   }
 
-  const places = behind.length === 1 ? "1 place" : `${String(behind.length)} places`;
+  const places = plural(behind.length, "place");
   return (
     <div className="alert alert-warning text-body stack-2">
       <p>{`v${String(latest)} is newer than the version applied in ${places}.`}</p>

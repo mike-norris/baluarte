@@ -51,7 +51,7 @@ function ReopenForm({
   );
 }
 
-/** Closed months, the next month to close and adjustments waiting to be posted (M17.4). */
+/** Closed months, the next month to close and adjustments waiting to be posted. */
 /** ``2026-11`` as "November 2026". */
 function monthName(month: string): string {
   const date = new Date(`${month}-01T00:00:00Z`);

@@ -12,15 +12,12 @@ import {
   type Coverage,
   type RuleTypeCoverage,
 } from "./coverage";
+import { plural } from "../plural";
 
 const statusChangeText = {
   not_applicable: "scoped out",
   manual: "met outside GitLab",
 } as const;
-
-function plural(count: number, one: string, many: string): string {
-  return `${String(count)} ${count === 1 ? one : many}`;
-}
 
 /** Why a missing rule type may not be usable here, when the capabilities say so. */
 function supportNote(item: RuleTypeCoverage): string | null {

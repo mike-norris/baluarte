@@ -31,6 +31,7 @@ import { useLoad } from "../api/useLoad";
 import { useAuth } from "../auth/context";
 import { ErrorMessage } from "../components/ErrorMessage";
 import { asApiError, Problems } from "../settings/parts";
+import { plural } from "../plural";
 import { formatTime } from "../time";
 import { Badge } from "../ui/Badge";
 import { Dialog } from "../ui/Dialog";
@@ -329,7 +330,7 @@ export function RegisterPage() {
                 label={
                   chosen.length === 0
                     ? "Choose issues to export"
-                    : `Export ${String(chosen.length)} ${chosen.length === 1 ? "issue" : "issues"}`
+                    : `Export ${plural(chosen.length, "issue")}`
                 }
                 request={
                   chosen.length === 0
