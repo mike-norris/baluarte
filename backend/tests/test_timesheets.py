@@ -24,8 +24,13 @@ TIME = "/api/v1/time-capture"
 SHEETS = f"{TIME}/timesheets"
 
 
+def utc_today() -> date:
+    """Today as the server sees it: periods are judged in UTC, not the machine's zone."""
+    return datetime.now(UTC).date()
+
+
 def last_week() -> date:
-    today = date.today()
+    today = utc_today()
     return today - timedelta(days=today.isoweekday() - 1 + 7)
 
 
@@ -145,8 +150,8 @@ def test_a_timesheet_is_submitted_rejected_approved_and_corrected(migrated_engin
     assert preview["can_decide_as"] is None
 
     # This week cannot be submitted before its last day.
-    if date.today().isoweekday() != 7:
-        this_week = send(dev, "POST", f"{SHEETS}/submit", {"on": str(date.today())}, 409)
+    if utc_today().isoweekday() != 7:
+        this_week = send(dev, "POST", f"{SHEETS}/submit", {"on": str(utc_today())}, 409)
         assert this_week["detail"]["code"] == "too_early"
 
     submitted = send(dev, "POST", f"{SHEETS}/submit", {"on": str(monday)}, 200)

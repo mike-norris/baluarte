@@ -286,7 +286,9 @@ describe("RegisterIssuePage", () => {
     renderIssue();
 
     const form = within(await screen.findByRole("form", { name: "Map to a control" }));
-    await userEvent.selectOptions(await form.findByRole("combobox", { name: "Control" }), "CC6.1");
+    // The controls load after the form: wait for the option, not just the list.
+    await form.findByRole("option", { name: /^CC6\.1 · / });
+    await userEvent.selectOptions(form.getByRole("combobox", { name: "Control" }), "CC6.1");
     await userEvent.type(
       form.getByRole("textbox", { name: "Rationale" }),
       "The review comment records who checked the access list.",

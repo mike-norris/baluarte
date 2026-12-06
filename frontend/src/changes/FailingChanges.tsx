@@ -2,7 +2,7 @@ import { Link } from "react-router";
 
 import { changeHref, changesHref } from "../api/changes";
 import type { Evaluation } from "../api/evaluations";
-import { changeName, failingChanges, isChangeRule, kindLabels } from "./format";
+import { changeName, failingChanges, isChangeRule, kindLabel } from "./format";
 
 /** For a change rule: the changes it failed on, each linked to its evidence. */
 export function FailingChanges({ evaluation }: { evaluation: Evaluation }) {
@@ -31,7 +31,7 @@ export function FailingChanges({ evaluation }: { evaluation: Evaluation }) {
             {items.map((item) => (
               <li key={item.id}>
                 <Link to={changeHref(item.id)}>{changeName(item)}</Link>{" "}
-                <span className="text-secondary">{`(${kindLabels[item.kind]})`}</span>
+                <span className="text-secondary">{`(${kindLabel(item)})`}</span>
               </li>
             ))}
           </ul>

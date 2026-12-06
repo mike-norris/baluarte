@@ -5,6 +5,7 @@ import {
   changeName,
   deploymentPart,
   failingChanges,
+  kindLabel,
   pipelinePart,
   readChangeFilters,
   writeChangeFilters,
@@ -45,6 +46,23 @@ describe("change evidence words", () => {
         tests: { total: 10, success: 7, failed: 1, skipped: 0, error: 2 },
       }).text,
     ).toBe("Pipeline 9 failed; 10 tests, 3 failed, 0 skipped");
+  });
+
+  it("uses GitHub's words for a GitHub change", () => {
+    expect(kindLabel({ kind: "merge_request", provider: "github" })).toBe("Pull request");
+    expect(kindLabel({ kind: "merge_request", provider: "gitlab" })).toBe("Merge request");
+    expect(kindLabel({ kind: "merge_request" })).toBe("Merge request");
+    const run = {
+      status: "known" as const,
+      id: 42,
+      pipeline_status: "success",
+      source: "push",
+      finished_at: null,
+      tests: null,
+    };
+    expect(pipelinePart(run, "github").text).toBe("Workflow run 42 success; no test report");
+    expect(pipelinePart({ status: "none" }, "github").text).toBe("No workflow run");
+    expect(pipelinePart(run).text).toBe("Pipeline 42 success; no test report");
   });
 
   it("says when nothing was deployed to a watched environment", () => {
