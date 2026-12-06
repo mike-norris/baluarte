@@ -236,7 +236,7 @@ function RolloutBanner({
       <p>{`v${String(latest)} is newer than the version applied in ${places}.`}</p>
       {confirming ? (
         <>
-          <p>{`Apply v${String(latest)} to: ${behind.map(targetText).join("; ")}?`}</p>
+          <p>{`Apply v${String(latest)} to: ${behind.map((assignment) => targetText(assignment)).join("; ")}?`}</p>
           <div className="d-flex gap-2">
             <button
               type="button"

@@ -5,7 +5,7 @@ applies from each person's next sign-in.
 """
 
 import re
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Path, status
 from pydantic import BaseModel, Field, field_validator
@@ -58,6 +58,7 @@ class ConnectionChoice(BaseModel):
     name: str | None
     url: str
     primary: bool
+    provider: Literal["gitlab", "github"] = "gitlab"
 
 
 class WorkspaceOut(BaseModel):
@@ -111,6 +112,7 @@ def _out(
                 name=connection.name,
                 url=connection.base_url,
                 primary=primary is not None and connection.base_url == primary.url,
+                provider="github" if connection.provider == "github" else "gitlab",
             )
             for connection in connections
         ],

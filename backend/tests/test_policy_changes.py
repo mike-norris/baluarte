@@ -324,6 +324,7 @@ def test_a_proposed_assignment_is_not_evaluated_until_approved(
 
     assert proposed.status_code == 202
     assert proposed.json()["kind"] == "assign"
+    assert proposed.json()["provider"] == "gitlab"
     assert proposed.json()["target_path"] == "platform"
     assert "fresh" not in in_force(migrated_engine, 101)
     assert queued_evaluations(migrated_engine) == jobs_before

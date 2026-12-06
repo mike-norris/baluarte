@@ -183,6 +183,8 @@ export interface PolicyChange {
   target_id: number | null;
   target_path: string | null;
   assignment_id: number | null;
+  /** The provider of the connection an assign or unassign targets. */
+  provider?: "gitlab" | "github" | null;
   review_required: boolean;
   self_approved: boolean;
   migrated: boolean;

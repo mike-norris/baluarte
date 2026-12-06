@@ -70,6 +70,8 @@ If the organization is connected with a token instead of the App, add the webhoo
 
 GitHub sends a `ping` straight away. Within a few seconds Baluarte's Webhook panel lists it under *Latest deliveries* with *Via: Relay* and status *Ignored* (a ping needs no reading). From now on, a merged pull request, a release or a changed setting appears within about half a minute.
 
+To check the whole path yourself, add a label on GitHub: open any repository, then **Issues**, then **Labels**, then **New label**, give it any name and click **Create label**. Within a few seconds the panel lists a `label` delivery with *Via: Relay* and status *Processed*. Delete the label afterwards if you like; that is a delivery too.
+
 ## When something is wrong
 
 The Webhook panel shows when Baluarte last pulled, what is waiting at the relay, how many deliveries it accepted and refused, and the last error.

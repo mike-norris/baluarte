@@ -17,6 +17,7 @@ import {
   editorHref,
   findingsHref,
   SECURITY_POLICIES_VIEW,
+  wholeName,
 } from "../policies/format";
 import {
   getCoverage,
@@ -30,12 +31,13 @@ import { ResultLine, ResultsAsOf, total } from "../policies/results";
 import { readableRules, recommendedBaseline, severityLabels, toDocument } from "../policies/yaml";
 import { useDeviceClass } from "../ui/device";
 import { plural } from "../plural";
+import { useProvider } from "../components/WorkspaceSwitcher";
 
 const cell = "align-top";
 const SHOWN_TARGETS = 3;
 
 function placeName(assignment: Assignment): string {
-  if (assignment.target_type === "instance") return "Whole instance";
+  if (assignment.target_type === "instance") return `Whole ${wholeName()}`;
   return assignment.target_path ?? `GitLab ID ${String(assignment.target_id)}`;
 }
 
@@ -237,6 +239,7 @@ function GetStarted({ canWrite, coverage }: { canWrite: boolean; coverage: Cover
 }
 
 export function BaselinesPage() {
+  const provider = useProvider();
   const { session } = useAuth();
   const device = useDeviceClass();
   // Phones read baselines; creating one needs a larger screen.
@@ -284,7 +287,11 @@ export function BaselinesPage() {
   return (
     <section aria-labelledby="page-title">
       <GovernanceHeader
-        intro="Rules checked against your GitLab configuration, for the instance, a group or a project."
+        intro={
+          provider === "github"
+            ? "Rules checked against your GitHub configuration, for the organization or a repository."
+            : "Rules checked against your GitLab configuration, for the instance, a group or a project."
+        }
         action={
           canWrite && policies.data && policies.data.length > 0 ? (
             <div className="d-flex flex-wrap gap-2">

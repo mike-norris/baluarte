@@ -12,13 +12,13 @@ Each fact names its source page on docs.github.com (REST API version `2022-11-28
 | M13.2 Provider layer and connection | Provider on connections and normalized records; GitHub App and fine-grained token connections for GitHub.com (Enterprise Server later); capability probes; rate limits and retries; organization, team, repository and membership discovery | Done |
 | M13.3 Settings and rules | Repository settings, branch protection and rulesets, required reviews, visibility, security features; each rule type declares the providers it supports, and GitHub results carry their evidence | Done: provider-aware evaluation, branch settings, visibility, protection, reviews and two-factor (M13.3a); security features and label drift (M13.3b). Checked against a live organization's recordings in M22.1 and M22.2 |
 | M13.4 Change evidence and webhooks | Pull requests, reviews, workflow runs, deployments and releases; signed webhooks processed once per delivery and de-duplicated against scheduled collection | Done, fake-tested only: change evidence by scheduled collection (M13.4a) and signed webhooks (M13.4b). Releases read since M22.4 |
-| M13.5 Issue register and acceptance | GitHub issues in the register (pull requests left out); one workspace with a GitLab and a GitHub connection evaluated by one baseline | Done, fake-tested only: issues, their evidence and the acceptance test ([ISSUE_REGISTER.md](ISSUE_REGISTER.md#github)) |
+| M13.5 Issue register and acceptance | GitHub issues in the register (pull requests left out); one workspace with a GitLab and a GitHub connection evaluated by one baseline | Done: issues, their evidence and the acceptance test ([ISSUE_REGISTER.md](ISSUE_REGISTER.md#github)); the acceptance was repeated against a live organization in M22.6 |
 | M22.1 Test organization and recordings | A test organization with throwaway repositories, a probe that records each read's real response with secrets and people replaced, and the fakes rebuilt from the recordings | Done: 80 reads of four throwaway repositories recorded, and replayed offline by new tests; the hand-written fakes stay, and M22.2 corrects them where the recordings differ. See [As built (M22.1)](#as-built-m221) |
 | M22.2 Differences fixed | Every **to verify** row settled from the recordings; collection, rules and change evidence corrected where GitHub differs from its documentation | Done: rows settled from the recordings and probes, with those that need the App or a second account kept marked; who merged a pull request is now read from the pull request. See [As built (M22.2)](#as-built-m222) |
 | M22.3 Install from Baluarte | The App created through GitHub's manifest flow and installed on the organization from the Connections page; its ID, private key, webhook secret and installation ID sealed without anyone typing or handling them | Done: created and installed on the test organization from a local deployment, and collected through the App. See [As built (M22.3)](#as-built-m223) |
 | M22.4 Releases | GitHub releases read into change evidence, and release practices and release checks judged on GitHub as on GitLab | Done: a tag release approved by a second account checked on the test organization. See [As built (M22.4)](#as-built-m224) |
 | M22.5 Webhook relay | For deployments GitHub cannot reach: webhook deliveries are stored at a small relay outside the network and pulled by Baluarte. A ready-made Supabase relay with a click-by-click guide, and an open relay contract for other hosts | Done: built in, with the Supabase relay and the guide in [WEBHOOK_RELAY.md](WEBHOOK_RELAY.md). See [As built (M22.5)](#as-built-m225) |
-| M22.6 Acceptance | One workspace with a GitLab connection and a live GitHub connection, evaluated by one baseline, with GitHub changes arriving both by scheduled collection and through the relay; known limitations brought up to date | Planned |
+| M22.6 Acceptance | One workspace with a GitLab connection and a live GitHub connection, evaluated by one baseline, with GitHub changes arriving both by scheduled collection and through the relay; known limitations brought up to date | Done: see [As built (M22.6)](#as-built-m226) |
 
 ## Authentication
 
@@ -58,7 +58,7 @@ Each fact names its source page on docs.github.com (REST API version `2022-11-28
 
 - **Signature:** `X-Hub-Signature-256: sha256=<hex>`, the HMAC-SHA256 of the raw body under the webhook secret, compared in constant time. The legacy `X-Hub-Signature` (SHA-1) is ignored.
 - **Implementation test:** the documented vector (secret `It's a Secret to Everybody`, body `Hello, World!`, signature `757107ea0eb2509fc211221cce984b8a37570b6d7586c22c46f4379c8b043e17`) becomes a test.
-- **Implemented (M13.4b):** both, in `baluarte.integrations.github.webhooks` and tested with the vector. The delivery ID header (`X-GitHub-Delivery`) was confirmed with real deliveries through a test relay (M22.3). **To verify:** redelivery behaviour, from "Handling webhook deliveries" (M22.6).
+- **Implemented (M13.4b):** both, in `baluarte.integrations.github.webhooks` and tested with the vector. The delivery ID header (`X-GitHub-Delivery`) was confirmed with real deliveries through a test relay (M22.3). *Observed (M22.6):* a redelivery keeps the original `X-GitHub-Delivery` ID and is signed with the webhook's current secret. A delivery refused for its signature can therefore be redelivered once the secret is right, and a redelivery of an accepted delivery is refused as a duplicate.
 
 ### Setting one up
 
@@ -210,7 +210,7 @@ Decided 2026-12-04 ([ADR-0025](architecture/ADR-0025-github-live-organization.md
 - **Still to verify, and why:**
   - **Needed the App (M22.3):** settled there. Branch protection and rules read with the App's permissions; fine-grained token listing is not asked for.
   - **Needed a second, non-owner account:** settled in M22.3 with a standard member. Their token sees the two-factor setting as null, and the member filter answers `422 Only owners can use this filter.`
-  - **Needs M22.5 and M22.6:** redelivery. The delivery ID header was confirmed through the test relay (M22.3).
+  - **Settled in M22.6:** redelivery, observed through the relay.
   - **Needs paid plans or GitHub Enterprise Server,** which are out of scope.
 
 
@@ -280,6 +280,20 @@ Judged against a tag practice, the release passed. Requiring two approvals faile
 - **Expired deliveries.** The Supabase function deletes deliveries older than 7 days each time it is listed, so it needs no scheduler.
 - **The guide's dashboard steps.** The **Verify JWT** switch was confirmed by hand: *Edge Functions*, the function, *Details*, *Function configuration*.
 - **New Supabase API keys.** Newer projects give functions `SUPABASE_SECRET_KEYS`, and the legacy service role key may be absent; the function uses the new secret key when there is one.
+
+### As built (M22.6)
+
+Checked on the local deployment, with the GitLab connection and the test organization's GitHub App connection in one workspace.
+
+- **One baseline.** The recommended baseline, already applied to the GitLab instance, was applied to the whole GitHub organization through review. Both connections are evaluated by the same version. On GitHub every pass and fail cites the observations it was judged from. Rules with no GitHub equivalent (project access tokens, privileged members, GitLab security policies) are *unsupported* and cite nothing.
+- **Through the relay.** A label created on GitHub reached the Supabase relay, was pulled, verified and processed, and the read it queued recorded the new label 17 seconds after GitHub sent it. The evaluation that followed ran 10 seconds later.
+- **By scheduled collection.** The GitHub connection is collected on its schedule as well, and a delivery's read and a scheduled read of the same item do not duplicate a record.
+- **Redelivery.** See [Webhooks](#webhooks): it keeps the delivery ID and is signed with the current secret.
+- **Wording.** A GitHub connection is called an *organization* on the baseline pages and in policy changes, and the dashboard says the inventory covers the repositories the App installation can read; GitLab wording is unchanged. Policy changes now carry their connection's `provider`.
+- **Known limitations.**
+  - Baluarte reads GitHub and does not change it: change sets, label plans and remediation apply to GitLab only.
+  - GitHub Enterprise Server and behaviour that needs a paid plan are not tested.
+  - The scripted GitHub used in the tests is rebuilt from recordings of the free-plan test organization.
 
 ## Open questions
 

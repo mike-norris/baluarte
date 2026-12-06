@@ -10,8 +10,9 @@ import {
   type VersionSummary,
 } from "../api/policies";
 import { useAuth } from "../auth/context";
-import { proposedMessage, targetText, targetTypeLabels } from "./format";
+import { proposedMessage, targetText, targetTypeLabels, wholeName } from "./format";
 import { TargetPicker, type Picked } from "./TargetPicker";
+import { useProvider } from "../components/WorkspaceSwitcher";
 
 const errorClass = "alert alert-danger text-body";
 const targetTypes: readonly TargetType[] = ["instance", "group", "project"];
@@ -62,6 +63,7 @@ export function DestinationPicker({
   legend?: string;
 }) {
   const id = useId();
+  const provider = useProvider();
   return (
     <div className="stack-3">
       <fieldset>
@@ -78,7 +80,9 @@ export function DestinationPicker({
                   onChange({ type, picked: value.picked?.type === type ? value.picked : null });
                 }}
               />
-              {type === "instance" ? "Whole instance" : `A ${targetTypeLabels[type].toLowerCase()}`}
+              {type === "instance"
+                ? `Whole ${wholeName(provider)}`
+                : `A ${targetTypeLabels[type].toLowerCase()}`}
             </label>
           ))}
         </div>
@@ -115,6 +119,7 @@ export function ApplyForm({
   onCancel: () => void;
 }) {
   const { session, refresh } = useAuth();
+  const provider = useProvider();
   const id = useId();
   const [version, setVersion] = useState<number | null>(versions[0]?.version ?? null);
   const [destination, setDestination] = useState<Destination>({ type: "instance", picked: null });
@@ -164,8 +169,8 @@ export function ApplyForm({
       </h2>
       <p className="text-secondary">
         Closer settings replace broader ones: a project&apos;s own setting, then its groups, then
-        the whole instance. Applying another version where this baseline is already applied replaces
-        it there.
+        the whole {wholeName(provider)}. Applying another version where this baseline is already
+        applied replaces it there.
       </p>
       {problems.length > 0 && (
         <div ref={alert} role="alert" tabIndex={-1} className={errorClass}>
