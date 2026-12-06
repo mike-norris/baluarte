@@ -1,4 +1,4 @@
-"""Framework versions and their controls (roadmap M15.1, docs/EVIDENCE_MANAGEMENT.md).
+"""Framework versions and their controls (docs/EVIDENCE_MANAGEMENT.md).
 
 Each framework edition is data: records pin the version they were made against, and a new
 version is added beside the old one. An organization may describe a control in its own words for

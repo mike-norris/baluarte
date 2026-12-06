@@ -1,4 +1,4 @@
-"""People whose time is recorded (roadmap M16.1, docs/TIME_CAPTURE.md#people-m161).
+"""People whose time is recorded (docs/TIME_CAPTURE.md#people-m161).
 
 Administrators keep people: each linked to one Baluarte user or none, with a time zone, provider
 usernames confirmed as theirs, a source of record for issue time from a date, and a time
@@ -269,7 +269,7 @@ def set_source(
     by: Actor,
 ) -> PersonSource:
     """The person's source of record from ``effective_from``; the caller commits. Timesheets
-    (M16.4) refuse a date inside an approved period."""
+    refuse a date inside an approved period."""
     if source not in ("provider", "baluarte"):
         raise PeopleRefused("source", "Choose provider or baluarte", invalid=True)
     why = (reason or "").strip() or None

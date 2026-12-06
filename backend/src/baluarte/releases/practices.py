@@ -1,20 +1,8 @@
-"""Release practices: how projects are meant to reach production (RG.2, ADR-0017).
+"""Release practices: how projects are meant to reach production (ADR-0017).
 
-A practice is a preset with parameters, or a custom one built from the same blocks:
-
-- ``merge_request``: production deploys the default branch; changes reach it through reviewed
-  merge requests.
-- ``release_tag``: production deploys a tag matching one of ``ref_patterns``, such as
-  ``*-release``, approved through GitLab's deployment approvals.
-- ``release_branch``: production deploys a branch matching one of ``ref_patterns``, such as
-  ``release/*``.
-- ``custom``: any ``production_from`` with any parameters.
-
-A practice is assigned to a connection, a group or a project, and the nearest assignment on a
-project's path decides (the project, its groups up to the top level, then the connection). Each
-project's recorded production deployments in the last ``WINDOW_DAYS`` are compared with its
-practice: the refs it deployed, whether they are what the practice expects, and so whether the
-project follows it. The release checks (RG.3) judge approvals and people.
+The nearest assignment on a project's path decides (project, its groups, then the connection).
+Here only the refs deployed are compared with the practice; the release checks judge approvals and
+people.
 """
 
 from collections import Counter

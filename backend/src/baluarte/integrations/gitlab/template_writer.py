@@ -1,17 +1,8 @@
-"""The template writer (roadmap M14.4), on the shared base in ``writer``.
+"""The template writer, on the shared base in ``writer``.
 
-``TemplateWriter`` holds the template write token, separate from the read token and from the
-label and remediation write tokens, and is built only by the change set applier
-(``baluarte.templates.execute``). It can make exactly the changes a template setting names:
-
-- ``PUT /projects/:id`` with only ``visibility``, or only ``topics`` (tags synchronized to
-  topics, M14.5);
-- ``POST /projects/:id/protected_branches`` for one branch by name, with the access levels given
-  (Maintainer for a new protection), and ``DELETE`` of one protection by its exact name;
-- ``POST /projects/:id/approvals`` with one approval setting;
-- ``POST``, ``PUT`` and ``DELETE`` of one approval rule's required approvals.
-
-Each call is one request; retries are decided by the applier.
+Holds its own write token, separate from the read and other write tokens, and is built only by
+``baluarte.templates.execute``. It can make exactly the changes a template setting names; retries
+are decided by the applier.
 """
 
 from urllib.parse import quote
@@ -45,7 +36,7 @@ class TemplateWriter(GitLabWriter):
         return self._send("PUT", f"/projects/{project_id}", {"visibility": visibility})
 
     def set_pipeline_trigger_approval(self, project_id: int, allowed: bool) -> WriteResult:
-        """Whether whoever starts a pipeline may approve its deployments (RG.5)."""
+        """Whether whoever starts a pipeline may approve its deployments."""
         return self._send(
             "PUT",
             f"/projects/{project_id}",

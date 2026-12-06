@@ -1,4 +1,4 @@
-"""Native time: entries, timers and work categories (roadmap M16.3, docs/TIME_CAPTURE.md).
+"""Native time: entries, timers and work categories (docs/TIME_CAPTURE.md).
 
 A signed-in user records their own time once an administrator has made them a person. Their
 approvers, and administrators of the deployment, read it. Administrators keep work categories.

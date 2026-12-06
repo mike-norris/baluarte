@@ -1,35 +1,18 @@
 """``gitlab.security_policy.scan_execution`` and ``gitlab.security_policy.approval``.
 
-Both judge the GitLab security policies that reach a project, as recorded by security policy
-discovery (``baluarte.integrations.gitlab.security_policies``): the project's latest
-observation lists, per policy type, the policies GitLab applies to it. Discovery asks GitLab for
-the project's policies with ``includeUnscoped: false``, so GitLab has already applied each
-policy's ``policy_scope``; a policy that names the project in ``excluding_projects`` is also
-skipped here. Baluarte only reads the policies; it never changes them.
+Judged from security policy discovery's observation alone, so the evidence check can rebuild the
+value from the stored payload. GitLab has already applied each policy's ``policy_scope``
+(``includeUnscoped: false``); ``excluding_projects`` is applied here. Policy YAML uses the
+baseline loader's restrictions (no tags, anchors or duplicate keys).
 
-Each policy's YAML is parsed with the same restricted loader as baselines (no tags, anchors or
-duplicate keys). The value judged is a summary of the enabled policies of the rule's type,
-built from the observation alone, so the evidence check can rebuild it from the stored payload.
+The value is unknown, never assumed, when policies were not read, the type is not offered, the
+listing was cut short, or a policy cannot be parsed.
 
-The value is unknown, never assumed, when:
-
-- the project's policies have never been read, or the last read failed
-  (``security_policies_unread``), or the type was not checked (also ``security_policies_unread``);
-- this GitLab does not offer the policy type (``security_policy_type_unsupported``);
-- the listing for the type was cut short (``security_policy_truncated``);
-- a policy's YAML or enabled flag cannot be read (``security_policy_yaml_invalid``).
-
-What counts:
-
-- **Scan execution:** a policy runs a scan on the default branch when one of its ``pipeline``
-  or ``schedule`` rules has ``branch_type`` ``default``, ``protected`` (GitLab protects the
-  default branch unless told otherwise; the default-branch rule checks that separately) or
-  ``all``, or lists the branch ``*``. A policy without ``skip_ci`` lets pipelines skip it, as
-  GitLab does by default.
-- **Approval:** only ``any_merge_request`` rules require approval on every merge request; a
-  ``scan_finding`` or ``license_finding`` rule asks for approval only when something is found,
-  so it does not satisfy the rule. The rule must cover protected branches: ``branch_type``
-  ``protected``, ``default`` or ``all``, or an empty ``branches`` list (all protected branches).
+- Scan execution: ``branch_type`` ``protected`` counts for the default branch because GitLab
+  protects it unless told otherwise (the default-branch rule checks that). Without ``skip_ci``
+  pipelines may skip the policy, as GitLab does by default.
+- Approval: only ``any_merge_request`` rules count; ``scan_finding`` and ``license_finding`` ask
+  for approval only when something is found.
 """
 
 from collections.abc import Callable, Mapping

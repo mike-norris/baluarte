@@ -1,4 +1,4 @@
-"""The auditable issue register (roadmap M12.1, ADR-0015, docs/ISSUE_REGISTER.md).
+"""The auditable issue register (ADR-0015, docs/ISSUE_REGISTER.md).
 
 Everyone who can read evidence lists the register, with why each issue is auditable and its
 category. Admins, analysts and auditors (``register:write``) add and end selection rules, include

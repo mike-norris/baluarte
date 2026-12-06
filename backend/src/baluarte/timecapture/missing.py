@@ -1,17 +1,7 @@
-"""Missing and unallocated time (roadmap M16.5, docs/TIME_CAPTURE.md).
+"""Missing and unallocated time (docs/TIME_CAPTURE.md).
 
-Computed, never stored:
-
-- **Periods**: for each person with expected time in a period that has ended, the time expected
-  (their schedule less holidays), the leave and work recorded, how far short of the schedule
-  they are, and the timesheet's state. A timesheet is **missing** when nothing has been
-  submitted a grace period after the period ended.
-- **Unallocated**: entries in a category that needs a work item but have none (possible when a
-  category starts needing one after the entry was made), and GitLab time logs attributed to
-  nobody.
-
-Worked and leave minutes come from the latest submitted version's lines when there is one, else
-from the entries as they stand.
+Computed, never stored. Minutes come from the latest submitted version's lines when there is one,
+else from the entries as they stand.
 """
 
 from collections.abc import Sequence

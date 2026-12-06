@@ -1,46 +1,16 @@
-"""Applying approved template change sets.
+"""Applying approved template change sets (docs/CONFIGURATION_TEMPLATES.md#execution).
 
-Roadmap M14.4; see docs/CONFIGURATION_TEMPLATES.md#execution.
+Applying needs ``BALUARTE_TEMPLATE_WRITES``, a stored template write token, an approved, unexpired,
+non-stale set on the primary GitLab connection (the token belongs to it), no other set of that
+connection running, and acknowledged irreversible changes. Whoever applies, continues or rolls
+back is never an approver (separation of duties, enforced again by a trigger).
 
-Applying is refused unless ``BALUARTE_TEMPLATE_WRITES`` is true, a template write token is stored,
-the set is approved and unexpired, its connection is the primary GitLab connection (the token
-belongs to it), no other set of that connection is applying or rolling back, the set is not
-stale, and every change that cannot be fully undone is acknowledged. Whoever applies, continues
-or rolls back a set is never one of its approvers (M14.6); each such run is a
-``template_change_run`` row, and its trigger refuses an approver outside development mode.
-
-**Stages.** Starting names how many targets the first stage covers; the
-``gitlab.apply_template_change_set`` job applies their changes and the set becomes ``paused``
-until someone continues with more targets, or ``finished`` when none remain.
-
-**Each change** (a ``template_change_item``):
-
-1. **Read** the setting with the read-only token. An archived project, or a value that is
-   neither the approved ``before`` nor ``after``, is ``out_of_date``: someone changed it since
-   the set was built, and nothing is written (a concurrent change, flagged).
-2. **Already as wanted:** ``skipped``.
-3. **Write** with the template write token. The value read is kept as ``previous`` for rollback.
-   A change GitLab cannot make in one request (a protection by wildcard, several approval rules
-   covering the branch) is ``manual``.
-4. **Retry** only what may not have happened: on a rate limit (429, honouring ``Retry-After``),
-   a 5xx or no answer, the setting is read again and the write is repeated only while it still
-   shows the old value, at most three attempts.
-5. **Verify** by reading again with the read-only token: ``applied`` only when it shows the
-   wanted value, otherwise ``failed``. A failed change does not stop the others.
-
-**Cancelling** stops before the next change; pending changes become ``cancelled``. **Resuming:**
-a job that stopped mid-run (the worker restarted) is claimed again and continues; a change left
-``writing`` is read first and counted ``applied`` if the write took effect.
-
-**Rolling back** a paused, cancelled or finished set undoes its applied changes in reverse order,
-each only while the setting still shows the value written (otherwise ``not_rolled_back``), then
-verifies. Removing a protection cannot be fully undone: rollback protects the branch again with
-the recorded role levels, but not per-user or per-group access or its other options; such
-changes are disclosed before applying.
-
-Every write is audited as ``template_change_set.write``, every change's outcome as
-``template_change_set.item`` and every run's end. Project discovery is queued afterwards so
-drift and findings follow from evidence.
+Each change is read first and skipped as ``out_of_date`` when someone changed it since the set was
+built. A write is retried only while a read still shows the old value, so a write is never
+repeated after it took effect; it counts as ``applied`` only when a read-only read shows the
+wanted value. Rollback undoes a change only while the setting still shows the value written.
+Removing a protection cannot be fully undone (per-user and per-group access are lost), which is
+disclosed before applying. Every write and outcome is audited.
 """
 
 import logging
@@ -106,16 +76,6 @@ FLAGS: dict[str, tuple[str, bool]] = {
 }
 # Template setting -> GitLab's project setting, which says the opposite.
 TRIGGERER = "deployments.forbid_pipeline_triggerer_approval"
-APPLICABLE = frozenset(
-    {
-        "visibility",
-        "default_branch_protected",
-        "merge_requests.min_approvals",
-        "topics",
-        TRIGGERER,
-        *FLAGS,
-    }
-)
 
 REFUSALS = {
     "writes_disabled": f"Template writes are off for this deployment ({TEMPLATE_WRITES}).",
@@ -905,7 +865,7 @@ def approved_by(row: TemplateChangeSet, user_id: int) -> bool:
 
 
 def run_refusals(row: TemplateChangeSet, user_id: int) -> list[str]:
-    """Why ``user_id`` may not start a run of the set (M14.6); development mode allows an
+    """Why ``user_id`` may not start a run of the set; development mode allows an
     approver, and the run records it."""
     return ["approver"] if approved_by(row, user_id) and not development_mode() else []
 

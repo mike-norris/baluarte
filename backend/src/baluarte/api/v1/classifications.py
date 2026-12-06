@@ -1,4 +1,4 @@
-"""CapEx/OpEx classification (roadmap M17.2, docs/LABOR_COST.md#classification-m172).
+"""CapEx/OpEx classification (docs/LABOR_COST.md#classification-m172).
 
 Engineering proposes (``classifications:propose``: administrators, managers and finance); finance
 approves or rejects (``classifications:approve``) citing a capitalization policy version, and

@@ -1,25 +1,9 @@
-"""Per-repository reads after discovery: security features and labels (roadmap M13.3b).
+"""Per-repository reads after discovery: security features and labels (read-only).
 
-Read in the same ``github.collect`` job as the default-branch settings
-(``baluarte.integrations.github.branches``), for every active, unarchived repository with a
-default branch. Every request is a GET.
-
-Security features (``SECURITY_SOURCE``), one observation per repository:
-
-- ``GET /repos/{owner}/{repo}``: ``security_and_analysis`` gives the status (``enabled`` or
-  ``disabled``) of secret scanning, push protection and Dependabot security updates. GitHub
-  includes it only for a token with admin rights on the repository; a feature it does not report
-  is recorded as null, never as off.
-- ``GET /repos/{owner}/{repo}/code-scanning/analyses?ref=refs/heads/{branch}&per_page=1``: code
-  scanning is ``enabled`` when the default branch has an analysis, and ``disabled`` when it has
-  none (an empty list, or a 404 "no analysis found"). A 403 naming GitHub Advanced Security is
-  ``unsupported``: the repository's licence does not offer it. Any other refusal is null.
-
-Labels (``LABELS_SOURCE``), one observation per repository in monitoring scope, in the shape
-GitLab's project labels are recorded in (``baluarte.integrations.gitlab.labels``): id, name,
-colour as ``#rrggbb``, description, and no priority. GitHub organizations define no labels that
-repositories inherit, so label drift treats each repository as the root of its own hierarchy
-(``baluarte.labels.drift``).
+GitHub reports ``security_and_analysis`` only to admin tokens, so a feature it omits is null,
+never off. Code scanning refused for lack of GitHub Advanced Security is ``unsupported``. Labels
+are recorded in GitLab's shape; organizations define none that repositories inherit, so drift
+treats each repository as its own root.
 """
 
 from collections.abc import Iterable

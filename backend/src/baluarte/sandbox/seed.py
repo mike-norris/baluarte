@@ -1,13 +1,8 @@
-"""The sandbox seed (roadmap M20.2 and M20.3, docs/SANDBOX.md).
+"""The sandbox seed (docs/SANDBOX.md).
 
-Fills a sandbox database with fictional data through the domain code: connections are added as
-an administrator would add them, the real collection jobs read the fictional providers
-(``baluarte.sandbox.providers``) in-process, and the rule engine evaluates what they recorded.
-What follows evaluation (owners, exceptions, evidence, assessments, templates) is written through
-each area's own service functions.
-
-Seeding runs once, on a database ``baluarte-sandbox init`` marked; a database that already holds
-a connection is left as it is. Dates are relative to ``now``.
+Fills a sandbox database through the domain code and the real collection jobs, so the data passes
+the same checks as real data. Runs once; a database that already holds a connection is left as it
+is. Dates are relative to ``now``.
 """
 
 import logging
@@ -255,7 +250,7 @@ def acting_for(engine: Engine) -> Acting:
 
 
 def seed_governance(engine: Engine, now: datetime) -> Seeded:
-    """Connections, collection and evaluation (M20.2)."""
+    """Connections, collection and evaluation."""
     gitlab = FictionalGitLab(now)
     github = FictionalGitHub(now)
     result = Seeded()
@@ -295,7 +290,7 @@ def seed_governance(engine: Engine, now: datetime) -> Seeded:
 
 
 def seed_people_and_money(engine: Engine, acting: Acting, gitlab_id: int, now: datetime) -> None:
-    """People, time, rates, classifications, closing and the portfolio (M20.3)."""
+    """People, time, rates, classifications, closing and the portfolio."""
     people = workforce.organize(acting, gitlab_id, now)
     workforce.record_time(acting, people)
     workforce.submit_weeks(acting, engine, people, now)

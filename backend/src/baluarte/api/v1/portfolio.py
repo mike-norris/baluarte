@@ -1,4 +1,4 @@
-"""Planning structure (roadmap M18.1, docs/PORTFOLIO.md#planning-structure-m181).
+"""Planning structure (docs/PORTFOLIO.md#planning-structure-m181).
 
 Portfolios, programs, initiatives and milestones, at fixed levels, with product labels on
 initiatives. ``portfolio:read`` (every role but auditor) lists them; ``portfolio:manage``
@@ -304,7 +304,7 @@ def archive_product(principal: Manager, db: Db, product_id: Id) -> ProductOut:
     return _product(row)
 
 
-# Links to provider work (M18.2) -------------------------------------------------------------
+# Links to provider work -------------------------------------------------------------
 
 
 class LinkOut(BaseModel):
@@ -452,7 +452,7 @@ def get_delivery(principal: Reader, db: Db, item_id: Id, on: date | None = None)
     )
 
 
-# Dependencies, risks, assumptions and delivery status (M18.3) --------------------------------
+# Dependencies, risks, assumptions and delivery status --------------------------------
 
 
 class DependencyOut(BaseModel):
@@ -924,7 +924,7 @@ def get_standing(principal: Reader, db: Db, item_id: Id) -> StandingOut:
     )
 
 
-# Teams, capacity and allocations (M18.4) ------------------------------------------------------
+# Teams, capacity and allocations ------------------------------------------------------
 
 
 class MemberOut(BaseModel):
@@ -1266,7 +1266,7 @@ def list_people(principal: Manager, db: Db) -> list[PersonRef]:
     return [PersonRef(id=i, name=n) for i, n in rows]
 
 
-# Time, budgets and cost (M18.5) ---------------------------------------------------------------
+# Time, budgets and cost ---------------------------------------------------------------
 
 CostReader = Annotated[Principal, Depends(require_deployment(Permission.PORTFOLIO_COSTS))]
 BudgetSetter = Annotated[Principal, Depends(require_deployment(Permission.BUDGETS_MANAGE))]

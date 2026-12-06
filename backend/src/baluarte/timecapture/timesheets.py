@@ -1,22 +1,9 @@
-"""Timesheets (roadmap M16.4, docs/TIME_CAPTURE.md#timesheets-m164).
+"""Timesheets (docs/TIME_CAPTURE.md#timesheets-m164).
 
-A timesheet is a person's counted time for one period, in versions:
-
-- ``open`` while it is filled. Submitting, from the period's last day, copies every counted
-  entry into lines with the deployment's rounding and a digest, and fixes them.
-- ``submitted`` until the person's approver, backup or an administrator decides. Nobody decides
-  their own timesheet.
-- ``approved``, or ``rejected`` with a reason. A rejected version is kept and a new open version
-  follows, so the person can fix and resubmit.
-- A correction of an approved version is a new open version citing it, with a reason; approving
-  it marks the old one ``superseded``. The differences between the two are listed.
-
-Counted entries are the person's native entries in the period, plus time logged in GitLab
-under their linked usernames on days their issue time comes from the provider. A GitLab log that
-changes or disappears after approval is listed as a difference to correct, never applied.
-
-Every step is audited as ``timesheet.*`` with the version and digest, and kept in
-``timesheet_decision``.
+Submitted lines are fixed with a digest. Nobody decides their own timesheet. Rejected and
+corrected versions are kept, never overwritten. A GitLab log that changes or disappears after
+approval is listed as a difference to correct, never applied. Every step is audited as
+``timesheet.*``.
 """
 
 import hashlib
@@ -111,7 +98,7 @@ class Line:
         return (self.kind, self.source_id)
 
     def content(self) -> dict[str, object]:
-        return {k: v for k, v in asdict(self).items()}
+        return asdict(self)
 
     def digest(self, rounded: int) -> str:
         return _sha({**self.content(), "rounded_minutes": rounded})

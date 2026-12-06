@@ -1,19 +1,9 @@
-"""Read project issues for the auditable issue register (roadmap M12.1, ADR-0015).
+"""Read project issues for the auditable issue register (ADR-0015).
 
-Run as the ``issues`` collection, after each project discovery, for connections whose workspace
-has a register: at least one active selection rule or open decision. Others are skipped, so a
-deployment without a register never lists every issue.
-
-A project's first read lists every issue in any state,
-``GET /projects/:id/issues?scope=all&order_by=updated_at&sort=asc``; later reads add
-``updated_after`` (the latest ``updated_at`` seen, less a few minutes), so only changed issues are
-read again. Each issue's IDs, type, title, state, labels, author, assignees, milestone, URL,
-confidentiality and GitLab's timestamps are kept. Descriptions, comments and history are read for
-auditable issues only, from M12.2.
-
-Each project read is an observation (``SOURCE``) holding what was read, so every stored issue
-traces to the read that recorded it. A read that fails is recorded with its status and leaves the
-stored issues and the cursor as they were. Every request is a GET with the read-only token.
+Connections without a register are skipped, so such a deployment never lists every issue. Later
+reads add ``updated_after`` less a few minutes, to re-read only changed issues without missing one
+at the boundary. Details are read for auditable issues only. A failed read leaves the stored
+issues and cursor as they were. Read-only.
 """
 
 import logging

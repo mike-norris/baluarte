@@ -1,4 +1,4 @@
-"""Reports (roadmap M19, docs/REPORTING.md).
+"""Reports (docs/REPORTING.md).
 
 Every report is defined in code (``definitions``): its dimensions, its measures with their
 formulas, its sources and its known limitations. A report reads source records into facts, one

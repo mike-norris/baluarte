@@ -1,17 +1,11 @@
 """Minimal read-only GitLab client: REST, and GraphQL queries sent with GET.
 
-- Only GET requests: v0.1 never writes to GitLab (ADR-0003). GraphQL queries go to
-  ``/api/graphql`` as GET query parameters, which GitLab accepts for queries but never for
-  mutations, so the GraphQL helper cannot change anything either.
-- The token is sent in the ``PRIVATE-TOKEN`` header. Redirects are never followed, so a
-  misconfigured or hostile endpoint cannot have the token forwarded to another host.
-- 429, 502, 503, 504, timeouts and connection errors are retried a bounded number of times
-  with exponential backoff, honouring ``Retry-After`` up to a cap.
-- ``paginate`` follows the ``Link: rel="next"`` header, which GitLab sends for both offset and
-  keyset pagination, and refuses a next-page URL outside the configured API so the token is
-  never sent elsewhere.
-- Failures raise a GitLabError subclass whose message is safe to store and show: it never
-  contains the token, response bodies or query strings.
+- Only GETs (ADR-0003). GitLab accepts GraphQL queries over GET but never mutations, so the
+  GraphQL helper cannot change anything either.
+- Redirects are never followed and ``paginate`` refuses next-page URLs outside the configured
+  API, so the token is never sent to another host.
+- Error messages never contain the token, response bodies or query strings, so they are safe to
+  store and show.
 """
 
 import json

@@ -1,18 +1,9 @@
 """Observation-time evidence, stored in ``observation``.
 
-An observation records the normalized GitLab data that evaluation uses for one target (a
-project, a group, or the instance), the endpoint it came from, the collection run and job that
-read it, the database time it was read, and the SHA-256 digest of its canonical JSON. A target
-that could not be observed gets an observation too, with a status and a safe error but no
-payload, so "could not observe" is itself evidence.
-
-A new row is written only when the target's status, payload digest or error differs from its
-latest observation from the same sources. A target can be observed through several sources (a
-project's own fields, and its default-branch protection), and each is compared only with
-observations from its own sources. Unchanged data is not copied every run: the latest
-observation stays the evidence, and the resource's ``last_seen_at`` and the collection runs show
-it was confirmed since. Rows are never updated (a trigger rejects ``UPDATE``), so an evaluation
-that references an observation always points at exactly the data it judged.
+A target that could not be observed gets an observation too, so "could not observe" is itself
+evidence. A row is written only when status, digest or error changed from the latest observation
+of the same sources, so unchanged data is not copied every run. Rows are never updated (a trigger
+rejects ``UPDATE``), so an evaluation always points at exactly the data it judged.
 """
 
 from collections.abc import Sequence

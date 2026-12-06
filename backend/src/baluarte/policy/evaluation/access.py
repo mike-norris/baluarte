@@ -1,17 +1,9 @@
 """Access-control and merge request approval rules, judged from the per-project observations that
-``baluarte.integrations.gitlab.access`` records after project discovery.
+``baluarte.integrations.gitlab.access`` records.
 
-- ``gitlab.project.merge_request_approvals``: the project's own approval rules and settings.
-- ``gitlab.project.privileged_members``: members with Maintainer or Owner access, and members
-  whose account is no longer active.
-- ``gitlab.group.two_factor_required``: two-factor enforcement by a group above the project, or
-  by the instance.
-- ``gitlab.project.access_tokens``: the lifetime and use of the project's access tokens.
-
-Each rule's value is the latest observation's payload, so a result is backed by exactly one
-observation. The value is unknown, never assumed, when that observation is missing or could not
-be read, and when the part a rule checks was not reported or cannot be seen (for example, a group
-above the project the token cannot see might require two-factor authentication).
+Each result is backed by exactly one observation. Unknown, never assumed, when the part a rule
+checks was not reported or cannot be seen: a group the token cannot see might require two-factor
+authentication.
 """
 
 from collections.abc import Callable

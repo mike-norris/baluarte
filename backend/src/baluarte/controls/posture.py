@@ -1,22 +1,8 @@
 """The effective control mapping, and each control's status from the latest evaluation.
 
-The effective mapping is the default mapping, less the default pairs the organization unmapped,
-plus the rule types it mapped (active changes only). A control's status comes from the results
-of its mapped rule types in the latest successful evaluation run, across every baseline in
-force, the same snapshot as the posture dashboard (``GET /evaluations/summary``):
-
-- ``not_applicable``: an active change scopes the control out; results are still counted.
-- ``not_met``: a mapped rule failed for some project. A failure outranks ``manual``.
-- ``manual``: an active change records that the control is met outside GitLab.
-- ``review_overdue``: the not-applicable or manual change passed its ``review_by`` date, so it
-  no longer counts until it is renewed.
-- ``unknown``: some result was unknown or unsupported, and none failed.
-- ``met``: every result passed or was excepted.
-- ``no_results``: rule types are mapped, but no baseline in force has a rule of those types.
-- ``not_covered``: no rule type is mapped.
-
-The mapping is guidance for an organization and its auditor; a ``met`` control is supporting
-evidence, not a certification.
+Uses the same snapshot as the posture dashboard. A failure outranks ``manual``, and a decision past
+its ``review_by`` date stops counting until renewed. The mapping is guidance; a ``met`` control is
+supporting evidence, not a certification.
 """
 
 import hashlib

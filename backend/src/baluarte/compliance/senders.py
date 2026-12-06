@@ -1,10 +1,8 @@
 """Delivering audit events to a log store outside Baluarte: syslog over TLS, or the bulk API of
 Elasticsearch or OpenSearch.
 
-TLS is always verified, against the system's trust store or the CA certificates the
-administrator entered; nothing is ever sent in plain text. A sender takes a batch in event ID
-order and returns how many of its first events were delivered. Anything less than the whole
-batch carries the reason, and the caller resends from the first event not delivered, so delivery
+TLS is always verified; nothing is sent in plain text. A sender reports how many of a batch's
+first events were delivered, and the caller resends from the first one not delivered, so delivery
 is at least once.
 """
 

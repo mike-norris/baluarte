@@ -1,15 +1,8 @@
 """An organization's changes to the control mapping, with justification and review.
 
-The default mapping (``baluarte.controls.catalogue``) is a starting point. An organization adds a
-rule type to a control (``map``), removes a default pair (``unmap``), scopes a control out
-(``not_applicable``), records that it is met outside GitLab (``manual``), or ends one of those
-(``withdraw``). Every change needs a justification; scoping out and manual controls also need a
-``review_by`` date, after which they stop counting until renewed.
-
-Review follows the ``governance`` setting exactly like baseline changes
-(``baluarte.policy.changes``): while it is required a change is ``proposed`` until someone with
-``policy:write`` other than the proposer approves it; otherwise it applies at once and is
-recorded ``self_approved``. A database trigger enforces the lifecycle again.
+Every change needs a justification; scoping out and manual controls also need a ``review_by``
+date, after which they stop counting until renewed. Review follows the ``governance`` setting like
+baseline changes, enforced again by a database trigger.
 """
 
 from dataclasses import dataclass

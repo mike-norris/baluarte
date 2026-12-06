@@ -1,20 +1,9 @@
-"""Capitalization policies, CapEx/OpEx classifications and project phases (roadmap M17.2,
-docs/LABOR_COST.md#classification-m172).
+"""Capitalization policies, CapEx/OpEx classifications and project phases
+(docs/LABOR_COST.md#classification-m172).
 
-- Finance keeps policies, each with numbered versions of its text from a date.
-- Engineering (``classifications:propose``) proposes how time on a project, epic, issue or work
-  category is treated from a date: ``capex``, ``opex`` or ``mixed`` with a CapEx percentage, with
-  a rationale. Finance (``classifications:approve``) approves or rejects, citing a policy version,
-  and may change the treatment; the proposal stays beside the decision. Nobody decides their own
-  proposal, except in development mode, recorded as ``development_review``. Approving again for
-  the same target and date supersedes the earlier approval.
-- Finance keeps each project's phase from a date.
-
-Which classification applies to a day's time (``classify``): a category marked always OpEx, then
-a preliminary or post-implementation phase (both OpEx), then the most specific approved
-classification: issue, epic, project, category. Anything else is pending, never CapEx.
-
-Changes are audited as ``capitalization_policy.*``, ``classification.*`` and ``phase.set``.
+Nobody decides their own proposal, except in development mode, recorded as
+``development_review``. Time with no approved classification is pending, never CapEx. Changes are
+audited as ``capitalization_policy.*``, ``classification.*`` and ``phase.set``.
 """
 
 import re

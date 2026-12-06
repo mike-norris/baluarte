@@ -1,13 +1,8 @@
 """The ``policy.evaluate`` job: evaluate every project's effective policies and store the results.
 
-Projects are read in pages of ``PAGE_SIZE``; each page is evaluated, stored and committed in
-one transaction, so memory stays bounded and a failure keeps the pages already stored (each is
-a true evaluation at its time). Every attempt opens an ``evaluation_run`` first and closes it
-with its counts, so a failed evaluation is visible in the evaluation freshness.
-
-The job is queued after every project discovery that finishes (succeeded or partial), after a
-policy assignment changes, and on demand. Page transactions take an advisory lock per instance,
-so two runs never update the same findings at once.
+Each page is committed on its own, so memory stays bounded and a failure keeps the pages already
+stored. Every attempt opens an ``evaluation_run`` first so a failed evaluation shows in freshness.
+An advisory lock per instance keeps two runs from updating the same findings at once.
 """
 
 import logging
@@ -230,7 +225,7 @@ def evaluate_all(
 
 
 def _propose_drift_fixes(engine: Engine, instance_id: int) -> None:
-    """Propose a change set fixing drift of auto-remediated settings (M14.5). It is only
+    """Propose a change set fixing drift of auto-remediated settings. It is only
     proposed, never approved or applied, and a failure never fails the evaluation."""
     try:
         with Session(engine) as db:

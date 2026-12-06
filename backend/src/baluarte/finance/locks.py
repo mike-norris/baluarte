@@ -1,4 +1,4 @@
-"""Closed months lock what takes effect inside them (roadmap M17.4).
+"""Closed months lock what takes effect inside them.
 
 Months close in order, so every day up to the last day of the latest month in force is closed.
 No rate, exchange rate, classification or phase may take effect on such a day: it would change a

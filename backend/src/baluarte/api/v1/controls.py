@@ -33,7 +33,6 @@ from baluarte.db.models import (
     MAX_EVIDENCE_REF,
     MAX_JUSTIFICATION,
     MIN_JUSTIFICATION,
-    AppUser,
     ControlAssessment,
     ControlMappingChange,
     EvaluationRun,
@@ -42,6 +41,7 @@ from baluarte.evidence import assessments
 from baluarte.evidence.as_of import RunRef, run_ref
 from baluarte.evidence.items import ControlRef
 from baluarte.policy.changes import MAX_NOTE, review_required
+from baluarte.users import display_names
 from baluarte.workspaces import current_connection_id
 
 router = APIRouter(tags=["controls"])
@@ -190,7 +190,7 @@ class ControlDetail(ControlOut):
     changes: list[ChangeOut]
     as_of: datetime | None = None
     evaluation_run: RunRef | None = None
-    # The latest approved assessment of the control in any version (roadmap M15.3), shown beside
+    # The latest approved assessment of the control in any version, shown beside
     # the automated status and never reconciled with it.
     assessment: AssessmentSummary | None = None
 
@@ -301,16 +301,8 @@ def _user_id(actor: str | None) -> int | None:
 
 
 def _names(db: Session, rows: Iterable[ControlMappingChange]) -> dict[int, str | None]:
-    ids = {
-        user_id
-        for row in rows
-        for user_id in (_user_id(row.proposed_by), _user_id(row.decided_by))
-        if user_id is not None
-    }
-    if not ids:
-        return {}
-    return dict(
-        db.execute(select(AppUser.id, AppUser.display_name).where(AppUser.id.in_(ids))).all()
+    return display_names(
+        db, (_user_id(actor) for row in rows for actor in (row.proposed_by, row.decided_by))
     )
 
 

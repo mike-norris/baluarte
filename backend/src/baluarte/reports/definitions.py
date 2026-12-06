@@ -1,4 +1,4 @@
-"""Report definitions (roadmap M19.2): what each report sums, how, from what, and its limits.
+"""Report definitions: what each report sums, how, from what, and its limits.
 
 The API returns a report's definition with every result, so a figure is never shown without its
 formula, sources and limitations.

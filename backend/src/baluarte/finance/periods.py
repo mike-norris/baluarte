@@ -1,18 +1,9 @@
-"""Period closing (roadmap M17.4, docs/LABOR_COST.md#period-closing-m174).
+"""Period closing (docs/LABOR_COST.md#period-closing-m174).
 
-Finance closes calendar months, in order. Closing a month freezes its cost lines as calculated
-(M17.3) with the timesheet versions, rates, exchange rates, classifications and policy versions
-they used. Time not approved by then is left out.
-
-A closed month never changes. What would change it later (time approved late, a correction, an
-ended rate) is compared line by line, by ``line_key``, with what the month recorded: its frozen
-lines plus adjustments already posted. Each difference is posted as an adjustment when the next
-month closes, pointing back to the month and the frozen line it adjusts.
-
-Only the latest closed month can be reopened, by finance with a reason. Its close stays readable;
-closing it again records a new close, and the adjustments it posted are worked out afresh.
-
-Audited as ``period.closed`` and ``period.reopened``.
+A closed month never changes: later differences (late approvals, corrections, ended rates) are
+posted as adjustments when the next month closes, pointing back to the line they adjust. Only the
+latest closed month can be reopened, by finance with a reason, and its earlier close stays
+readable. Audited as ``period.closed`` and ``period.reopened``.
 """
 
 import hashlib

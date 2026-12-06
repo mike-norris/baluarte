@@ -1,6 +1,6 @@
-"""Control assessments: a person's conclusion about a control for a period, citing evidence and
-approved by a reviewer other than the assessor (roadmap M15.3,
-docs/EVIDENCE_MANAGEMENT.md#control-assessments-m153)."""
+"""Control assessments, approved by a reviewer other than the assessor
+(docs/EVIDENCE_MANAGEMENT.md#control-assessments-m153).
+"""
 
 import re
 from collections.abc import Sequence
@@ -9,7 +9,6 @@ from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Path, Query, Response, status
 from pydantic import BaseModel, Field, model_validator
-from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from baluarte.auth.dependencies import Principal, database, require
@@ -18,12 +17,12 @@ from baluarte.compliance.catalogue import FrameworkId
 from baluarte.db.models import (
     ASSESSMENT_NARRATIVE,
     MAX_CITATION_RATIONALE,
-    AppUser,
     AssessmentCitation,
     ControlAssessment,
 )
 from baluarte.evidence import assessments as service
 from baluarte.evidence.items import Actor, ControlRef, EvidenceRefused, NotAllowed
+from baluarte.users import display_names
 
 router = APIRouter(tags=["evidence"])
 
@@ -155,11 +154,8 @@ def outs(db: Session, rows: Sequence[ControlAssessment]) -> list[AssessmentOut]:
     shown = service.cited_records(db, [c for group in cited.values() for c in group])
     newer = service.superseded_by(db, ids)
     controls = service.labels(db, [row.framework_control_id for row in rows])
-    people = {row.assessor_user_id for row in rows} | {
-        row.reviewed_by_user_id for row in rows if row.reviewed_by_user_id is not None
-    }
-    names = dict(
-        db.execute(select(AppUser.id, AppUser.display_name).where(AppUser.id.in_(people))).all()
+    names = display_names(
+        db, [row.assessor_user_id for row in rows] + [row.reviewed_by_user_id for row in rows]
     )
 
     def ref(user_id: int) -> UserRef:

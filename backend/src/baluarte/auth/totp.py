@@ -1,11 +1,9 @@
 """Built-in TOTP, the second factor when the identity provider does not prove MFA
 (docs/SECURITY.md#built-in-totp).
 
-RFC 6238 with the parameters every authenticator app supports (Authy, Google Authenticator,
-1Password, Microsoft Authenticator): HMAC-SHA1, 6 digits, 30-second steps. A code is accepted
-one step either side of now for clock drift, and never twice: the last accepted step is kept and
-only a later one is accepted. Secrets are sealed with the deployment's secret key like other
-stored secrets; recovery codes are stored as SHA-256 digests only.
+RFC 6238 with the parameters every authenticator app supports. A code is accepted one step either
+side for clock drift but never twice. Secrets are sealed; recovery codes are stored as SHA-256
+digests only.
 """
 
 import base64

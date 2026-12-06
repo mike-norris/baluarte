@@ -1,13 +1,8 @@
 """The manifest of an evidence export (BAL-028): what is in it, its hashes, and what it lacks.
 
-Every export carries one. In a ZIP it is ``manifest.json``, written after every file it lists and
-followed by ``SHA256SUMS`` (``sha256sum -c`` format, covering every file including the manifest).
-In a JSON export it is the ``manifest`` member, last in the document.
-
 A file cannot hold its own hash, so the manifest is anchored outside the package: its
-``manifest_sha256`` (SHA-256 of its canonical JSON, the same algorithm as observation and audit
-digests) is recorded in the ``evidence.export_completed`` audit event. ``baluarte-verify-export``
-checks the package against the manifest and, given that value, the manifest against the audit log.
+``manifest_sha256`` is recorded in the ``evidence.export_completed`` audit event, and
+``baluarte-verify-export`` checks the manifest against that value.
 """
 
 from collections import Counter
@@ -16,14 +11,7 @@ from typing import Any
 
 from baluarte.sandbox import manifest_mark
 
-# v2: adds the exceptions summary (export format v2).
-# v3: adds ``population`` and its limitation (export format unchanged).
-# v4: adds ``control_mapping``, the framework control mapping in force (export format unchanged).
-# v5: adds ``monitoring_scope``, the exclusions from monitoring in force (export format v3).
-# v6: adds ``evidence_package`` to audit-period packages (period, evaluation run and the change
-# sample), and evaluations' ``observation_ids`` and ``evidence_digest`` (export format v4).
-# v7: adds ``time_people`` when an export includes time per person (export format v5).
-# v8: adds timesheet counts and whose timesheets to ``time_people`` (export format v6).
+# Bumped whenever a member is added, so a verifier knows what an older manifest may lack.
 MANIFEST_FORMAT = "baluarte.evidence-manifest/v8"
 # Invalid observation IDs listed by ID; beyond this only the count is given.
 MAX_LISTED = 1000

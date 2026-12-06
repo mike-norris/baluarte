@@ -1,33 +1,12 @@
 """The auditor report: a readable PDF of one framework's controls over an audit period (BAL-042).
 
-The report is read from the same snapshot as the audit-period evidence package
-(:class:`baluarte.evidence.package.EvidencePackage`), so it is as of the period's end in exactly
-the package's sense: the evaluation run that finished last by ``to`` (none is 409
-``no_evaluation_run``), the monitoring scope and control mapping in force then, and the control
-posture (:func:`baluarte.controls.posture.posture`) computed from that run over the projects in
-scope. It holds:
+Read from the evidence package's snapshot (:class:`baluarte.evidence.package.EvidencePackage`),
+so it is as of the period's end in exactly the package's sense.
 
-1. A cover: framework, period, GitLab host, evaluation run, report ID, generated at, Baluarte
-   version, requester (``user:<id>``) and the statement that the mapping is guidance.
-2. A summary: controls by status, rule types evaluated, projects monitored and excluded, and
-   collection freshness at ``to``.
-3. Every control of the framework with its status, mapped rule types and result counts.
-4. The failing project, baseline and rule of each not-met control (at most ``MAX_FAILING``).
-5. Policy exceptions and operating-profile exceptions in force at some point in the period.
-6. The organization's active not-applicable and manual mapping decisions.
-7. Operating-profile attestations current at ``to``.
-8. The exclusions from monitoring in force at ``to``.
-9. An appendix: the baseline versions the run judged, the mapping version, and how to check the
-   report against the evidence package.
-
-Every free-text value passes through the log redactor, as in exports, and is escaped before it
-reaches a reportlab ``Paragraph``, which would otherwise read it as markup. Text is set in DejaVu
-Sans (shipped in ``fonts/`` with its licence), which covers Latin, Greek, Cyrillic and many other
-scripts; a character it lacks (CJK, for example) prints as an empty box rather than failing.
-
-The PDF is deterministic: reportlab's invariant mode fixes the creation date and document ID, so
-the same evidence, scope and period give the same bytes apart from the report ID and the
-generation time.
+Free text passes the log redactor and is escaped, because reportlab's ``Paragraph`` would read it
+as markup. DejaVu Sans (``fonts/``, with its licence) covers most scripts; a missing character
+(CJK, for example) prints as an empty box rather than failing. Invariant mode makes the PDF
+deterministic apart from the report ID and generation time.
 """
 
 import io
@@ -314,7 +293,7 @@ class ReportBuilder:
             run=run,
             where=snapshot._project_scope(),
         )
-        by_status: dict[str, int] = {status: 0 for status in STATUSES}
+        by_status: dict[str, int] = dict.fromkeys(STATUSES, 0)
         rows: list[ControlRow] = []
         for item in found.controls:
             by_status[item.status] += 1

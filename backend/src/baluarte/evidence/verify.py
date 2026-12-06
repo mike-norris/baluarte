@@ -1,32 +1,13 @@
 """Check an evidence export offline: ``baluarte-verify-export <file> [--manifest-sha256 HEX]``.
 
 Standard library only and no database, so an auditor can run it anywhere (also as
-``python3 verify.py <file>``, Python 3.9 or later). It checks:
-
-- every file (ZIP) or section (JSON) against the hash and row count in the manifest, and a ZIP
-  against ``SHA256SUMS``; no file may be missing or unlisted
-- every observation's ``payload_digest`` against its payload, recomputed from canonical JSON
-- with ``--manifest-sha256``, the manifest against the value recorded in the
-  ``evidence.export_completed`` audit event, the only check an edit of both the package and its
-  manifest cannot pass
-- for an audit-period evidence package, every observation in ``change_evidence.jsonl`` against
-  its digest, and the change sample redrawn from the manifest's seed over ``changes.csv``
-- for an issue register export, every ``files/<sha256>`` against its name, every attachment a
-  capture cites present or listed as missing, and the index consistent: each mapping's issue,
-  cited items and capture are in the package
-- for an evidence package v3 or register export v2 (evidence management), every
-  ``evidence/files/<sha256>`` against its name and the items that hold it; every citation
-  against what it cites (an evidence item, observation, change or change set in the package, or
-  the automated status snapshot recorded with it) and its digest, or listed as absent with a
-  reason; and no assessment reviewed by its assessor outside development mode
-- for an audit release, every ``reports/<sha256>`` against its name and ``reports.csv``, and every
-  observation ``release.json`` and ``merge_requests.csv`` cite present in ``observations.jsonl``
-
-Packages of an older export format are still accepted: a v1 export (before exceptions) is checked
-against what its own manifest lists, and only a v2 or later export must contain the exceptions.
+``python3 verify.py <file>``, Python 3.9 or later). ``--manifest-sha256`` compares the manifest
+with the ``evidence.export_completed`` audit event: the only check an edit of both the package
+and its manifest cannot pass. Older export formats are checked against what their own manifest
+lists.
 
 Exit status: 0 when every check passes, 1 when any fails, 2 when the file cannot be read.
-Warnings (evidence that was already invalid when exported, withheld payloads) do not fail it.
+Warnings (evidence already invalid when exported, withheld payloads) do not fail it.
 """
 
 # Annotations are not evaluated, so the file also runs on an auditor's older Python 3.
@@ -58,7 +39,7 @@ REQUIRED = {
 }
 # What an audit-period package must hold besides the exceptions.
 PACKAGE_FILES = ("changes.csv", "change_sample.csv", "change_evidence.jsonl")
-# What a package of format v2 also holds: template change sets (M14.6).
+# What a package of format v2 also holds: template change sets.
 CHANGE_SET_FILES = ("change_sets.csv", "change_set_items.csv")
 # Formats with change sets (package v2 on) and with evidence management (package v3, register v2).
 CHANGE_SET_FORMATS = ("baluarte.evidence-package/v2", "baluarte.evidence-package/v3")

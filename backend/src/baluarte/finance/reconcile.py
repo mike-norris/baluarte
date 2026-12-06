@@ -1,12 +1,7 @@
-"""Reconciliation (roadmap M17.5, docs/LABOR_COST.md#reconciliation-and-exports-m175).
+"""Reconciliation (docs/LABOR_COST.md#reconciliation-and-exports-m175).
 
-A month's cost lines summed two ways, by person and by project and epic, over the same lines, so
-both views add up to the same total: every line belongs to exactly one person and one work group.
-A closed month uses its frozen lines (M17.4), with the adjustments posted for it beside them; an
-open month is calculated from today's records (M17.3).
-
-Each view also shows what is not settled: provisional (classification pending) and unpriced
-amounts, timesheet periods not approved, and missing time (M16.5).
+Both views sum the same lines, and every line belongs to exactly one person and one work group, so
+they add up to the same total. A closed month uses its frozen lines and adjustments.
 """
 
 from collections.abc import Sequence

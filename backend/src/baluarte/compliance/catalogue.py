@@ -1,11 +1,7 @@
 """The frameworks, operating settings and controls of the operating profile (docs/COMPLIANCE.md).
 
-Each operating setting has a default, the bounds any value must keep, and what each framework
-requires of it. When several frameworks are selected the strictest requirement wins. Each
-control maps to the framework references it supports and is either a ``setting`` (met when its
-setting meets the requirement), a ``check`` (met when Baluarte observes it, see
-``baluarte.compliance.posture``) or an ``attestation`` (met while an administrator's statement is
-current, for what Baluarte cannot see).
+With several frameworks selected the strictest requirement wins. Attestations cover what Baluarte
+cannot see, and count only while current.
 """
 
 from collections.abc import Iterable, Sequence

@@ -1,18 +1,8 @@
-"""Choosing the projects a change set targets (roadmap M14.3, docs/CONFIGURATION_TEMPLATES.md).
+"""Choosing the projects a change set targets (docs/CONFIGURATION_TEMPLATES.md).
 
-A selection names criteria; a project is selected when it meets every non-empty one. Only
-active, monitored, unarchived projects of the connection are ever selected: archived projects
-are read-only on the provider and excluded projects are out of scope.
-
-- ``groups``: full group paths; a group also covers its subgroups.
-- ``projects``: exact project paths.
-- ``tags``: ``key=value`` pairs, all of which the project carries, directly or from a group
-  above (owner and business unit are tags, docs/TAGS.md).
-- ``template``: the name of a template that decides at least one of the project's effective
-  settings.
-- ``drift``: the project's drift status (``drift``, ``unknown``, ``aligned``).
-- ``findings``: ``open`` for projects with open baseline findings, ``none`` for those without;
-  with ``policy``, only that baseline's findings count (``policy`` alone means ``open``).
+A project is selected when it meets every non-empty criterion. Archived projects are read-only on
+the provider and excluded ones are out of scope, so only active, monitored, unarchived projects
+are ever selected.
 """
 
 from collections.abc import Mapping

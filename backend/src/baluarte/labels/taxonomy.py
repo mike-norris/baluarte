@@ -1,29 +1,8 @@
 """The ``LabelTaxonomy`` document and its reviewed versions.
 
-The document names the labels every group and project in its scope should have, where they
-should be defined, and the names they may be found under instead (aliases)::
-
-    apiVersion: baluarte.io/v1alpha1
-    kind: LabelTaxonomy
-    metadata: {name: acme-labels}
-    spec:
-      scope: {groups: ["acme"]}
-      placement: top_level_group
-      strict: false
-      labels:
-        - name: "priority::high"
-          color: "#d9534f"
-          description: "Must be fixed this sprint"
-          aliases: ["P1"]
-
-It is read with the same restricted YAML loader as baselines. Names are compared exactly; a
-name that differs only in case or spacing (``normalized``) is the same label misnamed, so two
-labels of a taxonomy may not normalize alike, and no alias may normalize like any label.
-
-Versions are stored in ``label_taxonomy`` and reviewed like baseline changes: while the
-``governance`` setting requires review a new version waits ``proposed`` until someone other than
-its proposer approves or rejects it; otherwise it is approved at once, ``self_approved``. The
-taxonomy in force is the latest approved version. Every step is audited as ``labels.taxonomy_*``.
+Read with the baseline YAML loader's restrictions. A name differing only in case or spacing
+(``normalized``) is the same label misnamed, so no two labels or aliases may normalize alike.
+Versions are reviewed like baseline changes, and every step is audited as ``labels.taxonomy_*``.
 """
 
 import re

@@ -1,15 +1,8 @@
-"""What the sandbox's people decided about governance (roadmap M20.2, docs/SANDBOX.md).
+"""What the sandbox's people decided about governance (docs/SANDBOX.md).
 
-Each step is a persona calling the API (``baluarte.sandbox.acting``), so the records carry real
-actors, pass the same checks and leave the same audit trail as anyone's:
-
-- Sam (analyst) defines the issue register's rules, requests exceptions and proposes a change
-  set; Alex (administrator) approves exceptions and writes the template.
-- Morgan (manager) gives open findings owners and deadlines; one is due the day of the seed.
-- Dana (developer) adds evidence, which Avery (auditor) reviews: one accepted, one waiting.
-- Sam assesses change management citing that evidence and the control's status; Avery approves.
-
-The change set is proposed and never approved or applied.
+Each step is a persona calling the API (``baluarte.sandbox.acting``), so records carry real
+actors, pass the same checks and leave the same audit trail as anyone's. The change set is
+proposed and never approved or applied.
 """
 
 from datetime import date, datetime, timedelta

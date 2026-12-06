@@ -1,17 +1,8 @@
-"""Finding a work item by its words (roadmap M21.3, docs/FORMS_AND_ACTIONS.md).
+"""Finding a work item by its words (docs/FORMS_AND_ACTIONS.md).
 
-Forms that name provider work (classifications, portfolio links, time records) take a reference:
-``group/project``, ``group/project#12``, ``group/project!3`` or ``group&5``. This search finds
-those references from what Baluarte has already read, so a person can type a title instead:
-
-- projects from the inventory;
-- issues from the issue context of logged time, the register and closed issues, with titles;
-- epics from issues' parents and top-level ancestors, with titles;
-- merge requests from code changes, by reference only (their titles are not stored).
-
-Nothing is read from the provider. Every source is filtered to the request's workspace by the
-session (``baluarte.workspaces``), so a search never shows another workspace's work. A reference
-from the result resolves with ``baluarte.timecapture.records.resolve`` like a typed one.
+Searches only what Baluarte has already read; nothing is read from the provider. The session
+filters every source to the request's workspace, so a search never shows another workspace's work.
+Merge request titles are not stored, so those match by reference only.
 """
 
 import re

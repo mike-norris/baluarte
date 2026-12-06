@@ -1,49 +1,20 @@
-"""How the shared rule types are judged on GitHub repositories (roadmap M13.3).
+"""How the shared rule types are judged on GitHub (docs/GITHUB_INTEGRATION.md#rule-types).
 
-A rule type keeps one name and one schema across providers; each provider that can judge it
-contributes its own evaluator, reading that provider's evidence. A rule type with no evaluator for
-a provider, or a rule setting the provider has no equivalent for, is ``unsupported`` there, never
-``pass`` (docs/GITHUB_INTEGRATION.md#rule-types).
+A rule type or setting GitHub has no equivalent for is ``unsupported``, never ``pass``.
 
-- ``gitlab.project.visibility``: the repository's ``visibility``, judged as on GitLab.
-- ``gitlab.branch.default_protected``: the default branch is protected by classic branch
-  protection or by any ruleset rule that applies to it.
-- ``gitlab.project.merge_request_approvals``: the larger of classic protection's
-  ``required_approving_review_count`` and that of any ``pull_request`` ruleset rule. GitHub never
-  lets a pull request's author approve it, so ``forbid_author_approval`` always holds;
-  ``reset_approvals_on_push`` is classic ``dismiss_stale_reviews`` or the rule's
-  ``dismiss_stale_reviews_on_push``. GitHub has no equivalent of ``forbid_committer_approval`` or
-  ``forbid_override``, so a rule that sets either is ``unsupported``.
-- ``gitlab.group.two_factor_required``: the organization's ``two_factor_requirement_enabled``.
-  GitHub has no grace period: members without two-factor authentication are removed when the
-  requirement is turned on, so ``max_grace_hours`` always holds.
-
-The branch rules are ``unsupported`` for a repository whose plan does not offer branch
-protection (a private repository on GitHub Free).
-
-GitHub-only rule types (roadmap M13.3b):
-
-- ``github.repository.security_features``: every listed feature is ``enabled`` for the
-  repository. A feature GitHub did not report (``security_and_analysis`` needs admin rights) is
-  ``unknown``; code scanning on a repository whose licence lacks GitHub Advanced Security is
-  ``unsupported``.
-- ``gitlab.labels.consistent`` is judged on GitHub as on GitLab, from the repositories' labels
-  (GitHub organizations define none that repositories inherit).
-
-Change rules (roadmap M13.4a): ``gitlab.change.reviewed``, ``gitlab.change.pipeline_passed`` and
-``gitlab.change.deployed_after_review`` judge pull requests, Actions workflow runs, direct pushes
-and deployments recorded in GitLab's change shape (``baluarte.integrations.github.changes``).
-GitHub has no test report API, so ``pipeline_passed`` with ``require_tests`` is ``unsupported``.
-
-Release rules (roadmap M22.4; docs/RELEASE_GOVERNANCE.md#github):
-
-- ``gitlab.release.follows_practice`` is judged as on GitLab, from the release parts the GitHub
-  change reader records for each deployment and the repository's release protections.
-- ``gitlab.deployment.triggerer_cannot_approve``: GitHub's equivalent of GitLab's project setting
-  is **Prevent self-review** on an environment's required reviewers. It passes when every
-  production environment that requires reviewers prevents self-review and fails when one does
-  not. With no production environment requiring reviewers nobody approves a deployment, so the
-  rule is ``unsupported`` for the repository; the release rule judges whether approval is needed.
+- Approvals: GitHub never lets an author approve their own pull request, so
+  ``forbid_author_approval`` always holds; ``forbid_committer_approval`` and ``forbid_override``
+  have no equivalent.
+- Two-factor: GitHub removes non-compliant members when the requirement is turned on, so
+  ``max_grace_hours`` always holds.
+- Branch rules are ``unsupported`` where the plan has no branch protection (private repositories
+  on GitHub Free).
+- Security features GitHub did not report (``security_and_analysis`` needs admin rights) are
+  ``unknown``; code scanning without GitHub Advanced Security is ``unsupported``.
+- GitHub has no test report API, so ``pipeline_passed`` with ``require_tests`` is ``unsupported``.
+- ``gitlab.deployment.triggerer_cannot_approve`` maps to **Prevent self-review** on production
+  environments' required reviewers; with no such environment nobody approves a deployment, so the
+  rule is ``unsupported`` (docs/RELEASE_GOVERNANCE.md#github).
 """
 
 from dataclasses import replace

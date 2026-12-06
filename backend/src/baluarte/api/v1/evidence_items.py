@@ -1,5 +1,6 @@
-"""Evidence items: uploads and references people add (roadmap M15.2,
-docs/EVIDENCE_MANAGEMENT.md#evidence-items-m152)."""
+"""Evidence items: uploads and references people add
+(docs/EVIDENCE_MANAGEMENT.md#evidence-items-m152).
+"""
 
 import re
 from collections.abc import Sequence
@@ -19,12 +20,12 @@ from baluarte.db.models import (
     MAX_EVIDENCE_DESCRIPTION,
     MAX_EVIDENCE_FILE_BYTES,
     MAX_EVIDENCE_URL,
-    AppUser,
     CapturedFile,
     EvidenceItem,
 )
 from baluarte.evidence import items as service
 from baluarte.evidence.items import Actor, ControlRef, EvidenceRefused, Fields, NotAllowed
+from baluarte.users import display_names
 
 router = APIRouter(tags=["evidence"])
 
@@ -138,13 +139,13 @@ def _outs(db: Session, rows: Sequence[EvidenceItem]) -> list[ItemOut]:
     ids = [row.id for row in rows]
     links = service.controls_of(db, ids)
     newer = service.superseded_by(db, ids)
-    people = (
-        {row.owner_user_id for row in rows}
-        | {row.added_by_user_id for row in rows}
-        | {row.reviewed_by_user_id for row in rows if row.reviewed_by_user_id is not None}
-    )
-    names = dict(
-        db.execute(select(AppUser.id, AppUser.display_name).where(AppUser.id.in_(people))).all()
+    names = display_names(
+        db,
+        (
+            user_id
+            for row in rows
+            for user_id in (row.owner_user_id, row.added_by_user_id, row.reviewed_by_user_id)
+        ),
     )
     today: date = db.execute(select(func.current_date())).scalar_one()
 

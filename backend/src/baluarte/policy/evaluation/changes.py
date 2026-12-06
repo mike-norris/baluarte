@@ -1,29 +1,10 @@
 """Change rules, judged over a window of a project's recorded changes (docs/CHANGE_EVIDENCE.md).
 
-- ``gitlab.change.reviewed``: every merge request in the window had ``min_approvals`` approvals
-  by people other than its author (and its author did not approve it, when forbidden); a direct
-  push fails unless ``allow_direct_push``.
-- ``gitlab.change.pipeline_passed``: the pipeline for every change's last commit succeeded, with
-  a clean test report when ``require_tests``. A change with no pipeline fails.
-- ``gitlab.change.deployed_after_review``: every successful production deployment in the window
-  deployed a commit of a merge request reviewed by someone other than its author.
-- ``gitlab.release.follows_practice``: every production deployment in the window to the
-  practice's environments followed the project's release practice
-  (``baluarte.releases.checks``, docs/RELEASE_GOVERNANCE.md). The practice in force and the
-  project's release protections observation are recorded in the value, so it can be rebuilt; no
-  practice makes the value unknown.
-
-The window is the ``window_days`` up to the evaluation. Each change is judged from its own
-observation (``baluarte.changes.assess``). A change that fails makes the rule fail; otherwise a
-change that cannot be judged, or a part of the project's changes that could not be listed (a
-direct push or deployment Baluarte cannot see might be in the window), makes it unknown. No
-changes in the window passes, with a count of 0. The value is unknown, never assumed, when the
-project's changes were never read or could not be listed, or its history starts after the
-window does.
-
-The observed value counts the changes (``changes``, ``passed``, ``failed``, ``unknown``) and names
-the failing ones (at most ``MAX_LISTED``, with ``failing_total``). The result is backed by every
-change observation in the window (``baluarte.policy.evaluation.store``).
+A failing change makes the rule fail. Otherwise any change that cannot be judged, or any part of
+the project's changes that could not be listed, makes it unknown: an unseen direct push or
+deployment might be in the window. The value is also unknown when the history starts after the
+window does. No changes in the window passes. The release practice in force is recorded in the
+value so the result can be rebuilt (docs/RELEASE_GOVERNANCE.md).
 """
 
 from collections.abc import Callable, Mapping, Sequence
@@ -146,10 +127,9 @@ def summarise(
     """The observed value of a change rule over ``entries`` (every change loaded, oldest first)
     in ``window``; None when the window starts before the project's history does.
 
-    ``release`` is the release rule's practice (``Resolved.as_dict``), and the project's release
-    protections observation as ``protections`` (its payload) and ``protections_observation_id``.
-
     The store rebuilds it from the stored observations, so it must depend only on its arguments.
+    ``release`` holds the practice (``Resolved.as_dict``), ``protections`` and
+    ``protections_observation_id``.
     """
     start, end = window
     since = parse_time(read.get("history_since"))

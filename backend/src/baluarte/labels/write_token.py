@@ -1,12 +1,8 @@
 """The label write token and the deployment switch that allows label writes (ADR-0009).
 
-- ``BALUARTE_LABEL_WRITES`` (``true`` or ``false``, default ``false``) is set only in the
-  deployment's environment. While it is false no label plan can be applied, whatever is stored.
-- The token is a sealed secret entered by an administrator, stored and checked as described in
-  ``baluarte.configuration.write_tokens``. Only the label and issue plan appliers decrypt it.
-
-Storing, replacing and removing it are audited as ``settings.label_write_token_*`` without the
-token itself.
+While ``BALUARTE_LABEL_WRITES`` (environment only, default ``false``) is false no label plan is
+applied, whatever is stored. Only the label and issue plan appliers decrypt the token. Changes are
+audited without the token.
 """
 
 from baluarte.configuration.write_tokens import TokenInvalid, TokenStatus, WriteToken, checked

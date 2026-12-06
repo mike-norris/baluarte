@@ -1,4 +1,4 @@
-"""Work item search for forms that name provider work (roadmap M21.3, ADR-0024)."""
+"""Work item search for forms that name provider work (ADR-0024)."""
 
 from typing import Annotated, Literal
 

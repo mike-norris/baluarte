@@ -1,16 +1,8 @@
 """Per-project reads after project discovery: the evidence for project rules beyond the inventory.
 
-Each active project is read by a list of readers, one observation per project and reader
-(``baluarte.integrations.gitlab.branches`` for default-branch protection,
-``baluarte.integrations.gitlab.access`` for merge request approvals, members, access tokens and
-two-factor enforcement). A reader that does not apply to a project, such as protection for an
-empty repository, records nothing for it.
-
-Projects are read one at a time and results are written in small batches, so no database
-transaction is open while GitLab is called. If GitLab rejects the token, every remaining read is
-recorded as not read without calling GitLab. If one reader keeps failing, its remaining reads are
-recorded as not read, so a stale observation never outlives a collection that did not confirm
-it; the other readers carry on.
+Results are written in small batches so no transaction is open while GitLab is called. When the
+token is rejected or a reader keeps failing, its remaining reads are recorded as not read, so a
+stale observation never outlives a collection that did not confirm it.
 """
 
 import logging

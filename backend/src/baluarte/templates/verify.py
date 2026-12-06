@@ -1,15 +1,8 @@
-"""Verifying applied template changes against collected evidence (roadmap M14.5).
+"""Verifying applied template changes against collected evidence.
 
-Applying a change already reads the setting back from the provider (``baluarte.templates.execute``).
-This is the second, independent check: once discovery has collected the project again, the
-evidence the drift view and findings rest on must show the value written. Each applied change
-that was not rolled back is, from stored evidence and without calling the provider:
-
-- ``verified``: evidence collected after the write shows the value written;
-- ``drift``: evidence collected after the write shows another value; someone or something
-  changed it again, or the write did not hold;
-- ``awaiting_collection``: no evidence has been collected since the write;
-- ``unknown``: the evidence cannot tell (stale or failed collection, missing access).
+Applying already reads the setting back; this is the second, independent check that the evidence
+drift and findings rest on shows the value written. Judged from stored evidence only, without
+calling the provider.
 """
 
 from collections.abc import Sequence

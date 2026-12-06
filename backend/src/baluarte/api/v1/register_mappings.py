@@ -1,10 +1,7 @@
-"""Issue-to-control mappings and audit periods (roadmap M12.3, docs/ISSUE_REGISTER.md).
+"""Issue-to-control mappings and audit periods (docs/ISSUE_REGISTER.md).
 
-Everyone who can read evidence sees the mappings, their cited evidence and gaps, and the
-coverage of controls by auditable issues. ``register:write`` proposes mappings and manages audit
-periods; ``policy:write`` approves, rejects and withdraws mappings, like control mapping
-changes, and nobody decides their own proposal outside development mode. Everything is within
-the request's workspace and audited.
+Nobody decides their own proposal outside development mode. Everything is within the request's
+workspace and audited.
 """
 
 from collections import defaultdict
@@ -27,7 +24,6 @@ from baluarte.db.models import (
     MAX_PERIOD_NAME,
     MIN_ITEM_RATIONALE,
     MIN_MAPPING_RATIONALE,
-    AppUser,
     AuditPeriod,
     GitLabProject,
     IssueControlMapping,
@@ -37,6 +33,7 @@ from baluarte.policy.changes import Actor, ChangeConflict, NotAllowed, review_re
 from baluarte.register import mapping as issue_mapping
 from baluarte.register.mapping import GAP_MESSAGES, MAX_ITEMS, MappingConflict, Period
 from baluarte.settings import own_decision_refused
+from baluarte.users import display_names
 from baluarte.workspaces import current_workspace_id
 
 router = APIRouter(prefix="/register", tags=["issue register"])
@@ -130,13 +127,8 @@ def _user_id(actor: str | None) -> int | None:
 
 
 def _names(db: Session, rows: Sequence[IssueControlMapping]) -> dict[int, str | None]:
-    ids = {r.proposed_by_user_id for r in rows} | {
-        r.decided_by_user_id for r in rows if r.decided_by_user_id is not None
-    }
-    if not ids:
-        return {}
-    return dict(
-        db.execute(select(AppUser.id, AppUser.display_name).where(AppUser.id.in_(ids))).all()
+    return display_names(
+        db, [r.proposed_by_user_id for r in rows] + [r.decided_by_user_id for r in rows]
     )
 
 

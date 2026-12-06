@@ -1,16 +1,8 @@
-"""Judging one production release against its practice (RG.3, docs/RELEASE_GOVERNANCE.md).
+"""Judging one production release against its practice (docs/RELEASE_GOVERNANCE.md).
 
-Pure functions over a deployment's observation (``baluarte.integrations.gitlab.changes``, or
-``baluarte.integrations.github.changes`` in the same shape) and the project's release protections
-(``baluarte.integrations.gitlab.release_protections`` or its GitHub counterpart), used by the
-``gitlab.release.follows_practice`` rule. People are as the provider records them:
-
-- whoever **started** the release is the user of the pipeline it ran in (for a tag, the tag's
-  creator); on GitHub, the workflow run's actor;
-- the **approvers** are the deployment's approvals with status ``approved``;
-- the **deployer** is the deployment's user (on GitHub, its creator).
-
-Each check gives pass, fail or unknown; a check that cannot be read is unknown, never a pass.
+Pure functions over a deployment's observation and the project's release protections, in the
+shared GitLab shape so GitHub releases are judged alike. People are as the provider records them.
+A check that cannot be read is unknown, never a pass.
 """
 
 from collections.abc import Mapping

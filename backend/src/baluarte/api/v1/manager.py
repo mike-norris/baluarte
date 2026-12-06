@@ -26,6 +26,7 @@ from baluarte.manager import overview as manager_overview
 from baluarte.manager import scopes
 from baluarte.manager import trends as manager_trends
 from baluarte.policy.changes import Actor
+from baluarte.users import display_names
 from baluarte.workspaces import default_workspace_id, request_workspace_id, stored_roles
 
 router = APIRouter(prefix="/manager", tags=["manager"])
@@ -78,16 +79,8 @@ class UsersPage(BaseModel):
     items: list[UserOut]
 
 
-def _names(db: Session, ids: set[int]) -> dict[int, str | None]:
-    if not ids:
-        return {}
-    return dict(
-        db.execute(select(AppUser.id, AppUser.display_name).where(AppUser.id.in_(ids))).all()
-    )
-
-
 def scope_out(db: Session, rows: list[ManagerScope]) -> list[ScopeOut]:
-    names = _names(
+    names = display_names(
         db,
         {
             user_id

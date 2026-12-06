@@ -1,18 +1,9 @@
 """Deciding one rule for one target, the same way for every rule type.
 
-A rule type contributes a ``RuleEvaluator``: where its value comes from, how to read it from the
-target, and how to judge it. Everything that makes a value untrustworthy is checked here, once,
-before any evaluator judges a value:
-
-1. Reasons that apply to the whole target or its collection (see ``UNKNOWN_PRECEDENCE``) make
-   the result ``unknown``, whatever the value says.
-2. Otherwise a capability the instance does not support, or a rule the target's provider or
-   plan cannot meet (``RuleEvaluator.unsupported``), makes it ``unsupported``.
-3. Otherwise an undetected capability, or a value GitLab did not report (including a part of
-   it that only some rules check), makes it ``unknown``.
-4. Only then does the evaluator decide ``pass`` or ``fail``.
-
-Evaluation is pure: it reads only the context it is given.
+Everything that makes a value untrustworthy is checked here, once, before any evaluator judges
+it: target-wide reasons (``UNKNOWN_PRECEDENCE``) make it ``unknown``, then missing capability or
+plan makes it ``unsupported``, then an undetected capability or unreported value makes it
+``unknown``. Only then does the evaluator decide ``pass`` or ``fail``. Evaluation is pure.
 """
 
 from collections.abc import Callable, Mapping

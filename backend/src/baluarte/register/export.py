@@ -1,31 +1,10 @@
-"""Register export packages (roadmap M12.4, docs/ISSUE_REGISTER.md#exports).
+"""Register export packages (docs/ISSUE_REGISTER.md#exports).
 
-A package is one ZIP for one of four scopes: one issue, a selection of issues, every issue mapped
-to a control, or an audit period across selected controls (any scope may name a period, which
-dates each cited item against it). It holds:
-
-- ``README.txt``: a readable summary (scope, counts, gaps, limitations, how to verify)
-- ``issues.csv``: each issue, why it is auditable, its category and remediation status
-- ``issue_controls.csv``: the issue-to-control index, with each framework's edition and the
-  catalogue version, every mapping's state and who proposed and decided it
-- ``mapping_evidence.csv``: every item a mapping cites, its rationale and, with a period, whether
-  it falls inside it or is later remediation
-- ``decisions.csv``: every inclusion and exclusion decision on the issues
-- ``observations.jsonl``: each evidence capture once, however many mappings cite it, with its
-  ``payload_digest``
-- ``files/<sha256>`` and ``files.csv``: captured attachments, each stored once by its SHA-256
-- evidence management (format v2, roadmap M15.6, :mod:`baluarte.evidence.bundle`):
-  ``framework_versions.csv``, ``assessments.csv``, ``assessment_evidence.csv``,
-  ``evidence_items.csv`` and ``evidence/files/<sha256>`` for the scope's controls (or, for
-  issues, the controls they are mapped to) and period; restricted items only for those who may
-  read them
-- ``gaps.csv`` and ``redactions.csv``: what is missing or open, and what was redacted or withheld
-- ``manifest.json`` and ``SHA256SUMS``, as in evidence exports (``baluarte.evidence.manifest``)
-
-The manifest's SHA-256 is recorded in the ``register.export_completed`` audit event, which is
-how a package is tied back to this deployment; ``baluarte-verify-export`` checks it offline.
-Text values pass through the log redactor; a capture that would need redacting is withheld with
-its digest rather than altered, as evidence exports do.
+One ZIP per scope: one issue, a selection, every mapped issue, or an audit period across
+controls. Each capture and file is stored once however often it is cited. The manifest's SHA-256
+is recorded in the ``register.export_completed`` audit event, which ties a package to this
+deployment; ``baluarte-verify-export`` checks it offline. Text passes the log redactor, and a
+capture that would need redacting is withheld with its digest rather than altered.
 """
 
 import csv
@@ -47,7 +26,6 @@ from baluarte import __version__
 from baluarte.controls import versions
 from baluarte.controls.catalogue import EDITIONS, MAPPING_VERSION, control
 from baluarte.db.models import (
-    AppUser,
     AuditPeriod,
     CapturedFile,
     GitLabProject,
@@ -70,9 +48,10 @@ from baluarte.register.mapping import (
     auditable,
 )
 from baluarte.sandbox import manifest_mark
+from baluarte.users import display_names
 from baluarte.workspaces import current_workspace_id
 
-# v2: adds framework versions, assessments, their citations and evidence items (roadmap M15.6).
+# v2: adds framework versions, assessments, their citations and evidence items.
 EXPORT_FORMAT = "baluarte.register-export/v2"
 MANIFEST_FORMAT = "baluarte.register-manifest/v1"
 MAX_ISSUES = 500
@@ -603,15 +582,9 @@ class Builder:
         return _csv(ISSUE_COLUMNS, out)
 
     def _names(self, mappings: Sequence[IssueControlMapping]) -> dict[int, str | None]:
-        ids = {m.proposed_by_user_id for m in mappings} | {
-            m.decided_by_user_id for m in mappings if m.decided_by_user_id is not None
-        }
-        if not ids:
-            return {}
-        return dict(
-            self.db.execute(
-                select(AppUser.id, AppUser.display_name).where(AppUser.id.in_(ids))
-            ).all()
+        return display_names(
+            self.db,
+            [m.proposed_by_user_id for m in mappings] + [m.decided_by_user_id for m in mappings],
         )
 
     def _labels(self) -> dict[int, str]:

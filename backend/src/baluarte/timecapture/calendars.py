@@ -1,14 +1,8 @@
-"""Calendars for time capture (roadmap M16.2, docs/TIME_CAPTURE.md#calendars-m162).
+"""Calendars for time capture (docs/TIME_CAPTURE.md#calendars-m162).
 
-- The timesheet period is deployment-wide: ``weekly`` from an ISO weekday, or ``monthly``, from a
-  date. Its history is kept; a period never crosses a change of setting, so the period before a
-  change ends the day before it.
-- Work schedules give expected minutes per weekday; holiday calendars give dated days off. A
-  person follows a schedule and a calendar from a date. A person with no schedule has no expected
-  time.
-- Leave types name the kinds of leave a person records (M16.3).
-
-Every change is audited as ``time_calendar.*``, or ``person.*`` for a person's assignments.
+A timesheet period never crosses a change of the period setting, so the period before a change
+ends the day before it. A person with no schedule has no expected time. Changes are audited as
+``time_calendar.*`` or ``person.*``.
 """
 
 import re
@@ -501,7 +495,7 @@ class ExpectedDay:
     # The schedule's minutes for the weekday; 0 without a schedule.
     scheduled_minutes: int
     holiday: str | None
-    # Scheduled minutes, or 0 on a holiday. Approved leave is subtracted in M16.5.
+    # Scheduled minutes, or 0 on a holiday; approved leave is not subtracted here.
     expected_minutes: int
 
 

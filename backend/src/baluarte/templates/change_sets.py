@@ -1,28 +1,11 @@
 """Template change sets: exact changes to selected projects, reviewed before anything is applied
-(roadmap M14.3, docs/CONFIGURATION_TEMPLATES.md#change-sets).
+(docs/CONFIGURATION_TEMPLATES.md#change-sets).
 
-A change set is built from stored evidence, never from a call to the provider: nothing here
-uses an HTTP client. Its source is a template version (its settings with what it inherits),
-settings written for the set, or each project's own effective settings, which remediates drift
-(roadmap M14.5): every change then names the template and assignment that decided it; or the
-project topics its Baluarte tags call for, for chosen tag keys (``topics``, M14.5). For every
-selected project (``baluarte.templates.selection``) and setting it records one of:
-
-- a **change**: the value the evidence shows (``before``) and the value wanted (``after``),
-  with warnings when the change weakens protection, removes access or disrupts work;
-- **unchanged**: the evidence already shows the value;
-- **skipped**, with a code and reason: the provider has no such setting (``unsupported``), the
-  evidence cannot tell the current value (``unknown``), an approved template exception lets the
-  project differ (``excepted``), a baseline in force would fail (``conflicts_with_baseline``), or
-  the setting is changed by other means (``label_plans``).
-
-A set that **weakens protection or removes access** is ``sensitive`` and needs two approvals by
-two different people, neither of them its creator. Others need one. Approval names the digest
-reviewed and is refused when the set is stale: rebuilt from today's evidence it no longer shows
-the same targets, values and skips. Lifecycle (enforced again by a trigger, migration 0040):
-``proposed`` -> ``approved`` | ``rejected``; ``proposed`` -> ``withdrawn`` by the creator;
-``proposed`` | ``approved`` -> ``expired`` at ``expires_at`` (database clock). Applying an
-approved set is roadmap M14.4.
+Built from stored evidence with no HTTP client, so building cannot change the provider. A setting
+whose current value the evidence cannot tell is skipped as ``unknown``, never guessed. A set that
+weakens protection or removes access is ``sensitive`` and needs two different approvers, neither
+its creator. Approval names the digest reviewed and is refused when the set is stale, and the
+lifecycle is enforced again by a trigger (migration 0040). Expiry uses the database clock.
 """
 
 import json

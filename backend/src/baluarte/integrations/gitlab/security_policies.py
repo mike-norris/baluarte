@@ -1,27 +1,9 @@
 """Discover the GitLab security policies that reach each group and project (read-only).
 
-GitLab security policies (scan execution, merge request approval, pipeline execution and
-vulnerability management) live in a security policy project linked to a group or project, and
-apply to everything below it. Baluarte reads them with GraphQL queries sent as GET
-(``GitLabClient.graphql``); it never creates, links or changes a policy.
-
-For every active group and project, one query reads:
-
-- ``securityPolicyProject``: the policy project linked directly to it, if any.
-- For each policy type the capability probe found supported, ``relationship: INHERITED``: the
-  policies defined for the target and its ancestor groups. For a project the query also passes
-  ``includeUnscoped: false``, so GitLab returns only the policies whose ``policy_scope`` includes
-  the project (GitLab applies the scope, compliance frameworks included, not Baluarte).
-
-Each target gets one observation, with the allowlisted shape in ``_payload``: per type a status,
-whether the listing was cut short, and the policies with their name, description, enabled flag,
-verbatim YAML, update time, source and scope. A type the probe found unsupported is recorded as
-``unsupported``, and one it could not check as ``unknown``; neither is ever read as "no policy".
-A target GitLab would not answer for is recorded without a payload, like branch protection.
-
-After every target is read, the catalogue (``gitlab_security_policy``) is rebuilt: one row per
-policy, keyed by the security policy project that holds it. A policy no target reported is
-marked ``missing`` only when every target was read and every type was readable.
+Read with GraphQL sent as GET; Baluarte never creates, links or changes a policy. For projects
+``includeUnscoped: false`` makes GitLab apply each policy's ``policy_scope`` (compliance
+frameworks included), not Baluarte. A type found ``unsupported`` or ``unknown`` is never read as
+"no policy". A catalogue policy is marked ``missing`` only when every target and type was read.
 """
 
 import hashlib

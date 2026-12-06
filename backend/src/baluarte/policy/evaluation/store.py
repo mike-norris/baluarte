@@ -1,32 +1,14 @@
 """Storing evaluation results and following findings (BAL-021).
 
-Every result becomes an immutable ``evaluation`` row that names the observation it judged.
-A ``pass`` or ``fail`` must be backed by the project's latest observation of the value's
-source, whose SHA-256 digest still matches its payload, and whose payload matches the value
-judged; otherwise it is stored as ``unknown`` (``evidence_missing``,
-``evidence_digest_mismatch`` or ``evidence_mismatch``), so no stored compliance claim rests on
-missing or altered evidence.
+A ``pass`` or ``fail`` is stored only when backed by the project's latest observation whose digest
+and payload still match the value judged; otherwise it is stored as ``unknown``, so no compliance
+claim rests on missing or altered evidence.
 
-Findings follow a rule for a project by policy name, across versions:
-
-- ``fail`` opens a finding, or reopens a resolved one.
-- ``pass`` resolves an open finding (``resolution = passed``).
-- ``unknown`` and ``unsupported`` change no state: they never resolve a finding and never open
-  one. ``latest_outcome`` shows that the last check could not decide.
-- A rule that no longer applies to the project resolves its open finding
-  (``resolution = no_longer_applies``), but only when the project's policy resolution was
-  complete: a gap in the group chain could be hiding the policy, so it proves nothing.
-- An archived project is not evaluated at all: no evaluation rows, and its open and excepted
-  findings are resolved (``resolution = project_archived``). Unarchived, it is judged again.
-- Exceptions (BAL-033): a backed ``fail`` covered by an exception in force is stored as
-  ``excepted`` with the exception's ID, keeping the observed value and evidence, and its
-  finding becomes ``excepted`` (opened in that state if needed). Once no exception is in
-  force, the next ``fail`` reopens it, a ``pass`` resolves it, and an ``unknown`` or
-  ``unsupported`` result reopens it: a waived failure that can no longer be checked is not
-  compliant. ``unknown`` and ``unsupported`` are never excepted.
-- Deadlines (``baluarte.policy.deadlines``): a finding that opens or reopens gets the default
-  deadline for its severity from that day; while that default stands, a change of severity
-  moves it. The owner stays with the finding.
+Findings follow a rule for a project by policy name, across versions. ``unknown`` and
+``unsupported`` never open or resolve a finding. A rule that no longer applies resolves its
+finding only when policy resolution was complete, since a gap in the group chain could hide the
+policy. Once no exception is in force (BAL-033), an ``unknown`` result reopens an excepted
+finding: a waived failure that can no longer be checked is not compliant.
 """
 
 import logging
@@ -120,12 +102,12 @@ EVIDENCE: Mapping[str, Evidence] = {
     ),
     # The access-control rules each judge one observation's payload itself.
     **{source: Evidence((source,), _whole) for source in ACCESS_SOURCES},
-    # GitHub (M13.3): the repository as listed, its default-branch settings, its organization.
+    # GitHub: the repository as listed, its default-branch settings, its organization.
     GITHUB_VISIBILITY_SOURCE: Evidence(GITHUB_REPOSITORY_SOURCES, _visibility),
     GITHUB_SECURITY_SOURCE: Evidence((GITHUB_SECURITY_SOURCE,), _whole),
     GITHUB_BRANCH_SOURCE: Evidence((GITHUB_BRANCH_SOURCE,), _whole),
     GITHUB_ORG_SOURCE: Evidence((GITHUB_ORG_SOURCE,), _whole, target="organization"),
-    # RG.5: the pipeline-triggerer approval setting, one part of the release protections; the
+    # The pipeline-triggerer approval setting, one part of the release protections; the
     # observation is "partial" when another part was not read.
     RELEASE_PROTECTION_SOURCE: Evidence(
         (RELEASE_PROTECTION_SOURCE,),

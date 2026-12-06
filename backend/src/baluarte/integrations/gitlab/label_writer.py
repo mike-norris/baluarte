@@ -1,17 +1,8 @@
 """The label and issue writer (ADR-0009, ADR-0011), on the shared base in ``writer``.
 
-``LabelWriter`` holds the label write token and is built only by the label plan applier
-(``baluarte.labels.plans``) and the issue plan applier (``baluarte.timetracking.issue_plans``).
-It can do exactly these things:
-
-- ``POST /groups/:id/labels`` with ``name``, ``color`` and ``description``;
-- ``PUT /groups/:id/labels/:label_id`` or ``PUT /projects/:id/labels/:label_id`` with ``new_name``,
-  ``color`` and ``description`` (GitLab's project endpoint needs ``new_name`` or ``color``, so
-  the colour is always sent);
-- ``PUT /projects/:id/issues/:iid`` with only ``add_labels`` or ``remove_labels``, one label;
-- ``POST /projects/:id/issues/:iid/time_estimate`` with ``duration``.
-
-There is no delete, and each write is sent once (see ``writer``).
+Holds the label write token and is built only by the label and issue plan appliers. GitLab's
+project label endpoint needs ``new_name`` or ``color``, so the colour is always sent. There is no
+delete, and each write is sent once.
 """
 
 from baluarte.integrations.gitlab.writer import GitLabWriter, WriteResult

@@ -1,20 +1,8 @@
 """Reading the stored evidence as it stood at a past moment (FR-017, docs/EVALUATION.md).
 
-Evaluations, observations and the review tables are kept with their timestamps, so a past view
-is built from them without data recorded later:
-
-- The evaluation run is the latest successful one that finished at or before ``as_of``; with
-  none, the view is empty.
-- A finding exists from its first failure (``first_seen_at``). Its state then follows its last
-  decided evaluation by then: ``fail`` open, ``excepted`` excepted (open if that exception was no
-  longer in force at ``as_of``), ``pass`` resolved as ``passed``. A finding the run did not
-  evaluate was resolved: ``project_excluded`` when its project was out of monitoring scope then,
-  otherwise the resolution it was later given if that happened by then, else
-  ``no_longer_applies``. ``unknown`` and ``unsupported`` change no state, as they do live.
-- Monitoring scope and the control mapping are the exclusions and changes in force then.
-
-Inventory rows (paths, states) are today's: the inventory keeps no history of them. A finding's
-severity is its current one.
+Built only from timestamped records, never from data recorded later. ``unknown`` and
+``unsupported`` change no finding state, as they do live. The inventory keeps no history, so
+paths, states and severities are today's.
 """
 
 from collections.abc import Sequence

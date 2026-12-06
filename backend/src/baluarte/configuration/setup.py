@@ -1,15 +1,8 @@
 """First-run setup: the one-time setup code, setup sessions and completion (ADR-0008).
 
-Before anyone can sign in, the web UI is unlocked by a setup code. Every API start while setup is
-incomplete issues a new code and logs it once; ``baluarte-setup-code`` issues one on demand. Only
-the code's SHA-256 digest is stored, and failed attempts are limited in the database so that
-every API replica shares the limit.
-
-Setup completes when the first user with the admin role signs in through the identity provider
-entered during setup, once the operating profile has been chosen too. From then on
-the setup endpoints refuse every request and settings change only through the admin Settings
-page. When the deployment's environment configures sign-in,
-there is nothing to set up and the state is always ``complete``.
+Only the code's SHA-256 is stored, and failed attempts are limited in the database so every API
+replica shares the limit. Once the first admin signs in, the setup endpoints refuse every request.
+When the environment configures sign-in there is nothing to set up.
 """
 
 import hashlib

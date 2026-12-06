@@ -18,8 +18,9 @@ from baluarte.api.v1.controls import Person
 from baluarte.api.v1.scope import _instance_id, _required_instance
 from baluarte.auth.dependencies import Principal, database, require
 from baluarte.auth.roles import Permission
-from baluarte.db.models import AppUser, Tag
+from baluarte.db.models import Tag
 from baluarte.policy.changes import Actor
+from baluarte.users import display_names
 
 router = APIRouter(prefix="/tags", tags=["tags"])
 
@@ -111,14 +112,6 @@ class TargetsIn(BaseModel):
     targets: list[TargetIn] = Field(min_length=1, max_length=tags.MAX_TARGETS)
 
 
-def _names(db: Session, ids: set[int]) -> dict[int, str | None]:
-    if not ids:
-        return {}
-    return dict(
-        db.execute(select(AppUser.id, AppUser.display_name).where(AppUser.id.in_(ids))).all()
-    )
-
-
 def _person(actor: str, user_id: int | None, names: dict[int, str | None]) -> Person:
     return Person(
         actor=actor, user_id=user_id, display_name=names.get(user_id) if user_id else None
@@ -129,7 +122,7 @@ def tags_out(db: Session, rows: list[Tag]) -> list[TagOut]:
     counts: Counter[tuple[int, str]] = Counter(
         (row.tag_id, row.target_type) for row in tags.open_assignments(db, [t.id for t in rows])
     )
-    names = _names(db, {row.created_by_user_id for row in rows if row.created_by_user_id})
+    names = display_names(db, {row.created_by_user_id for row in rows if row.created_by_user_id})
     return [
         TagOut(
             id=row.id,
@@ -148,7 +141,7 @@ def tags_out(db: Session, rows: list[Tag]) -> list[TagOut]:
 
 def _detail(db: Session, row: Tag) -> TagDetail:
     assignments = tags.open_assignments(db, [row.id])
-    names = _names(db, {a.assigned_by_user_id for a in assignments if a.assigned_by_user_id})
+    names = display_names(db, {a.assigned_by_user_id for a in assignments if a.assigned_by_user_id})
     return TagDetail(
         **tags_out(db, [row])[0].model_dump(),
         assignments=[

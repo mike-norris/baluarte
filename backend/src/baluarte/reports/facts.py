@@ -1,10 +1,8 @@
-"""Facts for reports (roadmap M19.2): one per line a report sums, with its value on every
-dimension as of its work date.
+"""Facts for reports: one per line a report sums, with its value on every dimension as of its
+work date.
 
-Hours come from the current version of each timesheet period, approved or submitted. Cost comes
-from the month's cost lines as the reconciliation reads them: a closed month's frozen lines, or
-an open month's lines calculated today (``planning.money.month_rows``), so report totals agree
-with the M17 reconciliation.
+Cost is read as the reconciliation reads it (``planning.money.month_rows``), so report totals
+agree with it.
 """
 
 from collections import defaultdict

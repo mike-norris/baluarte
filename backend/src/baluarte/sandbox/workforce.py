@@ -1,21 +1,9 @@
-"""The sandbox's people and their time (roadmap M20.3, docs/SANDBOX.md).
+"""The sandbox's people and their time (docs/SANDBOX.md).
 
-Alex (administrator) sets up the organization: two departments, two cost centers, a working
-week, a holiday calendar and eleven people, each with a department, cost center, GitLab identity
-and, for those who record time, Morgan as approver. Timesheets stay weekly from Monday, the
-default; a period change is never retroactive.
-
-Time comes from both sources a deployment can use:
-
-- Dana and Sam record their own time in Baluarte (source ``baluarte``), through the API.
-- The six engineers log time in GitLab (source ``provider``); the time collection already read
-  it from the fictional GitLab (``baluarte.sandbox.providers.ENGINEERS``).
-
-Everyone submits each finished week. Dana and Sam submit through the API. The engineers are
-never offered on the sign-in page, so the seed submits for each of them through the timesheet
-service, under their own account. Morgan approves through the API, rejects one of Dana's weeks
-(Dana adds the missing day and submits again), and leaves Sam's last week waiting. Omar logged
-nothing one week, so that week is missing.
+Time comes from both sources a deployment can use: Baluarte entries and GitLab logs read from the
+fictional GitLab. The engineers are never offered on the sign-in page, so the seed submits their
+timesheets through the service under their own accounts. A period change is never retroactive,
+so timesheets stay weekly.
 """
 
 from dataclasses import dataclass, field

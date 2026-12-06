@@ -1,18 +1,7 @@
 """Time spent and estimated, summed by group, project, label, milestone, tag or week.
 
-Read from the stored time entries (``time_entry``) and issue estimates (``issue_estimate``):
-
-- An entry counts when it was spent in the period, is not marked removed, and its project is in
-  monitoring scope now and matches the filters.
-- ``estimate_seconds`` of a row is the estimate of every issue with time logged under that row
-  in the period, each issue once. Merge requests carry no estimate.
-- By ``label``, an entry counts under each of its issue's or merge request's labels, so the rows
-  can add up to more than the total; entries without labels are under ``(no label)``.
-- By ``group``, a project counts under the child group of the ``group`` filter that holds it (the
-  filter group itself for its own projects), or under its top-level group without the filter.
-
-Per-person figures (:func:`people`, :func:`entries_of`) take a :class:`PeopleScope` and never
-include a project outside it.
+By label an entry counts under each of its labels, so rows can add up to more than the total.
+Per-person figures take a :class:`PeopleScope` and never include a project outside it.
 """
 
 from collections.abc import Iterable, Sequence

@@ -1,17 +1,9 @@
-"""The GitHub REST client (roadmap M13.2, docs/GITHUB_INTEGRATION.md).
+"""The GitHub REST client (docs/GITHUB_INTEGRATION.md).
 
-Collection only reads: every request to the REST API is a GET. The one exception is minting a
-GitHub App installation access token (``POST /app/installations/{id}/access_tokens``), which
-authenticates and changes nothing in the organization.
-
-Rate limits follow GitHub's documented rules (Rate limits for the REST API): a response with
-``x-ratelimit-remaining: 0`` waits until ``x-ratelimit-reset``; a secondary limit honours
-``retry-after``, or waits a minute and backs off. A wait longer than ``max_wait_seconds`` is not
-slept through: the request fails as ``RateLimited`` and the job retries later. Server errors and
-dropped connections are retried with backoff. Redirects are not followed.
-
-Failures raise the same error classes as the GitLab client, so the shared discovery and
-reconciliation code treats both providers alike.
+Every request is a GET except minting an App installation token, which changes nothing in the
+organization. A rate-limit wait longer than ``max_wait_seconds`` is not slept through: it fails
+as ``RateLimited`` and the job retries later. Redirects are not followed. Errors use the GitLab
+client's classes so shared discovery treats both providers alike.
 """
 
 import logging

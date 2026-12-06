@@ -1,13 +1,8 @@
 """Changes to the baselines in force, and their two-person review.
 
-Every new version, assignment and unassignment is recorded as a ``policy_change``. While the
-``governance`` setting requires review, the change is ``proposed`` and has no effect: ``policy``
-and ``policy_assignment``, which evaluation reads, hold only approved changes. Someone with
-``policy:write`` other than the proposer then approves it, which applies it, or rejects it.
-While review is not required the change is applied at once and recorded ``approved`` with
-``self_approved`` set, so the evidence shows that no one else reviewed it.
-
-A database trigger and CHECK constraints enforce the lifecycle and the approver rule again.
+A proposed change has no effect: evaluation reads only approved changes. Without required review a
+change applies at once but is marked ``self_approved``, so the evidence shows no one else reviewed
+it. A database trigger and CHECK constraints enforce the lifecycle again.
 """
 
 from dataclasses import dataclass

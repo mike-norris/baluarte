@@ -1,14 +1,8 @@
 """The base of Baluarte's GitLab writers: a separate write token and a send-once request.
 
-Only two classes build on it, each with its own token and a fixed list of requests:
-``LabelWriter`` (labels and issues, ADR-0009 and ADR-0011) and ``RemediationWriter`` (approved
-remediation plans, ADR-0012). Collection never sees either token, and the read-only
-``GitLabClient`` has no write method.
-
-A write is sent once: it is never retried, whatever the answer, because a repeated request could
-change GitLab twice. Redirects are not followed, so the token never leaves the configured
-instance. Responses are returned as their status and parsed body; the token, request bodies and
-response bodies are never logged.
+A write is never retried, because a repeated request could change GitLab twice. Redirects are not
+followed, so the token never leaves the configured instance. Tokens and bodies are never logged.
+Collection never sees a write token, and ``GitLabClient`` has no write method.
 """
 
 import logging

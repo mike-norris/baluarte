@@ -1,4 +1,4 @@
-"""People for time capture (roadmap M16.1, docs/TIME_CAPTURE.md#people-m161).
+"""People for time capture (docs/TIME_CAPTURE.md#people-m161).
 
 Administrators of the deployment keep people, their provider links, their source of record for
 issue time and their time approvers; a signed-in user reads their own record. Every change is
@@ -33,6 +33,7 @@ from baluarte.db.models import (
 )
 from baluarte.policy.changes import Actor as By
 from baluarte.timecapture import calendars
+from baluarte.users import display_names
 
 router = APIRouter(prefix="/people", tags=["people"])
 
@@ -119,12 +120,12 @@ class PersonOut(BaseModel):
     identities: list[IdentityOut]
     sources: list[SourceOut]
     approvers: list[ApproverOut]
-    # The work schedule and holiday calendar today, and their history (M16.2).
+    # The work schedule and holiday calendar today, and their history.
     schedule: AssignmentOut | None
     calendar: AssignmentOut | None
     schedules: list[AssignmentOut]
     calendars: list[AssignmentOut]
-    # The department and cost center today, and their history (M19.1).
+    # The department and cost center today, and their history.
     department: OrgUnitRef | None
     cost_center: OrgUnitRef | None
     organization: list[OrgAssignmentOut]
@@ -266,12 +267,7 @@ def actors(
     db: Session, pairs: Sequence[tuple[str | None, int | None]]
 ) -> dict[tuple[str, int | None], Actor]:
     """Each (actor, user ID) pair with the user's display name."""
-    ids = {u for _, u in pairs if u is not None}
-    names = (
-        dict(db.execute(select(AppUser.id, AppUser.display_name).where(AppUser.id.in_(ids))).all())
-        if ids
-        else {}
-    )
+    names = display_names(db, (u for _, u in pairs))
     return {
         (actor, user_id): Actor(actor=actor, user_id=user_id, display_name=names.get(user_id or 0))
         for actor, user_id in pairs

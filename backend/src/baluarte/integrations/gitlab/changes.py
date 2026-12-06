@@ -1,39 +1,19 @@
 """Read what changed on each project's default branch: change evidence (docs/CHANGE_EVIDENCE.md).
 
-The ``gitlab.collect_changes`` job runs after each project discovery, for every active, unarchived
-project in monitoring scope that has a default branch. Every request is a GET. Each project is
-read incrementally from its ``change_cursor``; its first collection looks back
-``lookback_days`` (``baluarte.changes.settings``), and its change history starts there.
+Read-only (every request is a GET) and incremental from each project's ``change_cursor``; the
+first collection looks back ``lookback_days``, where the change history starts.
 
-- Deployments: ``GET /projects/:id/deployments`` with ``status=success``, for each production
-  environment, finished since the cursor. Each is recorded as a ``deployment`` change, read again
-  singly (``GET /projects/:id/deployments/:id``) for who deployed it, whether it deployed a tag,
-  and its approvals (Premium or Ultimate); then the pipeline it ran in
-  (``GET /projects/:id/pipelines/:id``) for who started that pipeline (for a tag, its creator),
-  and for a tag its release (``GET /projects/:id/releases/:tag``). A deployment recorded before
-  these were read, or with one that failed, is read again (docs/RELEASE_GOVERNANCE.md).
-- Merge requests merged into the default branch since the cursor
-  (``GET /projects/:id/merge_requests?state=merged&target_branch=...&updated_after=...``), and
-  again for ``redeploy_days`` after they merge, so a later deployment is recorded. For each:
-  ``GET .../merge_requests/:iid/approvals`` (every tier), the newest pipeline for its last commit
-  (``GET .../merge_requests/:iid/pipelines``, then ``GET /projects/:id/pipelines/:id`` and its
-  ``test_report_summary``), and the recorded deployments of its commits.
-- Direct pushes: first-parent commits on the default branch since the cursor
-  (``GET /projects/:id/repository/commits?ref_name=...&first_parent=true&since=...``) that are
-  not a merge, squash or last commit of a merged merge request, and that
-  ``GET .../repository/commits/:sha/merge_requests`` ties to no merged merge request into the
-  branch (a fast-forward merge of several commits, or one merged before the history started).
-  Their pipeline is the newest one for the commit on the branch.
+- Deployments to production are read again singly for who deployed, tags and approvals, which the
+  listing omits; parts that failed are read again next time (docs/RELEASE_GOVERNANCE.md).
+- Merged merge requests are read again for ``redeploy_days`` so a later deployment is recorded.
+- Direct pushes are first-parent commits that no merged merge request contains (fast-forward
+  merges and merges before the history started are tied back through
+  ``.../commits/:sha/merge_requests``).
 
-Each change is an observation (``MERGE_REQUEST_SOURCE``, ``DIRECT_PUSH_SOURCE`` or
-``DEPLOYMENT_SOURCE``, ``source_ref`` naming the change) and a ``change_record`` row pointing at
-the newest one. A change read again with a different payload gets a new observation, so its
-history is kept. A part GitLab refused or could not answer is recorded with its status and
-judged unknown; a part that failed is read again by the next collection.
-
-Each project also gets a ``CHANGE_READ_SOURCE`` observation: where its history starts, the
-environments read, and whether its merge requests, commits and deployments could be listed. The
-change rules judge a project's changes only together with it.
+A change read again with a different payload gets a new observation, so its history is kept. A
+part GitLab refused or could not answer is recorded with its status and judged unknown. Each
+project's ``CHANGE_READ_SOURCE`` observation says what could be listed; change rules judge a
+project's changes only together with it.
 """
 
 import logging

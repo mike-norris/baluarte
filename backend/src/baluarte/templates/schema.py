@@ -1,4 +1,4 @@
-"""The configuration template format (roadmap M14.1, ADR-0016, docs/CONFIGURATION_TEMPLATES.md).
+"""The configuration template format (ADR-0016, docs/CONFIGURATION_TEMPLATES.md).
 
 A template names exact values for settings Baluarte reads, each judged by an existing rule type,
 so drift can rest on evidence. ``flatten`` turns settings into one value per setting key

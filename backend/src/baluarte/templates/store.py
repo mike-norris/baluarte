@@ -1,11 +1,6 @@
-"""Template versions and assignments (roadmap M14.1, docs/CONFIGURATION_TEMPLATES.md).
+"""Template versions and assignments (docs/CONFIGURATION_TEMPLATES.md).
 
-Versions are immutable, as for baselines: saving changed text under a name adds the next version,
-identical text returns the latest. ``extends`` must name a saved version; the chain is at most
-``MAX_CHAIN`` templates long and, counting what it inherits, sets at least one setting.
-
-An assignment pins a version to a connection, group or project that is active in the inventory.
-A target holds one template; assigning another replaces it. Overrides need a reason.
+Versions are immutable, as for baselines. A target holds one template; overrides need a reason.
 """
 
 from dataclasses import dataclass

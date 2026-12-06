@@ -1,15 +1,9 @@
-"""The sandbox: a separate deployment of fictional data (roadmap M20, docs/SANDBOX.md).
+"""The sandbox: a separate deployment of fictional data (docs/SANDBOX.md).
 
-Two guards keep it apart from live data, and both must hold:
-
-- ``BALUARTE_SANDBOX=true`` in the deployment's environment turns sandbox mode on;
-- the database's ``deployment_environment`` row says ``sandbox``. It is set once, while the
-  database is empty, and a trigger refuses any later change.
-
-The API and worker refuse to serve when the two disagree. In sandbox mode nothing leaves the
-deployment: provider connections, collection, provider writes, notifications, audit shipping,
-incoming webhooks, evidence link checks and OIDC sign-in are refused, and every HTTP request
-Baluarte itself would send fails before it is made.
+Two guards must both hold: ``BALUARTE_SANDBOX=true`` and the database's ``deployment_environment``
+row saying ``sandbox`` (set once while empty; a trigger refuses later changes). The API and worker
+refuse to serve when they disagree. In sandbox mode nothing leaves the deployment: every outbound
+request fails before it is made.
 """
 
 import logging
@@ -26,7 +20,6 @@ from baluarte.settings import ConfigurationError, env
 logger = logging.getLogger(__name__)
 
 SANDBOX = "BALUARTE_SANDBOX"
-LIVE = "live"
 SANDBOX_ENVIRONMENT = "sandbox"
 BANNER = "Sandbox: fictional data, not connected to any provider"
 

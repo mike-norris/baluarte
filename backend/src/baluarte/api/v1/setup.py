@@ -1,10 +1,8 @@
 """First-run setup: enter the identity provider, GitLab and the operating profile before anyone
-can sign in.
+can sign in (ADR-0008).
 
-Mounted on the public router because no one can sign in yet. Instead of a session, these
-endpoints need a setup session, started by entering the one-time setup code from the API log
-(or from ``baluarte-setup-code``). Once setup is complete every endpoint except ``/status``
-answers 409, and settings change only through the admin ``/settings`` endpoints. See ADR-0008.
+On the public router because no one can sign in yet; a setup session from the one-time code takes
+the place of a session. Once setup is complete every endpoint except ``/status`` answers 409.
 """
 
 import hmac

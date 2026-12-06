@@ -1,14 +1,9 @@
 """``gitlab.deployment.triggerer_cannot_approve``: whoever started a pipeline may not approve its
-deployments (release governance RG.5, docs/RELEASE_GOVERNANCE.md).
+deployments (docs/RELEASE_GOVERNANCE.md).
 
-The value is the project setting ``allow_pipeline_trigger_approve_deployment``, read with the
-project's release protections in the ``changes`` collection
-(``baluarte.integrations.gitlab.release_protections``). For a tag pipeline whoever started it is
-the tag's creator, so the setting off keeps a tag creator from approving their own release.
-
-The value is unknown when the release protections were never read or this part of them could not
-be read. When GitLab answered without the setting, the rule is ``unsupported``: deployment
-approvals need GitLab Premium or Ultimate.
+For a tag pipeline the starter is the tag's creator, so the setting keeps a tag creator from
+approving their own release. When GitLab answers without the setting the rule is ``unsupported``:
+deployment approvals need GitLab Premium or Ultimate.
 """
 
 from datetime import datetime

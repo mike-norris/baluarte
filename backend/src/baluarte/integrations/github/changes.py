@@ -1,48 +1,20 @@
-"""Change evidence from GitHub (roadmap M13.4a; docs/CHANGE_EVIDENCE.md).
+"""Change evidence from GitHub (docs/CHANGE_EVIDENCE.md), read-only.
 
-Each repository's changes are read in the shape GitLab's are recorded in
-(``baluarte.integrations.gitlab.changes``), so the change rules, cursors, history and evidence
-checks are shared. Pull requests are recorded as ``merge_request`` changes (``iid`` is the pull
-request number, ``provider: github``), Actions workflow runs as the change's ``pipeline``, and
-deployments as ``deployment`` changes. Every request is a GET.
+Changes are recorded in GitLab's shape (``baluarte.integrations.gitlab.changes``) so rules,
+cursors and evidence checks are shared: pull requests as ``merge_request``, Actions workflow runs
+as the ``pipeline``, deployments as ``deployment``.
 
-- Deployments: for each production environment, ``GET /repos/:owner/:repo/deployments`` (newest
-  first, read back to the cursor and at least ``redeploy_days``) and, for each not yet recorded,
-  its statuses (``GET .../deployments/:id/statuses``, newest first). Only a deployment whose
-  newest status is ``success`` is recorded, finished when that status was created; one still in
-  progress is recorded at a later collection once it succeeds.
-- Release evidence for each deployment recorded (M22.4; docs/RELEASE_GOVERNANCE.md#github), in
-  GitLab's parts so the release checks are shared:
+GitHub quirks this works around:
 
-  - ``tag``: whether the ref deployed is a tag (``GET .../git/ref/tags/:ref``, then
-    ``.../git/ref/heads/:ref``); None when it is neither any more.
-  - ``deployer``: the deployment's ``creator``.
-  - ``trigger``: the Actions workflow run the deployment ran in, named by its statuses' log URL
-    (``GET .../actions/runs/:id``). Whoever started the release is the run's ``actor`` (for a
-    tag push, who pushed the tag); ``triggered_by`` is who started this attempt.
-  - ``deployment_approvals``: the run's review history (``GET .../actions/runs/:id/approvals``)
-    for the deployment's environment. GitHub gives no time for a review; an environment's
-    required reviewers hold the job until approved, so a review is dated when the deployment left
-    ``waiting`` (its next status), and ``created_at_source`` says so.
-  - ``release``: the GitHub release of a tag (``GET .../releases/tags/:tag``), when there is one.
-
-  A deployment not made by an Actions run has no run to read: ``trigger`` and
-  ``deployment_approvals`` are ``not_supported``.
-- Pull requests merged into the default branch: ``GET /repos/:owner/:repo/pulls?state=closed
-  &base=:branch&sort=updated&direction=desc``, read back to the cursor (and again for
-  ``redeploy_days``). For each: its reviews (``GET .../pulls/:number/reviews``; a reviewer's
-  latest approving or change-requesting review counts, and a dismissed review does not), and the
-  workflow runs for its head commit.
-- Direct pushes: the first-parent commits of the default branch since the cursor, worked out
-  from ``GET /repos/:owner/:repo/commits?sha=:branch&since=...`` by following each commit's first
-  parent from the branch head, that are not a commit of a recorded pull request and that
-  ``GET .../commits/:sha/pulls`` ties to no pull request merged into the branch.
-
-Workflow runs (``GET /repos/:owner/:repo/actions/runs?head_sha=:sha``) are combined into one
-pipeline: the latest run of each workflow counts; any still running makes it ``running``, any
-that failed, timed out or was cancelled makes it ``failed`` or ``canceled``, and otherwise it
-succeeded. No runs is ``none``, judged as no pipeline. GitHub has no test report API, so
-``tests_status`` is ``none``.
+- Deployments are listed by creation, not success, so they are read back ``redeploy_days`` and one
+  is recorded only once its newest status is ``success``.
+- Reviews of a deployment carry no time; they are dated when the deployment left ``waiting``
+  (``created_at_source`` says so). A deployment not made by an Actions run has no ``trigger`` or
+  ``deployment_approvals`` (``not_supported``).
+- Direct pushes are first-parent commits of the default branch that no merged pull request
+  contains (``GET .../commits/:sha/pulls``).
+- A change's workflow runs form one pipeline from each workflow's latest run. There is no test
+  report API, so ``tests_status`` is ``none``.
 """
 
 import re
@@ -394,10 +366,8 @@ class GitHubReader:
         result = ProjectChanges(target=target, history_since=history_since)
         base = f"/repos/{target.path}"
 
-        # Deployments first, so pull requests can name theirs.
-        # GitHub lists deployments by creation, not by when they succeeded, so a deployment
-        # still in progress at one collection is listed again for ``redeploy_days``: it is
-        # recorded at the first collection after its newest status is ``success``.
+        # Deployments first, so pull requests can name theirs. GitHub lists them by creation, not
+        # success, so one still in progress is listed again until it succeeds.
         since_recorded = (
             (cursor.last_deployed_at - DEPLOYMENT_OVERLAP)
             if cursor is not None and cursor.last_deployed_at is not None
@@ -504,8 +474,7 @@ class GitHubReader:
             if recorded is not None and recorded[1] and merged_at < reread_since:
                 continue
             if "merged_by" not in body:
-                # The pulls listing leaves out who merged (seen in the M22.1 recordings); the
-                # pull request itself says.
+                # The pulls listing leaves out who merged; the pull request itself says.
                 single = self.parts.read(
                     "merge_requests", partial(self._body, f"{base}/pulls/{number}")
                 )

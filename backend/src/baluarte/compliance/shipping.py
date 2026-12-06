@@ -1,17 +1,9 @@
 """Audit shipping: copying every audit event, in ID order, to a log store outside Baluarte.
 
-The ``audit_shipping`` setting names one destination, syslog over TLS or Elasticsearch/OpenSearch
-(``baluarte.compliance.senders``); its credentials are sealed in ``app_secret``. The worker queues
-``audit.ship`` every minute while events are waiting (``ShippingSchedule``). Each run takes the
-destination's ``audit_shipment`` row with ``FOR UPDATE SKIP LOCKED``, so only one run ships at
-a time, and sends batches of events after its cursor until it has caught up or used its time.
-
-Shipping reads from the database rather than the log stream, so nothing is lost while the
-destination is down: the cursor stays where it was and the next run resends from there. A new
-destination gets a new cursor and receives the whole retained history. Delivery is at least
-once; every event carries its ID and digest, so the receiving side can drop duplicates
-(Elasticsearch does, by document ID). While shipping is on, retention never expires an event the
-destination has not received.
+Reads from the database rather than the log stream, so nothing is lost while the destination is
+down. ``FOR UPDATE SKIP LOCKED`` keeps one run shipping at a time. Delivery is at least once, so
+every event carries its ID and digest for the receiver to drop duplicates. While shipping is on,
+retention never expires an event the destination has not received.
 """
 
 import hashlib

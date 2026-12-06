@@ -1,14 +1,8 @@
 """``gitlab.labels.consistent``: no label drift from the taxonomy in force reaches the project.
 
-The drift that reaches a project is the drift on the project and on every group above it
-(``baluarte.labels.drift``). The rule passes when none of it counts: kinds listed in ``ignore``
-do not. A project outside the taxonomy's scope passes with nothing to check. The value is
-unknown, never assumed, when no taxonomy is in force or the labels of the project or a group
-above it could not be read.
-
-The observed value names the taxonomy, the drift items (at most ``MAX_LISTED``, with ``total``)
-and the label observations it was computed from; the stored result is backed by every one of
-them (``baluarte.policy.evaluation.store``).
+Drift on every group above the project counts too. Unknown, never assumed, when no taxonomy is in
+force or any label list on the path could not be read. The result is backed by every label
+observation it used.
 """
 
 from datetime import datetime

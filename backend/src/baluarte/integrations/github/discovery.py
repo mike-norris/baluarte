@@ -1,17 +1,9 @@
-"""GitHub discovery: the organization, its repositories, teams and memberships (roadmap M13.2).
+"""GitHub discovery: the organization, its repositories, teams and memberships (read-only).
 
-Inventory is normalized into the provider-neutral rows the rest of Baluarte reads (ADR-0014):
-the organization is a ``gitlab_group`` row and each repository a ``gitlab_project`` row (the
-tables keep their first provider's names), with GitHub's IDs, so policies, scope, evaluation and
-the register address them like GitLab's. An organization-owned repository's ``namespace_kind`` is
-``group``. Each listing and lookup is recorded as an observation with only allowlisted fields.
-
-Repositories are listed and reconciled by the shared engine
-(``baluarte.integrations.gitlab.discovery``): one not listed again is looked up at
-``/repositories/{id}``; a 404 makes it ``missing`` and a 403 ``inaccessible``. Teams and
-memberships are replaced as listed: rows not listed again become ``missing``.
-
-Every request is a GET (``baluarte.integrations.github.client``).
+Stored in the provider-neutral rows (ADR-0014; the tables keep their first provider's names), so
+policies, scope, evaluation and the register address repositories like GitLab projects.
+Repositories are reconciled by the shared engine; teams and memberships not listed again become
+``missing``.
 """
 
 from dataclasses import dataclass, field

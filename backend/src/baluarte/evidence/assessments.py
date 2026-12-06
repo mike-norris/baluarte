@@ -1,18 +1,9 @@
-"""Control assessments (roadmap M15.3, docs/EVIDENCE_MANAGEMENT.md#control-assessments-m153).
+"""Control assessments (docs/EVIDENCE_MANAGEMENT.md#control-assessments-m153).
 
-A person's conclusion about a control in a framework version for a period, kept apart from the
-automated status, which it may cite and may disagree with.
-
-- **Lifecycle.** ``draft`` (editable and deletable by its assessor) -> ``submitted`` ->
-  ``approved`` or ``rejected`` by someone with ``assessments:review`` other than the assessor;
-  development mode lets the assessor review their own, recorded as ``development_review``. Only
-  an approved assessment counts, and it never changes; a later one of the same control
-  ``supersedes`` it, and both stay. Triggers enforce the same (migration 0052).
-- **Citations.** Each cites one piece of evidence with a rationale, and is added or removed only
-  while the assessment is a draft: an accepted evidence item, a collected observation, a change
-  on a default branch, a template change set, or the control's automated status as it stands
-  (a snapshot). ``digest`` fixes what was cited so an export can show it is unchanged.
-- **Submitting** needs at least one citation.
+Kept apart from the automated status, which an assessment may cite and disagree with. The assessor
+never reviews their own (outside development mode, recorded as ``development_review``); an
+approved assessment never changes and is only superseded. Triggers enforce this again (migration
+0052). Each citation's ``digest`` fixes what was cited so an export can show it is unchanged.
 """
 
 import hashlib

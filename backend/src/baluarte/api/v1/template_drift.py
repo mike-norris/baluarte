@@ -1,4 +1,4 @@
-"""Template drift, alignment and template exceptions (roadmap M14.2).
+"""Template drift, alignment and template exceptions.
 
 Reading drift needs ``findings:read``. Exceptions are requested with ``exception:request`` and
 approved, rejected or revoked with ``exception:approve`` by someone other than the requester, as
@@ -18,7 +18,6 @@ from baluarte.auth.dependencies import Principal, database, require
 from baluarte.auth.roles import Permission
 from baluarte.db.models import (
     MAX_EXCEPTION_DAYS,
-    AppUser,
     GitLabInstance,
     GitLabProject,
     TemplateException,
@@ -29,6 +28,7 @@ from baluarte.templates.drift import Alignment, ProjectDrift, alignment, project
 from baluarte.templates.exceptions import EXPIRING_WITHIN, ExceptionConflict, Requested
 from baluarte.templates.resolve import effective_settings
 from baluarte.templates.schema import SETTING_KEYS
+from baluarte.users import display_names
 from baluarte.workspaces import current_connection, settings_of
 
 router = APIRouter(tags=["templates"])
@@ -153,16 +153,13 @@ class ExceptionList(BaseModel):
 
 def _outs(db: Session, rows: list[TemplateException]) -> list[ExceptionOut]:
     now: datetime = db.execute(select(func.now())).scalar_one()
-    ids = {
-        user
-        for row in rows
-        for user in (row.requested_by_user_id, row.decided_by_user_id, row.ended_by_user_id)
-        if user is not None
-    }
-    names = (
-        dict(db.execute(select(AppUser.id, AppUser.display_name).where(AppUser.id.in_(ids))).all())
-        if ids
-        else {}
+    names = display_names(
+        db,
+        (
+            user
+            for row in rows
+            for user in (row.requested_by_user_id, row.decided_by_user_id, row.ended_by_user_id)
+        ),
     )
     paths = (
         dict(

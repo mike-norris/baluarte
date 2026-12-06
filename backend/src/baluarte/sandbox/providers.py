@@ -1,13 +1,8 @@
-"""The sandbox's fictional providers (roadmap M20.2, docs/SANDBOX.md).
+"""The sandbox's fictional providers (docs/SANDBOX.md).
 
-A GitLab instance and a GitHub organization that exist only in this process: each answers the
-read-only requests Baluarte's collectors send, through ``httpx.MockTransport``, so the sandbox
-seed runs the real collection jobs and nothing leaves the process. Everything is invented and
-dated relative to ``now``; the same ``now`` always gives the same answers.
-
-The organization is Tidewater Ledger, a fictional payments company. Its GitLab instance has a
-platform, a payments and a web group; its GitHub organization holds a mobile app and data tools.
-Some settings are deliberately weak, so evaluation finds something to show.
+Answer the collectors' read-only requests through ``httpx.MockTransport``, so the real collection
+jobs run and nothing leaves the process. Deterministic for a given ``now``. Some settings are
+deliberately weak so evaluation finds something to show.
 """
 
 import hashlib
@@ -44,7 +39,7 @@ def _json(body: Json, status: int = 200) -> httpx.Response:
 NOT_FOUND = {"message": "404 Not Found"}
 
 
-# People who work in the fictional providers. Usernames match the sandbox people (M20.3).
+# People who work in the fictional providers. Usernames match the sandbox people.
 USERS: dict[str, str] = {
     "alex.rivera": "Alex Rivera",
     "morgan.lee": "Morgan Lee",
@@ -1196,7 +1191,7 @@ class FictionalGitHub:
             return _json({"total_count": len(runs), "workflow_runs": runs})
         if rest == "/issues":
             return _json([])
-        # Release evidence (M22.4): fictional deployments ship the default branch from no
+        # Release evidence: fictional deployments ship the default branch from no
         # workflow run; no tag rulesets, and a production environment without reviewers.
         if rest == "/git/ref/heads/main":
             return _json({"ref": "refs/heads/main", "object": {"type": "commit"}})

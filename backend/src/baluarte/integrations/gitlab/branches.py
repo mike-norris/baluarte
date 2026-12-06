@@ -1,22 +1,9 @@
 """Read each project's default-branch protection, as evidence for the protected-branch rule.
 
-Runs after project discovery (``baluarte.integrations.gitlab.project_reads``), for every active
-project with a default branch. It reads ``GET /projects/:id/protected_branches`` (read-only,
-every page) and matches the default branch against each rule the way GitLab does: an exact name,
-or a wildcard where ``*`` matches any run of characters, ``/`` included. Reading the
-single-branch endpoint instead could miss a wildcard rule such as ``*`` or ``release/*`` that
-covers the branch (docs/REMEDIATION_RESEARCH.md).
-
-Each project gets one observation with source ``PROTECTION_SOURCE``:
-
-- ``ok``: ``protected`` is true when a rule matched, with only the matching rules' access-level
-  summary (role, user, group or deploy key, never names or IDs), force push and code owner
-  approval. A listing with no matching rule is real data: ``protected`` is false.
-- ``forbidden`` (401, 403), ``not_found`` (404) or ``failed`` (anything else): no payload and a
-  safe error. A project that could not be read is never treated as protected or unprotected.
-
-Any read that does not succeed counts toward stopping: protection is part of every project
-discovery, so a run that could not confirm it is reported as partial.
+Reads every protected branch rule and matches wildcards as GitLab does, because the single-branch
+endpoint could miss a rule such as ``*`` or ``release/*`` (docs/REMEDIATION_RESEARCH.md). Access
+levels are summarised without names or IDs. A project that could not be read is never treated as
+protected or unprotected, and makes the discovery partial.
 """
 
 import re

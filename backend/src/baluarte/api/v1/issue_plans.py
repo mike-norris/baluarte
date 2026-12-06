@@ -1,12 +1,7 @@
 """Issue plans: the time rules on closed issues (docs/TIME_TRACKING.md, ADR-0011).
 
-- The preview and plans need ``findings:read``.
-- Plans are created and submitted with ``remediation:plan``, approved or rejected by someone
-  other than their creator with ``remediation:approve``, and applied with ``remediation:plan``
-  once approved. Applying needs ``BALUARTE_ISSUE_WRITES=true`` and the stored write token.
-
-Every change needs the ``X-CSRF-Token`` header and is audited. Refusals are
-``{detail: {code, message, reasons}}``.
+Nobody approves their own plan. Applying needs ``BALUARTE_ISSUE_WRITES=true`` and the stored
+write token. Every change needs the ``X-CSRF-Token`` header and is audited.
 """
 
 from collections import Counter
@@ -27,7 +22,6 @@ from baluarte.api.v1.labels import (
     PlanIn,
     RejectIn,
     _instance,
-    _people,
     _person,
     _refusal,
     _settings,
@@ -42,6 +36,7 @@ from baluarte.settings import ConfigurationError
 from baluarte.timetracking import issue_plans as plans
 from baluarte.timetracking import settings as time_settings
 from baluarte.timetracking.issue_plans import NothingToPlan, PlanConflict, ScopeTooLarge
+from baluarte.users import display_names
 
 router = APIRouter(prefix="/issue-plans", tags=["issue plans"])
 
@@ -242,7 +237,7 @@ def _plan_out(db: Session, plan_id: int) -> IssuePlanOut:
     if found is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "No such issue plan")
     row, state = found
-    names = _people(db, {row.created_by_user_id, row.decided_by_user_id})
+    names = display_names(db, {row.created_by_user_id, row.decided_by_user_id})
     progress = {entry["step"]: entry for entry in row.progress}
     steps = []
     for step in row.plan.get("steps", []):
@@ -355,7 +350,9 @@ def list_plans(
     if after_id is not None:
         statement = statement.where(IssuePlan.id < after_id)
     rows = list(db.execute(statement.order_by(IssuePlan.id.desc()).limit(limit + 1)).all())
-    names = _people(db, {u for r, _ in rows for u in (r.created_by_user_id, r.decided_by_user_id)})
+    names = display_names(
+        db, {u for r, _ in rows for u in (r.created_by_user_id, r.decided_by_user_id)}
+    )
     items = [_summary(row, row_state, names) for row, row_state in rows[:limit]]
     return IssuePlanPage(items=items, next_after_id=items[-1].id if len(rows) > limit else None)
 

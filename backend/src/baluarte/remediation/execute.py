@@ -1,26 +1,10 @@
 """Applying an approved remediation plan (BAL-032, ADR-0012).
 
-The ``gitlab.apply_remediation_plan`` job applies a plan's steps in order. For each step:
-
-1. **Read** the project with the read-only token (``GET /projects/:id``, and for a protection
-   ``GET /projects/:id/protected_branches``, wildcards included).
-2. **Already as intended:** the step is ``skipped`` and nothing is written. This is what makes a
-   step idempotent: applying the same change twice writes it once.
-3. **Out of date:** a precondition no longer holds (the visibility is no longer the planned
-   ``current`` value, the default branch changed, some rule now covers the branch, or the
-   project is archived). The step is ``out_of_date``, nothing is written, and the next step
-   runs: someone changed the project since the plan was built, and a new plan from fresh
-   evidence decides what, if anything, is still needed.
-4. **Write once** with the remediation write token, never retried, whatever the answer.
-5. **Verify** by reading again with the read-only token. The step is ``applied`` only when
-   that read shows the intended value. A refused write (a 409, say) is resolved by this read:
-   if it shows the intended value, the step is applied; otherwise it failed.
-
-The plan stops at the first ``failed`` step (an unreadable project, a write that GitLab refused
-and that did not take effect, or a read-back that does not match); later steps are
-``not_run``. Every write is audited as ``remediation_plan.write`` and every step's outcome as
-``remediation_plan.step``. Afterwards project discovery is queued, so the findings resolve
-through the normal read path.
+Each step is read first: already as intended is ``skipped`` (so applying twice writes once), and a
+changed precondition is ``out_of_date`` and left for a new plan from fresh evidence. Writes use the
+remediation token and are sent once, never retried; a read-only read then decides whether the step
+applied, so a refused write that took effect still counts. The plan stops at the first failed
+step. Every write and step outcome is audited.
 """
 
 import logging

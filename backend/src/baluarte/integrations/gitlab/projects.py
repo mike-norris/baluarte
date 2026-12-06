@@ -1,12 +1,8 @@
 """Discover the projects visible to the token, including personal projects.
 
-``GET /projects`` uses keyset pagination ordered by ID: GitLab limits offset pagination of this
-endpoint on large instances, and keyset pages stay consistent while projects are created.
-Archived projects are listed and flagged, because archiving does not remove them from scope.
-Reconciliation is shared with groups (``baluarte.integrations.gitlab.discovery``). After a
-complete listing, each active project's default-branch protection
-(``baluarte.integrations.gitlab.branches``) and access controls
-(``baluarte.integrations.gitlab.access``) are read.
+Keyset pagination, because GitLab limits offset pagination of ``/projects`` on large instances and
+keyset pages stay consistent while projects are created. Archived projects are listed and
+flagged, because archiving does not remove them from scope.
 """
 
 from typing import Any

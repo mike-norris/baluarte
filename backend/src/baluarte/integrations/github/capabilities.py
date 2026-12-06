@@ -1,11 +1,7 @@
-"""GitHub capability detection (roadmap M13.2, docs/GITHUB_INTEGRATION.md).
+"""GitHub capability detection (docs/GITHUB_INTEGRATION.md).
 
-Like GitLab's (``baluarte.integrations.gitlab.capabilities``), the probes record what GitHub
-actually answers for the connection's credential instead of inferring it from the plan. The
-snapshot has the same shape, so the Connections page shows either provider. Probes on a
-repository use the first one listed; with no repository they are skipped.
-
-A 403 whose message asks for a plan upgrade is ``unsupported`` (GitHub Free does not offer
+Records what GitHub actually answers instead of inferring it from the plan, in the GitLab
+snapshot's shape. A 403 asking for a plan upgrade is ``unsupported`` (GitHub Free has no
 protected branches on private repositories); any other 403 is ``forbidden``.
 """
 

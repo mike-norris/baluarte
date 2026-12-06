@@ -1,27 +1,9 @@
 """Read each project's access controls, as evidence for the access-control and approval rules.
 
-Runs after project discovery, next to branch protection
-(``baluarte.integrations.gitlab.project_reads``). Every read is a GET. Each project gets one
-observation per source:
-
-- ``APPROVALS_SOURCE``: ``GET /projects/:id/approvals`` and ``GET /projects/:id/approval_rules``
-  for a project with a default branch. The approval settings, and each approval rule's type,
-  required approvals and the protected branches it covers, never its approvers. The default
-  branch and whether it is protected (from this pass's protection read) are kept with them, so
-  the observation alone shows which rules cover the branch.
-- ``MEMBERS_SOURCE``: ``GET /projects/:id/members/all``, direct and inherited members, one entry
-  per user at their highest access level. Counts by access level and by account state; usernames
-  only of members with Maintainer or Owner access, and of members whose account is not active.
-- ``ACCESS_TOKENS_SOURCE``: ``GET /projects/:id/access_tokens``, the project's active access
-  tokens: name, scopes, role, creation and expiry dates and the day each was last used. Never a
-  token value. Reading them needs the Maintainer role, so a 403 is common and is not a failure.
-- ``TWO_FACTOR_SOURCE``: no GitLab call per project. The two-factor settings that group discovery
-  stored for each group above the project, with each group's latest observation, and the
-  instance's own setting when the token has administrator access (``GET /application/settings``,
-  read once per collection).
-
-A read that GitLab refuses or cannot answer is recorded without a payload, like branch protection,
-and is never treated as compliant or not.
+Read-only. Never records approvers, token values, or usernames beyond Maintainers, Owners and
+inactive accounts. Access tokens need the Maintainer role, so a 403 there is common and not a
+failure. A refused or unanswered read is recorded without a payload and never judged compliant or
+not.
 """
 
 from collections.abc import Callable, Mapping
@@ -373,7 +355,7 @@ def _groups(engine: Engine, instance_id: int) -> dict[int, dict[str, Any]]:
             .ext(distinct_on(Observation.group_id))
             .order_by(Observation.group_id, Observation.collected_at.desc(), Observation.id.desc())
         ).all()
-    latest = {group_id: observation_id for group_id, observation_id in rows}
+    latest = dict(rows)
     for group in found.values():
         group["observation_id"] = latest.get(group["row_id"])
     return found

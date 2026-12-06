@@ -1,22 +1,8 @@
-"""Each repository's default-branch settings, as evidence for the branch and review rules (M13.3).
+"""Each repository's default-branch settings, as evidence for the branch and review rules.
 
-Read after discovery in the same ``github.collect`` job, for every active, unarchived repository
-with a default branch. Two reads, both GETs:
-
-- ``GET /repos/{owner}/{repo}/branches/{branch}/protection``: classic branch protection. A 404
-  means the branch has no classic protection. A 403 asking for a plan upgrade means the plan does
-  not offer protection for this repository (private repositories on GitHub Free).
-- ``GET /repos/{owner}/{repo}/rules/branches/{branch}``: every active ruleset rule that applies
-  to the branch, from repository and organization rulesets.
-
-Each repository gets one observation with source ``BRANCH_SOURCE``:
-
-- ``ok``: ``protected`` is true when classic protection exists or any ruleset rule applies,
-  ``rules`` names what protects it, ``classic`` holds the allowlisted review settings of classic
-  protection (or null), and ``ruleset_rules`` each rule's type and allowlisted parameters.
-- ``unsupported``: the plan does not offer branch protection for the repository; no payload.
-- ``forbidden``, ``not_found`` or ``failed``: no payload and a safe error. A repository that
-  could not be read is never treated as protected or unprotected.
+Read-only: classic protection (404 means none; a 403 asking for an upgrade means the plan offers
+none) and the ruleset rules that apply to the branch. A repository that could not be read is never
+treated as protected or unprotected.
 """
 
 from collections.abc import Iterable

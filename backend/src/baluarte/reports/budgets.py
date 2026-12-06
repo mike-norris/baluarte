@@ -1,11 +1,7 @@
-"""Department and cost center budgets, and budget versus actual (roadmap M19.3).
+"""Department and cost center budgets, and budget versus actual.
 
-Finance budgets departments and cost centers for periods of whole months, usually a fiscal
-quarter or year, as it budgets initiatives (M18.5): versioned, with a reason for each change, and
-periods of one unit never overlapping. Budget versus actual compares each current budget, for
-departments, cost centers and initiatives alike, with the cost report's figures over the
-budget's whole period, so the actual is the same figure the cost report shows, withheld the same
-way below finance.
+Versioned like initiative budgets, with a reason per change and no overlapping periods. The actual
+is the cost report's figure over the budget's whole period, withheld the same way below finance.
 """
 
 from collections.abc import Iterable, Sequence

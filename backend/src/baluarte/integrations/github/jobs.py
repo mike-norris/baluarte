@@ -1,13 +1,7 @@
-"""The GitHub collection job (roadmap M13.2 to M13.5).
+"""The GitHub collection job.
 
-``github.collect`` collects one GitHub connection in order: capability detection, the
-organization, its repositories, teams and memberships, each repository's default-branch settings
-and security features, then the labels, the changes and, when the connection's workspace has an
-issue register, its issues (``github.collect_issues`` runs that last part alone). Each part
-is a collection run of the kinds GitLab uses (``capabilities``, ``groups``, ``projects``,
-``labels``, ``changes``, ``issues``), so freshness and the Connections page
-report GitHub connections the same way. An evaluation is queued after each collection; each rule
-type declares the providers it evaluates (``baluarte.policy.evaluation.project``).
+Each part is recorded as a collection run of the kind GitLab uses, so freshness and the
+Connections page report both providers the same way.
 """
 
 import logging

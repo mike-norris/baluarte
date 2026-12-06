@@ -1,25 +1,10 @@
-"""Evidence management records for an export (roadmap M15.6, docs/EVIDENCE_MANAGEMENT.md).
+"""Evidence management records for an export (docs/EVIDENCE_MANAGEMENT.md).
 
-The audit-period evidence package and the issue register export both carry, for their controls
-and period:
-
-- ``framework_versions.csv``: every framework edition Baluarte knows, so each control reference
-  names the edition it was made against;
-- ``assessments.csv``: approved control assessments whose period overlaps the export's, including
-  any later superseded (``superseded_by_id``), with the assessor and reviewer as ``user:<id>``;
-- ``assessment_evidence.csv``: every citation of those assessments, with the digest fixed when it
-  was cited, whether its target is in the export and, when not, why;
-- ``evidence_items.csv``: the accepted evidence items for the controls and period, and every item
-  an included assessment cites;
-- ``evidence/files/<sha256>``: each included item's file, named by the SHA-256 of its bytes.
-
-An item marked restricted is included only when the requester may read it (``evidence:review``,
-or whoever added it); otherwise it is left out and its ID listed in ``withheld_items``. Observations
-cited directly, or through a change, are added to the export's observations so their digests can
-be checked. ``baluarte-verify-export`` checks all of it offline.
+Restricted items are included only for those who may read them, otherwise listed in
+``withheld_items``. Cited observations join the export's so their digests can be checked offline
+by ``baluarte-verify-export``.
 """
 
-import hashlib
 import json
 from collections import Counter
 from collections.abc import Sequence
@@ -195,13 +180,6 @@ def _iso(value: date | datetime | None) -> str | None:
 
 def _user(user_id: int | None) -> str | None:
     return f"user:{user_id}" if user_id is not None else None
-
-
-def snapshot_digest(snapshot: Any) -> str:
-    """The digest a control-status citation records (``assessments._digest``)."""
-    return hashlib.sha256(
-        json.dumps(snapshot, sort_keys=True, separators=(",", ":"), default=str).encode()
-    ).hexdigest()
 
 
 def _overlaps(start: Any, end: Any, period: tuple[date, date] | None) -> ColumnElement[bool]:
