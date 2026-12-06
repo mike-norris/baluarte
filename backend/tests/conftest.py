@@ -52,7 +52,36 @@ def empty_engine(database_url: URL) -> Iterator[Engine]:
     engine.dispose()
 
 
+@pytest.fixture(scope="session")
+def migrated_template() -> Iterator[str]:
+    """A database migrated once per test session, copied for each test that needs one."""
+    admin_url = _admin_url()
+    name = f"baluarte_template_{secrets.token_hex(6)}"
+    admin = create_engine(admin_url, isolation_level="AUTOCOMMIT")
+    with admin.connect() as connection:
+        connection.execute(text(f'CREATE DATABASE "{name}"'))
+    engine = create_engine(admin_url.set(database=name))
+    try:
+        upgrade(engine)
+        engine.dispose()
+        yield name
+    finally:
+        engine.dispose()
+        with admin.connect() as connection:
+            connection.execute(text(f'DROP DATABASE IF EXISTS "{name}" WITH (FORCE)'))
+        admin.dispose()
+
+
 @pytest.fixture
-def migrated_engine(empty_engine: Engine) -> Engine:
-    upgrade(empty_engine)
-    return empty_engine
+def migrated_engine(database_url: URL, migrated_template: str) -> Iterator[Engine]:
+    """The test's database, replaced by a copy of the migrated template."""
+    admin = create_engine(_admin_url(), isolation_level="AUTOCOMMIT")
+    with admin.connect() as connection:
+        connection.execute(text(f'DROP DATABASE "{database_url.database}"'))
+        connection.execute(
+            text(f'CREATE DATABASE "{database_url.database}" TEMPLATE "{migrated_template}"')
+        )
+    admin.dispose()
+    engine = create_engine(database_url)
+    yield engine
+    engine.dispose()
