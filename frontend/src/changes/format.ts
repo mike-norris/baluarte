@@ -18,11 +18,20 @@ import { fromLocal } from "../asof/format";
 import { DEPLOYED_TYPE, PIPELINE_TYPE, REVIEWED_TYPE } from "../policies/yaml";
 import { formatTime } from "../time";
 
+/** Kinds in a filter over both providers. */
 export const kindLabels: Record<ChangeKind, string> = {
-  merge_request: "Merge request",
+  merge_request: "Merge or pull request",
   direct_push: "Direct push",
   deployment: "Production deployment",
 };
+
+/** One change's kind in its provider's words: a pull request on GitHub. */
+export function kindLabel(change: Pick<Change, "kind" | "provider">): string {
+  if (change.kind === "merge_request") {
+    return change.provider === "github" ? "Pull request" : "Merge request";
+  }
+  return kindLabels[change.kind];
+}
 
 export const changeOutcomeLabels: Record<ChangeOutcome, string> = {
   pass: "Meets the rules",
@@ -56,7 +65,7 @@ export function changeName(
   const lead =
     change.kind === "merge_request" && change.iid !== null
       ? `${mark}${String(change.iid)}`
-      : `${kindLabels[change.kind]} ${shortSha(change.sha)}`;
+      : `${kindLabel(change)} ${shortSha(change.sha)}`;
   return change.title ? `${lead} ${change.title}` : lead;
 }
 
@@ -82,11 +91,18 @@ export function approvalsPart(approvals: Approvals | null | undefined): Part {
   return { text: parts.join("; "), known: true };
 }
 
-export function pipelinePart(pipeline: ChangePipeline | null | undefined): Part {
+/** The checks run on a change: a GitLab pipeline, or a GitHub Actions workflow run. */
+export function pipelinePart(
+  pipeline: ChangePipeline | null | undefined,
+  provider?: Change["provider"],
+): Part {
+  const run = provider === "github" ? "Workflow run" : "Pipeline";
   if (!pipeline) return unknown(null);
   if (pipeline.status === "unknown") return unknown(pipeline.reason);
-  if (pipeline.status === "none") return { text: "No pipeline", known: true };
-  const head = `Pipeline ${String(pipeline.id)} ${pipeline.pipeline_status}`;
+  if (pipeline.status === "none") {
+    return { text: provider === "github" ? "No workflow run" : "No pipeline", known: true };
+  }
+  const head = `${run} ${String(pipeline.id)} ${pipeline.pipeline_status}`;
   const tests = pipeline.tests;
   if (!tests) return { text: `${head}; no test report`, known: true };
   const issues = tests.failed + tests.error;

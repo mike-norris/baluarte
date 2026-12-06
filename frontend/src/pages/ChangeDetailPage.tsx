@@ -18,7 +18,7 @@ import {
   changeName,
   changeOutcomeLabels,
   deploymentPart,
-  kindLabels,
+  kindLabel,
   pipelinePart,
 } from "../changes/format";
 import { PartText } from "../changes/PartText";
@@ -165,7 +165,7 @@ export function ChangeDetailPage() {
       <PageHeader
         pretitle={back}
         title={changeName(change)}
-        subtitle={`${kindLabels[change.kind]} on ${change.project.path}`}
+        subtitle={`${kindLabel(change)} on ${change.project.path}`}
       />
       <AsOfResult answer={change} />
       {change.complete === false && (
@@ -207,8 +207,10 @@ export function ChangeDetailPage() {
             <PartText part={approvalsPart(change.approvals)} />
             <Approvers change={change} />
           </Field>
-          <Field term="Pipeline and tests">
-            <PartText part={pipelinePart(change.pipeline)} />
+          <Field
+            term={change.provider === "github" ? "Workflow run and tests" : "Pipeline and tests"}
+          >
+            <PartText part={pipelinePart(change.pipeline, change.provider)} />
           </Field>
           <Field term="Deployment">
             <PartText part={deploymentPart(change.deployments)} />

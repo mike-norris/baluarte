@@ -28,6 +28,7 @@ import {
   deploymentPart,
   formFilters,
   hasChangeFilters,
+  kindLabel,
   kindLabels,
   pipelinePart,
   readChangeFilters,
@@ -167,7 +168,7 @@ const columns: readonly Column<Change>[] = [
         <Link to={changeHref(change.id)} className="fw-medium">
           {changeName(change)}
         </Link>
-        <span className="d-block small text-secondary">{kindLabels[change.kind]}</span>
+        <span className="d-block small text-secondary">{kindLabel(change)}</span>
         {change.complete === false && (
           <span className="d-block small text-warning-emphasis">
             Partly read; it will be read again
@@ -192,7 +193,7 @@ const columns: readonly Column<Change>[] = [
   {
     key: "pipeline",
     header: "Pipeline and tests",
-    render: (change) => <PartText part={pipelinePart(change.pipeline)} />,
+    render: (change) => <PartText part={pipelinePart(change.pipeline, change.provider)} />,
     priority: 3,
   },
   {
