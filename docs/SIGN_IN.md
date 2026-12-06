@@ -13,11 +13,10 @@ Every way in ends in the same server-side session, the same per-workspace roles 
 
 | Step | Delivers | Status |
 |---|---|---|
-| M23.1 | Local accounts and the built-in administrator: password sign-in, password change, lockout, a second factor through the built-in authenticator app when Require MFA is on, the default `admin` account on a fresh install, the banner and the compliance check | Planned |
+| M23.1 | Local accounts and the built-in administrator: password sign-in, password change, lockout, a second factor through the built-in authenticator app when Require MFA is on, the default `admin` account on a fresh install, the banner and the compliance check. The setup code is replaced: a fresh install is set up by signing in as `admin`, and the setup wizard stays behind that sign-in with its identity provider step optional | Planned |
 | M23.2 | Managing accounts: create, assign roles per workspace, reset a password, disable, enable and delete, with the guard on the last administrator; one sign-in page that offers every configured way in | Planned |
-| M23.3 | The setup code replaced: a fresh install is set up by signing in as `admin`; the setup wizard stays, behind that sign-in, and the identity provider step becomes optional | Planned |
-| M23.4 | GitHub sign-in: the OAuth web flow, the allowed organization, teams mapped to roles in the default workspace and per workspace, settings in the UI and the environment, tested against the scripted GitHub and then the test organization | Planned |
-| M23.5 | Acceptance: GitLab, GitHub and local sign-in on one deployment; docs, help, Helm and Compose brought up to date | Planned |
+| M23.3 | GitHub sign-in: the OAuth web flow, the allowed organization, teams mapped to roles in the default workspace and per workspace, settings in the UI and the environment, tested against the scripted GitHub and then the test organization | Planned |
+| M23.4 | Acceptance: GitLab, GitHub and local sign-in on one deployment; docs, help, Helm and Compose brought up to date | Planned |
 
 ## Local accounts (M23.1, M23.2)
 
@@ -32,7 +31,7 @@ Every way in ends in the same server-side session, the same per-workspace roles 
 - **Managing them.** Administrators (`users:manage`, in the default workspace) create accounts, assign roles, reset passwords, disable, enable and delete them from **Settings → Accounts**. Disabling or deleting an account ends its sessions. Nobody can disable or delete their own account. The last enabled local administrator cannot be disabled or deleted while no identity provider or GitHub sign-in is configured with an administrator group or team, so a deployment always keeps a way in. Deleting an account keeps its audit events and the records it made, under its name.
 - **Audit.** Sign-in, failed sign-in (with a reason code that is not shown to the person), lockout, password change, password reset, role changes, disable, enable and delete are audit events.
 
-## The built-in administrator (M23.1, M23.3)
+## The built-in administrator (M23.1)
 
 - **Created once, on a fresh install.** The migration creates the local account `admin` with the password `adminO123`, holding the administrator role in the default workspace, only when the database has no users. An upgraded deployment never gets it.
 - **The password works once.** Signing in as `admin` with `adminO123` leads straight to choosing a new password; nothing else is reachable until then.
@@ -41,7 +40,7 @@ Every way in ends in the same server-side session, the same per-workspace roles 
 - **The setup code goes.** A fresh install is set up by signing in as `admin`. The setup wizard stays, shown to that first administrator. Its identity provider step becomes optional, since local accounts are enough to start.
 - **In the sandbox** the personas stay as they are; the built-in administrator is not created.
 
-## GitHub sign-in (M23.4)
+## GitHub sign-in (M23.3)
 
 - **The flow.** GitHub's OAuth web flow on github.com, with `state` and, where GitHub accepts it, PKCE. It works with an OAuth App or with a GitHub App's user authorization; the guide recommends a separate OAuth App with only the `read:org` scope. The client secret is sealed like other credentials and never returned.
 - **Who it is.** The person is identified by their GitHub user ID (issuer `https://github.com`), never by their login, which can change.

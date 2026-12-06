@@ -233,7 +233,7 @@ Done (M22.6); see [As built (M22.6)](GITHUB_INTEGRATION.md#as-built-m226).
 
 ### M23 — Local accounts and GitHub sign-in
 
-Decided 2026-12-06 ([ADR-0026](architecture/ADR-0026-local-and-github-sign-in.md)); five steps (M23.1 to M23.5), with steps and status in [SIGN_IN.md](SIGN_IN.md).
+Decided 2026-12-06 ([ADR-0026](architecture/ADR-0026-local-and-github-sign-in.md)); four steps (M23.1 to M23.4), with steps and status in [SIGN_IN.md](SIGN_IN.md).
 
 - Local accounts with passwords, lockout, roles assigned per workspace and the built-in authenticator when Require MFA is on, managed by administrators.
 - A built-in administrator (`admin`) on a fresh install, whose password must be changed at the first sign-in, flagged until it is disabled or deleted. It replaces the setup code.
