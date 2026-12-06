@@ -231,6 +231,16 @@ Acceptance: one workspace with a GitLab connection and a live GitHub connection 
 
 Done (M22.6); see [As built (M22.6)](GITHUB_INTEGRATION.md#as-built-m226).
 
+### M23 — Local accounts and GitHub sign-in
+
+Decided 2026-12-06 ([ADR-0026](architecture/ADR-0026-local-and-github-sign-in.md)); five steps (M23.1 to M23.5), with steps and status in [SIGN_IN.md](SIGN_IN.md).
+
+- Local accounts with passwords, lockout, roles assigned per workspace and the built-in authenticator when Require MFA is on, managed by administrators.
+- A built-in administrator (`admin`) on a fresh install, whose password must be changed at the first sign-in, flagged until it is disabled or deleted. It replaces the setup code.
+- GitHub sign-in, admitting members of one organization with roles from its teams.
+
+Acceptance: one deployment offers GitLab, GitHub and local sign-in; each ends in the same kind of session with the right roles in each workspace; the built-in administrator cannot be used without changing its password, and a deployment always keeps a way in.
+
 ## Each milestone also
 
 - Tests the behaviour that matters for its area, including isolation, authorization, partial failures and provider capability gaps.
