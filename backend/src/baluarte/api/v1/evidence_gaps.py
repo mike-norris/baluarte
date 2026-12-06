@@ -1,5 +1,4 @@
-"""Evidence gaps per control and period (roadmap M15.4,
-docs/EVIDENCE_MANAGEMENT.md#evidence-gaps-m154)."""
+"""Evidence gaps per control and period (docs/EVIDENCE_MANAGEMENT.md#evidence-gaps-m154)."""
 
 from datetime import date, datetime
 from typing import Annotated, Literal

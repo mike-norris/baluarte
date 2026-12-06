@@ -1,4 +1,4 @@
-"""Timesheets (roadmap M16.4, docs/TIME_CAPTURE.md#timesheets-m164).
+"""Timesheets (docs/TIME_CAPTURE.md#timesheets-m164).
 
 A person submits their own timesheet and opens corrections of it. Their approver or backup,
 or an administrator of the deployment, approves or rejects it; nobody decides their own.

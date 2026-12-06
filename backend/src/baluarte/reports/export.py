@@ -1,4 +1,4 @@
-"""Report exports (roadmap M19.3): a report as a zip of CSV files, or of an .xlsx workbook, with
+"""Report exports: a report as a zip of CSV files, or of an .xlsx workbook, with
 its definition, a manifest and SHA-256 digests in the style of the finance and evidence exports.
 
 Both formats hold the same figures: the groups and total, the coverage, and every line behind
@@ -41,7 +41,7 @@ def _plain(value: Any) -> Any:
 
 def summary_rows(result: Result) -> tuple[list[str], list[dict[str, Any]]]:
     """One row per group and one for the total; withheld money is empty, flagged ``withheld``."""
-    measures = [m for m in result.definition.measures]
+    measures = list(result.definition.measures)
     money = {m.key for m in measures if m.money}
     columns = [*result.group_by, *(m.key for m in measures), "withheld"]
 

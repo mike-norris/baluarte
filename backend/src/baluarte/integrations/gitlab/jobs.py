@@ -72,7 +72,7 @@ SCHEDULED_KINDS = (DETECT_CAPABILITIES, DISCOVER_GROUPS, DISCOVER_PROJECTS)
 # The GitHub collection (``baluarte.integrations.github.jobs.COLLECT``), named here so the
 # schedule needs no import of the GitHub adapter.
 GITHUB_COLLECT = "github.collect"
-# A GitHub connection's issue register alone (roadmap M13.5; ``integrations.github.jobs``).
+# A GitHub connection's issue register alone (``integrations.github.jobs``).
 GITHUB_COLLECT_ISSUES = "github.collect_issues"
 
 # Retries of a scheduled collection, in seconds after each failed attempt: long enough to ride
@@ -698,7 +698,7 @@ def _primary_paused(engine: Engine, settings: GitLabSettings) -> bool:
 
 
 class AddedConnectionsSchedule:
-    """Queues every added connection's collection once per its own interval (M11.3).
+    """Queues every added connection's collection once per its own interval.
 
     Connections added on the Connections page each carry their interval. A connection that is
     paused, removed, set to 0 (off) or has no token is not scheduled. Job keys name the connection
@@ -756,11 +756,8 @@ class AddedConnectionsSchedule:
 class CollectionHealth:
     """Logs one WARNING when collection becomes unhealthy and one when it recovers.
 
-    Rechecked every ``check_every`` seconds from the freshness report's ``alert``, so operators
-    can alert on the ``event`` field (``gitlab.collection_unhealthy`` and
-    ``gitlab.collection_recovered``) instead of on every failed run. The state is held per worker
-    process: a worker that starts while collection is unhealthy logs it once, and each worker
-    process logs its own transitions.
+    Lets operators alert on the ``event`` field instead of on every failed run. State is per worker
+    process, so each worker logs its own transitions.
     """
 
     UNHEALTHY = "gitlab.collection_unhealthy"

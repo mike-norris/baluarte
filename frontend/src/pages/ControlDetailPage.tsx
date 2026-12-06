@@ -37,6 +37,7 @@ import { StatusBadge } from "../controls/StatusBadge";
 import { evidenceHref } from "../evidence/scope";
 import { canWritePolicies, CHANGES_VIEW } from "../policies/format";
 import { Badge } from "../ui/Badge";
+import { plural } from "../plural";
 import { formatTime } from "../time";
 import { useDeviceClass } from "../ui/device";
 import { Loading } from "../ui/Loading";
@@ -578,7 +579,7 @@ export function ControlDetailPage() {
       )}
       {pending > 0 && (
         <p className="alert alert-info text-body">
-          {`${String(pending)} ${pending === 1 ? "change to this control is" : "changes to this control are"} waiting for review. `}
+          {`${plural(pending, "change to this control is", "changes to this control are")} waiting for review. `}
           <Link to={CHANGES_VIEW}>Review changes</Link>
         </p>
       )}

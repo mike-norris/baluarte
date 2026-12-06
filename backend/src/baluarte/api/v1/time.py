@@ -1,10 +1,8 @@
 """Time tracking: time spent and estimated, collected from GitLab (docs/TIME_TRACKING.md).
 
-Summaries (``time:read``) never name a person. Time per person needs ``time:read_people`` and
-covers only the projects in the reader's manager scope (every project for an administrator);
-the deployment can turn it off with ``BALUARTE_TIME_PER_PERSON=false``. Each per-person read is
-audited as ``time.people_viewed`` with the filters asked for, never with what was returned.
-Time is effort data, not evidence of compliance: it never raises a finding.
+Summaries never name a person. Per-person reads are limited to the reader's manager scope, can be
+turned off with ``BALUARTE_TIME_PER_PERSON=false``, and are audited with the filters, never what
+was returned. Time is effort data, not compliance evidence: it never raises a finding.
 """
 
 from datetime import UTC, date, datetime, timedelta

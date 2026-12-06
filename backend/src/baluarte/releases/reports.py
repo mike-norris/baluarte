@@ -1,19 +1,9 @@
-"""Reports from a release pipeline, for an audit release (RG.4, docs/RELEASE_GOVERNANCE.md).
+"""Reports from a release pipeline, for an audit release (docs/RELEASE_GOVERNANCE.md).
 
-Read-only and size-capped. The pipeline's jobs are listed once, and every report artifact of a
-type an auditor asks for is listed with its size, whether or not it is fetched:
-
-- ``junit``: GitLab's parsed test report for the pipeline
-  (``GET /projects/:id/pipelines/:id/test_report``), once per pipeline;
-- ``cyclonedx``, ``sast``, ``dependency_scanning``, ``secret_detection``,
-  ``container_scanning``: GitLab's REST API does not serve a report by type, so the file is taken
-  from the job's artifacts archive when the job also keeps it there (``artifacts:paths``) and
-  the archive is within the limits.
-
-Each report is at most ``MAX_REPORT_BYTES``, and a release at most ``MAX_RELEASE_BYTES`` in
-all; anything else is listed with why it was not fetched, never silently left out. Redirects
-(artifacts in object storage served by redirect) are not followed. Source code is never fetched:
-only files named like a report are read out of an archive.
+Read-only and size-capped. GitLab's REST API serves only the parsed test report by type, so other
+reports come from the job's artifacts archive when the job keeps them there. A report not fetched
+is listed with why, never silently left out. Redirects to object storage are not followed, and
+only files named like a report are read, so source code is never fetched.
 """
 
 import hashlib

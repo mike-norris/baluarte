@@ -1,6 +1,6 @@
 import { getJson } from "./client";
 
-/** The engineering and security dashboards (M19.4), over whole weeks. */
+/** The engineering and security dashboards, over whole weeks. */
 export type DashboardName = "delivery" | "security";
 export type DashboardGrouping = "" | "project" | "team" | "initiative";
 

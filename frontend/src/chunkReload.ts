@@ -1,11 +1,8 @@
 /**
- * Recovering from a page bundle that no longer exists.
- *
- * Page bundles have content-hashed names. A tab opened before Baluarte was upgraded still holds
- * the old app, so opening a page it has not loaded yet asks for a bundle the new deployment no
- * longer serves. One full reload fetches the current app; a timestamp in sessionStorage stops a
- * genuinely broken bundle from reloading in a loop, and the error then reaches the route's error
- * page instead.
+ * Recovering from a page bundle that no longer exists: a tab opened before an upgrade asks for
+ * content-hashed bundles the new deployment no longer serves. One full reload fetches the current
+ * app; a timestamp in sessionStorage stops a truly broken bundle from reloading in a loop, so its
+ * error reaches the route's error page instead.
  */
 
 const KEY = "baluarte:chunk-reload-at";

@@ -1,10 +1,7 @@
-"""Reconciliation and finance exports (roadmap M17.5,
-docs/LABOR_COST.md#reconciliation-and-exports-m175).
+"""Reconciliation and finance exports (docs/LABOR_COST.md#reconciliation-and-exports-m175).
 
-A month's cost by person and by project and epic, over the same lines, so both add up to the
-same total (``costs:read``), and the same as a zip of CSV and JSON Lines with a manifest
-(``costs:export``, audited as ``costs.exported``). Deployment-wide, so only from the default
-workspace.
+Cost by person and by project come from the same lines, so both add up to the same total.
+Deployment-wide, so only from the default workspace. Exports are audited as ``costs.exported``.
 """
 
 import hashlib
@@ -64,7 +61,7 @@ class ReconciliationOut(BaseModel):
     adjustments: list[dict[str, Any]]
     # Timesheet periods not approved, left out of the figures.
     outstanding: list[dict[str, Any]]
-    # Periods with time missing (M16.5).
+    # Periods with time missing.
     missing: list[dict[str, Any]]
     # Timesheets overlapping the month waiting for approval.
     pending_approvals: int

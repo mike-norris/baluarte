@@ -1,4 +1,4 @@
-"""The sandbox's personas, acting through the API in-process (roadmap M20.2).
+"""The sandbox's personas, acting through the API in-process.
 
 The seed records what people decide (owners, exceptions, evidence, assessments, change sets) the
 way people do: each persona signs in and calls the same routes the web app calls, so permissions,

@@ -1,11 +1,7 @@
-"""Workspaces: the isolation boundary (ADR-0013, roadmap M11.4).
+"""Workspaces: the isolation boundary (ADR-0013).
 
-Anyone signed in lists the workspaces they hold a role in, with each one's connections, to choose
-where to work (the ``X-Baluarte-Workspace`` and ``X-Baluarte-Connection`` headers). Deployment
-administrators (administrators in the default workspace) see every workspace and create and
-change them. A workspace grants roles through its own identity provider groups; the default
-workspace uses the sign-in settings' groups. Roles are resolved at sign-in, so a change applies
-from each person's next sign-in.
+Roles come from each workspace's identity provider groups and are resolved at sign-in, so a change
+applies from each person's next sign-in.
 """
 
 import re

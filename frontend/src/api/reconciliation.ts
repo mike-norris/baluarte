@@ -1,6 +1,6 @@
 /**
- * Client for reconciliation and finance exports (roadmap M17.5): a month's cost by person and by
- * project and epic over the same lines, and the same as a download.
+ * Client for reconciliation and finance exports: a month's cost by person and by project and epic
+ * over the same lines, and the same as a download.
  */
 
 import { getJson } from "./client";

@@ -1,6 +1,6 @@
 /**
- * Client for CapEx/OpEx classification (roadmap M17.2): capitalization policies, proposals and
- * finance decisions, project phases, which classification applies, and the review queue.
+ * Client for CapEx/OpEx classification: capitalization policies, proposals and finance decisions,
+ * project phases, which classification applies, and the review queue.
  */
 
 import { ApiError, getJson } from "./client";

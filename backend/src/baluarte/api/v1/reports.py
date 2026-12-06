@@ -1,28 +1,9 @@
-"""Reports (roadmap M19.2, docs/REPORTING.md#report-engine-m192).
+"""Reports and dashboards (docs/REPORTING.md#report-engine-m192).
 
-Each report returns its definition (dimensions, measures with formulas, sources, limitations)
-and its coverage with every result, and every figure drills down to the lines it sums
-(``/lines`` with the figure's keys as filters). Reports read deployment-wide data, from the
-default workspace:
-
-- ``hours``: ``time:read``. By person needs ``time:read_people`` and names only the people the
-  reader approves (administrators and finance: everyone).
-- ``cost`` and ``capitalization``: ``costs:read`` (finance: amounts, people and lines) or
-  ``portfolio:costs`` (aggregates, with too-small groups withheld, and drill-downs without people
-  or amounts).
-- ``budgets``: department, cost center and initiative budgets beside their actual, with the cost
-  report's access; setting department and cost center budgets needs ``budgets:manage``.
-
-Every report exports (``/export``) as a zip of CSV or of an .xlsx workbook, with its definition,
-a manifest and SHA-256 digests, holding what the reader may see.
-
-The engineering and security dashboards (``/dashboards/delivery`` and ``/dashboards/security``)
-need ``findings:read``; they group by project, team or initiative, never by person, and every
-figure lists the items behind it (``/dashboards/{name}/items``). Team and initiative grouping
-read the deployment's people and plans, so only the default workspace has them.
-
-Every view and export is audited (``report.viewed``, ``report.lines_viewed``,
-``report.exported``) with what was asked for.
+Reports read deployment-wide data, so only from the default workspace. Every figure drills down
+to the lines it sums, within what the reader may see: people only for those the reader approves,
+amounts withheld below finance when too few people make them up. Dashboards never group by
+person. Every view and export is audited with what was asked for.
 """
 
 from collections.abc import Callable, Sequence

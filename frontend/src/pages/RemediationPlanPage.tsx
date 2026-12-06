@@ -35,6 +35,7 @@ import {
   stepStatusTone,
   userLabel,
 } from "../remediation/format";
+import { plural } from "../plural";
 import { formatTime } from "../time";
 import { Badge } from "../ui/Badge";
 import { DecisionBar } from "../ui/DecisionBar";
@@ -236,7 +237,7 @@ function effect(action: Action, plan: Plan): string {
   }
   if (action === "apply") {
     return (
-      `This changes GitLab: ${String(plan.steps)} step${plan.steps === 1 ? "" : "s"}, as shown. ` +
+      `This changes GitLab: ${plural(plan.steps, "step")}, as shown. ` +
       "Each step is first checked with a fresh read; a change already made, or a project " +
       "changed since the plan, is left alone. Otherwise the request is sent once with the " +
       "remediation write token and read back with the read-only token. The plan stops at the " +

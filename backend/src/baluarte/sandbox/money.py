@@ -1,15 +1,7 @@
-"""The sandbox's money: rates, classifications, closing and the portfolio (roadmap M20.3).
+"""The sandbox's money: rates, classifications, closing and the portfolio.
 
-- Fran (finance) reports in US dollars, with a euro exchange rate for the contractor's rate, and
-  sets every person's loaded hourly rate.
-- Fran writes the capitalization policy and the projects' phases. Morgan (manager) proposes how
-  work is classified; Fran approves each proposal except checkout's, which stays pending, so the
-  current month has provisional costs.
-- Fran closes the oldest month. Dana then corrects a week in it; Morgan approves the correction,
-  and closing the next month posts the difference as an adjustment.
-- Morgan plans the portfolio: programs, initiatives and a milestone linked to the projects,
-  teams with members, allocations, risks, an assumption, a dependency and status updates. Fran
-  gives the ledger initiative a budget.
+One classification is left pending so the current month has provisional costs, and a correction
+in a closed month shows an adjustment posted at the next close.
 """
 
 from datetime import date, datetime, timedelta

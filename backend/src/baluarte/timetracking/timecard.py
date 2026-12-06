@@ -1,18 +1,8 @@
 """Timecards: each time entry of a period with the developer and the issue's planning context.
 
-A row is one time log as recorded (``logged``). A log GitLab no longer returns (deleted there)
-also gets a ``removed`` row with the same date and the negative of its minutes, so the period
-still adds up to the time that stands. Time removed in GitLab with a negative log (``/spend -1h``
-or resetting time spent) is already a log with negative minutes and shows as such.
-
-Each row carries the issue's milestone, iteration, parent, top-level ancestor (the "project",
-usually an epic) and estimate, from the issue context read in GitLab; a merge request has none
-of these. Milestone falls back to the one recorded with the log while the issue's context has
-not been read yet.
-
-Rows cover only the projects in the reader's manager scope (every project for an
-administrator) and in monitoring scope. Context filters match the shown text exactly; ``NONE``
-matches an empty value.
+A log GitLab no longer returns also gets a ``removed`` row with negative minutes, so the period
+still adds up to the time that stands. Rows cover only the reader's manager scope and monitoring
+scope.
 """
 
 import csv

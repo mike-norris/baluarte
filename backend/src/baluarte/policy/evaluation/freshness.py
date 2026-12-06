@@ -1,14 +1,7 @@
 """Evaluation freshness: are the stored results current, and did the last evaluation succeed?
 
-Same statuses and order as collection freshness:
-
-- ``failed``: the latest finished run failed, whatever succeeded before it.
-- ``never``: no run has finished.
-- ``stale``: the latest successful run started longer ago than ``stale_after``.
-- ``fresh``: otherwise.
-
-``behind_collection`` is true when a project discovery finished after the latest successful
-evaluation started: the stored results predate the inventory until the queued evaluation runs.
+Same statuses as collection freshness. ``behind_collection`` flags stored results that predate
+the inventory until the queued evaluation runs.
 """
 
 from datetime import datetime

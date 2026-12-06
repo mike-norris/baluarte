@@ -1,15 +1,9 @@
 """GitLab write tokens and the deployment switches that allow their use (ADR-0009, ADR-0012).
 
-Each write token is a sealed secret (ADR-0008) entered by an administrator, with its own
-deployment switch set only in the environment (``true`` or ``false``, default ``false``). While
-the switch is false nothing is written with that token, whatever is stored. A token is never
-returned by the API and never logged; the API shows only whether one is stored and what GitLab
-reports about it (``GET /personal_access_tokens/self`` with that token): its name, scopes and
-expiry. Only the applier that owns a token decrypts it (``load``); collection keeps using the
-read-only token.
-
-Storing, replacing and removing a token are audited as ``settings.<name>_set``, ``_replaced``
-and ``_removed``, without the token itself.
+Each token is a sealed secret (ADR-0008) with its own switch, set only in the environment and off
+by default; while off nothing is written with it, whatever is stored. A token is never returned
+or logged, and only the applier that owns it decrypts it; collection keeps the read-only token.
+Changes are audited without the token.
 """
 
 from dataclasses import dataclass

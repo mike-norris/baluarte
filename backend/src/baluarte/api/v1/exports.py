@@ -1,18 +1,8 @@
-"""Scoped evidence export (BAL-027).
+"""Scoped evidence export (BAL-027), audit-period packages and auditor reports.
 
-Exports are bulk copies of inventory and evidence, so they need ``evidence:export`` (admin and
-auditor; not analyst) and are audited twice: ``evidence.exported`` when the export is accepted,
-with its scope and planned row counts, and ``evidence.export_completed`` once every byte has been
-produced, with the SHA-256 of the response and of its manifest (BAL-028), which is how an auditor
-ties a package back to this deployment. An export that stops part way has no completion event.
-
-Audit-period packages (``baluarte.evidence.package``) need ``evidence:package`` (admin, analyst
-and auditor) and are audited the same way, as ``evidence.package_created`` (with the seed and
-the sampled change IDs) and ``evidence.package_completed``.
-
-Auditor reports (``baluarte.evidence.report``) are PDFs read from a package's snapshot. They need
-``evidence:export`` and are audited as ``evidence.report_created`` and
-``evidence.report_completed`` (the PDF's size and SHA-256); neither event holds report content.
+Each is audited twice: when accepted, and on completion with the SHA-256 of the response and its
+manifest (BAL-028), which is how an auditor ties a package back to this deployment. An export
+that stops part way has no completion event. Report events never hold report content.
 """
 
 import hashlib

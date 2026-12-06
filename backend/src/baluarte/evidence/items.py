@@ -1,21 +1,10 @@
-"""Evidence items (roadmap M15.2, docs/EVIDENCE_MANAGEMENT.md#evidence-items-m152).
+"""Evidence items (docs/EVIDENCE_MANAGEMENT.md#evidence-items-m152).
 
-Evidence a person adds: an uploaded file or a reference to a document elsewhere, with the
-controls it supports (in a framework version), the period it covers and how long it stays fresh.
-
-- **Lifecycle.** ``draft`` (editable and deletable by whoever added it) -> ``submitted`` ->
-  ``accepted`` or ``rejected`` by someone with ``evidence:review`` other than whoever added it;
-  development mode lets them review their own, recorded as ``development_review``. A decided item
-  never changes; a correction is a new item that supersedes an accepted one. Triggers enforce
-  the same (migration 0051).
-- **Files** are stored once by SHA-256 in ``captured_file``, at most 25 MiB, and only when their
-  content is one of the allowed types (``sniff``): PDF, PNG, JPEG, plain text, CSV, JSON or an
-  Office Open XML document. They are always served as downloads.
-- **References** are checked only against hosts the deployment allows
-  (``BALUARTE_EVIDENCE_CHECK_HOSTS``) and only over HTTPS; one that cannot be reached is
-  ``unreachable``, never assumed fine.
-- **Freshness** is ``fresh`` until ``valid_until``, then ``stale``; ``unknown`` without one.
-- **Restricted** items are visible only to reviewers and whoever added them.
+Whoever added an item never reviews it (outside development mode, recorded as
+``development_review``), and a decided item never changes; triggers enforce this again (migration
+0051). Files are limited to sniffed safe types and always served as downloads. References are
+checked only over HTTPS against allowed hosts (``BALUARTE_EVIDENCE_CHECK_HOSTS``), and one that
+cannot be reached is ``unreachable``, never assumed fine.
 """
 
 import hashlib
@@ -516,7 +505,7 @@ def cited_in_force(
     item_id: "ColumnElement[int] | InstrumentedAttribute[int]",
 ) -> ColumnElement[bool]:
     """Whether an assessment still in force cites the item: a draft, a submitted one, or an
-    approved one no approved assessment supersedes (roadmap M15.3)."""
+    approved one no approved assessment supersedes."""
     later = aliased(ControlAssessment)
     return exists().where(
         AssessmentCitation.evidence_item_id == item_id,

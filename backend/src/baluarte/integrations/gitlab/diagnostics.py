@@ -1,15 +1,8 @@
 """Connection and permission diagnostics for the configured GitLab token.
 
-Each check is ``ok``, ``warning``, ``failed`` or ``unknown``. A check that could not run is
-``unknown``, never ``ok``, and the overall status is only ``ok`` when every check is.
-
-GitLab behaviour these checks rely on (verified against mocked responses only; see
-docs/GITLAB_INTEGRATION.md):
-
-- ``GET /version`` requires authentication and returns ``version`` such as ``17.5.1-ee``.
-- ``GET /personal_access_tokens/self`` (GitLab 15.5+) describes the calling token, including
-  group and project access tokens: ``scopes``, ``active``, ``revoked``, ``expires_at``.
-- ``GET /user`` includes ``is_admin`` only when the caller is an administrator.
+A check that could not run is ``unknown``, never ``ok``, and the overall status is ``ok`` only
+when every check is. The GitLab behaviour relied on is verified against mocked responses only
+(docs/GITLAB_INTEGRATION.md).
 """
 
 from collections.abc import Callable

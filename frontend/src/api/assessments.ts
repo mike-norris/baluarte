@@ -1,5 +1,5 @@
 /** Control assessments: a person's conclusion about a control, citing evidence and approved by
- * someone else (roadmap M15.3). */
+ * someone else. */
 
 import { ApiError, getJson } from "./client";
 import { sendJson } from "./send";

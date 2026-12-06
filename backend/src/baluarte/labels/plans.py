@@ -1,32 +1,13 @@
 """Label plans: the label changes that would remove drift, reviewed, then applied (ADR-0009).
 
-A plan is built from a fresh read of the labels in its scope (``build`` is given the drift
-computed right after that read). Only three kinds of step are planned, all on the hierarchy's
-root group, where the taxonomy places every label:
+Plans only create, rename in place (so issues and merge requests keep the label) or update labels
+on the hierarchy's root group, where the taxonomy places every label. Nothing is ever deleted;
+everything else becomes a manual item with its reason.
 
-- ``create``: a missing label, ``POST /groups/:id/labels``;
-- ``rename``: a misnamed label renamed in place to the canonical name, with the taxonomy's
-  colour and description, ``PUT /groups/:id/labels/:label_id`` with ``new_name``. Issues and
-  merge requests keep it. Only when the canonical name is not already defined there;
-- ``update``: the colour and description of a label set to the taxonomy's.
-
-Nothing is ever deleted. Everything else is listed as a manual item with the reason: duplicates,
-misplaced labels, misnamed labels below the root (renaming them there would define the label
-below the root), labels the taxonomy does not name, and owners whose labels could not be read.
-
-Lifecycle (enforced again by a trigger): ``draft`` -> ``submitted`` by its creator ->
-``approved`` or ``rejected`` by someone else with ``remediation:approve``, bound to the digest
-they reviewed. While review is not required, submitting approves it at once, ``self_approved``.
-``approved`` -> ``applying`` when someone applies it -> ``applied`` or ``failed``. A plan not
-applied within ``LABEL_PLAN_HOURS`` expires.
-
-Applying needs ``BALUARTE_LABEL_WRITES=true``, a stored write token and the same taxonomy still
-in force. The ``gitlab.apply_label_plan`` job applies the steps in order. For each it reads the
-owner's labels with the read token; a step already as intended is skipped; a label that changed
-since the plan stops the plan. Otherwise it sends the write once (never retried), reads the
-label back with the read token, and stops at the first write GitLab refused or that does not read
-back as intended. Every write is audited as ``labels.write``; afterwards a label collection is
-queued so drift shows the result.
+The creator never approves their own plan (enforced again by a trigger), and approval is bound to
+the digest reviewed. Applying needs ``BALUARTE_LABEL_WRITES=true``, a stored write token and the
+same taxonomy in force. Each write is sent once, never retried, after a read shows the label
+unchanged since planning, and is read back; the plan stops at the first refusal or mismatch.
 """
 
 import hashlib
@@ -59,7 +40,7 @@ from baluarte.jobs import queue
 from baluarte.jobs.queue import ClaimedJob
 from baluarte.labels import write_token
 from baluarte.labels.drift import DriftItem
-from baluarte.labels.taxonomy import TaxonomySpec, covers, in_force, normalized, spec_of
+from baluarte.labels.taxonomy import TaxonomySpec, in_force, normalized, spec_of
 from baluarte.policy.changes import Actor
 from baluarte.settings import ConfigurationError, own_decision_refused
 
@@ -131,17 +112,6 @@ def current_state(db: Session, row: LabelPlan) -> str:
 
 def in_plan_scope(groups: Sequence[str], path: str) -> bool:
     return not groups or any(path == g or path.startswith(g + "/") for g in groups)
-
-
-def owners_in_scope(
-    spec: TaxonomySpec, groups: Sequence[str], owners: Sequence[Owner]
-) -> list[Owner]:
-    """The groups and projects a plan for ``groups`` reads: in both scopes."""
-    return [
-        owner
-        for owner in owners
-        if covers(spec.scope, owner.path) and in_plan_scope(groups, owner.path)
-    ]
 
 
 def _key(instance_id: int, owner: dict[str, Any], action: str, label: str, intended: Any) -> str:

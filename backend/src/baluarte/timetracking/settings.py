@@ -1,19 +1,9 @@
 """How time is collected and kept, stored in the ``time_tracking`` setting (docs/TIME_TRACKING.md).
 
-- ``lookback_days``: how far back a project's first time collection reads (1-730, default 180).
-- ``reread_days``: logs spent within this many days are read again each collection, so a log
-  deleted in GitLab is marked removed (1-90, default 30).
-- ``retention_days``: how long time entries are kept (30-3650), or null to follow the evidence
-  retention period. The shorter of the two applies.
-- ``missing_time_label``: the label for closed issues with commits but no time spent (default
-  ``missing-time``), and ``estimate_round_minutes``: the interval time spent is rounded up to
-  when it becomes a closed issue's estimate (5-480, default 30). ``rule_issue_types``: the issue
-  types these rules cover (default ``issue`` and ``task``). See ADR-0011.
-
-``BALUARTE_TIME_PER_PERSON`` (``true`` or ``false``, default ``true``) is set only in the
-deployment's environment. While it is false no time per person is shown anywhere.
-
-Changing the settings is audited as ``settings.time_tracking_updated``.
+``reread_days`` exists so logs deleted in GitLab are noticed. The shorter of ``retention_days``
+and the evidence retention period applies. ``BALUARTE_TIME_PER_PERSON`` is set only in the
+deployment's environment; while false, no time per person is shown anywhere. Changes are audited
+as ``settings.time_tracking_updated``.
 """
 
 from typing import Annotated, Literal
@@ -52,7 +42,7 @@ class TimeTrackingSettings(BaseModel):
     rule_issue_types: Annotated[
         tuple[Literal["issue", "task", "incident"], ...], Field(min_length=1, max_length=3)
     ] = ("issue", "task")
-    # Rounding applied to each timesheet line at submission (M16.4); 0 is off.
+    # Rounding applied to each timesheet line at submission; 0 is off.
     timesheet_round_minutes: Literal[0, 5, 6, 10, 15, 30] = 0
 
 

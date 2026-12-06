@@ -1,19 +1,9 @@
-"""Time, budgets and cost per initiative (roadmap M18.5, docs/PORTFOLIO.md).
+"""Time, budgets and cost per initiative (docs/PORTFOLIO.md).
 
-- **Time per initiative:** approved timesheet lines whose work is linked to the initiative on the
-  work date (the most specific link wins, M18.2), so each line counts towards one initiative at
-  most. Lines on unlinked work are unassigned.
-- **Actual cost** sums the M17 cost lines of that time, read exactly as the M17.5 reconciliation
-  reads them: a closed month's frozen lines, an open month's calculated lines. So an initiative's
-  figures add up, with the unassigned ones, to the reconciliation's total.
-- **Estimated cost** prices the hours planned by allocations (M18.4) at the rates in force on the
-  first of the month. It is kept apart and never added to actual totals.
-- **Budgets** are set by finance per initiative and period of months, versioned.
-- **Who sees money:** finance (``costs:read``) sees every figure and the line keys behind it.
-  Everyone else with ``portfolio:costs`` sees aggregates, and a money figure drawn from fewer
-  than three people is withheld. So is any figure from which a withheld one could be worked
-  out: a total whose withheld parts come from one or two people.
-
+Each approved timesheet line counts towards one initiative at most, and actual cost is read
+exactly as the reconciliation reads it, so initiatives plus unassigned add up to its total.
+Estimated cost is kept apart and never added to actuals. Outside finance, a money figure drawn
+from fewer than three people is withheld, as is any total from which it could be worked out.
 Audited as ``plan_budget.set`` and ``portfolio.costs_viewed``.
 """
 

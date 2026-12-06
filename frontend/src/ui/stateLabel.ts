@@ -1,6 +1,6 @@
 /**
- * Plain words for the lifecycle codes the API returns (M21.5): what a person reads in a badge or
- * a table instead of ``rolling_back`` or ``proposed``. A code not listed reads as a sentence.
+ * Plain words for the lifecycle codes the API returns: what a person reads in a badge or a table
+ * instead of ``rolling_back`` or ``proposed``. A code not listed reads as a sentence.
  */
 const WORDS: Record<string, string> = {
   proposed: "Waiting for approval",

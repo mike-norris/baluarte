@@ -1,41 +1,17 @@
 """Scoped evidence export: one JSON document, or a ZIP of CSV files (BAL-027).
 
-An export is read in one ``REPEATABLE READ``, read-only transaction, so every section describes
-the same moment even while collection and evaluation keep running. Rows are read in pages and
-written as they are read, so memory stays bounded; a scope larger than ``MAX_ROWS`` is refused
-before anything is sent.
+One ``REPEATABLE READ`` read-only transaction, so every section describes the same moment while
+collection keeps running. Rows are streamed in pages to keep memory bounded; a scope over
+``MAX_ROWS`` is refused before anything is sent. Each section references only rows of earlier
+ones. Projects out of monitoring scope appear in ``inventory`` only; unknown state is exported,
+never dropped; time entries need ``include_people`` and never include a log's summary.
 
-Sections, in this order (each later section only references rows of earlier ones):
+Every export ends with a manifest (BAL-028, :mod:`baluarte.evidence.manifest`); a ZIP then ends
+with ``SHA256SUMS``.
 
-- ``inventory``: projects in scope, as the inventory holds them now, including projects out of
-  monitoring scope (``baluarte.scope``), flagged with the exclusion that covers them. Every
-  later section leaves those projects out.
-- ``evaluations``: stored rule results. Without a time window, the latest result of each
-  project, policy and rule; with one, every result evaluated inside it.
-- ``findings``: findings in scope, with the observation their latest evaluation judged.
-- ``observations``: every observation the exported evaluations and findings reference, with
-  ``digest_valid`` recomputed now.
-- ``policies``: every policy version the exported evaluations and findings reference.
-- ``exceptions``: policy exceptions in scope (by project, group, policy, rule and time window;
-  outcome and finding state do not narrow them), plus every exception an exported evaluation or
-  finding references. ``effective_state`` counts a requested or approved exception past its
-  expiry as expired, as the API does. People appear only as ``user:<id>``.
-- ``collection_errors``: projects and groups in scope that are missing, inaccessible or carry a
-  collection error. Unknown state is exported, never dropped.
-- ``collection_runs``: collection and evaluation runs (all started inside the time window, or
-  the latest finished run of each kind).
-- ``time_entries``: only with ``include_people``: time logged per person in monitored projects
-  of the scope (and of the requester's manager scope), spent inside the time window. Never the
-  summary written with a log.
-
-Every export ends with a manifest (BAL-028, :mod:`baluarte.evidence.manifest`): the hash and row
-count of every file (ZIP) or section (JSON), the policy versions, observation digest results,
-collection errors, freshness and limitations. A ZIP ends with ``manifest.json`` and then
-``SHA256SUMS``.
-
-Nothing here exports credentials: observation payloads are already an allowlist of normalized
-fields, every other text value passes through the log redactor, and a payload that would need
-redacting is withheld (with its digest and ``digest_valid`` still exported) rather than altered.
+No credentials leave: observation payloads are an allowlist, other text passes the log redactor,
+and a payload that would need redacting is withheld (its digest still exported) rather than
+altered.
 """
 
 import csv
@@ -87,12 +63,7 @@ from baluarte.policy.exceptions import effective_state
 from baluarte.scope.exclusions import coverage, justification_sha256
 from baluarte.workspaces import scoped_session
 
-# v2 (exceptions): adds the exceptions section and exception_id on evaluations and findings.
-# v3 (monitoring scope): adds monitoring_excluded, exclusion_id and excluded_via to inventory;
-# projects out of monitoring scope are left out of every other section.
-# v4 (change evidence): adds observation_ids and evidence_digest to evaluations.
-# v5 (manager space): adds tags to inventory, and the time_entries section with include_people.
-# v6 (time capture): adds the timesheets and timesheet_lines sections with include_people.
+# Bumped whenever a section or column is added, so a verifier knows what an older export may lack.
 FORMAT = "baluarte.evidence-export/v6"
 MAX_ROWS = 100_000
 PAGE = 500

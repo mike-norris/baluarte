@@ -1,22 +1,10 @@
-"""Drift: each project's effective template settings against collected evidence (M14.2).
+"""Drift: each project's effective template settings against collected evidence.
 
-Each setting is judged by the evaluator of the rule type that already judges it
-(``RULE_TYPE``), through a probe rule built from the template's value, so freshness, access,
-capability and plan problems make it ``unknown`` or ``unsupported`` exactly as for baselines,
-never ``aligned``. Templates name exact values, which the probes check from both sides:
-
-- ``visibility: v``: aligned when a visibility rule allowing only ``v`` passes;
-- a boolean: the probe requires the setting; aligned when it passes for ``true`` and fails for
-  ``false``;
-- ``merge_requests.min_approvals: n``: aligned when requiring ``n`` passes and requiring
-  ``n + 1`` fails, so a project needing more approvals than the template drifts too;
-- ``security_features``: aligned when every listed feature is enabled;
-- ``labels_consistent: true``: aligned when no label drift reaches the project;
-- ``deployments.forbid_pipeline_triggerer_approval``: a boolean, judged by
-  ``gitlab.deployment.triggerer_cannot_approve``.
-
-An approved, unexpired template exception for the project and setting turns ``drift`` into
-``excepted``; it never hides ``unknown`` or ``unsupported``.
+Each setting is judged by the evaluator of the rule type that already judges it, so freshness,
+access, capability and plan problems make it ``unknown`` or ``unsupported`` exactly as for
+baselines, never ``aligned``. Templates name exact values, so probes check both sides (``n``
+approvals is aligned only when ``n + 1`` fails). An exception turns ``drift`` into ``excepted`` but
+never hides ``unknown`` or ``unsupported``.
 """
 
 from collections import Counter

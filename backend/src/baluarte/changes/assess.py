@@ -1,28 +1,9 @@
 """Judging one change from its observation: was it reviewed, did its pipeline pass, what deployed.
 
 Pure functions over the payloads ``baluarte.integrations.gitlab.changes`` records, shared by the
-change rules (``baluarte.policy.evaluation.changes``), the stored outcome of each change and the
-Changes API, so a change is judged the same way everywhere. A part GitLab did not answer
-(``status`` other than ``ok`` or ``none``) makes the verdict ``unknown``, never a pass.
-
-Payloads:
-
-- ``merge_request``: iid, title, web_path, author, merged_by, created_at, merged_at,
-  target_branch, sha, merge_commit_sha, squash_commit_sha, and three parts: ``approvals``
-  (approved_by usernames and when, approvals_required and approvals_left where GitLab reports
-  them, self_approved, committer_approved), ``pipeline`` (the newest pipeline for the merge
-  request's last commit: id, pipeline_status, source, finished_at and ``tests``, the test report
-  summary or null when there is none) and ``deployments`` (successful deployments of its commits
-  to the production environments).
-- ``direct_push``: a first-parent commit on the default branch that no merged merge request
-  brought: sha, title, author_name, committed_at, branch and its ``pipeline``.
-- ``deployment``: one successful deployment: id, iid, environment, status, ref, sha, created_at,
-  finished_at, ``tag`` (whether its job ran for a tag), ``deployer`` (the deployment's user), job,
-  pipeline_id, and three parts read for release governance: ``deployment_approvals`` (who approved
-  or rejected it and when, pending_approval_count and the approval rules), ``trigger`` (the user
-  and source of the pipeline it ran in; for a tag pipeline, the tag's creator) and ``release`` (the
-  tag's GitLab release: notes, author, release evidence and asset links; ``none`` when the
-  deployment was not of a tag or the tag has no release).
+change rules, each change's stored outcome and the Changes API, so a change is judged the same
+way everywhere. A part GitLab did not answer (``status`` other than ``ok`` or ``none``) makes the
+verdict ``unknown``, never a pass.
 """
 
 from collections.abc import Mapping, Sequence

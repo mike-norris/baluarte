@@ -1,12 +1,7 @@
-"""Production releases and audit release packages (RG.4, docs/RELEASE_GOVERNANCE.md).
+"""Production releases and audit release packages (docs/RELEASE_GOVERNANCE.md).
 
-``GET /releases`` lists recorded production deployments, newest first. ``POST /releases/exports``
-builds the audit release of one (``baluarte.releases.export``), fetching the release pipeline's
-reports from GitLab read-only unless ``include_reports`` is false. Building a package needs
-``evidence:package`` (admin, analyst and auditor), like other evidence packages. It is audited
-twice: ``release.export_created`` with the release when it is accepted, and
-``release.export_completed`` with the SHA-256 of the ZIP and of its manifest once it is built,
-before any byte is sent. ``GET /releases/exports/{export_id}`` reads both back.
+Release pipeline reports are fetched from GitLab read-only. A package is audited when accepted
+and again with the SHA-256 of the ZIP and its manifest once built, before any byte is sent.
 """
 
 import uuid

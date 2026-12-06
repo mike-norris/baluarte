@@ -1,17 +1,9 @@
 """Detect the GitLab version, edition, tier and which endpoints answer for the configured token.
 
-Detection records what GitLab actually returned instead of inferring support from the version
-(docs/GITLAB_INTEGRATION.md). Each probe is one of:
-
-- ``supported``: the endpoint answered 2xx and, where checked, returned the fields rules need.
-- ``forbidden``: 401 or 403. The endpoint exists but this token may not use it.
-- ``not_found``: 404. GitLab also answers 404 for resources hidden from the caller, so this
-  does not by itself prove the edition or tier lacks the feature.
-- ``error``: rate limiting, server errors, timeouts or an unexpected response.
-- ``skipped``: the probe needs a sample project or group and none was visible.
-- ``unsupported``: GraphQL does not have the field on this GitLab version or edition.
-
-Rules treat anything other than ``supported`` as "cannot evaluate", never as compliant.
+Records what GitLab actually returned instead of inferring support from the version
+(docs/GITLAB_INTEGRATION.md). A 404 does not prove a feature is missing, because GitLab also
+answers 404 for hidden resources. Rules treat anything but ``supported`` as "cannot evaluate",
+never as compliant.
 """
 
 from datetime import UTC, datetime

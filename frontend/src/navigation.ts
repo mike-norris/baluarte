@@ -41,7 +41,7 @@ import {
   type Icon,
 } from "@tabler/icons-react";
 
-/** Sidebar groups: one per product area (M19.5). */
+/** Sidebar groups: one per product area. */
 export type NavGroup =
   | "Overview"
   | "Connections and inventory"

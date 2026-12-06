@@ -1,16 +1,7 @@
-"""Teams, capacity and allocations (roadmap M18.4, docs/PORTFOLIO.md).
+"""Teams, capacity and allocations (docs/PORTFOLIO.md).
 
-- **Teams** are named sets of people (M16) with dated membership and a lead.
-- **Capacity** is a person's expected minutes from their work schedule and holiday calendar
-  (M16.2), less approved leave, per month. A team's capacity is the sum of its members' capacity
-  on the days they are members.
-- **Allocations** are planned shares (percent) of a person or a team for an initiative in a month.
-  More than 100 % of a person's capacity is shown as over-allocation, never refused.
-- **Estimates stay estimates:** allocated minutes are plans. Approved time is the only actual and
-  is shown beside them.
-
-Audited as ``team.created``/``.changed``/``.archived``, ``team_member.added``/``.ended`` and
-``plan_allocation.set``/``.withdrawn``.
+Over-allocation is shown, never refused. Allocated minutes are plans; approved time is the only
+actual. Changes to teams, members and allocations are audited.
 """
 
 import calendar

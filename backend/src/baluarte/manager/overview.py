@@ -1,27 +1,8 @@
 """The manager overview: posture, consistency and effort per child group or tag value.
 
-Rows are the top-level groups; with ``group``, that group's child groups (and a row for the
-projects directly in it, when it has any); with ``by_tag``, one row per value of that tag key.
-``tag`` filters every row to the projects with that ``key:value``. A row covers the monitored
-projects under it; excluded projects are only counted.
-
-Figures and where they come from:
-
-- ``findings_open``: open findings by severity. With ``as_of``, the failing results of the
-  evaluation run in force then (the open findings of that moment, apart from excepted ones).
-- ``findings_overdue``: open findings past their deadline (docs/EVIDENCE_MANAGEMENT.md); null
-  with ``as_of``, as deadlines have no point-in-time view.
-- ``controls_not_met``: per framework, controls with a mapped rule type that failed for one of
-  the row's projects in that run, unless the organization marked the control not applicable.
-- ``changes``: merge requests and direct pushes in the last 30 and 90 days (before ``as_of``):
-  how many passed the review check (an approval by someone other than the author, no direct
-  push), how many were pushed directly, and how many could not be judged. ``rate`` is reviewed
-  over total, null without changes.
-- ``label_drift``: drift items on the row's groups and projects; null without a taxonomy.
-- ``time_30d``: time spent and estimated in the last 30 days; null before time was collected.
-
-Time and tags have no history, so they are today's even with ``as_of``; the response lists them
-in ``current_only``. Groups are today's tree.
+Excluded projects are only counted. With ``as_of``, results come from the evaluation run in force
+then, but time, tags, deadlines and the group tree have no history, so they are today's (listed in
+``current_only``) or null.
 """
 
 from collections import Counter, defaultdict
@@ -227,7 +208,7 @@ def controls_not_met(
     failing: set[str], controls: Sequence[tuple[str, str, set[str]]]
 ) -> dict[str, int]:
     """Per framework, controls one of whose rule types is in ``failing``."""
-    counts: dict[str, int] = {framework: 0 for framework in FRAMEWORK_IDS}
+    counts: dict[str, int] = dict.fromkeys(FRAMEWORK_IDS, 0)
     for framework, _control, types in controls:
         if types & failing:
             counts[framework] = counts.get(framework, 0) + 1

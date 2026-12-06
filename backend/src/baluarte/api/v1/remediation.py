@@ -1,12 +1,8 @@
 """Remediation plans: create, submit, approve, reject, apply and read (BAL-031, BAL-032).
 
-Creating, submitting and applying need ``remediation:plan``; approving and rejecting need
-``remediation:approve`` and must be done by someone other than the plan's creator; reading needs
-``findings:read``. Every change is audited and needs the ``X-CSRF-Token`` header.
-
-No endpoint here sends anything to GitLab. Applying only queues the worker's applier
-(``baluarte.remediation.execute``), and only while ``BALUARTE_REMEDIATION_WRITES`` is true and
-a remediation write token is stored.
+No endpoint here sends anything to GitLab: applying only queues the worker's applier, and only
+while ``BALUARTE_REMEDIATION_WRITES`` is true and a write token is stored. Nobody approves their
+own plan. Every change needs the ``X-CSRF-Token`` header and is audited.
 """
 
 from datetime import datetime, timedelta

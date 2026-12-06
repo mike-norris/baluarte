@@ -1,20 +1,9 @@
 """Rule coverage: which rule types the baselines in force use, and which controls that leaves
 without automated evidence (docs/POLICY_ENGINE.md, docs/COMPLIANCE.md). Read-only.
 
-A baseline is in force where it is applied: the versions pinned by ``policy_assignment`` are the
-ones evaluation judges (any target, any ``spec.scope``). ``policy`` and ``policy_assignment``
-hold only approved changes, so a proposed version or assignment never counts, and a baseline
-that is saved but not applied anywhere does not either.
-
-A rule type's ``supported`` comes from the instance's latest capability snapshot, for the probe
-its evaluator depends on: ``true`` when it needs none or the probe answered, ``false`` only when
-detection could tell GitLab lacks it (``unsupported``), and ``null`` otherwise, because a refusal
-or a 404 does not prove the feature is missing. On a provider that does not judge the rule type
-(``providers_of``), ``supported`` is ``false``.
-
-A control is listed when every rule type the mapping in force (``baluarte.controls.posture``)
-maps to it is out of force: Baluarte collects no automated evidence for it. Controls with no
-mapped rule type at all are not listed here; the control pages show them as not covered.
+Only applied, approved versions count. ``supported`` is ``false`` only when detection could tell
+the provider lacks the feature, and ``null`` otherwise, because a refusal or a 404 does not prove
+it is missing.
 """
 
 from collections import defaultdict

@@ -1,15 +1,8 @@
-"""Finding owners and deadlines (roadmap M15.5, docs/EVIDENCE_MANAGEMENT.md).
+"""Finding owners and deadlines (docs/EVIDENCE_MANAGEMENT.md).
 
-- When a finding opens, or reopens, its deadline is that day (UTC) plus the default days for its
-  severity, from the ``finding_deadlines`` setting (critical 7, high 30, medium 90, low 180).
-  While the deadline is still the default, a change of severity moves it to the new severity's
-  default from the same day. Changing the defaults applies to deadlines set from then on.
-- A person may change the owner or the deadline with a reason: the owner, or someone with
-  ``findings:manage`` (administrators everywhere, managers for the projects of their groups).
-  Each change is a ``finding_assignment`` row and an audit event (``finding.assigned``); a
-  deadline a person set is no longer moved by a change of severity.
-- A finding is overdue when it reads as open (an excepted one whose exception ended counts) and
-  its deadline has passed: the deadline is the last day to fix it.
+A default deadline follows severity changes; one a person set does not. Every change of owner or
+deadline needs a reason and is audited as ``finding.assigned``. An excepted finding whose
+exception ended counts as open, and the deadline is the last day to fix it.
 """
 
 from dataclasses import dataclass

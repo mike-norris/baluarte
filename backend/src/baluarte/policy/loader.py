@@ -1,16 +1,8 @@
 """Parse and validate baseline YAML without executing anything.
 
-YAML is read with a restricted ``SafeLoader``:
-
-- only plain mappings, sequences, strings, numbers, booleans and null; any explicit tag
-  (``!!python/...``, ``!!binary``, ``!custom``) is rejected, so nothing is constructed
-  beyond those types
-- anchors and aliases are rejected, which also rules out "billion laughs" expansion
-- duplicate keys are rejected instead of silently keeping the last one
-- exactly one document, at most ``MAX_SOURCE_BYTES`` of UTF-8 and ``MAX_DEPTH`` levels of nesting
-
-Errors carry a path such as ``spec.rules[1].allowed`` and a message. Paths name keys as
-written, but messages never repeat input values, so a validation response cannot echo a secret
+The restricted ``SafeLoader`` rejects tags (nothing beyond plain types is constructed), anchors
+and aliases ("billion laughs"), duplicate keys (instead of keeping the last), and oversized or
+over-nested input. Error messages never repeat input values, so a response cannot echo a secret
 pasted into a policy by mistake.
 """
 

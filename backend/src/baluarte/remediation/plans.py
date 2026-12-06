@@ -1,36 +1,18 @@
 """Remediation plans: the GitLab changes that would fix open findings (BAL-031, BAL-032).
 
-A plan is built from stored evidence, never from a call to GitLab: nothing here uses an HTTP
-client, so planning cannot change GitLab. Applying an approved plan is done by the worker
-(``baluarte.remediation.execute``) with a separate write token (ADR-0012).
+Plans are built from stored evidence with no HTTP client, so planning cannot change GitLab;
+the worker applies approved plans with a separate write token (ADR-0012).
 
-Only findings that are ``open`` with a latest outcome of ``fail`` are planned, and only when
-the failure is backed by the latest observation of its kind with a valid digest. ``unknown``,
-``unsupported`` and ``excepted`` results are never planned: a plan fixes a known failure, it
-does not guess at missing evidence or override an approved waiver.
+Only open, failing findings backed by the latest valid observation are planned. ``unknown``,
+``unsupported`` and ``excepted`` results never are: a plan fixes a known failure, it does not
+guess at missing evidence or override an approved waiver. Actions are an allowlist
+(docs/REMEDIATION_RESEARCH.md); a change that would widen access is skipped.
 
-The allowlist of actions (docs/REMEDIATION_RESEARCH.md):
-
-- ``restrict_project_visibility``: ``PUT /projects/:id`` with the least exposed level the rule
-  allows. A change that would widen access is skipped.
-- ``protect_default_branch``: ``POST /projects/:id/protected_branches`` for the default branch,
-  with push, merge and unprotect limited to Maintainers (40), stated explicitly.
-
-Everything else is skipped with a reason, including group visibility, unprotecting or
-recreating a protection, approval rules and push rules.
-
-Lifecycle (enforced again by a database trigger): ``draft`` -> ``submitted`` by the creator ->
-``approved`` or ``rejected`` by a user holding ``remediation:approve`` who is not the creator.
-``draft``, ``submitted`` and ``approved`` plans become ``expired`` at ``expires_at`` (database
-clock); reads count a plan past its expiry as expired whether or not its row says so yet.
-Approval names the plan digest the approver reviewed and is refused when the plan is stale:
-a finding no longer open and failing, or evidence that is no longer the latest.
-
-An approved plan is applied with ``start_apply``: ``approved`` -> ``applying``, then the
-``gitlab.apply_remediation_plan`` job sets ``applied`` or ``failed``. Applying is refused unless
-``BALUARTE_REMEDIATION_WRITES`` is true, a remediation write token is stored, the plan is
-approved, unexpired and still not stale, the projects collection is current, and no other plan
-is applying a step with the same idempotency key.
+The creator never approves their own plan (enforced again by a database trigger). Approval names
+the digest the approver reviewed and is refused when the plan is stale. Expiry uses the database
+clock, and reads treat a plan past ``expires_at`` as expired before its row says so. Applying
+needs ``BALUARTE_REMEDIATION_WRITES``, a stored write token, current collection, and no other
+plan applying a step with the same idempotency key.
 """
 
 from collections.abc import Sequence

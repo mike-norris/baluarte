@@ -1,5 +1,5 @@
 /**
- * Client for native time (roadmap M16.3): entries, the running timer and work categories.
+ * Client for native time: entries, the running timer and work categories.
  */
 
 import { ApiError, getJson } from "./client";
@@ -141,10 +141,6 @@ export function listRecords(
 
 export function createRecord(body: NewRecord, csrf: string): Promise<TimeRecord> {
   return send<TimeRecord>("POST", "/records", body, csrf);
-}
-
-export function updateRecord(id: number, body: NewRecord, csrf: string): Promise<TimeRecord> {
-  return send<TimeRecord>("PUT", `/records/${String(id)}`, body, csrf);
 }
 
 export function removeRecord(id: number, csrf: string): Promise<TimeRecord> {
@@ -320,7 +316,7 @@ export interface UnattributedLogs {
   last_spent_on: string;
 }
 
-/** Missing timesheets, time short of schedule and unallocated time (M16.5). */
+/** Missing timesheets, time short of schedule and unallocated time. */
 export interface MissingTime {
   since: string;
   until: string;

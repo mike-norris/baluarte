@@ -15,6 +15,7 @@
  */
 
 import { NAME_PATTERN } from "../api/policies";
+import { plural } from "../plural";
 
 export const severities = ["low", "medium", "high", "critical"] as const;
 export type Severity = (typeof severities)[number];
@@ -1186,13 +1187,11 @@ export function readableRules(document: unknown): ReadableRule[] {
           : null;
       return {
         id,
-        sentence: `Every merge request to a protected branch needs at least ${String(count)} ${count === 1 ? "approval" : "approvals"} from a GitLab approval policy`,
+        sentence: `Every merge request to a protected branch needs at least ${plural(count, "approval")} from a GitLab approval policy`,
         detail: [notBy, description].filter(Boolean).join(" ") || null,
         severity,
       };
     }
-    const plural = (count: number, one: string, many: string) =>
-      `${String(count)} ${count === 1 ? one : many}`;
     const detail = (...parts: (string | null)[]) => parts.filter(Boolean).join(" ") || null;
     if (rule.type === PROJECT_APPROVALS_TYPE && isWhole(rule.min_approvals)) {
       const settings = [
@@ -1205,7 +1204,7 @@ export function readableRules(document: unknown): ReadableRule[] {
       ].filter((setting): setting is string => setting !== null);
       return {
         id,
-        sentence: `Merge requests to the default branch need at least ${plural(rule.min_approvals, "approval", "approvals")} under the project's approval rules`,
+        sentence: `Merge requests to the default branch need at least ${plural(rule.min_approvals, "approval")} under the project's approval rules`,
         detail: detail(
           settings.length > 0 ? `Also: ${joinWords(settings, "and")}.` : null,
           description,
@@ -1228,7 +1227,7 @@ export function readableRules(document: unknown): ReadableRule[] {
     }
     if (rule.type === TWO_FACTOR_TYPE) {
       const grace = isWhole(rule.max_grace_hours)
-        ? ` with a grace period of at most ${plural(rule.max_grace_hours, "hour", "hours")}`
+        ? ` with a grace period of at most ${plural(rule.max_grace_hours, "hour")}`
         : "";
       return {
         id,
@@ -1240,10 +1239,10 @@ export function readableRules(document: unknown): ReadableRule[] {
     if (rule.type === TOKENS_TYPE && isWhole(rule.max_lifetime_days)) {
       return {
         id,
-        sentence: `Project access tokens expire within ${plural(rule.max_lifetime_days, "day", "days")} of being created`,
+        sentence: `Project access tokens expire within ${plural(rule.max_lifetime_days, "day")} of being created`,
         detail: detail(
           isWhole(rule.max_unused_days)
-            ? `Each active token was used in the last ${plural(rule.max_unused_days, "day", "days")}.`
+            ? `Each active token was used in the last ${plural(rule.max_unused_days, "day")}.`
             : null,
           description,
         ),
@@ -1251,7 +1250,7 @@ export function readableRules(document: unknown): ReadableRule[] {
       };
     }
     const window = isWhole(rule.window_days) ? rule.window_days : DEFAULT_WINDOW_DAYS;
-    const over = `over the last ${plural(window, "day", "days")}`;
+    const over = `over the last ${plural(window, "day")}`;
     if (rule.type === REVIEWED_TYPE) {
       const approvals = isWhole(rule.min_approvals) ? rule.min_approvals : 1;
       return {

@@ -1,16 +1,10 @@
-"""The report engine (roadmap M19.2): groups facts by up to two dimensions, sums measures,
-applies the reader's access, and lists the lines behind any figure.
+"""The report engine: groups facts by up to two dimensions, sums measures, applies the reader's
+access, and lists the lines behind any figure.
 
-Access:
-
-- People: only readers who may see people group, filter or drill by person. Hours readers with
-  ``time:read_people`` see the people they approve (administrators and finance see everyone);
-  other people are grouped as Other people and unnamed in drill-downs.
-- Money: finance sees every amount, person and line. Below finance, an amount from fewer than
-  three people is withheld, and so are enough of its siblings (the groups under the same parent:
-  the total, or the first dimension's value) that the withheld ones always cover three people or
-  more, so no parent less its shown children reveals one or two people's pay. Drill-downs below
-  finance list each line's work and hours, never its person, rate or amount.
+Below finance, an amount from fewer than three people is withheld, together with enough siblings
+that the withheld ones always cover three or more people, so no parent less its shown children
+reveals one or two people's pay. Drill-downs below finance never show a line's person, rate or
+amount; people a reader may not see are grouped as Other people.
 """
 
 import itertools

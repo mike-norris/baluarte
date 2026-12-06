@@ -1,13 +1,7 @@
 """Baluarte's posture against its operating profile: one result per control.
 
-A control's own result is ``met``, ``not_met`` or ``needs_attestation``. Then:
-
-* with no framework selected every control is ``not_applicable``; its own result stays in
-  ``evidence["result"]`` for information, and nothing is enforced;
-* a control that is not met but has an exception in force is ``excepted``.
-
-A check that cannot run (the database refuses a query, a setting cannot be read) is ``not_met``
-and says why; it is never reported as met.
+With no framework selected nothing is enforced. A check that cannot run is ``not_met`` and says
+why; it is never reported as met.
 """
 
 import logging

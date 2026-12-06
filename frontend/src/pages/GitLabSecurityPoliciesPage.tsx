@@ -14,6 +14,7 @@ import { usePaged } from "../api/usePaged";
 import { ErrorMessage } from "../components/ErrorMessage";
 import { COVERAGE_VIEW, securityPolicyHref, typeLabels } from "../security-policies/format";
 import { EnabledCell, SecurityPoliciesHeader } from "../security-policies/parts";
+import { plural } from "../plural";
 
 const cell = "align-top";
 
@@ -34,8 +35,7 @@ function writeFilters(filters: PolicyFilters): URLSearchParams {
 
 function reachText(policy: SecurityPolicySummary): string {
   const { groups, projects } = policy.reaches;
-  const part = (count: number, noun: string) => `${String(count)} ${noun}${count === 1 ? "" : "s"}`;
-  return `${part(groups, "group")}, ${part(projects, "project")}`;
+  return `${plural(groups, "group")}, ${plural(projects, "project")}`;
 }
 
 function PolicyTable({ policies }: { policies: SecurityPolicySummary[] }) {

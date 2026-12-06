@@ -1,16 +1,10 @@
 """The template write token and the deployment switch that allows applying change sets
-(roadmap M14.4, docs/CONFIGURATION_TEMPLATES.md#execution).
+(docs/CONFIGURATION_TEMPLATES.md#execution).
 
-- ``BALUARTE_TEMPLATE_WRITES`` (``true`` or ``false``, default ``false``) is set only in the
-  deployment's environment. While it is false no change set is applied, continued or rolled
-  back, whatever is stored.
-- The token is separate from the read token and from the label and remediation write tokens:
-  a change set can widen visibility or remove a protection, which those never can. It is stored
-  and checked as described in ``baluarte.configuration.write_tokens``, and only the change set
-  applier (``baluarte.templates.execute``) decrypts it.
-
-Storing, replacing and removing it are audited as ``settings.template_write_token_*`` without
-the token itself.
+While ``BALUARTE_TEMPLATE_WRITES`` (environment only, default ``false``) is false no change set is
+applied, continued or rolled back, whatever is stored. The token is separate from the other
+tokens because a change set can widen visibility or remove a protection, which they never can;
+only ``baluarte.templates.execute`` decrypts it. Changes are audited without the token.
 """
 
 from baluarte.configuration.write_tokens import WriteToken

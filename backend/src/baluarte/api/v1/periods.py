@@ -1,4 +1,4 @@
-"""Period closing (roadmap M17.4, docs/LABOR_COST.md#period-closing-m174).
+"""Period closing (docs/LABOR_COST.md#period-closing-m174).
 
 Finance closes calendar months in order (``periods:close``), freezing their cost lines; later
 changes are posted as adjustments when the next month closes. Only the latest closed month

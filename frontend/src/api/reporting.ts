@@ -1,6 +1,6 @@
 /**
- * Client for reports (roadmap M19.2): hours and labor cost by any dimension, each figure with its
- * definition and coverage, drilling down to the lines it sums.
+ * Client for reports: hours and labor cost by any dimension, each figure with its definition and
+ * coverage, drilling down to the lines it sums.
  */
 
 import { ApiError, getJson } from "./client";

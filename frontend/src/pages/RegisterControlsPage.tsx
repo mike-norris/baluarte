@@ -16,6 +16,7 @@ import { useAuth } from "../auth/context";
 import { ErrorMessage } from "../components/ErrorMessage";
 import { frameworkLabel } from "../controls/format";
 import { asApiError, Problems } from "../settings/parts";
+import { plural } from "../plural";
 import { formatTime } from "../time";
 import { Badge } from "../ui/Badge";
 import { EmptyState } from "../ui/EmptyState";
@@ -100,7 +101,7 @@ function Coverage({ periodId }: { periodId: number | null }) {
             label={
               controls.length === 0
                 ? "Choose controls to export"
-                : `Export ${String(controls.length)} ${controls.length === 1 ? "control" : "controls"}${periodId !== null ? " for the period" : ""}`
+                : `Export ${plural(controls.length, "control")}${periodId !== null ? " for the period" : ""}`
             }
             request={controls.length === 0 ? null : { controls, period_id: periodId }}
           />

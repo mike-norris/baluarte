@@ -1,33 +1,11 @@
 """What produces a notification, each at most once.
 
-Every notification has a ``dedup_key`` naming its event, and ``notification.dedup_key`` is
-unique: the first worker to record an event wins, any other finds it there and records nothing.
-
-- ``new_findings`` (``findings:<run id>``): after an evaluation run, the findings it opened at or
-  above the configured severity. Queued by the evaluation runner.
-- ``collection_unhealthy`` (``collection:unhealthy:after-<id>``) and ``collection_recovered``
-  (``collection:recovered:<id>``): on the transitions collection health computes. Each key names
-  the notification before it, so the two alternate and every worker agrees which comes next.
-- ``review_waiting`` (``review:<UTC date>``): once a day from 08:00 UTC, items waiting for review
-  longer than the configured days, and exceptions and plans expiring within 7 days. A day with
-  nothing to report records the key with no deliveries.
-- ``weekly_digest`` (``digest:<ISO week>``): Mondays from 08:00 UTC.
-- ``findings_overdue`` (``overdue:<UTC date>``, and ``overdue:<UTC date>:owner:<user id>`` for
-  each owner): once a day from 08:00 UTC, the findings whose deadline passed since their last
-  notice. An owner's copy is delivered on the ``owner_email`` channel to that person alone.
-- ``exceptions_expiring`` (``expiring:<UTC date>``, and ``expiring:<UTC date>:user:<user id>``
-  for each requester and approver): once a day from 08:00 UTC, approved policy and template
-  exceptions ending within the configured days, each once (``expiry_notified_at``), unless a
-  reassessment of it already waits for a decision.
-
-- ``timesheets_missing`` (``timesheets-missing:<UTC date>``, and
-  ``timesheet-missing:<person id>:<period start>:user:<user id>`` for the person and each of
-  their approvers): once a day from 08:00 UTC, the timesheets not submitted a grace period after
-  their period ended, counted by period, to the channels; each person and approver is emailed
-  once per missing timesheet.
-
-A notification gets one delivery per channel that is on and chosen for its event. Nothing is
-recorded for an event that is off or goes to no channel that is on.
+Each notification's ``dedup_key`` names its event and is unique, so the first worker to record an
+event wins and the others record nothing. Collection health keys name the notification before
+them, so unhealthy and recovered alternate and every worker agrees which comes next. Daily and
+weekly events run from 08:00 UTC; a day with nothing to report records its key with no
+deliveries. Owner and per-person copies go on the ``owner_email`` channel to that person alone.
+Nothing is recorded for an event that is off or goes to no channel that is on.
 """
 
 import hashlib
@@ -354,10 +332,8 @@ def owner_overdue_key(day: date, user_id: int) -> str:
 def compose_overdue(db: Session, now: datetime, base: str | None = None) -> int | None:
     """Record today's notice of findings that became overdue, to the channels and to each owner.
 
-    A finding is in one notice per deadline (``finding.overdue_notified_on``): a new deadline,
-    a person's or a reopening's, is notified again once it passes. A day with nothing new records
-    the key with no deliveries. Owners are emailed only theirs, at the address of their account
-    when it is sent, when ``notify_owners`` and the email channel are on.
+    Notified once per deadline (``finding.overdue_notified_on``), so a new deadline is notified
+    again once it passes. Owners get only theirs, at their account's address when it is sent.
     """
     from baluarte.policy import deadlines
 
@@ -508,11 +484,8 @@ def compose_expiring(db: Session, now: datetime, base: str | None = None) -> int
     """Record today's notice of approved exceptions ending soon, to the channels and to each
     exception's requester and approver.
 
-    Each exception is in one notice (``expiry_notified_at``); a reassessment that replaces it is
-    a new exception with its own notice. One whose reassessment already waits is left out. A day
-    with nothing new records the key with no deliveries. People are emailed only theirs, at the
-    address of their account when it is sent, when ``notify_people`` and the email channel are
-    on.
+    Each exception is notified once (``expiry_notified_at``); one whose reassessment already waits
+    is left out. People get only theirs, at their account's address when it is sent.
     """
     settings = load(db)
     channels = settings.channels_for("exceptions_expiring")

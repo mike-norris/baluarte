@@ -20,7 +20,6 @@ from baluarte.auth.roles import Permission
 from baluarte.db.models import (
     MAX_JUSTIFICATION,
     MIN_JUSTIFICATION,
-    AppUser,
     ScopeExclusion,
 )
 from baluarte.policy.changes import review_required
@@ -36,6 +35,7 @@ from baluarte.scope.exclusions import (
     Target,
     TargetType,
 )
+from baluarte.users import display_names
 from baluarte.workspaces import current_connection_id
 
 router = APIRouter(prefix="/scope", tags=["scope"])
@@ -120,16 +120,13 @@ def _required_instance(db: Session) -> int:
 
 
 def _names(db: Session, rows: Iterable[ScopeExclusion]) -> dict[int, str | None]:
-    ids = {
-        user_id
-        for row in rows
-        for user_id in (row.proposed_by_user_id, row.decided_by_user_id, row.ended_by_user_id)
-        if user_id is not None
-    }
-    if not ids:
-        return {}
-    return dict(
-        db.execute(select(AppUser.id, AppUser.display_name).where(AppUser.id.in_(ids))).all()
+    return display_names(
+        db,
+        (
+            user_id
+            for row in rows
+            for user_id in (row.proposed_by_user_id, row.decided_by_user_id, row.ended_by_user_id)
+        ),
     )
 
 

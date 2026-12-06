@@ -1,4 +1,4 @@
-"""Names in use (labels, assignees), for choosing one instead of typing it (roadmap M21.2).
+"""Names in use (labels, assignees), for choosing one instead of typing it.
 
 They are GitLab's: Baluarte only knows those it has read on issues. Each list is distinct,
 sorted, filtered by what was typed (any case) and short, so it can answer a picker as one types.

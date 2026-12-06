@@ -1,29 +1,13 @@
 """Policy exceptions: time-limited waivers of one rule for one project (BAL-033).
 
-An exception waives a *known* failure. While one is approved and unexpired, a ``fail`` for its
-project, policy name and rule is stored as ``excepted`` with the exception's ID, keeping the
-observed value and evidence, and the finding's state is ``excepted``. ``unknown`` and
-``unsupported`` results are never excepted: an exception does not stand in for missing or
-untrustworthy evidence.
+An exception waives a *known* failure only: ``unknown`` and ``unsupported`` results are never
+excepted, because an exception does not stand in for missing or untrustworthy evidence.
 
-Lifecycle (enforced again by a database trigger):
-
-- ``requested`` -> ``approved`` or ``rejected``, by a user holding ``exception:approve`` who
-  is not the requester;
-- ``requested`` or ``approved`` -> ``revoked`` by such a user, or ``expired`` once
-  ``expires_at`` has passed (database clock);
-- ``approved`` -> ``replaced`` when a reassessment of it is approved (M15.5b).
-
-**Reassessment:** before an approved exception ends, anyone who may request exceptions may ask
-for it to be reassessed: a new request, with its own justification and expiry, that cites the
-old one (``reassesses_id``) and needs a fresh approval by someone other than its requester. The
-old one stays in force meanwhile. Approving the reassessment ends the old one as ``replaced``
-and moves its excepted findings to the new one in the same transaction, so nothing lapses or
-overlaps; rejecting it leaves the old one to expire. Nothing is ever extended in place.
-
-Expiry takes effect at ``expires_at`` whether or not the row has been marked ``expired``:
-lookups compare with ``now()``, and every evaluation run first marks due exceptions expired
-and reopens their findings. Revoking reopens them at once.
+The requester never decides their own exception (enforced again by a database trigger).
+Nothing is extended in place: a reassessment is a new request that needs fresh approval, and
+approving it replaces the old one and moves its findings in the same transaction, so nothing
+lapses or overlaps. Expiry takes effect at ``expires_at`` (database clock) whether or not the row
+is marked yet.
 """
 
 from collections.abc import Sequence

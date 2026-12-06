@@ -1,21 +1,7 @@
-"""Evidence gaps (roadmap M15.4, docs/EVIDENCE_MANAGEMENT.md#evidence-gaps-m154).
+"""Evidence gaps (docs/EVIDENCE_MANAGEMENT.md#evidence-gaps-m154).
 
-For a framework version and a period, each control in it is reported with the gaps in its
-evidence. Nothing is stored; the report is computed from the records as they stand.
-
-- ``missing``: no accepted evidence item for the period and no collected evidence: the
-  evaluation run in force at the end of the period has no result for the control.
-- ``stale``: every accepted item for the period stopped being fresh (``valid_until``) before the
-  period ended, or the collected evidence is older than its freshness window (two collection
-  intervals, or a day when collection is not scheduled) at the end of the period, or now if
-  that is earlier.
-- ``inaccessible``: an assessment in force for the period cites a link whose last check failed,
-  or a file retention removed.
-- ``incomplete``: no approved assessment covers the period, or one in force cites nothing.
-
-An item or assessment is "for the period" when its own period overlaps it; an item without a
-period counts for any. An assessment is in force unless rejected or superseded by an approved
-one. Controls the organization decided are not applicable are listed without gaps.
+Computed from the records as they stand; nothing is stored. Controls decided not applicable are
+listed without gaps.
 """
 
 from collections.abc import Sequence

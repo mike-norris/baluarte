@@ -13,6 +13,7 @@ import {
 import { useLoad } from "../api/useLoad";
 import { usePaged } from "../api/usePaged";
 import { ErrorMessage } from "../components/ErrorMessage";
+import { plural } from "../plural";
 import { formatTime } from "../time";
 import { PageHeader } from "../ui/PageHeader";
 
@@ -196,7 +197,7 @@ export function AuditLogPage() {
       <div className="stack-2">
         {invalid > 0 && (
           <p role="alert" className="alert alert-danger text-body">
-            {`${String(invalid)} ${invalid === 1 ? "event's details no longer match its" : "events' details no longer match their"} recorded digest. Compare with the baluarte.audit log stream.`}
+            {`${plural(invalid, "event's details no longer match its", "events' details no longer match their")} recorded digest. Compare with the baluarte.audit log stream.`}
           </p>
         )}
         <div className="card table-responsive">

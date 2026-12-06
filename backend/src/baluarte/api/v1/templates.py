@@ -1,4 +1,4 @@
-"""Configuration templates, their assignments and each project's effective settings (M14.1).
+"""Configuration templates, their assignments and each project's effective settings.
 
 Reading needs ``findings:read``, like baselines; saving, assigning and unassigning need
 ``policy:write`` and the CSRF header, and are audited (docs/CONFIGURATION_TEMPLATES.md#api).

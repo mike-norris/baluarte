@@ -17,8 +17,8 @@ jobs:
   backend:
     name: Backend lint, typecheck and tests
     runs-on: ubuntu-24.04
-    # The whole job takes 28 to 43 minutes on a hosted runner (about 2,000 tests), and runs that
-    # passed every test were cancelled at 45.
+    # Took 28 to 72 minutes on a hosted runner (about 2,000 tests) before the tests copied one
+    # migrated template database instead of migrating a new one each.
     timeout-minutes: 120
     defaults:
       run:
@@ -53,6 +53,14 @@ jobs:
       - run: pip install --require-hashes --no-deps -r requirements-dev.txt
       - run: pip install --no-deps -e .
       - run: pip check
+      # The database is thrown away after the job, so it needs no crash safety.
+      - name: Skip durable writes in the test database
+        run: >-
+          python -c "import psycopg, os;
+          c = psycopg.connect(os.environ['BALUARTE_TEST_DATABASE_URL'], autocommit=True);
+          [c.execute(f'ALTER SYSTEM SET {s} = off') for s in
+          ('fsync', 'synchronous_commit', 'full_page_writes')];
+          c.execute('SELECT pg_reload_conf()')"
       - run: ruff check --output-format=github .
       - run: ruff format --check .
       - run: mypy

@@ -1,18 +1,8 @@
-"""Template exceptions: time-limited waivers of one template setting for one project (M14.2).
+"""Template exceptions: time-limited waivers of one template setting for one project.
 
 The same lifecycle as policy exceptions (``baluarte.policy.exceptions``), enforced again by a
-database trigger:
-
-- ``requested`` -> ``approved`` or ``rejected``, by a user holding ``exception:approve`` who is
-  not the requester (in development mode, the requester may decide their own);
-- ``requested`` or ``approved`` -> ``revoked`` by such a user, or ``expired`` once
-  ``expires_at`` has passed (database clock);
-- ``approved`` -> ``replaced`` when a reassessment of it is approved (M15.5b): a new request
-  citing it (``reassesses_id``), decided afresh, as for policy exceptions.
-
-An approved, unexpired exception turns ``drift`` for its project and setting into ``excepted``.
-``unknown`` and ``unsupported`` are never excepted: an exception does not stand in for missing
-evidence. Expiry takes effect at ``expires_at`` whether or not the row is marked yet.
+database trigger. ``unknown`` and ``unsupported`` are never excepted: an exception does not stand
+in for missing evidence.
 """
 
 from collections.abc import Sequence

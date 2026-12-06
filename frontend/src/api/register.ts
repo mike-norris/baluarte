@@ -1,6 +1,6 @@
 /**
- * Client for the auditable issue register (roadmap M12): issues a selection rule matches or
- * someone included, why, and in which category. See docs/ISSUE_REGISTER.md.
+ * Client for the auditable issue register: issues a selection rule matches or someone included,
+ * why, and in which category. See docs/ISSUE_REGISTER.md.
  */
 
 import { exportFilename } from "../evidence/scope";
@@ -293,7 +293,7 @@ export interface Capture {
     web_url: string | null;
     link_type: string | null;
   }[];
-  /** ``github`` for a GitHub issue (roadmap M13.5); GitLab captures have none. */
+  /** ``github`` for a GitHub issue; GitLab captures have none. */
   provider?: string;
   merge_requests?: CapturedMergeRequest[];
   releases?: {
@@ -340,7 +340,7 @@ export function issueHref(projectId: number, iid: number): string {
   return `/register/issues/${String(projectId)}/${String(iid)}`;
 }
 
-// Issue-to-control mappings and audit periods (roadmap M12.3).
+// Issue-to-control mappings and audit periods.
 
 export type Framework = "soc2" | "iso27001" | "nist_800_53_moderate";
 export type MappingState = "proposed" | "active" | "rejected" | "withdrawn";

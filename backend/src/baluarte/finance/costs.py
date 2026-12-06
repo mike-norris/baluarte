@@ -1,23 +1,9 @@
-"""Cost calculation (roadmap M17.3, docs/LABOR_COST.md#cost-calculation-m173).
+"""Cost calculation (docs/LABOR_COST.md#cost-calculation-m173).
 
-Only approved time is priced: the lines of each person's approved timesheet version, day by day.
-Each line becomes a cost record: its hours, the person's rate in force on the work date, the
-exchange rate to the reporting currency, the classification that applies, and the CapEx and
-OpEx amounts.
-
-Arithmetic is decimal throughout:
-
-- hours are rounded minutes / 60, kept to 4 decimal places;
-- the amount in the rate's currency is hours x hourly amount x loaded factor;
-- the amount in the reporting currency is that, unrounded, x the exchange rate;
-- each amount is rounded half-even to its currency's minor unit, once, at the line;
-- CapEx is the reporting amount x the CapEx percentage, rounded the same way, and OpEx is the
-  rest, so the two always add up to the line's amount, and totals are sums of lines.
-
-A line is ``actual`` when it is priced and an approved classification applies, ``provisional``
-when priced but its classification is pending, and ``unpriced`` when the person has no rate on
-the day, or the rate's currency has no exchange rate (``reason`` says which). Leave is reported
-as hours and never priced: a loaded rate already accounts for paid leave.
+Only approved time is priced. Arithmetic is decimal; each amount is rounded half-even to its
+currency's minor unit once, at the line, and OpEx is the rest after CapEx, so CapEx and OpEx
+always add up and totals are sums of lines. Leave is never priced, because a loaded rate already
+accounts for paid leave.
 """
 
 from collections.abc import Sequence

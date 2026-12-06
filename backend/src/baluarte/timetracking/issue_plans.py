@@ -1,28 +1,10 @@
 """Issue plans: the time rules on closed issues, reviewed, then applied (ADR-0011).
 
-The rules, for each closed issue of a covered type (``rule_issue_types``) in an active,
-unarchived project in monitoring scope, as last collected (``closed_issue``):
-
-- ``add_label``: no time spent, commits linked (a merge request, or a commit or merge request
-  mentioning it) and without the ``missing_time_label``: add it,
-  ``PUT /projects/:id/issues/:iid`` with ``add_labels``;
-- ``remove_label``: time spent and the label: remove it, with ``remove_labels``;
-- ``set_estimate``: time spent and no estimate: the time spent rounded up to
-  ``estimate_round_minutes`` (10 minutes spent becomes 30 with the default),
-  ``POST /projects/:id/issues/:iid/time_estimate``. An estimate is never changed or removed.
-
-A label is added only in a project where it is already defined (on the project or a group
-above it), read fresh when the plan is built, so GitLab never creates it. Issues whose
-project lacks the label, or whose commits could not be read, are listed as manual items.
-
-Lifecycle, approval and expiry are those of label plans (``baluarte.labels.plans``), enforced
-again by a trigger. Applying needs ``BALUARTE_ISSUE_WRITES=true`` and the stored write token.
-The ``gitlab.apply_issue_plan`` job applies the steps in order. For each it reads the issue with
-the read token: a step already in place is ``skipped``; an issue that no longer matches the plan
-(reopened, time logged or removed, an estimate set meanwhile, the label no longer defined) is
-``stale`` and left alone. Otherwise the write is sent once, never retried, and read back. A write
-GitLab refuses, a read that fails or a read-back that does not match stops the plan. Every write
-is audited as ``issues.write``; afterwards a time collection is queued.
+A label is added only where it is already defined, read fresh at build time, so GitLab never
+creates it. An estimate is never changed or removed. Lifecycle, approval and expiry are those of
+label plans (``baluarte.labels.plans``). Applying needs ``BALUARTE_ISSUE_WRITES=true``; each
+write is sent once, never retried, after a read shows the issue still matches the plan, and is
+read back. Every write is audited as ``issues.write``.
 """
 
 import logging
@@ -54,6 +36,7 @@ from baluarte.integrations.gitlab.settings import load_gitlab_settings
 from baluarte.jobs import queue
 from baluarte.jobs.queue import ClaimedJob
 from baluarte.labels import write_token
+from baluarte.labels.plans import in_plan_scope
 from baluarte.policy.changes import Actor
 from baluarte.sandbox import sandbox_mode
 from baluarte.scope.exclusions import coverage
@@ -115,10 +98,6 @@ def rounded_estimate(spent_seconds: int, round_minutes: int) -> int:
     """Time spent rounded up to the interval, in seconds: 10 minutes -> 30 minutes."""
     interval = round_minutes * 60
     return max(1, math.ceil(spent_seconds / interval)) * interval
-
-
-def in_plan_scope(groups: Sequence[str], path: str) -> bool:
-    return not groups or any(path == g or path.startswith(g + "/") for g in groups)
 
 
 # Building.

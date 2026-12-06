@@ -7,8 +7,6 @@ import type { FrameworkId } from "./controls";
 import { exportFilename } from "../evidence/scope";
 import { streamPost, type ExportDownload } from "./exports";
 
-export const REPORT_PERMISSION = "evidence:export";
-
 export interface ReportRequest {
   framework: FrameworkId;
   /** UTC instants; the period is ``from`` up to, not including, ``to``. */

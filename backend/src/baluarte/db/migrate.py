@@ -1,13 +1,8 @@
 """``baluarte-migrate``: wait for PostgreSQL, then apply migrations under an advisory lock.
 
-Safe to run from several replicas or a re-run Job: the lock serialises them and Alembic skips
-revisions that are already applied.
-
-With ``BALUARTE_APP_DATABASE_USER`` set, it also creates or updates that login role for the API
-and worker and grants it only what they need: it owns nothing, cannot change the schema, and
-cannot update or delete audit events. ``BALUARTE_BACKUP_DATABASE_USER`` does the same for the
-backup service, which may only read and record its runs. Migrations keep running as the schema
-owner.
+The lock makes it safe to run from several replicas. Optional login roles for the app and backup
+are granted only what they need: they own nothing, cannot change the schema, and cannot update or
+delete audit events. Migrations run as the schema owner.
 """
 
 import argparse

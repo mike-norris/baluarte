@@ -1,30 +1,10 @@
-"""GitHub issues for the auditable issue register (roadmap M13.5; docs/ISSUE_REGISTER.md#github).
+"""GitHub issues for the auditable issue register (docs/ISSUE_REGISTER.md#github).
 
-The register's collectors (``baluarte.integrations.gitlab.register_issues`` and
-``issue_evidence``) are shared; this module reads GitHub and returns what they record, in the
-shape GitLab issues are recorded in, so selection, mappings and exports work unchanged.
-
-**The index.** ``GET /repos/{owner}/{repo}/issues?state=all&sort=updated&direction=asc`` lists a
-repository's issues, with ``since`` (last update) after the first read. GitHub lists pull
-requests there too, marked by a ``pull_request`` key: they are left out. ``open`` is recorded as
-GitLab's ``opened``. GitHub's issue types are defined per organization: ``Task`` is recorded as
-``task``, every other issue as ``issue``. GitHub has no confidential issues.
-
-**Evidence** of an auditable issue, all with GETs:
-
-- the issue with its description (``GET /repos/{owner}/{repo}/issues/{number}``);
-- its comments (``…/comments``);
-- its status history from the timeline (``…/timeline``): closed and reopened, labels and
-  milestones added and removed;
-- issues and pull requests that mention it (``cross-referenced`` timeline events), the issues
-  as linked issues, the pull requests (up to ``MAX_MERGE_REQUESTS``) with who approved them
-  (``GET /repos/{owner}/{repo}/pulls/{number}`` and ``…/reviews``, each reviewer's latest
-  verdict) and the latest run of each workflow for their head commit (``…/actions/runs``). A
-  pull request whose merge commit closed the issue is ``closes``; the others are ``related``.
-
-Not captured, and said so on the capture: releases (``unsupported``: GitHub releases are not tied
-to milestones) and files attached on GitHub (listed as a gap: GitHub serves them only through
-redirects to signed storage, which Baluarte never follows).
+Returned in GitLab's issue shape so the shared register collectors, mappings and exports work
+unchanged. GitHub's issue listing includes pull requests (they carry ``pull_request``), which are
+left out; GitHub has no confidential issues. Releases are ``unsupported`` (not tied to
+milestones), and attached files are a gap: GitHub serves them only through redirects to signed
+storage, which Baluarte never follows.
 """
 
 import re

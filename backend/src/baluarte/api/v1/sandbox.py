@@ -1,4 +1,4 @@
-"""The sandbox's guards and persona sign-in (roadmap M20.1, docs/SANDBOX.md).
+"""The sandbox's guards and persona sign-in (docs/SANDBOX.md).
 
 ``environment_open`` runs before every route but the liveness probe: it refuses to serve while
 ``BALUARTE_SANDBOX`` and the database's mark disagree. The persona routes exist only in sandbox

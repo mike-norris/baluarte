@@ -1,29 +1,9 @@
-"""Capture the evidence of auditable issues (roadmap M12.2, ADR-0015, docs/ISSUE_REGISTER.md).
+"""Capture the evidence of auditable issues (ADR-0015, docs/ISSUE_REGISTER.md).
 
-Run by the ``issues`` collection after it reads the issue index, for the connection's auditable
-issues only (selected or included, not excluded). An issue is captured when it has no capture,
-when GitLab changed it since, when its last capture is older than ``REFRESH_AFTER`` (linked
-merge requests and pipelines change without touching the issue), or an hour after a capture that
-missed something. At most ``MAX_CAPTURES`` issues per collection; the rest follow.
-
-Each capture reads, with GETs and the read-only token:
-
-- the issue, with its description (``GET /projects/:id/issues/:iid``);
-- comments and system notes (``.../notes``), internal notes flagged;
-- its status history: state, label and milestone events (``.../resource_state_events``,
-  ``.../resource_label_events``, ``.../resource_milestone_events``);
-- linked issues (``.../links``);
-- merge requests that close it or are related to it (``.../closed_by``,
-  ``.../related_merge_requests``), each with its approvals (``.../approvals``) and latest
-  pipelines (``.../pipelines``), up to ``MAX_MERGE_REQUESTS``;
-- the project's releases for the issue's milestone (``GET /projects/:id/releases``);
-- files uploaded to the description or comments (``/uploads/<secret>/<name>``), downloaded with
-  ``GET /projects/:id/uploads/:secret/:filename`` up to the size limit, never following a
-  redirect. Files are stored once by SHA-256 (``captured_file``).
-
-The capture is one observation (``SOURCE``) holding all of it and a status per source; a source
-that could not be read is a gap, listed on ``issue_evidence`` and shown with the issue, never
-silently left out. A capture identical to the previous one is not stored again.
+Read-only. Issues are recaptured after ``REFRESH_AFTER`` even if unchanged, because linked merge
+requests and pipelines change without touching the issue. Uploads are downloaded up to the size
+limit and never through a redirect, and stored once by SHA-256. A source that could not be read is
+a listed gap, never silently left out. An identical capture is not stored again.
 """
 
 import hashlib

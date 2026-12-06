@@ -1,36 +1,12 @@
 """The audit-period evidence package: one ZIP for a period an auditor examines (FR-018).
 
-Built on the scoped export (:mod:`baluarte.evidence.export`), in the same read-only snapshot, with
-the same manifest and ``SHA256SUMS``. What differs:
-
-- Results are as of the period's end (``to``): the evaluations of the latest evaluation run that
-  finished by then, findings in the state they were in then (:mod:`baluarte.evidence.as_of`), and
-  the control mapping and monitoring scope in force then. Without such a run there is nothing to
-  package (409 ``no_evaluation_run``).
-- ``changes.csv``: every change that landed in the period (``from`` inclusive, ``to``
-  exclusive) on a monitored project, with its stored outcome and current observation.
-- ``change_sample.csv``: the sample of merge requests and direct pushes drawn with the package's
-  seed (:mod:`baluarte.evidence.sampling`), so the same request gives the same sample.
-- ``change_evidence.jsonl``: every observation recorded for each sampled change, oldest first,
-  each with ``digest_valid`` recomputed now.
-- ``change_sets.csv`` and ``change_set_items.csv`` (format v2, roadmap M14.6): the template
-  change sets active in the period (created, decided or run in it) that touch a project in
-  scope, with requester, approvers, executors, rationale, template versions, scope, timestamps
-  and the controls their settings support; and each change or skip with its before and after
-  values and result. People appear as ``user:<id>``.
-- Evidence management (format v3, roadmap M15.6, :mod:`baluarte.evidence.bundle`):
-  ``framework_versions.csv``, ``assessments.csv`` (approved assessments for the period),
-  ``assessment_evidence.csv`` (their citations), ``evidence_items.csv`` (accepted items for the
-  period and every cited item) and each item's file under ``evidence/files/<sha256>``; restricted
-  items only for those who may read them, the rest listed by ID. Observations a citation rests
-  on join ``observations.jsonl``, and a cited change set joins ``change_sets.csv``. A package for
-  a framework adds ``evidence_gaps.csv``, the evidence gaps of its current version for the period
-  (:mod:`baluarte.evidence.gaps`).
-- The manifest's ``evidence_package`` member records the period, the evaluation run, the scope,
-  the seed, the algorithm, the population size and the sampled IDs, and which projects' change
-  history starts after the period does.
-
-Packages are audited as ``evidence.package_created`` and ``evidence.package_completed``.
+Built on the scoped export (:mod:`baluarte.evidence.export`) in the same read-only snapshot, with
+the same manifest and ``SHA256SUMS``. Results are as of the period's end (``to``): the latest
+evaluation run finished by then (none is 409 ``no_evaluation_run``), findings as they stood
+(:mod:`baluarte.evidence.as_of`), and the mapping and scope in force then. The change sample is
+drawn with the package's seed (:mod:`baluarte.evidence.sampling`) so the same request gives the
+same sample. Restricted evidence items are included only for those who may read them; people
+appear as ``user:<id>``.
 """
 
 import textwrap
@@ -79,7 +55,7 @@ from baluarte.scope.exclusions import coverage, justification_sha256
 from baluarte.templates import records
 
 # v3: adds framework versions, assessments, their citations, evidence items and their files,
-# and evidence gaps (roadmap M15.6).
+# and evidence gaps.
 FORMAT = "baluarte.evidence-package/v3"
 MAX_SAMPLE = 500
 MAX_GROUPS = 50
@@ -499,7 +475,7 @@ class EvidencePackage(EvidenceExport):
         counts["change_set_items"] = sum(len(rows) for rows in self._set_rows.values())
         return counts
 
-    # Evidence management (M15.6) -----------------------------------------------------------
+    # Evidence management -----------------------------------------------------------
 
     def period_days(self) -> tuple[date, date]:
         """The period as dates: its first day, and the last day it includes (``to`` exclusive)."""
@@ -542,7 +518,7 @@ class EvidencePackage(EvidenceExport):
         if self.gap_report is not None:
             yield from (_safe(row) for row in bundle.gap_rows(self.gap_report))
 
-    # Change sets (M14.6) ----------------------------------------------------------------------
+    # Change sets ----------------------------------------------------------------------
 
     def _load_change_sets(self) -> None:
         """The change sets active in the period, restricted to projects in scope, and every

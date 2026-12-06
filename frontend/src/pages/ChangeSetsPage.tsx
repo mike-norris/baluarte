@@ -338,9 +338,9 @@ function parsedSettings(text: string): Record<string, unknown> | null {
 }
 
 /**
- * A change set in four steps (M21.4): what to change, where, the projects it touches, and the
- * title and reason it is submitted for approval with. Each step shows what the earlier ones
- * decided; nothing is built until the last.
+ * A change set in four steps: what to change, where, the projects it touches, and the title and
+ * reason it is submitted for approval with. Each step shows what the earlier ones decided; nothing
+ * is built until the last.
  */
 function BuildForm({
   version,

@@ -27,6 +27,7 @@ import { failureText, placeText, useCsrf } from "../templates/format";
 import { EmptyState } from "../ui/EmptyState";
 import { Loading } from "../ui/Loading";
 import { ResponsiveTable, type Column } from "../ui/ResponsiveTable";
+import { plural } from "../plural";
 
 const fromLabels: Record<ProductionFrom, string> = {
   default_branch: "The default branch",
@@ -409,7 +410,7 @@ function PracticeCard({
             <p className="text-secondary mb-0">{practice.preset_label}</p>
           </div>
           <span className="badge bg-secondary-subtle text-secondary-emphasis border border-secondary-subtle align-self-start">
-            {`Assigned in ${String(practice.assignments)} ${practice.assignments === 1 ? "place" : "places"}`}
+            {`Assigned in ${plural(practice.assignments, "place")}`}
           </span>
         </div>
         {practice.description && <p className="mb-0">{practice.description}</p>}
@@ -686,7 +687,7 @@ function observedText(row: ProjectPractice): string {
       return `${String(count)} ${label}`;
     })
     .join(", ");
-  return `${String(seen.deployments)} ${seen.deployments === 1 ? "deployment" : "deployments"}: ${kinds}`;
+  return `${plural(seen.deployments, "deployment")}: ${kinds}`;
 }
 
 const FILTERS: (PracticeStatus | "all")[] = [

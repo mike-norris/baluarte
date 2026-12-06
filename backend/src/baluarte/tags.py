@@ -1,13 +1,8 @@
 """Tags kept in Baluarte to group projects across the GitLab hierarchy (docs/TAGS.md).
 
-A tag is a ``key=value`` pair such as ``team=payments``. Assigned to a group it applies to the
-group's subgroups and projects; assigned to a project directly it wins over a value of the same
-key inherited from a group, and the nearest group wins over one further up. A project therefore
-has at most one value per key. Two values of one key may not be assigned directly to the same
-group or project (``key_conflict``).
-
-Tags never change GitLab and are not evidence of compliance: they only group results. Every
-change is audited as ``tags.*``; assignments are ended rather than deleted, so the history stays.
+The nearest assignment wins, so a project has at most one value per key. Tags never change GitLab
+and are not evidence of compliance. Assignments are ended rather than deleted, so the history
+stays; changes are audited as ``tags.*``.
 """
 
 import re

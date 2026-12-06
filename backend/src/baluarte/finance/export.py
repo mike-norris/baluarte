@@ -1,4 +1,4 @@
-"""Finance export (roadmap M17.5, docs/LABOR_COST.md#reconciliation-and-exports-m175).
+"""Finance export (docs/LABOR_COST.md#reconciliation-and-exports-m175).
 
 A month's cost lines and both reconciliation views as a zip of CSV and JSON Lines, with a
 manifest and SHA-256 digests in the style of the evidence exports. Every line carries the ids of

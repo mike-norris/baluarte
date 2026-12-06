@@ -20,16 +20,6 @@ export function detailText(detail: unknown): string | null {
   return null;
 }
 
-/** The ``detail`` of a failed response, or null when it has none. */
-export async function responseDetail(response: Response): Promise<string | null> {
-  try {
-    const body = (await response.json()) as { detail?: unknown };
-    return detailText(body.detail);
-  } catch {
-    return null;
-  }
-}
-
 /** The body's ``detail`` as sent, or null when the body is not JSON. */
 export async function readDetail(response: Response): Promise<unknown> {
   try {

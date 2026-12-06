@@ -11,6 +11,7 @@ import {
   loadReviewQueue,
   type ReviewItem,
 } from "../reviews/queue";
+import { plural } from "../plural";
 import { formatTime } from "../time";
 import { Badge } from "../ui/Badge";
 import { EmptyState } from "../ui/EmptyState";
@@ -120,8 +121,8 @@ const taskColumns: readonly Column<Task>[] = [
 
 function summary(decisions: number, tasks: number, overdue: number): string {
   const parts = [];
-  if (decisions > 0) parts.push(decisions === 1 ? "1 decision" : `${String(decisions)} decisions`);
-  if (tasks > 0) parts.push(tasks === 1 ? "1 task" : `${String(tasks)} tasks`);
+  if (decisions > 0) parts.push(plural(decisions, "decision"));
+  if (tasks > 0) parts.push(plural(tasks, "task"));
   const text = parts.join(" and ");
   return overdue > 0 ? `${text}, ${String(overdue)} overdue.` : `${text}.`;
 }
@@ -221,7 +222,7 @@ function MineView({ userId }: { userId: number }) {
   );
 }
 
-/** Everything waiting for the user (roadmap M21.1), and what they proposed for others to decide. */
+/** Everything waiting for the user, and what they proposed for others to decide. */
 export function ReviewsPage() {
   const { session } = useAuth();
   const user = session.status === "signed_in" ? session.user : null;

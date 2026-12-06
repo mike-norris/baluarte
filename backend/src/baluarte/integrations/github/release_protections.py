@@ -1,29 +1,10 @@
-"""Each repository's release protections, as evidence for release governance (M22.4).
+"""Each repository's release protections, as evidence for release governance.
 
-Read in the ``changes`` run of ``github.collect``, after the changes, for every active,
-unarchived repository in monitoring scope; every request is a GET
-(docs/RELEASE_GOVERNANCE.md#github). The observation has GitLab's source
-(``RELEASE_PROTECTION_SOURCE``) and parts, so the release checks and
-``gitlab.deployment.triggerer_cannot_approve`` judge both providers:
-
-- ``protected_tags``: the active tag rulesets that apply to the repository, its own and its
-  organization's (``GET /repos/{owner}/{repo}/rulesets?targets=tag&includes_parents=true``, then
-  each one for its conditions and rules). A ruleset protects tags when it restricts creating,
-  updating or deleting them. ``name`` is the include pattern without ``refs/tags/`` (``~ALL`` is
-  ``*``), with the ruleset's ``exclude`` patterns. Private repositories on GitHub Free have no
-  rulesets: ``unsupported``.
-- ``environments``: the repository's environments (``GET /repos/{owner}/{repo}/environments``):
-  required reviewers (how many, and whether self-review is prevented) and the wait timer. GitHub
-  needs one reviewer's approval, so ``required_approval_count`` is 1 with reviewers and 0
-  without. Reviewers' names are left out.
-- ``group_environments``: GitHub has none; always an empty list.
-- ``pipeline_trigger_approval``: whether whoever started a run may approve its deployment to a
-  production environment. ``allowed`` is true when a production environment that requires
-  reviewers does not prevent self-review, false when every one prevents it, and null when no
-  production environment requires reviewers (nobody approves).
-
-Each part carries its own status; the observation is ``ok`` when every part was read and
-``partial`` otherwise.
+Read-only, recorded in GitLab's source and parts so the release checks judge both providers
+(docs/RELEASE_GOVERNANCE.md#github). GitHub specifics: private repositories on GitHub Free have
+no rulesets (``unsupported``); an environment needs one reviewer's approval, so
+``required_approval_count`` is 0 or 1; there are no group environments; reviewers' names are left
+out.
 """
 
 from collections.abc import Callable, Sequence

@@ -24,12 +24,6 @@ export interface ManagerScope {
   ended_at: string | null;
 }
 
-export interface MyScopes {
-  /** True for administrators, who see every group. */
-  all: boolean;
-  items: ManagerScope[];
-}
-
 export interface AppUser {
   id: number;
   display_name: string | null;
@@ -166,10 +160,6 @@ export function listScopes(
   signal?: AbortSignal,
 ): Promise<{ items: ManagerScope[] }> {
   return getJson("/api/v1/manager/scopes", { state }, signal);
-}
-
-export function myScopes(signal?: AbortSignal): Promise<MyScopes> {
-  return getJson("/api/v1/manager/scopes/me", undefined, signal);
 }
 
 export function listUsers(signal?: AbortSignal): Promise<{ items: AppUser[] }> {

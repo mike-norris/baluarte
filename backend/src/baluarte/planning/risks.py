@@ -1,15 +1,7 @@
-"""Dependencies, risks, assumptions and delivery status (roadmap M18.3, docs/PORTFOLIO.md).
+"""Dependencies, risks, assumptions and delivery status (docs/PORTFOLIO.md).
 
-- **Dependencies** between initiatives and milestones are ``blocks`` or ``relates``. A ``blocks``
-  cycle is refused. A ``blocks`` dependency on work not done or cancelled whose target date has
-  passed is flagged (computed when read).
-- **Risks** on initiatives and milestones and **assumptions** on initiatives are changed field by
-  field; each change is kept with who, when and why. Accepting a risk needs a reason.
-- **Delivery status** is a manager's own report on an initiative, kept beside what the
-  providers report; it is never computed into a score.
-
-Audited as ``plan_dependency.added``/``.ended``, ``plan_risk.created``/``.changed``,
-``plan_assumption.created``/``.changed`` and ``plan_status.reported``.
+``blocks`` cycles are refused. Every change keeps who, when and why. Delivery status is a
+manager's own report, never computed into a score. Changes are audited.
 """
 
 from collections.abc import Sequence

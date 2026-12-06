@@ -1,26 +1,10 @@
 """Shared discovery and reconciliation for inventory resources (groups, projects).
 
-A discovery lists every resource the token can see, upserting page by page on
-``(instance_id, gitlab_id)`` so no transaction stays open across GitLab calls.
-
-Reconciliation runs only after the listing completed. A previously active resource that was
-not listed is looked up directly, because GitLab does not distinguish "deleted" from "hidden
-from you" in a listing:
-
-- 200: still visible (listed between pages, for example); stays ``active``.
-- 401 or 403: ``inaccessible``. It exists, but this token may not read it.
-- 404: ``missing``. Deleted, or hidden from the token; GitLab answers 404 for both.
-
-Any other failure leaves the state unchanged and records ``last_error``. A resource seen again
-becomes ``active`` and its error is cleared.
-
-The result counts both halves: ``listed`` splits what the listing returned into ``new`` rows,
-``known`` active rows and ``restored`` rows that were missing or inaccessible before, and
-``reconciled`` counts what happened to the active rows the listing did not return.
-
-Each outcome is also recorded as an observation (``baluarte.evidence.observations``) in the
-same transaction as the inventory change: the allowlisted fields of a listed or confirmed
-resource, or the status and safe error of one that could not be read.
+Rows are upserted page by page so no transaction stays open across GitLab calls. Reconciliation
+runs only after a complete listing, and looks up each active resource that was not listed,
+because a listing cannot tell "deleted" from "hidden from you": 401 or 403 is ``inaccessible``,
+404 is ``missing`` (GitLab answers 404 for both), and any other failure leaves the state
+unchanged. Each outcome is recorded as an observation in the same transaction.
 """
 
 import logging

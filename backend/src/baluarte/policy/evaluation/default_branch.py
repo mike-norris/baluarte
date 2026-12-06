@@ -1,19 +1,8 @@
 """``gitlab.branch.default_protected``: the project's default branch must be protected.
 
-The value comes from the project's latest default-branch protection observation, read during
-project discovery (``baluarte.integrations.gitlab.branches``), so the rule shares the
-``projects`` collection's freshness. It depends on the ``protected_branches.read`` capability.
-
-The value is unknown, never assumed, when:
-
-- the project has no default branch (an empty repository): there is no branch to check, and
-  GitLab's default protection for the first push is set elsewhere and not read;
-- its protection has never been read;
-- the last read failed or was denied;
-- the last read was for a branch that is no longer the default.
-
-With ``required: false`` the rule asserts nothing: it passes whenever the protection is known,
-recording what was observed, and is still ``unknown`` when it is not.
+Unknown, never assumed, when there is no default branch (GitLab's first-push protection is set
+elsewhere and not read), the protection was never read or the read failed, or it was read for a
+branch no longer the default. With ``required: false`` the rule only records what it observed.
 """
 
 from typing import Any

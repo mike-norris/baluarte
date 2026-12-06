@@ -1,4 +1,4 @@
-"""Release practices, where they apply, and what each project's releases show (RG.2).
+"""Release practices, where they apply, and what each project's releases show.
 
 Reading needs ``findings:read``; creating, changing, deleting, assigning and unassigning need
 ``policy:write`` and the CSRF header, and are audited (docs/RELEASE_GOVERNANCE.md#api).

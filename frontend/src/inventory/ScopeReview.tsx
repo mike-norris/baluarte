@@ -9,6 +9,7 @@ import { leavesOwnToOthers, type CurrentUser } from "../auth/session";
 import { ErrorMessage } from "../components/ErrorMessage";
 import { changePerson } from "../controls/format";
 import { canWritePolicies } from "../policies/format";
+import { plural } from "../plural";
 import { formatTime } from "../time";
 
 const MAX_NOTE = 2000;
@@ -27,7 +28,7 @@ function batches(items: Exclusion[]): Batch[] {
 
 function batchText(batch: Batch): string {
   const n = batch.items.length;
-  return `Exclude from monitoring: ${String(n)} ${n === 1 ? "target" : "targets"}`;
+  return `Exclude from monitoring: ${plural(n, "target")}`;
 }
 
 function PendingBatch({

@@ -18,7 +18,6 @@ from baluarte.auth.dependencies import Principal, database, require
 from baluarte.auth.roles import Permission
 from baluarte.db.models import (
     MAX_EXCEPTION_DAYS,
-    AppUser,
     GitLabInstance,
     GitLabProject,
     PolicyException,
@@ -29,6 +28,7 @@ from baluarte.policy.exceptions import ExceptionConflict, ExceptionState, Reques
 from baluarte.policy.loader import parse_policy
 from baluarte.policy.schema import NAME_PATTERN
 from baluarte.policy.store import latest_version
+from baluarte.users import display_names
 from baluarte.workspaces import current_connection
 
 router = APIRouter(tags=["exceptions"])
@@ -128,18 +128,17 @@ def _rows() -> Select[PolicyException, str, GitLabProject]:
 
 
 def _outs(db: Session, rows: list[Any]) -> list[ExceptionOut]:
-    user_ids = {
-        user_id
-        for row in rows
-        for user_id in (
-            row[0].requested_by_user_id,
-            row[0].decided_by_user_id,
-            row[0].ended_by_user_id,
-        )
-        if user_id is not None
-    }
-    names = dict(
-        db.execute(select(AppUser.id, AppUser.display_name).where(AppUser.id.in_(user_ids))).all()
+    names = display_names(
+        db,
+        (
+            user_id
+            for row in rows
+            for user_id in (
+                row[0].requested_by_user_id,
+                row[0].decided_by_user_id,
+                row[0].ended_by_user_id,
+            )
+        ),
     )
     now: datetime = db.execute(select(func.now())).scalar_one()
     successors = exceptions.reassessments(db, [row[0].id for row in rows])

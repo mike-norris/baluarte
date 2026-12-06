@@ -1,4 +1,4 @@
-"""Waiting for you (roadmap M21.1, docs/FORMS_AND_ACTIONS.md, ADR-0024).
+"""Waiting for you (docs/FORMS_AND_ACTIONS.md, ADR-0024).
 
 Everything waiting on the signed-in person, computed from the states each area already holds:
 the decisions they may make (the review queue, kept to what they may decide) and their own tasks

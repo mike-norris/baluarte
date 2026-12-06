@@ -1,16 +1,9 @@
 """How change evidence is collected, stored in the ``change_evidence`` setting.
 
-- ``lookback_days``: how far back a project's first collection reads (1-730, default 90). A
-  project's change history starts there; nothing earlier is ever read.
-- ``redeploy_days``: merge requests merged within this many days are read again each collection,
-  so a deployment that comes later is recorded (1-30, default 7).
-- ``production_environments``: the environments whose successful deployments are recorded
-  (1-20 names, default ``["production"]``).
-- ``incident_labels``: labels that make an issue an incident for the delivery dashboards' time
-  to restore (0-20, default none); issues of type incident always are.
-
-Changing them is audited as ``settings.change_evidence_updated``. A shorter look-back does not
-remove history already collected.
+A project's change history starts at ``lookback_days``; nothing earlier is ever read, and a
+shorter look-back does not remove history already collected. ``redeploy_days`` re-reads merged
+merge requests so a later deployment is recorded. Changes are audited as
+``settings.change_evidence_updated``.
 """
 
 from typing import Annotated

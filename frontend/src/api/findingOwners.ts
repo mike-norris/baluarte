@@ -1,4 +1,4 @@
-/** Finding owners and deadlines (docs/EVIDENCE_MANAGEMENT.md, M15.5). */
+/** Finding owners and deadlines (docs/EVIDENCE_MANAGEMENT.md). */
 
 import { ApiError, getJson } from "./client";
 import type { FindingDetail, UserRef } from "./evaluations";

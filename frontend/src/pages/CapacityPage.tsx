@@ -470,7 +470,7 @@ function Month({
   );
 }
 
-/** Teams, capacity and allocations (M18.4). */
+/** Teams, capacity and allocations. */
 export function CapacityPage() {
   const { session } = useAuth();
   const csrf = session.status === "signed_in" ? session.user.csrf_token : "";

@@ -6,11 +6,8 @@
 import { Link } from "react-router";
 
 import type { EvaluationSummary, ResultCounts } from "../api/evaluations";
+import { plural } from "../plural";
 import { formatTime } from "../time";
-
-function plural(count: number, one: string, many: string): string {
-  return `${String(count)} ${count === 1 ? one : many}`;
-}
 
 /** "3 failing · 95 passing · 2 unknown", leaving out zero counts other than passing. */
 export function countParts(counts: ResultCounts): { key: string; text: string }[] {

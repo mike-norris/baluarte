@@ -1,17 +1,8 @@
-"""Native time: entries, timers and work categories (roadmap M16.3, docs/TIME_CAPTURE.md).
+"""Native time: entries, timers and work categories (docs/TIME_CAPTURE.md).
 
-- A person records time on a work date in their time zone, to the minute, in a work category,
-  for a work item or nothing. Leave is recorded in the ``leave`` category with a leave type.
-- Issue and merge request time is refused on a day the person's issue time comes from the
-  provider, so the same work is never counted twice.
-- A person has at most one running timer; starting another stops the first. Stopping a timer
-  writes an entry for each local day it ran. A timer left running more than a day is stopped at
-  the end of its first day and its entry flagged; this happens whenever the person's timer is
-  read, started or stopped, so the result does not depend on when anyone looks.
-- Entries are changed while open and removed by marking them. Locking submitted and approved
-  periods comes with timesheets (M16.4).
-
-Every change is audited as ``time_record.*``, ``time_timer.*`` or ``time_calendar.category_*``.
+Issue time is refused on days it comes from the provider, so the same work is never counted
+twice. A timer left running over a day is stopped at the end of its first day whenever it is read,
+started or stopped, so the result does not depend on when anyone looks. Changes are audited.
 """
 
 import re

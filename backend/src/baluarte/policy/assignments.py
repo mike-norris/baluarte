@@ -1,19 +1,9 @@
 """Assigning policy versions to GitLab targets, and resolving the policies in force (BAL-018).
 
-An assignment pins one immutable version to the instance, a group or a project. Resolution for
-a project walks project, namespace group, its ancestors, then the instance:
-
-- Every policy name assigned anywhere on that path applies once; different names add up.
-- For one name, the assignment nearest the target wins and the others are ``overridden``.
-- The winning version's ``spec.scope.groups`` then decides whether it applies: when the target
-  is outside the scope the name is ``out_of_scope`` and does not fall back to a farther
-  assignment, so a version that a nearer owner replaced is never applied by accident.
-- A personal project's namespace is a user, so its path goes straight to the instance and is
-  complete. When the namespace kind is unknown (not yet rediscovered), the namespace is looked
-  up as a group like any other.
-- A group on the path that is not in the inventory, or is missing or inaccessible, makes the
-  ancestry ``incomplete`` and is listed in ``gaps``. An incomplete resolution may lack policies
-  (or nearer overrides) assigned to the groups that could not be followed.
+For each policy name the assignment nearest the target wins. When the winner's scope excludes the
+target, the name is ``out_of_scope`` and does not fall back to a farther assignment, so a version
+a nearer owner replaced is never applied by accident. A group on the path that cannot be followed
+makes the resolution ``incomplete``, since it may hide policies or overrides.
 """
 
 from collections.abc import Callable, Sequence

@@ -1,11 +1,7 @@
-"""Changes on monitored default branches with the evidence recorded for each.
+"""Changes on monitored default branches with the evidence recorded for each
+(docs/CHANGE_EVIDENCE.md).
 
-See docs/CHANGE_EVIDENCE.md.
-
-Reading needs ``findings:read`` (every role). A change is a merged merge request, a direct push
-or a production deployment; each is backed by observations, newest first in its detail. With
-``as_of``, a change is shown as it stood then: only changes recorded by then, each from its
-newest observation collected by then and judged from it.
+With ``as_of`` each change is judged from its newest observation collected by then.
 """
 
 from collections.abc import Mapping, Sequence

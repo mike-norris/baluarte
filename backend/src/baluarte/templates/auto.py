@@ -1,18 +1,10 @@
-"""Automatic drift remediation, proposing only (roadmap M14.5,
-docs/CONFIGURATION_TEMPLATES.md#automatic-proposals).
+"""Automatic drift remediation, proposing only
+(docs/CONFIGURATION_TEMPLATES.md#automatic-proposals).
 
-A template assignment with ``auto_remediate`` asks Baluarte to propose, after each evaluation, a
-change set fixing the drift of the settings that assignment decides. The set is built exactly as
-a person's would be (each project's effective settings, from stored evidence), is created by
-Baluarte itself (``created_by_system``), and waits for the usual approval: one person, or two
-for a sensitive set. Nothing is approved or applied automatically.
-
-To avoid proposing the same thing over and over:
-
-- nothing is proposed while an earlier automatic set of the connection is still open (proposed,
-  approved, applying, paused or rolling back);
-- a set identical to one people rejected (same targets, values and skips) is not proposed
-  again; a different drift is.
+Sets are built as a person's would be and wait for the usual approval; nothing is approved or
+applied automatically. To avoid proposing the same thing over and over, nothing is proposed while
+an earlier automatic set is open, and a set identical to one people rejected is not proposed
+again.
 """
 
 import logging

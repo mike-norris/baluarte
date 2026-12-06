@@ -1,29 +1,10 @@
 """Label drift: where the groups and projects in a taxonomy's scope differ from it.
 
-Drift is computed, never stored: from the taxonomy in force, today's group tree and the latest
-label observation of each group and project (at a past moment with ``as_of``).
-
-The scope is cut into hierarchies. The root of each is a group in scope whose parent is not (with
-``placement: top_level_group`` and a scope of ``"*"``, every top-level group); it is where every
-taxonomy label should be defined, and its subgroups and projects inherit them. Per hierarchy and
-taxonomy label:
-
-- ``missing``: the root does not define it, so nothing in the hierarchy can rely on it. Reported
-  once, on the root.
-- ``misnamed``: a label whose name differs only in case or spacing, or is one of the label's
-  aliases, is defined instead of (or besides) the canonical name.
-- ``misplaced``: the root does not define it but a subgroup or project does.
-- ``duplicate``: the root defines it and a subgroup or project defines it again, shadowing it.
-- ``color`` and ``description``: the root's definition differs from the taxonomy.
-- ``unknown_label``: with ``strict: true``, a label the taxonomy does not name.
-- ``unknown``: a group or project whose labels could not be read. A hierarchy whose root could
-  not be read reports only that; nothing is claimed missing on evidence that does not exist.
-
-Projects in a personal namespace belong to no group and so to no hierarchy; they are left out.
-
-A GitHub connection's inventory is flat: organizations define no labels that repositories
-inherit, so each repository in scope is the root of its own hierarchy and must define every
-taxonomy label itself.
+Computed, never stored. Each hierarchy's root group is where every taxonomy label belongs, since
+subgroups and projects inherit it. A group or project whose labels could not be read is
+``unknown``, and nothing is claimed missing on evidence that does not exist. Personal projects
+belong to no hierarchy and are left out. GitHub organizations define no labels repositories
+inherit, so each GitHub repository is its own root.
 """
 
 from collections import defaultdict

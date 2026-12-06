@@ -11,6 +11,7 @@ import { LARGER_SCREEN } from "../ui/CapabilityGate";
 import { DecisionBar } from "../ui/DecisionBar";
 import { Dialog } from "../ui/Dialog";
 import { useDeviceClass } from "../ui/device";
+import { plural } from "../plural";
 
 export type PlanAction = "submit" | "approve" | "reject" | "apply";
 
@@ -61,10 +62,6 @@ const sendingLabels: Record<PlanAction, string> = {
   reject: "Rejecting…",
   apply: "Starting…",
 };
-
-function plural(count: number, one: string): string {
-  return `${String(count)} ${one}${count === 1 ? "" : "s"}`;
-}
 
 /**
  * Submit, approve, reject and apply for a reviewed plan. The buttons stay in view in a decision
@@ -182,7 +179,9 @@ export function PlanDecision<Plan extends DecidablePlan>({
         <code className="d-block text-break bg-transparent p-0 mb-3">{plan.plan_digest}</code>
       </>
     ),
-    reject: <p>{`Plan ${String(plan.id)} is closed and cannot be applied. Say why in the note.`}</p>,
+    reject: (
+      <p>{`Plan ${String(plan.id)} is closed and cannot be applied. Say why in the note.`}</p>
+    ),
     apply: (
       <p>
         {`${steps} will be written to GitLab in order. Each is read back first and skipped when already as intended, then read back again to verify it. The first unexpected result stops the plan.`}
@@ -193,20 +192,18 @@ export function PlanDecision<Plan extends DecidablePlan>({
   return (
     <>
       <DecisionBar summary={summary}>
-        {showSubmit && (
-          device !== "phone" && (
-            <button
-              type="button"
-              className="btn btn-primary"
-              disabled={past}
-              onClick={() => {
-                start("submit");
-              }}
-            >
-              <IconSend size={18} className="icon" aria-hidden="true" />
-              Submit for approval
-            </button>
-          )
+        {showSubmit && device !== "phone" && (
+          <button
+            type="button"
+            className="btn btn-primary"
+            disabled={past}
+            onClick={() => {
+              start("submit");
+            }}
+          >
+            <IconSend size={18} className="icon" aria-hidden="true" />
+            Submit for approval
+          </button>
         )}
         {decisionOpen && (
           <>

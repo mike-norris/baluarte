@@ -29,6 +29,7 @@ import { firstReason, MoreOptions, SubmitButton } from "../ui/FormParts";
 import { Loading } from "../ui/Loading";
 import { Offcanvas } from "../ui/Offcanvas";
 import { PageHeader } from "../ui/PageHeader";
+import { plural } from "../plural";
 
 function useCsrf(): string {
   const { session } = useAuth();
@@ -373,7 +374,7 @@ function PeopleSection({ csrf, version, canManage, onChanged, panel, setPanel }:
           ? "Every active person has a rate."
           : `${String(data.missing_rates)} active ${data.missing_rates === 1 ? "person has" : "people have"} no rate; their approved time will be unpriced.`}
         {data.missing_conversions > 0 &&
-          ` ${String(data.missing_conversions)} ${data.missing_conversions === 1 ? "rate has" : "rates have"} no exchange rate to the reporting currency.`}
+          ` ${plural(data.missing_conversions, "rate has", "rates have")} no exchange rate to the reporting currency.`}
       </p>
       {active.length === 0 ? (
         <EmptyState title="No people yet">
@@ -873,7 +874,7 @@ function ExchangeSection({ csrf, version, canManage, onChanged, panel, setPanel 
   );
 }
 
-/** The reporting currency, each person's rate and exchange rates (M17.1). Finance only. */
+/** The reporting currency, each person's rate and exchange rates. Finance only. */
 export function RatesPage() {
   const csrf = useCsrf();
   const { session } = useAuth();

@@ -1,4 +1,4 @@
-"""Labor cost (roadmap M17.3, docs/LABOR_COST.md#cost-calculation-m173).
+"""Labor cost (docs/LABOR_COST.md#cost-calculation-m173).
 
 Approved time priced at the rate in force and split by the classification that applies.
 ``costs:read`` is finance only: costs per person reveal rates. Deployment-wide, so only from the

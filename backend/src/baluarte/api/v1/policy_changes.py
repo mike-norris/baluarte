@@ -18,7 +18,6 @@ from baluarte import audit
 from baluarte.auth.dependencies import Principal, database, require
 from baluarte.auth.roles import Permission
 from baluarte.db.models import (
-    AppUser,
     GitLabGroup,
     GitLabInstance,
     GitLabProject,
@@ -29,6 +28,7 @@ from baluarte.policy import changes
 from baluarte.policy.changes import MAX_NOTE, Actor, Applied, ChangeConflict, NotAllowed
 from baluarte.policy.evaluation.runner import request_evaluation
 from baluarte.policy.schema import NAME_PATTERN
+from baluarte.users import display_names
 
 router = APIRouter(prefix="/policy-changes", tags=["policies"])
 
@@ -112,16 +112,8 @@ def _user_id(actor: str | None) -> int | None:
 
 
 def _names(db: Session, rows: Iterable[PolicyChange]) -> dict[int, str | None]:
-    ids: set[int] = set()
-    for row in rows:
-        for actor in (row.proposed_by, row.decided_by):
-            user_id = _user_id(actor)
-            if user_id is not None:
-                ids.add(user_id)
-    if not ids:
-        return {}
-    return dict(
-        db.execute(select(AppUser.id, AppUser.display_name).where(AppUser.id.in_(ids))).all()
+    return display_names(
+        db, (_user_id(actor) for row in rows for actor in (row.proposed_by, row.decided_by))
     )
 
 

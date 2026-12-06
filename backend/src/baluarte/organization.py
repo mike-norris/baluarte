@@ -1,13 +1,7 @@
-"""Organization and fiscal dimensions for reports (roadmap M19.1, docs/REPORTING.md).
+"""Organization and fiscal dimensions for reports (docs/REPORTING.md).
 
-Departments and cost centers are short lists administrators keep. A person has at most one of
-each on any date, from dated rows: past months keep the organization people had then, so a
-report groups each line by the person's department and cost center on its work date.
-
-The fiscal year starts in one month, deployment-wide, and has three-month quarters. Months stay
-the unit for time, cost and closing: a fiscal period only groups whole months, so regrouping
-never changes a month's figures. A change of start month takes effect from the first month of a
-fiscal year under the new start; the year before it is cut short.
+Assignments are dated, so past lines keep the department and cost center people had then. Fiscal
+periods only group whole months, so regrouping never changes a month's figures.
 """
 
 import re

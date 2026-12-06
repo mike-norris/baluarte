@@ -1,12 +1,7 @@
-"""``baluarte-sandbox``: prepare the sandbox's database (roadmap M20, docs/SANDBOX.md).
+"""``baluarte-sandbox``: prepare the sandbox's database (docs/SANDBOX.md).
 
-``baluarte-sandbox init`` marks an empty, migrated database as the sandbox's. It runs only with
-``BALUARTE_SANDBOX=true``, and the database refuses it once it holds users, connections, people
-or audit events. Running it again on a sandbox database does nothing.
-
-``baluarte-sandbox seed`` marks the database the same way, then fills it with fictional data
-dated from the start of today (UTC): ``baluarte.sandbox.seed``. A database that already holds a
-connection is left as it is.
+``init`` runs only with ``BALUARTE_SANDBOX=true``, and the database refuses it once it holds
+users, connections, people or audit events, so live data can never be marked as sandbox.
 """
 
 import argparse

@@ -1,19 +1,9 @@
-"""Workspaces and the connections in them (ADR-0013, roadmap M11).
+"""Workspaces and the connections in them (ADR-0013).
 
-A workspace is the isolation boundary. The ``default`` workspace (migration ``0029``) holds the
-existing data and the primary connection; others are created on the Workspaces page (M11.4).
-
-A request acts in one workspace and, within it, on one connection. ``baluarte.auth.dependencies``
-resolves them from the session and the ``X-Baluarte-Workspace`` and ``X-Baluarte-Connection``
-headers and records them on the request's database session with ``use``. Everything that needs
-them reads them back from that session:
-
-- ``current_workspace_id`` for records that belong to the workspace, queries that list them, and
-  audit events;
-- ``current_connection`` for the connection a page shows.
-
-Without a request (a job, the CLI) the default workspace and the primary connection apply, as
-before, unless the code passes them explicitly.
+A workspace is the isolation boundary. A request's workspace and connection are resolved by
+``baluarte.auth.dependencies`` and recorded on its database session with ``use``; without a
+request (jobs, the CLI) the default workspace (migration ``0029``) and the primary connection
+apply unless passed explicitly.
 """
 
 from collections.abc import Iterable, Mapping
@@ -178,7 +168,7 @@ def current_workspace_id(db: Session) -> int:
     return workspace_id if workspace_id is not None else default_workspace_id(db)
 
 
-# Roles per workspace (M11.4)
+# Roles per workspace
 
 
 def group_roles_of(value: Mapping[str, object] | None) -> dict[Role, frozenset[str]]:
@@ -228,15 +218,10 @@ def stored_roles(
     return parsed
 
 
-# Isolation (M11.4)
-#
-# Every ORM query on a session that ``use`` put in a workspace sees only that workspace's rows:
-# tables with ``workspace_id`` by that column, tables with ``instance_id`` through their
-# connection, and findings, tag assignments, notification deliveries and jobs through what they
-# belong to. Audit events without a workspace (before migration 0032, sign-in, deployment
-# settings) belong to the default workspace. Inserts are unaffected: they name their workspace.
-# Code that must see across workspaces in a request (a URL already connected elsewhere) passes
-# the ``ALL_WORKSPACES`` execution option. Jobs and the CLI open sessions without ``use``.
+# Isolation: every ORM query on a session ``use`` put in a workspace sees only that workspace's
+# rows, so no route can leak another's by forgetting a filter. Audit events without a workspace
+# (before migration 0032, sign-in, deployment settings) belong to the default one. Code that must
+# see across workspaces (a URL already connected elsewhere) passes ``ALL_WORKSPACES``.
 
 ALL_WORKSPACES = "baluarte_all_workspaces"
 

@@ -1,31 +1,15 @@
 """Read time logged in GitLab and issue estimates (docs/TIME_TRACKING.md, ADR-0010).
 
-The ``gitlab.collect_time`` job runs after each project discovery, as a collection run of kind
-``time``, for every active, unarchived project in monitoring scope. Every request is a GET with
-the read-only token; GraphQL queries are sent with GET as well.
+Read-only: every request, GraphQL included, is a GET with the read-only token.
 
-- Time logs: GraphQL ``project(fullPath) { timelogs(startTime, endTime, first, after) }`` with
-  each log's ``id``, ``spentAt``, ``timeSpent``, ``summary``, ``user { username name }`` and the
-  ``issue`` or ``mergeRequest`` it was logged on (iid, labels, milestone). A project's first
-  collection reads back ``lookback_days``; later ones read from ``reread_days`` ago, so a log
-  deleted in GitLab is noticed and marked removed. A log backdated further than that is not
-  picked up until it falls in a later window. The results are also filtered by ``spentAt`` here,
-  since GitLab's date filters have been inexact on some versions.
-- Estimates: ``GET /projects/:id/issues?scope=all&updated_after=...`` with each issue's
-  ``time_stats`` (``time_estimate``, ``total_time_spent``), state, labels and milestone.
-- Display names, for timecards: from each log's ``user { name }``, and for people with no log
-  read again, ``GET /users?username=...``.
-- Issue context, for timecards: GraphQL ``project(fullPath) { workItems(iids) }`` with each
-  issue's type, title, parent, ancestors (the first is the top-level one, usually an epic),
-  milestone, iteration and estimate. Read for issues with logged time that have no context yet,
-  were updated since the last read, or were last read more than ``CONTEXT_MAX_AGE`` ago. On a
-  GitLab without iterations the query is sent again without them, and iterations are recorded
-  as unsupported rather than as none.
+- Later collections re-read ``reread_days`` so logs deleted in GitLab are noticed; a log
+  backdated further is picked up only in a later window. Results are filtered by ``spentAt``
+  here too, since GitLab's date filters have been inexact on some versions.
+- On a GitLab without iterations the work item query is resent without them, and iterations are
+  recorded as unsupported rather than none.
 
-The summary of a log is never stored: only its SHA-256, in the observation and the time entry.
-Each read is an observation (``TIMELOG_SOURCE`` or ``ESTIMATE_SOURCE``). A read GitLab refuses,
-or a field it does not know, is recorded with its status and leaves the time unknown, never zero.
-A 401 stops the collection.
+A log's summary is never stored, only its SHA-256. A refused read or unknown field leaves the time
+unknown, never zero. A 401 stops the collection.
 """
 
 import hashlib

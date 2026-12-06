@@ -33,6 +33,7 @@ import {
   valueText,
 } from "./format";
 import { stateLabel } from "../ui/stateLabel";
+import { plural } from "../plural";
 
 const DEFAULT_DAYS = 30;
 const REASSESS_DAYS = 90;
@@ -198,7 +199,7 @@ export function AlignmentPanel({
                 value={loaded.data.projects_unknown}
                 footnote={
                   loaded.data.expiring_exceptions > 0
-                    ? `${String(loaded.data.expiring_exceptions)} ${loaded.data.expiring_exceptions === 1 ? "exception ends" : "exceptions end"} within 14 days`
+                    ? `${plural(loaded.data.expiring_exceptions, "exception ends", "exceptions end")} within 14 days`
                     : undefined
                 }
               />

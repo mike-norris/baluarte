@@ -1,4 +1,4 @@
-"""Register export packages (roadmap M12.4, docs/ISSUE_REGISTER.md#exports).
+"""Register export packages (docs/ISSUE_REGISTER.md#exports).
 
 Building a package needs ``evidence:package`` (admin, analyst and auditor), like an audit-period
 evidence package. It is audited twice: ``register.export_created`` with the scope when it is

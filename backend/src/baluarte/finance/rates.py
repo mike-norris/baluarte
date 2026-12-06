@@ -1,19 +1,10 @@
-"""The reporting currency, exchange rates and rates per person (roadmap M17.1,
-docs/LABOR_COST.md#finance-role-and-rates-m171).
+"""The reporting currency, exchange rates and rates per person
+(docs/LABOR_COST.md#finance-role-and-rates-m171).
 
-- One reporting currency for the deployment, set by finance before any exchange rate. It changes
-  only while no exchange rate to it is open, so no conversion is reinterpreted.
-- An exchange rate gives one unit of a currency in the reporting currency from a date. The rate
-  in force on a day is the latest open one on or before it; with none, a cost is unpriced, never
-  converted at a guess.
-- A rate gives a person's hourly amount from a date, ``employee`` or ``contractor``, in a
-  currency, with a loaded-cost factor. The rate in force on a day is the latest open one on or
-  before it. A rate is never edited: a later one supersedes it, or it is ended with a reason when
-  it was entered in error.
-
-Changes are audited as ``reporting_currency.set``, ``exchange_rate.*`` and ``rate.*``. Pay is
-personal: a rate's audit entry names the person, kind, currency and date, never the amount, which
-only ``rates:read`` reads from ``labor_rate`` itself.
+The reporting currency changes only while no exchange rate to it is open, so no conversion is
+reinterpreted. Without an exchange rate a cost is unpriced, never converted at a guess. Rates are
+never edited, only superseded or ended. Pay is personal: audit entries never hold the amount,
+which only ``rates:read`` can read.
 """
 
 import re

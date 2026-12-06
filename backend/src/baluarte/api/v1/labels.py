@@ -1,16 +1,8 @@
 """The label taxonomy, label drift, and label plans (docs/LABELS.md, ADR-0009).
 
-- The taxonomy is proposed with ``policy:write`` and, while baseline review is required,
-  approved or rejected by someone else with ``policy:write``; reading it needs
-  ``findings:read``.
-- Drift and the labels of one group or project need ``findings:read``. Both take ``as_of``.
-- Plans are created and submitted with ``remediation:plan``, approved or rejected by someone
-  other than their creator with ``remediation:approve``, and applied with ``remediation:plan``
-  once approved. Applying is the only path in Baluarte that writes to GitLab: it needs
-  ``BALUARTE_LABEL_WRITES=true`` and a stored label write token, and never deletes a label.
-
-Every change needs the ``X-CSRF-Token`` header and is audited. Refusals are
-``{detail: {code, message, reasons}}``.
+Nobody approves their own plan. Applying a plan writes to GitLab, so it needs
+``BALUARTE_LABEL_WRITES=true`` and a stored label write token, and never deletes a label. Every
+change needs the ``X-CSRF-Token`` header and is audited.
 """
 
 from datetime import datetime
@@ -27,7 +19,6 @@ from baluarte.auth.dependencies import Principal, database, require
 from baluarte.auth.roles import Permission
 from baluarte.db.models import (
     MAX_TAXONOMY_JUSTIFICATION,
-    AppUser,
     GitLabInstance,
     LabelPlan,
     LabelTaxonomy,
@@ -43,6 +34,7 @@ from baluarte.labels.plans import NothingToPlan, PlanConflict, ScopeTooLarge
 from baluarte.policy.changes import Actor, ChangeConflict, NotAllowed, review_required
 from baluarte.policy.loader import PolicyInvalid
 from baluarte.policy.schema import GROUP_PATTERN
+from baluarte.users import display_names
 from baluarte.workspaces import current_connection, current_settings
 
 router = APIRouter(prefix="/labels", tags=["labels"])
@@ -81,15 +73,6 @@ class Person(BaseModel):
     actor: str
     user_id: int | None
     display_name: str | None
-
-
-def _people(db: Session, user_ids: set[int | None]) -> dict[int, str | None]:
-    ids = {user_id for user_id in user_ids if user_id is not None}
-    if not ids:
-        return {}
-    return dict(
-        db.execute(select(AppUser.id, AppUser.display_name).where(AppUser.id.in_(ids))).all()
-    )
 
 
 def _person(actor: str | None, user_id: int | None, names: dict[int, str | None]) -> Person | None:
@@ -170,7 +153,9 @@ class RejectIn(BaseModel):
 def _versions(
     db: Session, rows: list[LabelTaxonomy], current: LabelTaxonomy | None, as_of: datetime | None
 ) -> list[TaxonomyVersion]:
-    names = _people(db, {u for r in rows for u in (r.proposed_by_user_id, r.decided_by_user_id)})
+    names = display_names(
+        db, {u for r in rows for u in (r.proposed_by_user_id, r.decided_by_user_id)}
+    )
     found = []
     for row in rows:
         state: Any = row.state
@@ -726,7 +711,7 @@ def _plan_out(db: Session, plan_id: int) -> LabelPlanOut:
     if found is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "No such label plan")
     row, state = found
-    names = _people(db, {row.created_by_user_id, row.decided_by_user_id})
+    names = display_names(db, {row.created_by_user_id, row.decided_by_user_id})
     progress = {entry["step"]: entry for entry in row.progress}
     steps = []
     for step in row.plan.get("steps", []):
@@ -899,7 +884,9 @@ def list_plans(
     if after_id is not None:
         statement = statement.where(LabelPlan.id < after_id)
     rows = list(db.execute(statement.order_by(LabelPlan.id.desc()).limit(limit + 1)).all())
-    names = _people(db, {u for r, _ in rows for u in (r.created_by_user_id, r.decided_by_user_id)})
+    names = display_names(
+        db, {u for r, _ in rows for u in (r.created_by_user_id, r.decided_by_user_id)}
+    )
     items = [_summary(row, row_state, names) for row, row_state in rows[:limit]]
     return LabelPlanPage(items=items, next_after_id=items[-1].id if len(rows) > limit else None)
 

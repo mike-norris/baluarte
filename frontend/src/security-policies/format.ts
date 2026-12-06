@@ -13,6 +13,7 @@ import type {
 } from "../api/securityPolicies";
 import { policyTypes } from "../api/securityPolicies";
 import { SECURITY_POLICIES_VIEW } from "../policies/format";
+import { plural } from "../plural";
 import { formatTime } from "../time";
 import { readPolicyYaml, type YamlValue } from "./yaml";
 
@@ -246,10 +247,7 @@ function approvalSummary(policy: Mapping, lines: string[], notable: Notable[]): 
       ...strings(action.user_approvers),
       ...strings(action.group_approvers),
     ];
-    const required =
-      count === null
-        ? "Requires approval"
-        : `Requires ${String(count)} ${count === 1 ? "approval" : "approvals"}`;
+    const required = count === null ? "Requires approval" : `Requires ${plural(count, "approval")}`;
     lines.push(`${required}${who.length > 0 ? ` from ${listText(who)}` : ""}.`);
   }
   const rules = asList(policy.rules)

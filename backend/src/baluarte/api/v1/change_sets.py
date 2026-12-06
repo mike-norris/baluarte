@@ -1,14 +1,9 @@
-"""Template change sets and saved selections (roadmap M14.3).
+"""Template change sets and saved selections.
 
-Reading needs ``findings:read``. Previewing a selection, saving one and creating or withdrawing a
-change set need ``changes:plan``; approving or rejecting needs ``changes:approve`` and
-someone other than the creator (two different people for a sensitive set). Every change needs
-the CSRF header and is audited. Building and deciding never call the provider
-(docs/CONFIGURATION_TEMPLATES.md#change-sets).
-
-Applying, continuing, cancelling and rolling back (roadmap M14.4) need ``changes:approve`` and
-queue jobs that write with the template write token, only while ``BALUARTE_TEMPLATE_WRITES`` is
-true (docs/CONFIGURATION_TEMPLATES.md#execution).
+Building and deciding never call the provider (docs/CONFIGURATION_TEMPLATES.md#change-sets).
+Nobody approves their own set, and a sensitive set needs two different approvers. Applying only
+queues jobs, which write only while ``BALUARTE_TEMPLATE_WRITES`` is true
+(docs/CONFIGURATION_TEMPLATES.md#execution). Every change needs the CSRF header and is audited.
 """
 
 from datetime import datetime
@@ -24,7 +19,6 @@ from baluarte import audit
 from baluarte.auth.dependencies import Principal, database, require
 from baluarte.auth.roles import Permission
 from baluarte.db.models import (
-    AppUser,
     GitLabInstance,
     SavedSelection,
     TemplateChangeItem,
@@ -46,6 +40,7 @@ from baluarte.templates.drift import ProjectRef
 from baluarte.templates.loader import TemplateInvalid
 from baluarte.templates.selection import Selection, select_projects
 from baluarte.templates.verify import verify
+from baluarte.users import display_names
 from baluarte.workspaces import current_connection, settings_of, workspace_of
 
 router = APIRouter(tags=["templates"])
@@ -300,7 +295,7 @@ class ChangeSetSummary(BaseModel):
     decision_note: str | None
     development_decision: bool
     ended_at: datetime | None
-    # Applying (M14.4). Targets with at least one change, and how many the stages allow so far.
+    # Applying. Targets with at least one change, and how many the stages allow so far.
     changing_targets: int
     stage_targets: int
     applied_by: UserRef | None
@@ -312,7 +307,7 @@ class ChangeSetSummary(BaseModel):
     rollback_started_at: datetime | None
     # Why the last run stopped before its stage was done.
     halt_reason: str | None
-    # Why the change is wanted (M14.6); None for sets created before it was recorded.
+    # Why the change is wanted; None for sets created before it was recorded.
     rationale: str | None
 
 
@@ -408,23 +403,20 @@ def _source_kind(
 def _summaries(
     db: Session, rows: list[TemplateChangeSet], states: dict[int, str]
 ) -> list[dict[str, Any]]:
-    ids = {
-        user
-        for row in rows
-        for user in (
-            row.created_by_user_id,
-            row.first_approved_by_user_id,
-            row.decided_by_user_id,
-            row.applied_by_user_id,
-            row.cancelled_by_user_id,
-            row.rollback_by_user_id,
-        )
-        if user is not None
-    }
-    names = (
-        dict(db.execute(select(AppUser.id, AppUser.display_name).where(AppUser.id.in_(ids))).all())
-        if ids
-        else {}
+    names = display_names(
+        db,
+        (
+            user
+            for row in rows
+            for user in (
+                row.created_by_user_id,
+                row.first_approved_by_user_id,
+                row.decided_by_user_id,
+                row.applied_by_user_id,
+                row.cancelled_by_user_id,
+                row.rollback_by_user_id,
+            )
+        ),
     )
 
     def user(user_id: int | None) -> UserRef | None:
@@ -491,17 +483,7 @@ def _out(db: Session, row: TemplateChangeSet) -> ChangeSetOut:
     instance = db.get(GitLabInstance, row.instance_id)
     checked = verify(db, instance, items) if instance is not None else []
     runs = records.runs_of(db, [row.id]).get(row.id, [])
-    names = (
-        dict(
-            db.execute(
-                select(AppUser.id, AppUser.display_name).where(
-                    AppUser.id.in_({run.user_id for run in runs})
-                )
-            ).all()
-        )
-        if runs
-        else {}
-    )
+    names = display_names(db, (run.user_id for run in runs))
     return ChangeSetOut(
         **summary,
         document=row.document,

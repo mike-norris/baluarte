@@ -1,20 +1,8 @@
 """Projects, groups and personal namespaces taken out of monitoring, and brought back.
 
-An organization excludes projects it does not want judged (R&D, personal experiments) with a
-justification. Excluded projects stay in the inventory, so it still shows everything discovery
-found, but they are not evaluated, not read in detail and not counted.
-
-A project is excluded while an ``active`` exclusion names it, one of its namespace's groups
-(a group exclusion covers its subgroups and their projects), or, for a project in a personal
-namespace, ``personal_namespaces``. :func:`coverage` answers that for the whole instance at once,
-and names the covering exclusion: the project's own, else its nearest group's, else the
-personal-namespace one.
-
-Review follows the ``governance`` setting exactly like baseline and control-mapping changes:
-while it is required a batch is ``proposed`` until someone with ``policy:write`` other than the
-proposer approves or rejects it; otherwise it is ``active`` at once and recorded
-``self_approved``. Ending an exclusion widens monitoring again, so it needs a justification but
-no second person. A database trigger enforces the lifecycle again.
+Excluded projects stay in the inventory, so it still shows everything discovery found. Review
+follows the ``governance`` setting like baseline changes, enforced again by a trigger. Ending an
+exclusion widens monitoring, so it needs a justification but no second person.
 """
 
 import hashlib

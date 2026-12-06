@@ -1,11 +1,8 @@
 """The operating profile in force: the frameworks chosen and the operating settings.
 
-Stored in the ``operations`` setting, except ``require_review``, which stays in the
-``governance`` setting that baseline changes read (``baluarte.policy.changes``). A session limit
-the environment sets wins and cannot be changed here; its source is ``deployment``.
-
-Changing the profile is refused when a value misses the minimum of the selected frameworks and
-no exception is in force for its control (``baluarte.compliance.exceptions``).
+``require_review`` stays in the ``governance`` setting because baseline changes read it there. A
+session limit set in the environment wins. A value below the selected frameworks' minimum is
+refused unless an exception is in force for its control.
 """
 
 from dataclasses import dataclass

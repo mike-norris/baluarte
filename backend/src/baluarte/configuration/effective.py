@@ -1,15 +1,8 @@
 """The settings in force: the deployment's environment first, then the web UI (ADR-0008).
 
-Precedence is per section. When the environment configures sign-in (or GitLab) at all, that
-section comes only from the environment and the web UI cannot change it. Otherwise the section
-stored in the database applies.
-
-Session limits come from the environment when it sets them, else from the operating profile
-(``baluarte.compliance.operations``), else the defaults, whichever section sign-in comes from.
-
-Stored results are cached for ``CACHE_SECONDS``, so every API and worker process picks up a change
-made in the web UI within that time without a restart; the process that made the change calls
-``invalidate`` and sees it at once. Failures, and the environment's settings, are not cached.
+A section the environment configures at all comes only from the environment. Stored results are
+cached for ``CACHE_SECONDS`` so every process picks up a UI change without a restart; the process
+that made it calls ``invalidate``. Failures and environment settings are not cached.
 """
 
 import logging

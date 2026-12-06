@@ -1,4 +1,4 @@
-"""Change set records (roadmap M14.6, docs/CONFIGURATION_TEMPLATES.md#records).
+"""Change set records (docs/CONFIGURATION_TEMPLATES.md#records).
 
 What an auditor needs about a bulk change, from rows that are never edited: who requested,
 approved and executed it, why, which template version and scope, when, the exact before and

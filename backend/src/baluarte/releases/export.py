@@ -1,26 +1,10 @@
-"""Audit release packages: one production release and its evidence (RG.4).
+"""Audit release packages: one production release and its evidence
+(docs/RELEASE_GOVERNANCE.md#audit-release-export-rg4).
 
-docs/RELEASE_GOVERNANCE.md#audit-release-export-rg4. A package is one ZIP for one production
-deployment, built from stored evidence plus the release pipeline's reports. It never holds source
-code. It holds:
-
-- ``README.txt``: a readable summary (the release, who did what, the judgment, gaps, how to
-  verify)
-- ``release.json``: the deployment, who started, approved and deployed it, its GitLab release,
-  the practice in force and the release judged against it, the release protections in force, the
-  previous production release and the range of changes
-- ``release_notes.md``: the GitLab release's notes, when it has some
-- ``merge_requests.csv``: the merge requests and direct pushes since the previous production
-  release, with approvals, review, pipeline and tests
-- ``observations.jsonl``: every observation the package rests on, with its ``payload_digest``
-- ``reports.csv`` and ``reports/<sha256>``: the release pipeline's reports, each stored once by
-  its SHA-256 or listed with why it was not fetched (``baluarte.releases.reports``)
-- ``gaps.csv``: what is missing or could not be judged
-- ``manifest.json`` and ``SHA256SUMS``, as in evidence exports
-
-The manifest's SHA-256 is recorded in the ``release.export_completed`` audit event;
-``baluarte-verify-export`` checks a package offline. Text values pass through the log redactor; an
-observation that would need redacting is withheld with its digest rather than altered.
+Built from stored evidence plus the release pipeline's reports; never holds source code. The
+manifest's SHA-256 is recorded in the ``release.export_completed`` audit event, and
+``baluarte-verify-export`` checks a package offline. Text passes the log redactor; an observation
+that would need redacting is withheld with its digest rather than altered.
 """
 
 import csv

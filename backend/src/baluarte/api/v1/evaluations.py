@@ -160,7 +160,7 @@ class FindingOut(BaseModel):
     # The framework controls the rule's type supports in the effective control mapping
     # (docs/CONTROL_MAPPING.md).
     controls: list[ControlRef] = []
-    # Owner and deadline (docs/EVIDENCE_MANAGEMENT.md, M15.5): today's, so null with ``as_of``.
+    # Owner and deadline (docs/EVIDENCE_MANAGEMENT.md): today's, so null with ``as_of``.
     owner: UserRef | None = None
     # The last day to fix it; ``due_source`` is ``default`` (from the severity) or ``person``.
     due_on: date | None = None

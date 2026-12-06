@@ -1,24 +1,12 @@
-"""Create and install the GitHub App from Baluarte (roadmap M22.3, docs/GITHUB_INTEGRATION.md).
+"""Create and install the GitHub App from Baluarte (docs/GITHUB_INTEGRATION.md).
 
-Three steps, each started by an admin in their browser:
+The admin's browser carries each step. Only the one-time ``state``'s SHA-256 is kept, and it must
+belong to the same admin and be under an hour old. The App's private key and webhook secret are
+sealed as soon as GitHub returns them, so nobody sees the key. The installation ID in the return
+URL can be edited by anyone, so it is confirmed with GitHub, signed as the App, before connecting.
 
-1. ``start``: Baluarte writes the App's manifest (read permissions only, no webhook) and a
-   one-time ``state``, keeping only the state's SHA-256. The browser posts the manifest to the
-   organization's *new App* page on github.com, where the admin creates the App.
-2. ``convert``: GitHub sends the browser back with a one-time code and the state. Baluarte checks
-   the state belongs to this admin and is less than an hour old, then exchanges the code
-   (``POST /app-manifests/{code}/conversions``) for the App's ID, private key and webhook secret,
-   and seals the key and secret at once. Nobody sees or copies the key.
-3. ``install``: after the admin installs the App, GitHub sends the browser back with an
-   installation ID. Anyone can edit that URL, so the ID is not trusted: Baluarte asks GitHub,
-   signed as the App, for the installation (``GET /app/installations/{id}``), and connects only
-   when it belongs to this App and the organization the App was created for.
-
-The App is created without a webhook: most deployments sit on a private network that GitHub
+The App has read permissions only and no webhook: most deployments sit on private networks GitHub
 cannot reach, and scheduled collection reads everything anyway.
-
-Requests: the code exchange and the installation lookup. With the installation token exchange in
-``client.AppAuth`` they are the only requests to GitHub that are not reads of the organization.
 """
 
 import hashlib

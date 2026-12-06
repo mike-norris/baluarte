@@ -1,6 +1,6 @@
 /**
- * Client for portfolio planning (roadmap M18.1): portfolios, programs, initiatives and
- * milestones at fixed levels, with product labels on initiatives.
+ * Client for portfolio planning: portfolios, programs, initiatives and milestones at fixed levels,
+ * with product labels on initiatives.
  */
 
 import { ApiError, getJson } from "./client";
@@ -190,7 +190,7 @@ export function getDelivery(id: number, signal?: AbortSignal): Promise<Delivery>
   return getJson(`${BASE}/items/${String(id)}/delivery`, undefined, signal);
 }
 
-// Dependencies, risks, assumptions and delivery status (M18.3) ----------------------------------
+// Dependencies, risks, assumptions and delivery status --------------------------------------------
 
 export type DependencyKind = "blocks" | "relates";
 export type RiskLevel = "low" | "medium" | "high";
@@ -359,7 +359,7 @@ export function getStanding(id: number, signal?: AbortSignal): Promise<Standing>
   return getJson(`${BASE}${item(id, "standing")}`, undefined, signal);
 }
 
-// Teams, capacity and allocations (M18.4) ------------------------------------------------------
+// Teams, capacity and allocations -----------------------------------------------------------------
 
 export interface TeamMember {
   id: number;
@@ -476,7 +476,7 @@ export function getCapacity(month: string, signal?: AbortSignal): Promise<MonthP
   return getJson(`${BASE}/capacity`, { month }, signal);
 }
 
-// Time, budgets and cost (M18.5) ---------------------------------------------------------------
+// Time, budgets and cost --------------------------------------------------------------------------
 
 export interface Budget {
   id: number;

@@ -1,19 +1,8 @@
 """Manager trends: weekly or monthly points for a group, a tag or the whole instance.
 
-Each point is the state at the end of its bucket:
-
-- ``findings_open``: failing results by severity in the evaluation run in force at the bucket's
-  end (the latest successful run finished by then), for the selected projects.
-- ``rule_pass_rate``: passing over passing and failing results in that run; null without either.
-- ``change_review_rate``: merge requests and direct pushes that landed in the bucket and passed
-  the review check, over all of them; null without changes.
-- ``time_spent_seconds``: time logged in the bucket (not removed); null before time was collected.
-
-The projects are the ones in monitoring scope and under the group or with the tag today: the
-inventory keeps no history of the tree or of tags. Every figure is read with one grouped query
-over an index (``ix_evaluation_run_outcome``, ``ix_change_record_project_changed``,
-``ix_time_entry_instance_spent``), so the cost grows with the number of buckets and runs, not
-with history. At most ``MAX_BUCKETS`` buckets per request.
+The inventory keeps no history of the tree or tags, so projects are selected as they are today.
+Each figure is one grouped query over an index, so cost grows with buckets and runs, not history;
+``MAX_BUCKETS`` caps a request.
 """
 
 from collections import Counter, defaultdict

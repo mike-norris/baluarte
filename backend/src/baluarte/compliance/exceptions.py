@@ -1,10 +1,7 @@
 """Compliance exceptions: recorded, time-limited departures from the operating profile.
 
-An exception in force lets its control be unmet: a setting may be saved below the profile's
-minimum, and the posture shows the control ``excepted``. While two-person review is required
-(the ``governance`` setting) a new exception is ``proposed`` and someone other than the requester
-must approve it; otherwise it is approved at once and recorded ``self_approved``. Exceptions
-are never deleted; one ends by expiring or being revoked. The database enforces the lifecycle
+Review follows the ``governance`` setting; self-approval is recorded as ``self_approved``.
+Exceptions are never deleted, only expired or revoked, and the database enforces the lifecycle
 again (migration 0016).
 """
 

@@ -1,7 +1,7 @@
 import { getJson } from "../api/client";
 import { reviewItem, type ReviewItem, type ReviewItemOut, type ReviewKind } from "../reviews/queue";
 
-/** The person's own tasks (roadmap M21.1, docs/FORMS_AND_ACTIONS.md). */
+/** The person's own tasks (docs/FORMS_AND_ACTIONS.md). */
 export type TaskKind = "timesheet_rejected" | "timesheet_missing" | "period_close" | "finding_due";
 
 export interface Task {

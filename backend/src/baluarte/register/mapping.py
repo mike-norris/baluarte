@@ -1,21 +1,10 @@
 """Issue-to-control mappings: which auditable issue supports which control, and with what.
 
-A mapping names one framework control and one auditable issue, with an overall rationale, and
-cites items of the issue's captured evidence (M12.2), each with its own rationale: a comment, a
-history event, a merge request with its approvals and pipelines, a pipeline, a release, a
-linked issue, an attachment or the description. It is pinned to the capture it cites, so a
-later capture never silently changes what it rests on; a newer capture is shown as a gap to
-review.
-
-Review follows the ``governance`` setting exactly like control mapping changes
-(``baluarte.controls.changes``): while it is required a mapping is ``proposed`` until someone
-with ``policy:write`` other than the proposer approves it; otherwise it is ``active`` at once and
-recorded ``self_approved``. A mapping is never edited: a revision supersedes it and the old one
-is withdrawn when the revision takes effect. A trigger enforces the lifecycle again.
-
-Audit periods are named date ranges. Each cited item is dated from the capture, so evidence
-inside a period is kept apart from later remediation. Closing an issue is never taken as proof
-that a control works: a mapping that cites only the closure says so.
+A mapping is pinned to the capture it cites, so a later capture never silently changes what it
+rests on (a newer one shows as a gap). Review follows the ``governance`` setting like control
+mapping changes, and a trigger enforces the lifecycle again. A mapping is never edited; a revision
+supersedes it. Cited items are dated from the capture so evidence inside a period is kept apart
+from later remediation. Closing an issue is never taken as proof that a control works.
 """
 
 from collections.abc import Iterable, Mapping, Sequence
@@ -142,7 +131,7 @@ def items(payload: Mapping[str, Any]) -> dict[str, EvidenceItem]:
         found.setdefault(key, EvidenceItem(key, kind, label, parse_time(at)))
 
     issue = payload.get("issue") or {}
-    # GitHub captures (roadmap M13.5) name pull requests and workflow runs as GitHub does.
+    # GitHub captures name pull requests and workflow runs as GitHub does.
     github = payload.get("provider") == "github"
     change, mark, run = (
         ("Pull request", "#", "Workflow run") if github else ("Merge request", "!", "Pipeline")

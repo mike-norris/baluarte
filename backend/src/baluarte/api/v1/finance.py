@@ -1,4 +1,4 @@
-"""Rates for labor cost (roadmap M17.1, docs/LABOR_COST.md#finance-role-and-rates-m171).
+"""Rates for labor cost (docs/LABOR_COST.md#finance-role-and-rates-m171).
 
 Finance keeps the reporting currency, exchange rates and each person's rate. Pay is read only
 with ``rates:read`` and changed only with ``rates:manage``, held by the ``finance`` role and never

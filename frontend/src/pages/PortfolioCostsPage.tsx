@@ -194,7 +194,7 @@ function BudgetForm({
   );
 }
 
-/** Approved time, cost, estimates and budgets per initiative (M18.5). */
+/** Approved time, cost, estimates and budgets per initiative. */
 export function PortfolioCostsPage() {
   const { session } = useAuth();
   const user = session.status === "signed_in" ? session.user : null;

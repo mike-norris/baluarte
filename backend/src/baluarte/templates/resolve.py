@@ -1,4 +1,4 @@
-"""A project's effective template settings (roadmap M14.1, docs/CONFIGURATION_TEMPLATES.md).
+"""A project's effective template settings (docs/CONFIGURATION_TEMPLATES.md).
 
 The project's path is walked nearest first, as for baselines: the project, its groups up to the
 top level, then the connection. For each setting key the nearest assignment that sets it decides,

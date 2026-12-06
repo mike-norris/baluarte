@@ -1,4 +1,4 @@
-"""Planning structure (roadmap M18.1, docs/PORTFOLIO.md#planning-structure-m181).
+"""Planning structure (docs/PORTFOLIO.md#planning-structure-m181).
 
 Portfolios hold programs, programs hold initiatives and initiatives hold milestones: fixed
 levels, one parent each, so roll-ups add up without double counting. Products are labels on

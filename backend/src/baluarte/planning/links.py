@@ -1,16 +1,8 @@
-"""Links from plans to provider work (roadmap M18.2, docs/PORTFOLIO.md#links-to-provider-work-m182).
+"""Links from plans to provider work (docs/PORTFOLIO.md#links-to-provider-work-m182).
 
-Initiatives and milestones link to GitLab and GitHub projects, epics, issues and merge or pull
-requests, named by reference (``group/project``, ``group&5``, ``group/project#12``,
-``group/project!3``). Nothing is written to the providers.
-
-A work item has at most one open link per scope (initiative or milestone), so it belongs to one
-initiative at a time. The most specific link wins: an issue linked directly belongs there even
-when its epic or project is linked elsewhere; then the issue's epic; then its project. Links are
-effective-dated and ended, never deleted, so the links in force on a past day can be read back.
-A milestone's links stay within its initiative's work.
-
-Audited as ``plan_link.added`` and ``plan_link.ended``.
+Nothing is written to the providers. One open link per work item and scope keeps each item in one
+initiative at a time, and the most specific link wins. Links are ended, never deleted, so past
+links can be read back. Audited as ``plan_link.added`` and ``plan_link.ended``.
 """
 
 from collections.abc import Sequence

@@ -1,20 +1,8 @@
-"""Engineering and security dashboards (roadmap M19.4, docs/REPORTING.md).
+"""Engineering and security dashboards (docs/REPORTING.md).
 
-Two dashboards over a window of whole weeks (Monday to Sunday, at most a year):
-
-- **Delivery:** the four DORA metrics, each only where its source data exists and otherwise
-  unavailable with the reason, beside the review and pipeline pass rates already judged on
-  every change.
-- **Security and compliance:** findings opened and resolved by severity, unresolved and overdue
-  findings, exceptions active and expiring, and rule results from the evaluation history; with
-  the rule coverage and evidence gaps of the deployment, which belong to no project.
-
-Each can be grouped by project, team (the projects its members logged time on in the window) or
-initiative (through plan links, the most specific link in force on the day), and never by
-person: no figure names or ranks an engineer, and groups are listed by name. Every figure keeps
-the items behind it (changes, deployments, issues, findings, exceptions), which ``items`` lists.
-
-Projects excluded from monitoring are left out, as everywhere else.
+DORA metrics appear only where their source data exists, otherwise unavailable with the reason.
+Figures are never grouped by person: no figure names or ranks an engineer. Every figure keeps the
+items behind it. Projects excluded from monitoring are left out, as everywhere else.
 """
 
 import re
@@ -52,7 +40,6 @@ from baluarte.reports.engine import ReportRefused
 from baluarte.scope.exclusions import excluded_projects
 from baluarte.workspaces import current_connection_id
 
-Grouping = Literal["project", "team", "initiative"]
 GROUPINGS: tuple[str, ...] = ("project", "team", "initiative")
 MAX_DAYS = 371
 MAX_ITEMS = 500

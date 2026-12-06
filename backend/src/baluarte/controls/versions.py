@@ -1,13 +1,8 @@
-"""Framework versions as data (roadmap M15.1, docs/EVIDENCE_MANAGEMENT.md#framework-versions-m151).
+"""Framework versions as data (docs/EVIDENCE_MANAGEMENT.md#framework-versions-m151).
 
-Each edition of a framework is a ``framework_version`` row and its controls ``framework_control``
-rows; one version per framework is current. Records (mapping changes, issue mappings, and later
-assessments and evidence) pin the version they were made against. The built-in catalogue
-(``baluarte.controls.catalogue``) describes the current versions, and a test keeps the two equal.
-
-An organization may describe a control in its own words for its own use. Each description is a
-new row (the latest is in force, an empty one clears it) and is audited; it never becomes part of
-the built-in catalogue or the evidence of what a framework says.
+Records pin the version they were made against. A test keeps the built-in catalogue equal to the
+current versions. An organization's own control descriptions are audited and never become part of
+the catalogue or the evidence of what a framework says.
 """
 
 from dataclasses import dataclass
@@ -23,10 +18,6 @@ from baluarte.db.models import (
     FrameworkVersion,
 )
 from baluarte.workspaces import current_workspace_id
-
-
-class UnknownControl(LookupError):
-    """No such control in that framework version."""
 
 
 @dataclass(frozen=True)

@@ -1,24 +1,10 @@
 """Collection freshness: is each kind of GitLab data current, and did its last run succeed?
 
-The status of a kind is decided by its runs:
-
-- ``failed``: the latest finished run failed, whatever succeeded before it. A failure is never
-  hidden behind an older success.
-- ``never``: no run has finished.
-- ``stale``: the latest finished run succeeded, but longer ago than ``stale_after``.
-- ``partial``: the latest run finished but some resources could not be confirmed.
-- ``fresh``: the latest run succeeded within ``stale_after``.
-
-The overall status is the worst of the three kinds, in the order above.
-
-The report also carries:
-
-- ``alert``: collection is unhealthy, so operators and auditors are told rather than having to
-  notice a status. ``failing`` when a kind's last ``FAILURE_ALERT_AFTER`` finished runs (job
-  attempts) all failed; ``overdue`` when collection is scheduled and a kind's last success is
-  older than ``stale_after`` (two intervals), e.g. because no worker is running. Failing wins.
-- ``population``: which groups and projects the inventory can cover, from the token's user in
-  the latest capability snapshot. Only an administrator's token sees the whole instance.
+A failed latest run is ``failed`` whatever succeeded before it, so a failure is never hidden behind
+an older success. The overall status is the worst kind's. ``alert`` tells operators collection is
+unhealthy rather than leaving them to notice a status: ``failing`` after ``FAILURE_ALERT_AFTER``
+failed runs, or ``overdue`` when no success came in ``stale_after`` (no worker running, say).
+Only an administrator's token sees the whole instance, which ``population`` reports.
 """
 
 from datetime import datetime, timedelta

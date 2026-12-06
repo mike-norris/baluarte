@@ -1,22 +1,8 @@
 """Read closed issues for the time rules on closed issues (ADR-0011, docs/TIME_TRACKING.md).
 
-Run by the ``time`` collection for each project it reads, after its time logs. Every request is
-a GET with the read-only token.
-
-- Issues: a project's first read lists every closed issue,
-  ``GET /projects/:id/issues?scope=all&state=closed``; later reads list the issues updated since
-  the last one, ``...&updated_after=...`` in any state, so an issue closed since is added and a
-  reopened one is removed. Each issue's type, title, URL, labels, ``time_stats``
-  (``time_estimate``, ``total_time_spent``), ``merge_requests_count``, ``closed_at`` and
-  ``updated_at`` are kept.
-- Commits: needed only for a closed issue with no time spent. An issue a merge request closes or
-  is linked to (``merge_requests_count`` > 0) has ``merge_request``. Otherwise its system notes,
-  ``GET /projects/:id/issues/:iid/notes``, are read for "mentioned in commit" or "mentioned in
-  merge request": ``mention``, else ``none``. A note GitLab refuses leaves ``unknown``. The result
-  holds until the issue is updated again. Issues with time spent are ``not_checked``.
-
-Each read is an observation (``CLOSED_SOURCE``, ``NOTES_SOURCE``). A read that fails leaves the
-stored issues as they were.
+Read-only. Later reads list issues updated in any state, so a reopened issue is removed. Commits
+are checked only for issues with no time spent; a refused note leaves ``unknown``. A failed read
+leaves the stored issues as they were.
 """
 
 import logging

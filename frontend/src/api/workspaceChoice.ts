@@ -1,5 +1,5 @@
 /**
- * The workspace and connection this browser works in (roadmap M11.4).
+ * The workspace and connection this browser works in.
  *
  * Kept in local storage and sent with every API request as ``X-Baluarte-Workspace`` and
  * ``X-Baluarte-Connection``; without them the API uses the person's default workspace and its

@@ -1,14 +1,8 @@
 """The ``notify.deliver`` job and the schedule that queues it.
 
-``NotificationSchedule`` runs in the worker's per-loop hook. At most once a minute it queues
-``notify.deliver`` (keyed by the minute on the database clock, so any number of workers queue it
-once) when a delivery is due or a scheduled message (the review reminder, the weekly digest) has
-not been composed yet, unless one is already queued or running.
-
-Each run first composes the scheduled messages that are due, then sends due deliveries one at a
-time: each is locked with ``FOR UPDATE SKIP LOCKED`` while it is sent, so two workers never send
-the same one. A failed attempt is retried after 1, 5, 15 and 60 minutes, then the delivery is
-``failed``. A run sends at most ``MAX_PER_RUN`` messages and stops after ``RUN_SECONDS``.
+Queued at most once a minute, keyed by the minute on the database clock, so any number of workers
+queue it once. Each delivery is locked with ``FOR UPDATE SKIP LOCKED`` while sent, so two workers
+never send the same one. Failures are retried after 1, 5, 15 and 60 minutes.
 """
 
 import logging

@@ -1,21 +1,10 @@
-"""Read each project's release protections, as evidence for release governance.
+"""Read each project's release protections, as evidence for release governance
+(docs/RELEASE_GOVERNANCE.md, ADR-0017).
 
-Runs in the change-evidence job (``gitlab.collect_changes``), after changes are read, with the
-per-project reader framework (``baluarte.integrations.gitlab.project_reads``) for every active
-project; every request is a GET (docs/RELEASE_GOVERNANCE.md, ADR-0017):
-
-- ``GET /projects/:id/protected_tags``: which tag patterns are protected and who may create them.
-- ``GET /projects/:id/protected_environments``, and ``GET /groups/:id/protected_environments`` for
-  each group above the project (read once per group and collection): required approvals,
-  approval rules and who may deploy. An approval rule is often set on a group. Protected
-  environments are GitLab Premium or Ultimate.
-- ``GET /projects/:id``: ``allow_pipeline_trigger_approve_deployment``, whether whoever started
-  a pipeline (for a tag, its creator) may approve its deployment.
-
-Each project gets one observation with source ``RELEASE_PROTECTION_SOURCE``. Each part carries its
-own status (``ok``, ``forbidden``, ``not_found`` or ``failed``); the observation is ``ok`` when
-every part was read and ``partial`` otherwise. Access entries are summarised by kind and role
-(``baluarte.integrations.gitlab.branches``), never names or IDs.
+Read-only. Group protected environments are read too (once per group and collection), because
+approval rules are often set on a group; protected environments need GitLab Premium or Ultimate.
+Each part carries its own status. Access entries are summarised by kind and role, never names or
+IDs.
 """
 
 from collections.abc import Callable, Mapping

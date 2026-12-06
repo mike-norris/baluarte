@@ -35,6 +35,7 @@ from baluarte.db.models import Person
 from baluarte.finance import classification as cls
 from baluarte.settings import own_decision_refused
 from baluarte.timecapture import timesheets
+from baluarte.users import display_names
 
 router = APIRouter(prefix="/reviews", tags=["reviews"])
 
@@ -222,7 +223,7 @@ def _issue_plans(principal: Principal, db: Session) -> tuple[list[_Draft], bool]
 
 def _remediation_plans(principal: Principal, db: Session) -> tuple[list[_Draft], bool]:
     page = remediation_api.list_plans(principal, db, state="submitted", after_id=None, limit=PAGE)
-    names = labels_api._people(db, {plan.created_by_user_id for plan in page.items})
+    names = display_names(db, {plan.created_by_user_id for plan in page.items})
     return [
         _Draft(
             id=plan.id,
@@ -330,7 +331,7 @@ def _issue_mappings(principal: Principal, db: Session) -> tuple[list[_Draft], bo
 def _control_exceptions(principal: Principal, db: Session) -> tuple[list[_Draft], bool]:
     del principal  # the caller has checked compliance:read, which guards this list
     rows = [row for row in compliance_exceptions.listing(db) if row.state == "proposed"]
-    names = labels_api._people(db, {row.requested_by_user_id for row in rows})
+    names = display_names(db, {row.requested_by_user_id for row in rows})
     return [
         _Draft(
             id=row.id,
@@ -488,7 +489,7 @@ SOURCES: dict[ReviewKind, Reader] = {
 }
 
 # The kinds the "waiting for review" notification counts (docs/NOTIFICATIONS.md); the kinds added
-# for Waiting for you (M21.1) have notifications of their own, or none yet.
+# for Waiting for you have notifications of their own, or none yet.
 NOTIFIED: tuple[ReviewKind, ...] = (
     "baseline_change",
     "taxonomy",

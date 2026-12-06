@@ -1,22 +1,9 @@
 """The ``notifications`` setting: the channels and which events go where.
 
-- ``email``: SMTP ``host``, ``port``, ``security`` (``starttls`` or ``tls``; never plain text),
-  optional ``username`` (its password is sealed), ``from_address``, up to 50 ``recipients`` and
-  an optional ``ca_pem`` for a private certificate authority.
-- ``webhook``: one https URL receiving Slack-compatible JSON. The URL embeds a token, so it is
-  sealed like a password; only its host is kept in the setting, to show.
-- ``events``: each event is switched on with the channels it goes to. ``new_findings`` has a
-  ``min_severity`` (default ``high``), ``review_waiting`` an ``older_than_days`` (default 2) and
-  ``findings_overdue`` a ``notify_owners`` (default on: each owner is also emailed theirs) and
-  ``exceptions_expiring`` a ``days`` (default 14) and ``notify_people`` (default on: each
-  exception's requester and approver are also emailed theirs), and ``timesheets_missing`` a
-  ``grace_days`` (default 2) and ``notify_people`` (default on: each person and their approvers
-  are also emailed, once per missing timesheet).
-
-Secrets are write-only: a GET reports each as ``configured`` or ``not_set``. In an update a null
-secret keeps the stored one and an empty string removes it. The stored SMTP password is only ever
-sent to the host it was entered for: change the host and it must be entered again. Every change
-is audited as ``notifications.settings_changed`` and every test as ``notifications.test_sent``.
+SMTP is never plain text. The webhook URL embeds a token, so it is sealed like a password and only
+its host is shown. Secrets are write-only: a null keeps the stored one, an empty string removes it.
+The SMTP password is only sent to the host it was entered for, so changing the host requires it
+again. Changes and tests are audited.
 """
 
 import re
@@ -190,9 +177,6 @@ class NotificationSettings(_Model):
         email channel are on."""
         event = self.events.timesheets_missing
         return event.enabled and event.notify_people and self.email.enabled
-
-    def any_channel(self) -> bool:
-        return self.email.enabled or self.webhook.enabled
 
 
 # Update shapes (secrets write-only) ------------------------------------------------------------

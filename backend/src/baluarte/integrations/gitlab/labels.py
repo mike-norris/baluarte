@@ -1,21 +1,8 @@
 """Read the labels each group and project defines: the evidence for label drift (docs/LABELS.md).
 
-The ``gitlab.collect_labels`` job runs after each project discovery, as a collection run of kind
-``labels``. Every request is a GET with the read-only token:
-
-- every active group: ``GET /groups/:id/labels?only_group_labels=true&include_ancestor_groups=false
-  &include_descendant_groups=false``, so each label is recorded on the group that defines it;
-- every active, unarchived project in monitoring scope:
-  ``GET /projects/:id/labels?include_ancestor_groups=false``, its own labels only (labels it
-  inherits are read from its groups).
-
-Each group or project gets one observation of its label list (``GROUP_SOURCE`` or
-``PROJECT_SOURCE``), sorted by name: id, name, color, description, and for a project its
-priority. A 403 or 404 is recorded as ``forbidden`` or ``not_found`` and judged unknown, never
-as "no labels". A 401 stops the collection: the remaining owners are recorded as not read.
-
-The label plan builder reads the owners in its scope the same way just before it builds, so a
-plan always starts from a fresh read.
+Read-only, and each owner's own labels only, so each label is recorded where it is defined. A 403
+or 404 is judged unknown, never "no labels". A 401 stops the collection. Plan building reads the
+same way just before it builds, so a plan always starts from a fresh read.
 """
 
 import logging

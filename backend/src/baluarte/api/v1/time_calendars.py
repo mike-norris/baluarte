@@ -1,4 +1,4 @@
-"""Calendars for time capture (roadmap M16.2, docs/TIME_CAPTURE.md#calendars-m162).
+"""Calendars for time capture (docs/TIME_CAPTURE.md#calendars-m162).
 
 The timesheet period, work schedules, holiday calendars and leave types. Anyone signed in reads
 the period and leave types (they record time against them); administrators of the deployment

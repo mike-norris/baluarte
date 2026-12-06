@@ -1,4 +1,4 @@
-"""Departments, cost centers and the fiscal calendar (roadmap M19.1, docs/REPORTING.md).
+"""Departments, cost centers and the fiscal calendar (docs/REPORTING.md).
 
 Administrators keep departments and cost centers, and set them on people (``/people``).
 Finance sets the month the fiscal year starts in. Anyone signed in can read both, since reports

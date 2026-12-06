@@ -1,29 +1,10 @@
 """Retention: delete what the operating profile no longer requires Baluarte to keep.
 
-The ``retention.expire`` job runs once a day (``RetentionSchedule``) and, in one transaction:
-
-* evaluations older than the evidence period, except a finding's latest;
-* changes (``change_record``) that reached their branch before it, unless an evaluation still
-  refers to their observation or an assessment cites them;
-* time entries spent, and issue estimates last read, before the time period: the time tracking
-  ``retention_days`` when it is shorter than the evidence period, else the evidence period;
-* observations older than it, except the newest of each target and source and any an
-  evaluation, change, time entry or estimate still refers to, or an assessment cites;
-* evaluation and collection runs older than it that nothing still refers to;
-* finished jobs and exports older than the job period that nothing still refers to;
-* sessions, sign-ins and setup sessions that ended more than ``SESSION_DAYS`` ago;
-* audit events older than the audit period, through ``baluarte_expire_audit`` (migration 0016),
-  which the application's database role may run although it cannot delete audit events itself;
-  while audit shipping is on, never one the destination has not received
-  (``baluarte.compliance.shipping``);
-* backup runs older than the evidence period, except the latest successful one;
-* notifications and their deliveries older than the audit period, unless still being sent;
-* the files of reviewed evidence items whose evidence ended before the evidence period (the
-  item and the file's SHA-256 stay) unless an assessment in force cites them, and stored files
-  nothing else cites any more.
-
-Legal hold deletes nothing. Every run is audited as ``retention.expired`` with the cutoffs, the
-counts and, for audit events, the first and last IDs and a SHA-256 over their digests.
+Runs daily in one transaction. Nothing is deleted that is still referred to or cited, or that is
+the newest of its kind. Audit events go only through ``baluarte_expire_audit`` (migration 0016),
+because the application's role cannot delete them itself, and while audit shipping is on never
+before the destination has them. Legal hold deletes nothing. Every run is audited as
+``retention.expired`` with cutoffs, counts and a SHA-256 over the expired audit digests.
 """
 
 import logging

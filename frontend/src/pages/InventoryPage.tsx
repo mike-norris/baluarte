@@ -31,6 +31,7 @@ import { TagForm, type TagIntent } from "../inventory/TagForm";
 import { canWriteTags } from "../manager/format";
 import { ItemTags } from "../manager/parts";
 import { canWritePolicies } from "../policies/format";
+import { plural } from "../plural";
 import { formatTime } from "../time";
 import { Badge, badgeClass, type Tone } from "../ui/Badge";
 import { useDeviceClass } from "../ui/device";
@@ -328,10 +329,6 @@ interface RowFacts {
   monitoring: Monitoring | undefined;
 }
 
-function count(n: number, one: string, many: string): string {
-  return `${String(n)} ${n === 1 ? one : many}`;
-}
-
 /** The selected rows and what can be done with them. */
 function SelectionBar<T>({
   noun,
@@ -368,7 +365,7 @@ function SelectionBar<T>({
       className="card-body border-bottom py-2 d-flex flex-wrap align-items-center gap-2"
     >
       <p aria-live="polite" className="mb-0 me-2">
-        {`${count(chosen.length, type, `${type}s`)} selected.`}
+        {`${plural(chosen.length, type)} selected.`}
       </p>
       {canScope && (
         <>
@@ -420,7 +417,7 @@ function SelectionBar<T>({
       )}
       {canScope && elsewhere.length > 0 && (
         <p className="w-100 mb-0 text-secondary">
-          {`${count(elsewhere.length, "selected " + type + " is", `selected ${type}s are`)} excluded by a group or the personal-namespace setting; include them again under Monitoring scope.`}
+          {`${plural(elsewhere.length, "selected " + type + " is", `selected ${type}s are`)} excluded by a group or the personal-namespace setting; include them again under Monitoring scope.`}
         </p>
       )}
     </div>
@@ -483,7 +480,7 @@ function Listing<T>({
   const hiddenNote =
     typeof hidden === "number" && hidden > 0 ? (
       <p className="text-secondary mb-0">
-        {`${count(hidden, `excluded ${type}`, `excluded ${noun}`)} hidden. Select Show excluded to see ${hidden === 1 ? "it" : "them"}.`}
+        {`${plural(hidden, `excluded ${type}`, `excluded ${noun}`)} hidden. Select Show excluded to see ${hidden === 1 ? "it" : "them"}.`}
       </p>
     ) : null;
   if (paged.items.length === 0) {

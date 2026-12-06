@@ -1,6 +1,6 @@
 /**
- * Client for period closing (roadmap M17.4): finance closes calendar months in order, freezing
- * their cost; later changes are posted as adjustments when the next month closes.
+ * Client for period closing: finance closes calendar months in order, freezing their cost; later
+ * changes are posted as adjustments when the next month closes.
  */
 
 import { ApiError, getJson } from "./client";

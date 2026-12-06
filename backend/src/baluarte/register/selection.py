@@ -1,14 +1,7 @@
 """Which issues are auditable, why, and in which category (ADR-0015).
 
-- A **rule** matches an issue that meets all of its non-empty criteria: any of its labels, one of
-  its projects, one of its issue types.
-- A **decision** on one issue either includes it (whatever the rules say, optionally with a
-  category) or excludes one the rules select. Excluded issues are left out of the register by
-  default and listed, with the reason, on request.
-- The **category** is the inclusion's, when it names one; otherwise that of the oldest matching
-  rule; otherwise ``engineering``.
-
-Everything here is computed in SQL, so the register filters, sorts and pages in the database.
+A decision on one issue overrides the rules. Everything is computed in SQL so the register
+filters, sorts and pages in the database.
 """
 
 from collections.abc import Sequence
