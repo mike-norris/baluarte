@@ -1,0 +1,81 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 377 478" width="377" height="478">
+  <defs>
+    
+    <linearGradient id="cyan-blue-top" x1="0%" y1="100%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#1E62EC" />
+      <stop offset="55%" stop-color="#00B4FF" />
+      <stop offset="100%" stop-color="#00F0FF" />
+    </linearGradient>
+
+    <linearGradient id="cyan-blue-bottom" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#1E62EC" />
+      <stop offset="55%" stop-color="#00A8FF" />
+      <stop offset="100%" stop-color="#00E5FF" />
+    </linearGradient>
+
+    <linearGradient id="blue-facet" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#2B7FFF" />
+      <stop offset="100%" stop-color="#1649C8" />
+    </linearGradient>
+
+    <linearGradient id="core-triangle" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#00D2FF" />
+      <stop offset="100%" stop-color="#1A5CE5" />
+    </linearGradient>
+
+    
+    <linearGradient id="amber-gold" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FF9F1C" />
+      <stop offset="50%" stop-color="#F77F00" />
+      <stop offset="100%" stop-color="#D97724" />
+    </linearGradient>
+
+    <linearGradient id="amber-fold" x1="0%" y1="100%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#B85D19" />
+      <stop offset="100%" stop-color="#F59E0B" />
+    </linearGradient>
+
+    
+    <filter id="soft-shadow" x="-15%" y="-15%" width="130%" height="130%">
+      <feDropShadow dx="0" dy="6" stdDeviation="8" flood-color="#000000" flood-opacity="0.35" />
+    </filter>
+  </defs>
+
+  
+  <g transform="translate(188.5, 185)" filter="url(#soft-shadow)">
+    
+    <polygon points="-135,-125 -115,-145 -115,-122 -5,-185 -5,-128 -115,-65 -115,-88" fill="url(#cyan-blue-top)" />
+    
+    
+    <polygon points="-5,-185 88,-132 58,-92 -5,-128" fill="url(#blue-facet)" />
+
+    
+    <path d="M 88,-132 C 138,-102 142,-32 88,-2 L 32,28 L -18,0 L 58,-44 C 82,-58 82,-80 58,-92 Z" fill="url(#amber-gold)" />
+
+    
+    <path d="M 32,-28 L 88,2 C 142,32 138,102 88,132 L 58,92 C 82,80 82,58 58,44 L -18,0 Z" fill="url(#amber-gold)" />
+    
+    
+    <polygon points="-18,0 32,-28 62,-12 32,28" fill="url(#amber-fold)" opacity="0.55" />
+
+    
+    <polygon points="-5,185 88,132 58,92 -5,128" fill="url(#blue-facet)" />
+
+    
+    <polygon points="-135,125 -115,145 -115,122 -5,185 -5,128 -115,65 -115,88" fill="url(#cyan-blue-bottom)" />
+
+    
+    <polygon points="-108,0 -24,-48 -24,48" fill="url(#core-triangle)" />
+    <polygon points="-108,0 -24,-48 -46,0" fill="#38E8FF" opacity="0.35" />
+  </g>
+
+  
+  <g fill="#0F172A" transform="translate(0, 410)">
+    
+    <path fill-rule="evenodd" d="M0,0 H28 C41,0 48,7 48,17 C48,24 44,29 38,32 C46,34 51,41 51,49 C51,60 42,67 28,67 H0 Z M12,10 V27 H26 C33,27 36,24 36,18.5 C36,13 33,10 26,10 Z M12,37 V57 H27 C35,57 39,53 39,47 C39,41 35,37 27,37 Z" />
+    
+    <path fill-rule="evenodd" d="M62,28 C64,21 71,17 82,17 C95,17 102,24 102,36 V67 H91 V60 C87,65 81,68 74,68 C64,68 58,62 58,53 C58,43 66,38 80,37 L91,36 V34 C91,29 87,26 81,26 C75,26 72,28 71,32 Z M91,44 L81,45 C73,46 69,48 69,53 C69,57 73,59 78,59 C86,59 91,54 91,47 Z" />
+    
+    <rect x="115" y="0" width="11" height="67" />
+    
+    

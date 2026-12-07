@@ -9,6 +9,9 @@ the API or the database schema; the release notes say how to upgrade.
 
 ### Added
 
+- **Logo, footer and About page**: the Baluarte logo appears in the sidebar, the header, the
+  browser tab and the README. Every page has a copyright footer linking to a new About page
+  (`/about`, also before sign-in) with details of Open Range Labs, LLC.
 - **Local accounts and the built-in administrator** (M23.1): people can sign in with a username
   and password kept by Baluarte, as well as, or instead of, an identity provider. A new
   installation has one local account, `admin`, with the password `adminO123`, which only lets it
