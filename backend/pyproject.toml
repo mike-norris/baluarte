@@ -38,7 +38,6 @@ dev = [
 baluarte-migrate = "baluarte.db.migrate:main"
 baluarte-worker = "baluarte.jobs.worker:main"
 baluarte-verify-export = "baluarte.evidence.verify:main"
-baluarte-setup-code = "baluarte.configuration.cli:setup_code"
 baluarte-reencrypt-secrets = "baluarte.configuration.cli:reencrypt_secrets"
 baluarte-sandbox = "baluarte.sandbox.cli:main"
 

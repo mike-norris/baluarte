@@ -1,6 +1,6 @@
 /** Checks for the identity provider and GitLab forms. The API repeats every check. */
 
-import { CALLBACK_PATH, type OidcPreset } from "../api/setup";
+import { CALLBACK_PATH, type OidcPreset } from "../api/settings";
 
 export const DEFAULT_SCOPES = "openid profile email";
 export const DEFAULT_ROLES_CLAIM = "groups";

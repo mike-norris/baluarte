@@ -28,7 +28,6 @@ To build from source instead: requires Docker with Compose v2. The stack is for 
 mkdir -p secrets && (umask 022 && for name in postgres_password app_database_password backup_database_password secret_key; do
   [ -f secrets/$name ] || openssl rand -base64 32 > secrets/$name; done)
 docker compose up -d --build --wait
-docker compose logs api | grep 'setup code'
 ```
 
 - Web UI: http://127.0.0.1:8080
@@ -36,7 +35,7 @@ docker compose logs api | grep 'setup code'
 
 To run it over TLS instead, with HTTPS from nginx and PostgreSQL requiring client certificates, see [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md#tls).
 
-Open the web UI and follow the setup wizard. It asks for the one-time setup code from the API log (or run `docker compose exec api baluarte-setup-code` for a new one), then for your identity provider and, optionally, your GitLab URL and `read_api` token. Register `http://127.0.0.1:8080/api/v1/auth/callback` with the provider. Setup completes when the first user in an admin group signs in; after that, admins change these settings on the Settings page.
+Open the web UI straight away and sign in as `admin` with the password `adminO123`. That password only lets you choose a new one; until you do, anyone who can reach Baluarte can sign in. Then enter your GitLab URL and `read_api` token, and optionally an identity provider, on the Settings page (register `http://127.0.0.1:8080/api/v1/auth/callback` with the provider). Give each administrator their own account, then disable or delete `admin`: see [docs/SIGN_IN.md](docs/SIGN_IN.md).
 
 `secrets/postgres_password` is the schema owner's, used only by `migrate`. The API and worker connect as `baluarte_app` with `secrets/app_database_password`; it can read and write data but cannot change the schema or alter audit events.
 

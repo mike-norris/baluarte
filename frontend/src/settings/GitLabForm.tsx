@@ -5,10 +5,9 @@ import {
   saveGitLab,
   testGitLab,
   type CheckStatus,
-  type ConfigBase,
   type GitLabConfig,
   type GitLabTestResult,
-} from "../api/setup";
+} from "../api/settings";
 import { formatTime } from "../time";
 import {
   DEFAULT_SYNC_INTERVAL_MINUTES,
@@ -97,7 +96,6 @@ function initialFields(config: GitLabConfig | null): GitLabFields {
 }
 
 export function GitLabForm({
-  base,
   csrf,
   config,
   secretKeyConfigured,
@@ -106,7 +104,6 @@ export function GitLabForm({
   submitLabel = "Save GitLab connection",
   onCancel,
 }: {
-  base: ConfigBase;
   csrf: string;
   config: GitLabConfig | null;
   secretKeyConfigured: boolean | null;
@@ -146,11 +143,7 @@ export function GitLabForm({
     setTesting(true);
     try {
       setTest(
-        await testGitLab(
-          base,
-          { url: fields.url.trim(), token: fields.token.trim() || null },
-          csrf,
-        ),
+        await testGitLab({ url: fields.url.trim(), token: fields.token.trim() || null }, csrf),
       );
     } catch (error) {
       const apiError = asApiError(error);
@@ -170,7 +163,6 @@ export function GitLabForm({
     setSaving(true);
     try {
       const saved = await saveGitLab(
-        base,
         {
           url: fields.url.trim().replace(/\/+$/, ""),
           token: fields.token.trim() || null,

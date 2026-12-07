@@ -1,7 +1,7 @@
 """Version 1 of the HTTP API, mounted at /api/v1.
 
-Deny by default: routers included in ``protected`` require a signed-in session. Only probes, the
-sign-in redirects and first-run setup are public; setup needs the one-time setup code instead.
+Deny by default: routers included in ``protected`` require a signed-in session. Only probes and
+the sign-in endpoints are public.
 """
 
 from fastapi import APIRouter, Depends
@@ -30,6 +30,7 @@ from baluarte.api.v1 import (
     issue_plans,
     jobs,
     labels,
+    local_auth,
     manager,
     mfa,
     notifications,
@@ -54,7 +55,6 @@ from baluarte.api.v1 import (
     sandbox,
     scope,
     security_policies,
-    setup,
     system,
     tags,
     template_drift,
@@ -77,8 +77,8 @@ public.include_router(ready.router)
 # whether this is the sandbox (docs/SANDBOX.md).
 gated = APIRouter(dependencies=[Depends(sandbox.environment_open)])
 gated.include_router(auth.public_router)
+gated.include_router(local_auth.public_router)
 gated.include_router(sandbox.router)
-gated.include_router(setup.router, dependencies=[Depends(sandbox.not_in_sandbox)])
 gated.include_router(webhooks.router, dependencies=[Depends(sandbox.not_in_sandbox)])
 public.include_router(gated)
 
@@ -92,6 +92,7 @@ protected = APIRouter(
     },
 )
 protected.include_router(auth.router)
+protected.include_router(local_auth.router)
 protected.include_router(jobs.router)
 protected.include_router(audit_events.router)
 protected.include_router(system.router)

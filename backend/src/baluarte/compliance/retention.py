@@ -170,7 +170,6 @@ _DELETE: list[tuple[str, str, str]] = [
         """,
     ),
     ("oidc_login", "sessions", "DELETE FROM oidc_login l WHERE l.expires_at < :cutoff"),
-    ("setup_session", "sessions", "DELETE FROM setup_session s WHERE s.expires_at < :cutoff"),
 ]
 
 

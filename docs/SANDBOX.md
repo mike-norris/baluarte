@@ -33,7 +33,7 @@ After the sandbox, M20 releases v0.2.0.
   - adding, changing or testing a connection, and every collection job that would call a provider;
   - provider writes of every kind (labels, issues, remediation, templates), whatever the write switches say;
   - notifications (recorded as not sent, with the reason), audit shipping, incoming webhooks (`404`) and evidence link checks;
-  - OIDC sign-in and the setup code.
+  - OIDC and local-account sign-in.
 - **Labelled:**
   - a banner on every page ("Sandbox: fictional data, not connected to any provider") and `[Sandbox]` in the browser title;
   - `"environment": "sandbox"` in every export manifest and evidence package, and a SANDBOX watermark on every page of the auditor report PDF, so sandbox output can never pass as audit evidence. Offline verification reports the environment.
@@ -89,7 +89,7 @@ After the sandbox, M20 releases v0.2.0.
   - Every write switch reads as off.
   - The worker runs only evaluations and retention. Every other job fails at once, without retries, and the collection, shipping and notification schedules do not run.
   - Every HTTP request through httpx's own transports fails, as a last guard behind those refusals.
-  - No setup code is issued.
+  - No built-in administrator is created.
 - **Sign-in:**
   - The sandbox's session settings need no identity provider. `BALUARTE_PUBLIC_URL` defaults to `http://127.0.0.1:8088`.
   - `GET /api/v1/auth/sandbox` lists the personas and the banner. `POST /api/v1/auth/sandbox/sign-in` with `{"persona": ...}` and the header `X-Baluarte-Sandbox: 1` starts a session with the persona's roles in the default workspace, ends any session the browser had, and is audited as `auth.login` with `sandbox_persona`.

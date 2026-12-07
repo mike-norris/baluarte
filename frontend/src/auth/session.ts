@@ -20,6 +20,10 @@ export interface CurrentUser {
   /** The workspace this session works in, and every workspace the person has a role in. */
   workspace?: string | null;
   workspaces?: { slug: string; name: string; roles: string[] }[];
+  /** Signed in with a local account's password; absent from older servers. */
+  local_account?: boolean;
+  /** For administrators: the built-in admin account can still sign in. */
+  builtin_admin_enabled?: boolean | null;
 }
 
 /**
@@ -74,6 +78,19 @@ export async function signOut(csrfToken: string): Promise<void> {
   if (!response.ok && response.status !== 401) {
     throw new Error(`Sign-out failed (${String(response.status)})`);
   }
+}
+
+/** A path within the app to return to; anything else, such as another site, means home. */
+export function localPath(value: string | null): string {
+  return value?.startsWith("/") && !value.startsWith("//") && !value.startsWith("/\\")
+    ? value
+    : "/";
+}
+
+/** The sign-in page, returning to ``returnTo`` afterwards. */
+export function signInPage(returnTo: string): string {
+  if (returnTo === "/" || returnTo.startsWith("/sign-in")) return "/sign-in";
+  return `/sign-in?${new URLSearchParams({ return_to: returnTo }).toString()}`;
 }
 
 /** Full-page navigation to the API, which redirects to the identity provider. */

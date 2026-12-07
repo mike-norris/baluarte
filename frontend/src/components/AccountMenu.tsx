@@ -1,5 +1,6 @@
-import { IconLogout, IconMoon, IconSun } from "@tabler/icons-react";
+import { IconKey, IconLogout, IconMoon, IconSun } from "@tabler/icons-react";
 import { useId, useState } from "react";
+import { Link } from "react-router";
 
 import { useAuth } from "../auth/context";
 import { displayName } from "../auth/session";
@@ -44,7 +45,10 @@ export function AccountMenu() {
         }}
         className="btn btn-ghost-secondary d-flex align-items-center gap-2 px-1"
       >
-        <span className="avatar avatar-sm bg-primary-subtle text-primary-emphasis" aria-hidden="true">
+        <span
+          className="avatar avatar-sm bg-primary-subtle text-primary-emphasis"
+          aria-hidden="true"
+        >
           {initials(name)}
         </span>
         <span className="d-none d-xl-block text-start lh-sm">
@@ -87,6 +91,12 @@ export function AccountMenu() {
             )}
             {theme === "dark" ? "Use light theme" : "Use dark theme"}
           </button>
+          {user.local_account === true && (
+            <Link to="/change-password" className="dropdown-item" onClick={() => setOpen(false)}>
+              <IconKey size={18} className="icon dropdown-item-icon" aria-hidden="true" />
+              Change password
+            </Link>
+          )}
           <button type="button" className="dropdown-item" onClick={handleSignOut}>
             <IconLogout size={18} className="icon dropdown-item-icon" aria-hidden="true" />
             Sign out

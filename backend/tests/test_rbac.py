@@ -24,25 +24,14 @@ PUBLIC_ROUTES = {
     ("GET", "/api/v1/ready"),
     ("GET", "/api/v1/auth/login"),
     ("GET", "/api/v1/auth/callback"),
+    # Local accounts (tests/test_local_accounts.py).
+    ("GET", "/api/v1/auth/methods"),
+    ("POST", "/api/v1/auth/local/login"),
     # Authenticated by the delivery's signature instead (tests/test_github_webhooks.py).
     ("POST", "/api/v1/webhooks/github/{connection_id}"),
     # The sandbox's persona sign-in: 404 outside the sandbox (tests/test_sandbox.py).
     ("GET", "/api/v1/auth/sandbox"),
     ("POST", "/api/v1/auth/sandbox/sign-in"),
-}
-# First-run setup needs a setup session instead (tests/test_setup.py checks each route).
-SETUP_ROUTES = {
-    ("GET", "/api/v1/setup/status"),
-    ("POST", "/api/v1/setup/session"),
-    ("DELETE", "/api/v1/setup/session"),
-    ("GET", "/api/v1/setup/oidc"),
-    ("PUT", "/api/v1/setup/oidc"),
-    ("POST", "/api/v1/setup/oidc/test"),
-    ("GET", "/api/v1/setup/gitlab"),
-    ("PUT", "/api/v1/setup/gitlab"),
-    ("POST", "/api/v1/setup/gitlab/test"),
-    ("GET", "/api/v1/setup/compliance"),
-    ("PUT", "/api/v1/setup/compliance"),
 }
 
 
@@ -87,9 +76,9 @@ def app() -> FastAPI:
 def test_every_route_outside_the_allowlist_rejects_anonymous_requests(app: FastAPI) -> None:
     client = TestClient(app, base_url="https://baluarte.example.test")
     routes = api_routes(app)
-    assert routes >= PUBLIC_ROUTES | SETUP_ROUTES
-    assert {route for route in routes if route[1].startswith("/api/v1/setup")} == SETUP_ROUTES
-    protected = routes - PUBLIC_ROUTES - SETUP_ROUTES
+    assert routes >= PUBLIC_ROUTES
+    assert not {route for route in routes if route[1].startswith("/api/v1/setup")}
+    protected = routes - PUBLIC_ROUTES
     assert protected, "expected at least one protected route"
 
     for method, path in protected:
@@ -97,13 +86,13 @@ def test_every_route_outside_the_allowlist_rejects_anonymous_requests(app: FastA
         assert response.status_code == 401, (method, path)
 
 
-def test_protected_routes_are_unavailable_when_auth_is_not_configured() -> None:
+def test_protected_routes_are_unavailable_without_a_database() -> None:
     client = TestClient(create_app())
 
     response = client.get("/api/v1/auth/me")
 
     assert response.status_code == 503
-    assert response.json() == {"detail": "Authentication is not configured"}
+    assert response.json() == {"detail": "Database is not configured"}
 
 
 def test_client_supplied_identity_headers_are_ignored(app: FastAPI) -> None:

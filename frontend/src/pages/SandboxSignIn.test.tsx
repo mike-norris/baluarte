@@ -90,7 +90,6 @@ describe("sandbox", () => {
     mockApi({
       "GET /api/v1/health": () => json({ status: "ok", version: "0", environment: "sandbox" }),
       "GET /api/v1/auth/me": () => json({}, 401),
-      "GET /api/v1/setup/status": () => json({ detail: "Not Found" }, 404),
       "GET /api/v1/auth/sandbox": () => json(personas),
     });
 
@@ -120,7 +119,9 @@ describe("sandbox", () => {
     expect(
       await screen.findByRole("heading", { level: 1, name: "Sign in to Baluarte" }),
     ).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Sign in" })).toBeInTheDocument();
+    expect(
+      await screen.findByRole("link", { name: "Sign in with single sign-on" }),
+    ).toBeInTheDocument();
     expect(screen.queryByText("Sandbox.")).not.toBeInTheDocument();
     expect(document.title).toBe("Baluarte");
   });

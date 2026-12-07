@@ -19,7 +19,7 @@ Keep these secrets in your secret store, separately from database backups:
 
 A client secret or GitLab token entered in the web UI is in the database, sealed with the secret key ([ADR-0008](architecture/ADR-0008-settings-in-the-database.md)). Restoring a backup needs the key that was in use when it was taken. Rotate the key as described in [SECURITY.md](SECURITY.md#setup-and-secrets-entered-in-the-web-ui).
 
-Backups contain inventory, evidence and audit history (user subjects, emails, GitLab paths). Encrypt them at rest, keep a copy off the database host, and restrict who can read or restore them as tightly as the database itself. They contain no plaintext GitLab token or OIDC secret, and session cookies and the setup code are stored only as SHA-256 digests.
+Backups contain inventory, evidence and audit history (user subjects, emails, GitLab paths). Encrypt them at rest, keep a copy off the database host, and restrict who can read or restore them as tightly as the database itself. They contain no plaintext GitLab token or OIDC secret, session cookies are stored only as SHA-256 digests, and local account passwords only as scrypt hashes.
 
 ## Scheduled backups
 
@@ -225,7 +225,7 @@ The operating profile ([COMPLIANCE.md](COMPLIANCE.md)) sets how long data is kep
 | `observation` | Older than the evidence period, unless it is the newest of its target (instance, project or group, and source), or an evaluation (`observation_id` or `observation_ids`), a change, a time entry or an issue estimate still refers to it |
 | `evaluation_run`, `collection_run` | Older than the evidence period and finished, unless an evaluation, observation or security policy still refers to it. Runs are evidence of collection failures, so they follow the evidence period, not the job period |
 | `collection_job`, `export_job` | Finished more than the job period ago and not referred to by a run or observation. Queued and running jobs are never deleted |
-| `user_session`, `oidc_login`, `setup_session` | Ended (expired or revoked) more than 30 days ago |
+| `user_session`, `oidc_login` | Ended (expired or revoked) more than 30 days ago |
 | `notification`, `notification_delivery` | Created before the audit period, unless a delivery is still pending; deliveries go with their notification ([NOTIFICATIONS.md](NOTIFICATIONS.md)) |
 | Evidence item files | The file of an accepted or rejected evidence item whose evidence ended before the evidence period, unless an assessment still in force cites it; the item and the file's SHA-256 stay. Observations and changes an assessment cites are kept. The stored `captured_file` goes only through `baluarte_expire_captured_file`, and only when no other item or observation cites it ([EVIDENCE_MANAGEMENT.md](EVIDENCE_MANAGEMENT.md#evidence-items-m152)) |
 

@@ -88,6 +88,11 @@ def upsert_user(
     return db.execute(statement).scalar_one()
 
 
+def _lifetime(settings: AuthSettings, pending: bool) -> timedelta:
+    """A session waiting for a step of sign-in ends after ``MFA_TTL``."""
+    return min(MFA_TTL, settings.session_lifetime) if pending else settings.session_lifetime
+
+
 def create_session(
     db: Session,
     user: AppUser,
@@ -96,6 +101,7 @@ def create_session(
     workspace_roles: Mapping[int, frozenset[Role]] | None = None,
     mfa_method: str | None = None,
     mfa_pending: bool = False,
+    password_pending: bool = False,
 ) -> str:
     """Start a session. ``roles`` is the union of ``workspace_roles``, the roles per workspace;
     without them, the roles are held in the default workspace. ``mfa_method`` says how a second
@@ -103,7 +109,6 @@ def create_session(
     code completes it (``complete_mfa``), and ends after ``MFA_TTL`` if none does."""
     token = secrets.token_urlsafe(32)
     now = utcnow()
-    lifetime = min(MFA_TTL, settings.session_lifetime) if mfa_pending else settings.session_lifetime
     db.add(
         UserSession(
             token_digest=sha256_hex(token),
@@ -115,11 +120,25 @@ def create_session(
             },
             created_at=now,
             last_seen_at=now,
-            expires_at=now + lifetime,
+            expires_at=now + _lifetime(settings, mfa_pending or password_pending),
             mfa_method=mfa_method,
             mfa_pending=mfa_pending,
+            password_pending=password_pending,
         )
     )
+    return token
+
+
+def complete_password_change(session: UserSession, settings: AuthSettings, mfa_next: bool) -> str:
+    """Move a session past its new password: on to a TOTP code when ``mfa_next``, else signed
+    in. The cookie value changes, as after a code."""
+    token = secrets.token_urlsafe(32)
+    now = utcnow()
+    session.token_digest = sha256_hex(token)
+    session.password_pending = False
+    session.mfa_pending = mfa_next
+    session.last_seen_at = now
+    session.expires_at = now + _lifetime(settings, mfa_next)
     return token
 
 
@@ -143,10 +162,15 @@ class ActiveSession:
 
 
 def resolve_session(
-    db: Session, token: str, settings: AuthSettings, pending: bool = False
+    db: Session,
+    token: str,
+    settings: AuthSettings,
+    pending: bool = False,
+    password_pending: bool = False,
 ) -> ActiveSession | None:
     """Return the live session for a cookie value, refreshing its idle timer. A session waiting
-    for its TOTP code is found only with ``pending``, and a completed one only without it."""
+    for its TOTP code is found only with ``pending``, one waiting for a new password only with
+    ``password_pending``, and a completed one only without either."""
     now = utcnow()
     row = db.execute(
         select(UserSession, AppUser)
@@ -157,6 +181,7 @@ def resolve_session(
             UserSession.expires_at > now,
             UserSession.last_seen_at > now - settings.session_idle,
             UserSession.mfa_pending.is_(pending),
+            UserSession.password_pending.is_(password_pending),
         )
     ).one_or_none()
     if row is None:

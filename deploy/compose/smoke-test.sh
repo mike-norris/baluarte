@@ -44,35 +44,35 @@ body=$(curl -fsS http://127.0.0.1:8080/api/v1/health) || fail "API via web proxy
 grep -q '"status":"ok"' <<<"$body" || fail "proxied health body: $body"
 echo "ok  web proxy /api/v1/health"
 
-# Deny by default: without OIDC configured, protected endpoints must not answer 200.
+# Deny by default: without a session, protected endpoints must not answer 200.
 status=$(curl -sS -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/api/v1/auth/me)
-[[ $status == 503 ]] || fail "unconfigured /api/v1/auth/me returned $status, expected 503"
-echo "ok  web proxy /api/v1/auth/me refused without OIDC (503)"
+[[ $status == 401 ]] || fail "/api/v1/auth/me without a session returned $status, expected 401"
+echo "ok  web proxy /api/v1/auth/me refused without a session (401)"
 status=$(curl -sS -o /dev/null -w '%{http_code}' -X POST http://127.0.0.1:8080/api/v1/gitlab/diagnostics)
-[[ $status == 503 ]] || fail "unconfigured POST /api/v1/gitlab/diagnostics returned $status, expected 503"
-echo "ok  web proxy /api/v1/gitlab/diagnostics refused without OIDC (503)"
-# First-run setup: a fresh stack needs setting up, and the code from the API log unlocks it.
-body=$(curl -fsS http://127.0.0.1:8080/api/v1/setup/status) || fail "setup status unreachable"
-grep -q '"state":"needs_setup"' <<<"$body" || fail "setup status body: $body"
-grep -q '"secret_key_configured":true' <<<"$body" || fail "secret key not mounted: $body"
-echo "ok  web proxy /api/v1/setup/status (needs_setup, secret key mounted)"
-code=""
+[[ $status == 401 ]] || fail "POST /api/v1/gitlab/diagnostics without a session returned $status, expected 401"
+echo "ok  web proxy /api/v1/gitlab/diagnostics refused without a session (401)"
+
+# First run: the built-in administrator exists, and its default password only leads to choosing
+# a new one (docs/SIGN_IN.md).
 for _ in $(seq 1 20); do
-  code=$("${compose[@]}" logs --no-log-prefix api | grep -oE 'setup code [A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}' | tail -1 | cut -d' ' -f3) || true
-  [[ -n $code ]] && break
+  body=$(curl -fsS http://127.0.0.1:8080/api/v1/auth/methods) || fail "sign-in methods unreachable"
+  grep -q '"local":true' <<<"$body" && break
   sleep 1
 done
-[[ -n $code ]] || fail "no setup code in the api log"
-status=$(curl -sS -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json' \
-  -d '{"code":"AAAA-AAAA-AAAA"}' http://127.0.0.1:8080/api/v1/setup/session)
-[[ $status == 401 ]] || fail "wrong setup code returned $status, expected 401"
-status=$(curl -sS -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json' \
-  -d "{\"code\":\"$code\"}" http://127.0.0.1:8080/api/v1/setup/session)
-[[ $status == 200 ]] || fail "setup code from the log returned $status, expected 200"
-echo "ok  setup code from the api log starts a setup session"
-code=$("${compose[@]}" exec -T api baluarte-setup-code | tail -1)
-[[ $code =~ ^[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}$ ]] || fail "baluarte-setup-code printed: $code"
-echo "ok  baluarte-setup-code issues a new code"
+grep -q '"local":true' <<<"$body" || fail "no local sign-in offered: $body"
+echo "ok  web proxy /api/v1/auth/methods offers local sign-in"
+sign_in() {
+  curl -sS -o /tmp/baluarte-sign-in.json -w '%{http_code}' -H 'Content-Type: application/json' \
+    -H 'X-Baluarte-Sign-In: 1' -d "{\"username\":\"admin\",\"password\":\"$1\"}" \
+    http://127.0.0.1:8080/api/v1/auth/local/login
+}
+status=$(sign_in not-the-password)
+[[ $status == 401 ]] || fail "a wrong password returned $status, expected 401"
+status=$(sign_in adminO123)
+[[ $status == 200 ]] || fail "the default password returned $status, expected 200"
+grep -q '"next":"/change-password"' /tmp/baluarte-sign-in.json \
+  || fail "the default password did not lead to choosing a new one: $(cat /tmp/baluarte-sign-in.json)"
+echo "ok  the built-in administrator signs in once, to choose a new password"
 
 BALUARTE_GITLAB_URL=https://gitlab.example.test docker compose -f compose.yaml -f deploy/compose/gitlab.yaml config -q \
   || fail "GitLab Compose override does not render"

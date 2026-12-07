@@ -50,36 +50,44 @@ mkdir -p secrets && (umask 022 && for name in postgres_password app_database_pas
 export BALUARTE_IMAGE_PREFIX=ghcr.io/mike-norris/ BALUARTE_VERSION=0.2.0
 docker compose pull
 docker compose up -d --no-build --wait
-docker compose logs api | grep 'setup code'
 ```
 
 `BALUARTE_IMAGE_PREFIX` and `BALUARTE_VERSION` make Compose use the released images instead of
 building them. To check their signatures first, see [DEPLOYMENT.md](DEPLOYMENT.md#releases).
 Keep `secrets/secret_key`: it seals the credentials you enter next.
 
-## 2. Register Baluarte with your identity provider
+## 2. Sign in and choose a new password
 
-Create a confidential client (authorization code flow) with this redirect URI:
+Open <http://127.0.0.1:8080> straight away and sign in with the built-in administrator:
 
-```text
-http://127.0.0.1:8080/api/v1/auth/callback
-```
+- **Username:** `admin`
+- **Password:** `adminO123`
 
-Note its issuer URL, client ID and client secret. Baluarte reads roles from the `groups` claim,
-from the ID token or else from userinfo, and you map group names to roles in the next step. With
-GitLab as the provider, the group names are group paths, such as `platform/security`.
+That password only lets you choose a new one: at least 12 characters, not a common password and
+not containing the username. Until you do, anyone who can reach Baluarte can sign in as `admin`.
 
-## 3. Run the setup wizard
+`admin` is shared, so while it can sign in administrators see a banner and the compliance profile
+shows a control as not met. Once each administrator has their own account, disable or delete it
+([SIGN_IN.md](SIGN_IN.md)).
 
-Open <http://127.0.0.1:8080> and enter the setup code from step 1. The wizard has four steps:
+## 3. Connect GitLab
 
-1. **Identity provider.** Enter the issuer, client ID and secret, and the group that makes someone
-   an admin (**Admin groups**). The analyst, auditor and manager groups are optional. **Test
-   discovery** checks the issuer before you save.
-2. **GitLab.** Enter the GitLab URL (https, without `/api/v4`) and the token, then **Test
-   connection**. This step can be skipped and done later under Settings.
-3. **Compliance.** Choose the frameworks Baluarte itself is run to, or none for now.
-4. **Review and finish.** Sign in. Setup completes when the first member of the admin group signs in.
+Open **Settings**:
+
+1. **GitLab.** Enter the GitLab URL (https, without `/api/v4`) and the token, then **Test
+   connection** and save.
+2. **Compliance.** Choose the frameworks Baluarte itself is run to, or none for now.
+3. **Identity provider** (optional). To let people sign in with single sign-on, create a
+   confidential client (authorization code flow) with this redirect URI:
+
+   ```text
+   http://127.0.0.1:8080/api/v1/auth/callback
+   ```
+
+   Enter its issuer, client ID and secret, and the group that makes someone an admin (**Admin
+   groups**). **Test discovery** checks the issuer before you save. Baluarte reads roles from the
+   `groups` claim; with GitLab as the provider, the group names are group paths, such as
+   `platform/security`.
 
 ## 4. Watch the first collection
 

@@ -22,14 +22,13 @@ helm install baluarte oci://ghcr.io/mike-norris/charts/baluarte --version 0.2.0 
 helm test baluarte -n baluarte
 ```
 
-Then open the web UI. A new installation shows a setup wizard where an administrator enters the identity provider and, optionally, the GitLab connection. The wizard is unlocked by a one-time setup code that the API logs at startup; to read it, or to issue a new one:
+Then open the web UI straight away and sign in as `admin` with the default password from [the quickstart](../../../docs/QUICKSTART.md). That password only lets you choose a new one; until you do, anyone who can reach Baluarte can. Then set up the identity provider and connections under Settings, give each administrator an account, and disable or delete `admin` ([SIGN_IN.md](../../../docs/SIGN_IN.md)). The API logs when it creates `admin`:
 
 ```sh
-kubectl -n baluarte logs deploy/baluarte-api | grep 'setup code'
-kubectl -n baluarte exec deploy/baluarte-api -- baluarte-setup-code
+kubectl -n baluarte logs deploy/baluarte-api | grep "as 'admin'"
 ```
 
-The API Deployment is named `<release>-baluarte-api`, or `<release>-api` when the release name already contains `baluarte` (as here). Setup completes when the first user in an admin group signs in. Secrets entered in the UI are sealed with a key the chart generates (see `secretKey` below); back that Secret up with the database.
+The API Deployment is named `<release>-baluarte-api`, or `<release>-api` when the release name already contains `baluarte` (as here). Setup completes when the first administrator signs in. Secrets entered in the UI are sealed with a key the chart generates (see `secretKey` below); back that Secret up with the database.
 
 To configure sign-in in the chart instead, register a client with your identity provider (redirect URI `https://baluarte.example.internal/api/v1/auth/callback`), store its secret, and upgrade. Settings from the chart take precedence and are read-only in the UI:
 
@@ -63,7 +62,7 @@ For evaluation only, `--set devDatabase.enabled=true` runs a single PostgreSQL p
 | `migrations.waitTimeoutSeconds` | `120` | How long the migration Job waits for PostgreSQL |
 | `devDatabase.enabled` | `false` | Single-pod PostgreSQL for evaluation and CI |
 | `secretKey.existingSecret`, `secretKey.key` | `""`, `secret-key` | Key that seals secrets entered in the web UI (32 random bytes, base64). Empty generates `<fullname>-secret-key` on install, kept across upgrades and on uninstall |
-| `auth.oidc.issuer`, `auth.oidc.clientId` | `""` | OIDC provider and client. Empty issuer leaves sign-in to the setup wizard; until it is set up, protected endpoints answer 503 |
+| `auth.oidc.issuer`, `auth.oidc.clientId` | `""` | OIDC provider and client. Empty issuer leaves the identity provider to Settings; local accounts work either way |
 | `auth.publicUrl` | `https://<ingress.host>` | Browser-facing https origin; register `<publicUrl>/api/v1/auth/callback` with the provider |
 | `auth.oidc.existingSecret`, `auth.oidc.clientSecretKey` | `""`, `client-secret` | Secret holding the client secret; empty for a PKCE-only public client |
 | `auth.oidc.adminGroups`, `analystGroups`, `auditorGroups`, `managerGroups`, `financeGroups` | `[]` | Provider groups granted each role; at least one is required |

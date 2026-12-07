@@ -1,6 +1,6 @@
 # ADR-0008: Settings and secrets entered in the web UI, with a one-time setup code
 
-- Status: Accepted
+- Status: Accepted; the setup code is replaced by the built-in administrator ([ADR-0026](ADR-0026-local-and-github-sign-in.md))
 - Date: 2026-10-30
 
 ## Context

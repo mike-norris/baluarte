@@ -5,11 +5,10 @@ import {
   getGitLabConfig,
   getOidcConfig,
   getSettings,
-  SETTINGS,
   type GitLabConfig,
   type OidcConfig,
   type SettingsInfo,
-} from "../api/setup";
+} from "../api/settings";
 import { getGovernanceSettings, putGovernanceSettings } from "../api/policies";
 import { useLoad } from "../api/useLoad";
 import { AuditShippingCard } from "../compliance/AuditShippingCard";
@@ -71,9 +70,7 @@ function Saved({ message }: { message: string | null }) {
 function GitLabCard({ csrf, secretKey }: { csrf: string; secretKey: boolean | null }) {
   const { refresh } = useAuth();
   const [version, setVersion] = useState(0);
-  const loaded = useLoad(`settings-gitlab#${String(version)}`, (signal) =>
-    getGitLabConfig(SETTINGS, signal),
-  );
+  const loaded = useLoad(`settings-gitlab#${String(version)}`, (signal) => getGitLabConfig(signal));
   const [editing, setEditing] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
@@ -104,7 +101,6 @@ function GitLabCard({ csrf, secretKey }: { csrf: string; secretKey: boolean | nu
     if (editing && !deployment) {
       body = (
         <GitLabForm
-          base={SETTINGS}
           csrf={csrf}
           config={config}
           secretKeyConfigured={secretKey}
@@ -211,9 +207,7 @@ function GitLabCard({ csrf, secretKey }: { csrf: string; secretKey: boolean | nu
 function OidcCard({ csrf, secretKey }: { csrf: string; secretKey: boolean | null }) {
   const { refresh } = useAuth();
   const [version, setVersion] = useState(0);
-  const loaded = useLoad(`settings-oidc#${String(version)}`, (signal) =>
-    getOidcConfig(SETTINGS, signal),
-  );
+  const loaded = useLoad(`settings-oidc#${String(version)}`, (signal) => getOidcConfig(signal));
   const [editing, setEditing] = useState(false);
   const [saved, setSaved] = useState<string | null>(null);
 
@@ -228,7 +222,6 @@ function OidcCard({ csrf, secretKey }: { csrf: string; secretKey: boolean | null
     if (editing && !deployment) {
       body = (
         <OidcForm
-          base={SETTINGS}
           csrf={csrf}
           config={config}
           secretKeyConfigured={secretKey}

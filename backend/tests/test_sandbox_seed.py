@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 from sqlalchemy import Engine, func, select
 from sqlalchemy.orm import Session
-from test_setup import write_key
+from test_settings_store import write_key
 
 from baluarte import sandbox
 from baluarte.db.models import (

@@ -2,7 +2,7 @@ import { useState } from "react";
 import { NavLink } from "react-router";
 
 import { ApiError } from "../api/client";
-import { getSettings } from "../api/setup";
+import { getSettings } from "../api/settings";
 import { discoverSecurityPolicies, type DiscoveryContext } from "../api/securityPolicies";
 import { useLoad } from "../api/useLoad";
 import { useAuth } from "../auth/context";

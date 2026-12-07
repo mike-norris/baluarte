@@ -4,6 +4,9 @@ Secrets are reported only as set or not set. The identity provider and GitLab se
 changed here unless the deployment's environment sets them (ADR-0008).
 """
 
+import logging
+from collections.abc import Iterator
+from contextlib import contextmanager
 from typing import Annotated, Literal
 
 import httpx
@@ -14,7 +17,6 @@ from sqlalchemy.orm import Session
 from baluarte import __version__
 from baluarte.api.v1.compliance import compliance_errors
 from baluarte.api.v1.gitlab import gitlab_transport
-from baluarte.api.v1.setup import http_errors, oidc_transport
 from baluarte.auth.dependencies import (
     Principal,
     auth_settings,
@@ -50,6 +52,29 @@ from baluarte.settings import ConfigurationError, load_logging_settings
 from baluarte.templates import write_token as template_token
 
 router = APIRouter(prefix="/settings", tags=["settings"])
+
+logger = logging.getLogger(__name__)
+
+
+def oidc_transport() -> httpx.BaseTransport | None:
+    """The HTTP transport for identity provider discovery tests; None uses the network."""
+    return None
+
+
+@contextmanager
+def http_errors() -> Iterator[None]:
+    try:
+        yield
+    except service.NotStored as exc:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Not configured") from exc
+    except service.SettingsInvalid as exc:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
+    except service.SettingsConflict as exc:
+        raise HTTPException(status.HTTP_409_CONFLICT, str(exc)) from exc
+    except ConfigurationError as exc:
+        logger.error("settings: %s", exc)
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, str(exc)) from exc
+
 
 SecretState = Literal["configured", "not_set"]
 Admin = Annotated[Principal, Depends(require_deployment(Permission.SETTINGS_MANAGE))]

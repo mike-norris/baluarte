@@ -16,7 +16,12 @@ from sqlalchemy import Engine
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
-from baluarte.auth.settings import AuthSettings, deployment_auth_present, load_auth_settings
+from baluarte.auth.settings import (
+    AuthSettings,
+    deployment_auth_present,
+    load_auth_settings,
+    local_auth_settings,
+)
 from baluarte.compliance.operations import session_minutes
 from baluarte.configuration.crypto import load_secret_box
 from baluarte.configuration.store import load_stored_auth, load_stored_gitlab
@@ -98,8 +103,9 @@ def _with_session_limits(settings: AuthSettings | None) -> AuthSettings | None:
 
 
 def effective_auth_settings() -> AuthSettings | None:
-    """Sign-in settings in force, or None when neither the deployment nor the UI sets them. The
-    sandbox has its own: sessions without an identity provider (docs/SANDBOX.md)."""
+    """Sign-in settings in force. With no identity provider in the deployment or the UI, local
+    accounts only (docs/SIGN_IN.md). The sandbox has its own: sessions without an identity
+    provider (docs/SANDBOX.md)."""
     if sandbox_mode():
         return _with_session_limits(personas.auth_settings())
 
@@ -110,7 +116,7 @@ def effective_auth_settings() -> AuthSettings | None:
         box = load_secret_box()
         return _from_store(lambda db: load_stored_auth(db, box))
 
-    return _with_session_limits(_cached("auth", load))
+    return _with_session_limits(_cached("auth", load) or local_auth_settings())
 
 
 def effective_gitlab_settings() -> GitLabSettings | None:

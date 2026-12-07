@@ -10,7 +10,7 @@ import { DashboardPage } from "./pages/DashboardPage";
 import { NotFoundPage } from "./pages/NotFoundPage";
 import { PlaceholderPage } from "./pages/PlaceholderPage";
 import { RouteErrorPage } from "./pages/RouteErrorPage";
-import { SetupPage } from "./pages/SetupPage";
+import { ChangePasswordPage } from "./pages/ChangePasswordPage";
 import { MfaPage } from "./pages/MfaPage";
 import { SignInPage } from "./pages/SignInPage";
 import {
@@ -116,7 +116,7 @@ export const routes: RouteObject[] = [
     children: [
       { path: "/sign-in", element: <SignInPage /> },
       { path: "/mfa", element: <MfaPage /> },
-      { path: "/setup", element: <SetupPage /> },
+      { path: "/change-password", element: <ChangePasswordPage /> },
       {
         element: <RequireSession />,
         children: [

@@ -1,4 +1,4 @@
-"""Request and response bodies shared by the setup wizard and the admin Settings page."""
+"""Request and response bodies for the admin Settings page."""
 
 from typing import Annotated, Literal
 
@@ -6,38 +6,11 @@ from pydantic import BaseModel, Field
 
 Source = Literal["deployment", "database"]
 SecretState = Literal["configured", "not_set"]
-SetupStateName = Literal["needs_setup", "awaiting_admin_sign_in", "complete"]
 
 GroupName = Annotated[str, Field(max_length=255)]
 # An amr value (RFC 8176), such as mfa, otp or hwk.
 AmrValue = Annotated[str, Field(max_length=64)]
 Preset = Literal["generic", "okta", "auth0"]
-
-
-class SectionStatus(BaseModel):
-    source: Source | None
-    configured: bool
-
-
-class SetupStatus(BaseModel):
-    state: SetupStateName
-    # Whether the caller holds a valid setup session.
-    setup_session: bool
-    # Null once setup is complete, so the public endpoint discloses nothing more.
-    secret_key_configured: bool | None
-    oidc: SectionStatus | None
-    gitlab: SectionStatus | None
-    # The operating profile: required, like the identity provider, before setup can
-    # complete.
-    compliance: SectionStatus | None
-
-
-class SetupCode(BaseModel):
-    code: str = Field(min_length=1, max_length=64)
-
-
-class SetupSessionOut(BaseModel):
-    csrf_token: str
 
 
 class OidcUpdate(BaseModel):

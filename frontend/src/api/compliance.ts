@@ -137,25 +137,18 @@ export class BelowMinimum extends ApiError {
   }
 }
 
-/** The setup wizard and the signed-in app use the same body at different paths. */
-export type ProfilePath = "/api/v1/setup/compliance" | "/api/v1/compliance/profile";
-export const SETUP_PROFILE: ProfilePath = "/api/v1/setup/compliance";
-export const PROFILE: ProfilePath = "/api/v1/compliance/profile";
+const PROFILE = "/api/v1/compliance/profile";
 const BASE = "/api/v1/compliance";
 
-export function getProfile(path: ProfilePath, signal?: AbortSignal): Promise<Profile> {
-  return getJson(path, undefined, signal);
+export function getProfile(signal?: AbortSignal): Promise<Profile> {
+  return getJson(PROFILE, undefined, signal);
 }
 
 /** Save the profile. A 409 below_minimum rejects with ``BelowMinimum`` carrying each violation. */
-export async function saveProfile(
-  path: ProfilePath,
-  update: ProfileUpdate,
-  csrfToken: string,
-): Promise<Profile> {
+export async function saveProfile(update: ProfileUpdate, csrfToken: string): Promise<Profile> {
   let response: Response;
   try {
-    response = await fetch(path, {
+    response = await fetch(PROFILE, {
       method: "PUT",
       credentials: "same-origin",
       headers: {

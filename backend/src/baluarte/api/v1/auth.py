@@ -20,7 +20,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from baluarte import audit
-from baluarte.auth import mfa, totp
+from baluarte.auth import local, mfa, totp
 from baluarte.auth.dependencies import (
     CSRF_HEADER,
     Principal,
@@ -48,7 +48,7 @@ from baluarte.auth.sessions import (
 from baluarte.auth.settings import AuthSettings
 from baluarte.configuration.crypto import SecretBox, SecretUnavailable, load_secret_box
 from baluarte.configuration.setup import complete_setup
-from baluarte.db.models import AppUser, UserSession, Workspace
+from baluarte.db.models import AppUser, LocalAccount, UserSession, Workspace
 from baluarte.sandbox import environment_name, sandbox_mode
 from baluarte.settings import development_mode
 from baluarte.workspaces import roles_by_workspace
@@ -91,6 +91,18 @@ class CurrentUser(BaseModel):
     # ``roles`` and ``permissions`` are the caller's there.
     workspace: str | None = None
     workspaces: list["WorkspaceAccess"] = []
+    # Signed in with a local account, which can change its own password.
+    local_account: bool = False
+    # For administrators in the default workspace: the built-in administrator is still enabled
+    # (docs/SIGN_IN.md). Null for everyone else.
+    builtin_admin_enabled: bool | None = None
+
+
+class SignInMethods(BaseModel):
+    # An identity provider is configured: offer "Sign in with ..." through /auth/login.
+    provider: bool
+    # At least one local account can sign in: offer the username and password form.
+    local: bool
 
 
 class WorkspaceAccess(BaseModel):
@@ -111,7 +123,7 @@ def safe_return_to(value: str | None) -> str:
     return value
 
 
-def _cookie_options(settings: AuthSettings) -> dict[str, Any]:
+def cookie_options(settings: AuthSettings) -> dict[str, Any]:
     return {"path": "/", "secure": settings.secure_cookies, "httponly": True, "samesite": "lax"}
 
 
@@ -119,7 +131,7 @@ def _to_sign_in_page(settings: AuthSettings, error: str) -> RedirectResponse:
     response = RedirectResponse(
         f"{SIGN_IN_PAGE}?{urlencode({'error': error})}", status.HTTP_303_SEE_OTHER
     )
-    response.delete_cookie(settings.login_cookie, **_cookie_options(settings))
+    response.delete_cookie(settings.login_cookie, **cookie_options(settings))
     return response
 
 
@@ -146,16 +158,14 @@ def _text(value: object) -> str | None:
     return value if isinstance(value, str) and value else None
 
 
-def _record_sign_in(
+def record_sign_in(
     db: Session,
-    settings: AuthSettings,
     user_id: int,
     roles: frozenset[Role] | frozenset[str],
     workspace_roles: Mapping[Any, Any],
     mfa_details: dict[str, Any],
 ) -> None:
-    """Audit a completed sign-in; the first admin to sign in with stored settings completes
-    setup."""
+    """Audit a completed sign-in; the first administrator to sign in completes setup."""
     audit.record(
         db,
         actor=f"user:{user_id}",
@@ -169,14 +179,8 @@ def _record_sign_in(
             **mfa_details,
         },
     )
-    if Role.ADMIN in roles and settings.source == "database" and complete_setup(db, user_id):
-        audit.record(
-            db,
-            actor=f"user:{user_id}",
-            action="setup.completed",
-            resource_type="setup",
-            details={"issuer": settings.issuer},
-        )
+    if Role.ADMIN in roles and complete_setup(db, user_id):
+        audit.record(db, actor=f"user:{user_id}", action="setup.completed", resource_type="setup")
 
 
 def secret_box() -> SecretBox | None:
@@ -219,7 +223,7 @@ def login(
         settings.login_cookie,
         pending.state,
         max_age=int(LOGIN_TTL.total_seconds()),
-        **_cookie_options(settings),
+        **cookie_options(settings),
     )
     return response
 
@@ -322,9 +326,8 @@ def callback(
         )
         destination = f"{MFA_PAGE}?{urlencode({'return_to': pending.return_to})}"
     else:
-        _record_sign_in(
+        record_sign_in(
             db,
-            settings,
             user.id,
             roles,
             workspace_roles,
@@ -338,14 +341,28 @@ def callback(
         settings.session_cookie,
         token,
         max_age=int(settings.session_lifetime.total_seconds()),
-        **_cookie_options(settings),
+        **cookie_options(settings),
     )
-    response.delete_cookie(settings.login_cookie, **_cookie_options(settings))
+    response.delete_cookie(settings.login_cookie, **cookie_options(settings))
     return response
+
+
+@public_router.get(
+    "/methods",
+    response_model=SignInMethods,
+    summary="The ways to sign in that this deployment offers",
+)
+def methods(settings: Settings, db: Database) -> SignInMethods:
+    return SignInMethods(
+        provider=settings.provider_configured and not sandbox_mode(),
+        local=not sandbox_mode() and local.any_enabled(db),
+    )
 
 
 @router.get("/me", response_model=CurrentUser, summary="Current user and session")
 def me(principal: SignedIn, db: Annotated[Session, Depends(database)]) -> CurrentUser:
+    is_local = db.get(LocalAccount, principal.user_id) is not None
+    admin_here = Role.ADMIN in principal.roles and principal.in_default_workspace
     return CurrentUser(
         user_id=principal.user_id,
         subject=principal.subject,
@@ -369,6 +386,8 @@ def me(principal: SignedIn, db: Annotated[Session, Depends(database)]) -> Curren
                 .order_by(Workspace.id)
             )
         ],
+        local_account=is_local,
+        builtin_admin_enabled=local.builtin_admin_enabled(db) if admin_here else None,
     )
 
 
@@ -399,7 +418,7 @@ def logout(principal: SignedIn, settings: Settings, db: Database) -> Response:
     )
     db.commit()
     response = Response(status_code=status.HTTP_204_NO_CONTENT)
-    response.delete_cookie(settings.session_cookie, **_cookie_options(settings))
+    response.delete_cookie(settings.session_cookie, **cookie_options(settings))
     return response
 
 
@@ -532,7 +551,7 @@ def mfa_verify(
                 {"detail": "Too many wrong codes. Sign in again."},
                 status_code=status.HTTP_401_UNAUTHORIZED,
             )
-            response.delete_cookie(settings.session_cookie, **_cookie_options(settings))
+            response.delete_cookie(settings.session_cookie, **cookie_options(settings))
             return response
         left = totp.MAX_FAILURES - session.mfa_failures
         raise HTTPException(
@@ -553,9 +572,7 @@ def mfa_verify(
     details: dict[str, Any] = {"mfa": True, "amr": [], "mfa_method": verified.method}
     if verified.recovery_left is not None:
         details["recovery_codes_left"] = verified.recovery_left
-    _record_sign_in(
-        db, settings, user.id, frozenset(session.roles), session.workspace_roles, details
-    )
+    record_sign_in(db, user.id, frozenset(session.roles), session.workspace_roles, details)
     db.commit()
 
     response = JSONResponse(
@@ -570,6 +587,6 @@ def mfa_verify(
         settings.session_cookie,
         token,
         max_age=int(settings.session_lifetime.total_seconds()),
-        **_cookie_options(settings),
+        **cookie_options(settings),
     )
     return response

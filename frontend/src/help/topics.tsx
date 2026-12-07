@@ -131,8 +131,15 @@ export const helpTopics: readonly HelpTopic[] = [
           </li>
         </Steps>
         <h2 className="h3">First steps for an administrator</h2>
-        <p>The setup wizard has already connected your identity provider. Then:</p>
+        <p>
+          On a new installation, sign in as <code>admin</code> and choose a new password (
+          <See topic="sign-in">Signing in</See>). Then:
+        </p>
         <Steps>
+          <li>
+            In <Link to="/settings">Settings</Link>, connect your identity provider, or plan to give
+            people local accounts instead.
+          </li>
           <li>
             In <Link to="/settings">Settings</Link>, check the GitLab connection with{" "}
             <strong>Test connection</strong>. The token needs only <code>read_api</code>.
@@ -337,6 +344,64 @@ export const helpTopics: readonly HelpTopic[] = [
     ),
   },
   {
+    slug: "sign-in",
+    title: "Signing in",
+    summary: "Single sign-on, local accounts and the built-in admin account.",
+    group: "Start here",
+    paths: ["/sign-in", "/change-password"],
+    body: (
+      <>
+        <p>Baluarte offers two ways to sign in, and a deployment can use either or both.</p>
+        <Table
+          head={["Way", "How it works"]}
+          rows={[
+            [
+              "Single sign-on",
+              "Your organization's identity provider, such as GitLab, Okta or Entra ID. Roles come from its groups, mapped in Settings.",
+            ],
+            [
+              "Local account",
+              "A username and password kept by Baluarte, for when there is no identity provider or it cannot be reached. An administrator gives it its roles.",
+            ],
+          ]}
+        />
+        <h2 className="h3">The built-in admin account</h2>
+        <p>
+          A new installation has one local account, <code>admin</code>, with the default password
+          from the quickstart. That password only lets you choose a new one. Sign in straight away:
+          until you do, anyone who can reach Baluarte can.
+        </p>
+        <p>
+          <code>admin</code> is shared and its username is well known, so it is not a good account
+          for daily work. While it can sign in, administrators see a banner and the compliance
+          profile shows the control{" "}
+          <strong>The built-in administrator is disabled or deleted</strong>
+          as not met. Give each administrator their own account, through single sign-on or a local
+          account, then disable or delete <code>admin</code>.
+        </p>
+        <h2 className="h3">Passwords</h2>
+        <ul>
+          <li>
+            At least 12 characters, not a common password, and not containing your username. A few
+            unrelated words make a good one.
+          </li>
+          <li>
+            After 5 wrong passwords in a row the account is locked for 15 minutes. Every refusal
+            says the same thing, so nobody can learn which usernames exist.
+          </li>
+          <li>
+            Change your own password from the account menu. Doing so signs you out of every other
+            browser.
+          </li>
+          <li>
+            When <strong>Require MFA</strong> is on in Settings, local accounts also give a code
+            from an authenticator app.
+          </li>
+        </ul>
+      </>
+    ),
+  },
+  {
     slug: "roles",
     title: "Roles and access",
     summary: "What administrators, analysts, auditors and managers can each do.",
@@ -346,7 +411,9 @@ export const helpTopics: readonly HelpTopic[] = [
       <>
         <p>
           Roles come from your identity provider: an administrator maps provider groups to roles in
-          Settings, and you get them when you sign in. A person can hold more than one role.
+          Settings, and you get them when you sign in. A local account has the roles an
+          administrator gave it (<See topic="sign-in">Signing in</See>). A person can hold more than
+          one role.
         </p>
         <Table
           head={["Role", "Can"]}

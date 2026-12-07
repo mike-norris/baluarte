@@ -4,13 +4,7 @@ import { Picker } from "../ui/Picker";
 import { searchAcr, searchAmr } from "./mfaValues";
 
 import type { ApiError } from "../api/client";
-import {
-  saveOidc,
-  testOidc,
-  type ConfigBase,
-  type OidcConfig,
-  type OidcTestResult,
-} from "../api/setup";
+import { saveOidc, testOidc, type OidcConfig, type OidcTestResult } from "../api/settings";
 import {
   DEFAULT_ROLES_CLAIM,
   DEFAULT_SCOPES,
@@ -113,7 +107,6 @@ function ProviderHints() {
 }
 
 export function OidcForm({
-  base,
   csrf,
   config,
   secretKeyConfigured,
@@ -123,7 +116,6 @@ export function OidcForm({
   lockoutWarning = false,
   onCancel,
 }: {
-  base: ConfigBase;
   csrf: string;
   config: OidcConfig | null;
   /** Null when unknown (an older server); saving a secret is then attempted. */
@@ -162,7 +154,7 @@ export function OidcForm({
     }
     setTesting(true);
     try {
-      setTest(await testOidc(base, fields.issuer.trim(), csrf));
+      setTest(await testOidc(fields.issuer.trim(), csrf));
     } catch (error) {
       const apiError = asApiError(error);
       setTestFailure(apiError.message);
@@ -181,7 +173,6 @@ export function OidcForm({
     setSaving(true);
     try {
       const saved = await saveOidc(
-        base,
         {
           public_url: fields.public_url.trim(),
           issuer: fields.issuer.trim(),

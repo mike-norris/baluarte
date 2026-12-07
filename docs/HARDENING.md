@@ -37,7 +37,7 @@ you, is in [COMPLIANCE.md](COMPLIANCE.md).
 ## Checklist
 
 1. **Serve over HTTPS only.** Terminate TLS at the Ingress or a reverse proxy and set the public URL
-   (`BALUARTE_PUBLIC_URL` or the setup wizard) to `https://…`. Cookies are marked Secure and HSTS is
+   (`BALUARTE_PUBLIC_URL`, or Settings > Identity provider) to `https://…`. Cookies are marked Secure and HSTS is
    sent only then. The proxy must pass `X-Forwarded-Proto: https`; ingress-nginx, Traefik and the
    common cloud load balancers do.
 2. **Do not expose the Compose stack as it ships.** It binds to 127.0.0.1 and keeps its secret
