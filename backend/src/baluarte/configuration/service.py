@@ -120,7 +120,6 @@ def _oidc_out(settings: AuthSettings, secret: bool) -> OidcConfig:
         finance_groups=sorted(settings.group_roles.get(Role.FINANCE, ())),
         redirect_uri=settings.redirect_uri,
         preset=settings.mfa.preset,
-        require_mfa=settings.mfa.required,
         mfa_amr=sorted(settings.mfa.amr),
         acr_values=settings.mfa.acr_values,
         totp_fallback=settings.mfa.totp,
@@ -171,7 +170,7 @@ def update_oidc(db: Session, update: OidcUpdate, actor: str, via: Via) -> OidcCo
             groups=groups,
             mfa=mfa_policy(
                 update.preset,
-                update.require_mfa,
+                False,
                 update.mfa_amr,
                 update.acr_values,
                 totp=update.totp_fallback,
@@ -200,7 +199,6 @@ def update_oidc(db: Session, update: OidcUpdate, actor: str, via: Via) -> OidcCo
             "roles_claim": checked.roles_claim,
             "groups": groups,
             "preset": checked.mfa.preset,
-            "require_mfa": checked.mfa.required,
             # Stored as entered, so an empty value keeps following the preset.
             "mfa_amr": sorted({value.strip() for value in update.mfa_amr if value.strip()}),
             "acr_values": " ".join(update.acr_values.split()),
@@ -226,7 +224,6 @@ def update_oidc(db: Session, update: OidcUpdate, actor: str, via: Via) -> OidcCo
             "scopes": checked.scopes,
             "roles_claim": checked.roles_claim,
             "preset": checked.mfa.preset,
-            "require_mfa": checked.mfa.required,
             "mfa_amr": sorted(checked.mfa.amr),
             "acr_values": checked.mfa.acr_values,
             "totp_fallback": checked.mfa.totp,

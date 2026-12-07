@@ -1,3 +1,5 @@
+from typing import Any
+
 import pytest
 from alembic import command
 from alembic.autogenerate import compare_metadata
@@ -230,6 +232,35 @@ def _migrate(engine: Engine, revision: str, *, down: bool = False) -> None:
             command.downgrade(config, revision)
         else:
             command.upgrade(config, revision)
+
+
+def test_0074_moves_require_mfa_to_the_compliance_profile(empty_engine: Engine) -> None:
+    _migrate(empty_engine, "0073")
+    with empty_engine.begin() as connection:
+        connection.execute(
+            text(
+                "INSERT INTO app_setting (key, value, updated_by) VALUES "
+                "('oidc', '{\"issuer\": \"https://idp.test\", \"require_mfa\": true}', 'user:1')"
+            )
+        )
+
+    _migrate(empty_engine, "0074")
+
+    def values() -> dict[str, Any]:
+        with empty_engine.connect() as connection:
+            return dict(
+                connection.execute(text("SELECT key, value FROM app_setting")).tuples().all()
+            )
+
+    assert values() == {
+        "oidc": {"issuer": "https://idp.test"},
+        "operations": {"settings": {"require_mfa": True}},
+    }
+    _migrate(empty_engine, "0073", down=True)
+    assert values() == {
+        "oidc": {"issuer": "https://idp.test", "require_mfa": True},
+        "operations": {"settings": {}},
+    }
 
 
 def test_0015_records_what_is_in_force_as_approved_and_migrated(empty_engine: Engine) -> None:

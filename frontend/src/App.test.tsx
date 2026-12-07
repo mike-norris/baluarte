@@ -40,6 +40,7 @@ describe("navigation", () => {
       permissions: [
         ...analyst.permissions,
         "settings:manage",
+        "users:manage",
         "audit_log:read",
         "compliance:read",
         "manager:read",

@@ -60,7 +60,6 @@ export interface OidcFields {
   manager_groups: string;
   finance_groups: string;
   preset: OidcPreset;
-  require_mfa: boolean;
   /** Overrides, one per line or comma-separated; empty takes the preset's. */
   mfa_amr: string;
   acr_values: string;

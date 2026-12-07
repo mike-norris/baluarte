@@ -48,6 +48,7 @@ class OperatingSettings(BaseModel):
     job_retention_days: int
     session_idle_minutes: int
     session_lifetime_minutes: int
+    require_mfa: bool
     require_review: bool
     legal_hold: bool
     backup_interval_hours: int

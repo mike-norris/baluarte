@@ -54,6 +54,8 @@ class Permission(StrEnum):
     # approved ones while template writes are switched on.
     CHANGES_APPROVE = "changes:approve"
     SETTINGS_MANAGE = "settings:manage"
+    # Create local accounts, give them roles, reset their passwords, disable and delete them.
+    USERS_MANAGE = "users:manage"
     AUDIT_LOG_READ = "audit_log:read"
     JOBS_READ = "jobs:read"
     # The operating profile, Baluarte's posture against it, its exceptions and attestations.

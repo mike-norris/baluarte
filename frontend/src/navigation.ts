@@ -23,6 +23,7 @@ import {
   IconTag,
   IconTags,
   IconTool,
+  IconUserShield,
   IconUsers,
   IconCalendar,
   IconClock,
@@ -409,6 +410,14 @@ export const navItems: readonly NavItem[] = [
     group: "Administration",
     icon: IconBuildingCommunity,
     permission: "settings:manage",
+  },
+  {
+    path: "/accounts",
+    label: "Accounts",
+    description: "Local accounts: create them, give them roles, reset, disable or delete them.",
+    group: "Administration",
+    icon: IconUserShield,
+    permission: "users:manage",
   },
   {
     path: "/people",

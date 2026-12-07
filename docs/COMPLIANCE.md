@@ -23,6 +23,7 @@ With no framework selected, the defaults below apply, the posture is shown for i
 | `job_retention_days` | 90 | 7 to 3650 | | | | |
 | `session_idle_minutes` | 60 | 5 to 1440 | <= 30 | <= 30 | <= 15 | `BALUARTE_SESSION_IDLE_MINUTES` |
 | `session_lifetime_minutes` | 480 | 15 to 10080, >= idle | <= 720 | <= 720 | <= 720 | `BALUARTE_SESSION_LIFETIME_MINUTES` |
+| `require_mfa` | false | | | | | `BALUARTE_OIDC_REQUIRE_MFA` (can only turn it on) |
 | `require_review` | false | | true | true | true | |
 | `legal_hold` | false | | | | | |
 | `backup_interval_hours` | 24 | 1 to 168 | <= 24 | <= 24 | <= 24 | |

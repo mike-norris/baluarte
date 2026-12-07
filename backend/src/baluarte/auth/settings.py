@@ -244,6 +244,11 @@ def deployment_session_minutes() -> tuple[int | None, int | None]:
     )
 
 
+def deployment_require_mfa() -> bool:
+    """Whether the environment turns Require MFA on for every sign-in."""
+    return _flag(REQUIRE_MFA_ENV)
+
+
 def stored_auth_settings(
     *,
     public_url_value: str,

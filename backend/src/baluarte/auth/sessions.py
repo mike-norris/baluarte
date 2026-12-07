@@ -197,6 +197,18 @@ def revoke_session(db: Session, session: UserSession) -> None:
     session.revoked_at = utcnow()
 
 
+def end_sessions(db: Session, user_id: int, keep: int | None = None) -> int:
+    """End a user's live sessions, except ``keep``; the number ended."""
+    query = update(UserSession).where(
+        UserSession.user_id == user_id,
+        UserSession.revoked_at.is_(None),
+        UserSession.expires_at > utcnow(),
+    )
+    if keep is not None:
+        query = query.where(UserSession.id != keep)
+    return len(db.execute(query.values(revoked_at=utcnow()).returning(UserSession.id)).all())
+
+
 def revoke_token(db: Session, token: str) -> None:
     """Revoke the session behind a cookie value, if it is still live."""
     db.execute(

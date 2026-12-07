@@ -262,12 +262,10 @@ function OidcCard({ csrf, secretKey }: { csrf: string; secretKey: boolean | null
                 ["Finance groups", groupList(config.finance_groups ?? [])],
                 ["MFA preset", PRESETS[config.preset ?? "generic"].label],
                 [
-                  "Require MFA",
-                  config.require_mfa
-                    ? `Yes, proven by amr: ${(config.mfa_amr ?? []).join(", ")}${
-                        config.totp_fallback ? ", or built-in TOTP" : ""
-                      }`
-                    : "No",
+                  "MFA proven by",
+                  `amr: ${(config.mfa_amr ?? []).join(", ")}${
+                    config.totp_fallback ? ", or built-in TOTP" : ""
+                  }`,
                 ],
               ]}
             />

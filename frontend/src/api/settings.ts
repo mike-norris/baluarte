@@ -28,7 +28,6 @@ export interface OidcConfig {
   redirect_uri: string;
   /** MFA at sign-in; absent from older servers. */
   preset?: OidcPreset;
-  require_mfa?: boolean;
   /** amr values that prove MFA, the preset's unless overridden. */
   mfa_amr?: string[];
   /** acr_values sent to ask for MFA; null sends none. */
@@ -54,7 +53,6 @@ export interface OidcUpdate {
   manager_groups: string[];
   finance_groups: string[];
   preset: OidcPreset;
-  require_mfa: boolean;
   /** Empty takes the preset's. */
   mfa_amr: string[];
   acr_values: string;

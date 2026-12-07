@@ -12,7 +12,7 @@ from typing import Any, Literal
 from sqlalchemy.orm import Session
 
 from baluarte import audit
-from baluarte.auth.settings import deployment_session_minutes
+from baluarte.auth.settings import deployment_require_mfa, deployment_session_minutes
 from baluarte.compliance.catalogue import (
     CONTROL_FOR_SETTING,
     FRAMEWORK_IDS,
@@ -95,10 +95,14 @@ def ordered(frameworks: list[str] | tuple[str, ...]) -> tuple[FrameworkId, ...]:
     return tuple(framework for framework in FRAMEWORK_IDS if framework in frameworks)
 
 
-def deployment_values() -> dict[str, int]:
-    """The settings the environment fixes."""
+def deployment_values() -> dict[str, Value]:
+    """The settings the environment fixes. It can turn Require MFA on, never off."""
     idle, lifetime = deployment_session_minutes()
-    fixed = {"session_idle_minutes": idle, "session_lifetime_minutes": lifetime}
+    fixed: dict[str, Value | None] = {
+        "session_idle_minutes": idle,
+        "session_lifetime_minutes": lifetime,
+        "require_mfa": True if deployment_require_mfa() else None,
+    }
     return {name: value for name, value in fixed.items() if value is not None}
 
 
@@ -128,7 +132,7 @@ def load(db: Session) -> Profile:
     frameworks = stored.get("frameworks") or []
     return Profile(
         frameworks=tuple(f for f in FRAMEWORK_IDS if f in frameworks),
-        configured=row is not None,
+        configured=row is not None and "frameworks" in stored,
         settings=settings,
         sources=sources,
         updated_by=row.updated_by if row is not None else None,
@@ -256,10 +260,12 @@ def review_violation(db: Session, required: bool) -> Violation | None:
     return next((v for v in found if v.setting == REVIEW), None)
 
 
-def session_minutes(db: Session) -> tuple[int, int]:
-    """The idle and absolute session limits in force, in minutes."""
-    profile = load(db)
+def session_policy(db: Session) -> tuple[int, int, bool]:
+    """The idle and absolute session limits in force, in minutes, and whether every sign-in
+    must prove a second factor."""
+    settings = load(db).settings
     return (
-        int(profile.settings["session_idle_minutes"]),
-        int(profile.settings["session_lifetime_minutes"]),
+        int(settings["session_idle_minutes"]),
+        int(settings["session_lifetime_minutes"]),
+        bool(settings["require_mfa"]),
     )

@@ -64,7 +64,7 @@ OIDC sign-in from the environment needs `BALUARTE_PUBLIC_URL`, `BALUARTE_OIDC_IS
 | `BALUARTE_OIDC_ROLES_CLAIM` | `groups` | Claim listing the user's groups. Read from the ID token, or from userinfo if the ID token lacks it |
 | `BALUARTE_OIDC_ADMIN_GROUPS`, `BALUARTE_OIDC_ANALYST_GROUPS`, `BALUARTE_OIDC_AUDITOR_GROUPS`, `BALUARTE_OIDC_MANAGER_GROUPS`, `BALUARTE_OIDC_FINANCE_GROUPS` | | Comma-separated groups granted each role; matching is exact and case-sensitive |
 | `BALUARTE_OIDC_PRESET` | `generic` | `generic`, `okta` or `auth0`: how to ask for MFA and read it from `amr` ([SECURITY.md](../docs/SECURITY.md#multi-factor-authentication)) |
-| `BALUARTE_OIDC_REQUIRE_MFA` | `false` | `true` refuses a sign-in whose ID token does not prove MFA |
+| `BALUARTE_OIDC_REQUIRE_MFA` | `false` | `true` turns on the compliance profile's Require MFA for every sign-in: a sign-in whose ID token does not prove MFA is refused, and local accounts give an authenticator code. When unset, Settings > Compliance decides |
 | `BALUARTE_OIDC_MFA_AMR` | the preset's | Comma-separated `amr` values that prove MFA |
 | `BALUARTE_OIDC_ACR_VALUES` | the preset's | `acr_values` sent to ask the provider for MFA |
 | `BALUARTE_OIDC_MFA_TOTP` | `false` | With `BALUARTE_OIDC_REQUIRE_MFA`, `true` asks for a code from an authenticator app when the ID token does not prove MFA, instead of refusing; needs `BALUARTE_SECRET_KEY_FILE` ([SECURITY.md](../docs/SECURITY.md#built-in-totp)) |

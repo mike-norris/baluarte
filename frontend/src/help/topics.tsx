@@ -348,7 +348,7 @@ export const helpTopics: readonly HelpTopic[] = [
     title: "Signing in",
     summary: "Single sign-on, local accounts and the built-in admin account.",
     group: "Start here",
-    paths: ["/sign-in", "/change-password"],
+    paths: ["/sign-in", "/change-password", "/accounts"],
     body: (
       <>
         <p>Baluarte offers two ways to sign in, and a deployment can use either or both.</p>
@@ -379,6 +379,25 @@ export const helpTopics: readonly HelpTopic[] = [
           as not met. Give each administrator their own account, through single sign-on or a local
           account, then disable or delete <code>admin</code>.
         </p>
+        <h2 className="h3">Managing local accounts</h2>
+        <p>
+          Administrators of the default workspace manage local accounts under{" "}
+          <strong>Administration → Accounts</strong>: create one with a temporary password, give it
+          roles in each workspace, reset its password, disable it for a while or delete it. The
+          person chooses their own password at their next sign-in. Changing roles, a reset,
+          disabling and deleting all sign the person out, so the change applies at once.
+        </p>
+        <ul>
+          <li>Nobody can disable, delete or reset the password of their own account.</li>
+          <li>
+            The last enabled local administrator stays while no identity provider group is mapped to
+            administrators, so there is always a way in.
+          </li>
+          <li>
+            A deleted account&apos;s audit events and records keep its name, and its username can be
+            used again.
+          </li>
+        </ul>
         <h2 className="h3">Passwords</h2>
         <ul>
           <li>
@@ -394,8 +413,8 @@ export const helpTopics: readonly HelpTopic[] = [
             browser.
           </li>
           <li>
-            When <strong>Require MFA</strong> is on in Settings, local accounts also give a code
-            from an authenticator app.
+            When <strong>Require MFA</strong> is on in Settings → Compliance, local accounts also
+            give a code from an authenticator app.
           </li>
         </ul>
       </>

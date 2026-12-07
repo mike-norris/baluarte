@@ -71,6 +71,7 @@ export const defaultSettings: ComplianceSettings = {
   job_retention_days: 90,
   session_idle_minutes: 60,
   session_lifetime_minutes: 480,
+  require_mfa: false,
   require_review: false,
   legal_hold: false,
   backup_interval_hours: 24,
@@ -158,6 +159,10 @@ export const settingInfo: Record<SettingName, SettingInfo> = {
     unit: "minutes",
     help: "A session ends after this long even if it is in use.",
   },
+  require_mfa: {
+    label: "Require MFA at every sign-in",
+    help: "Identity provider and local account sign-ins both prove a second factor: the provider reports it, or the person gives a code from an authenticator app. Local accounts always give a code. Test a sign-in in another window before you sign out.",
+  },
   require_review: {
     label: "Require a second person to approve baseline changes",
     help: "A new baseline version, or a change to where a baseline applies, takes effect only after someone else approves it.",
@@ -180,6 +185,7 @@ export const settingOrder: SettingName[] = [
   "session_idle_minutes",
   "session_lifetime_minutes",
   "backup_interval_hours",
+  "require_mfa",
   "require_review",
   "legal_hold",
 ];

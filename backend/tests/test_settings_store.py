@@ -210,7 +210,6 @@ def test_saving_the_identity_provider(harness: Harness) -> None:
         "finance_groups": [],
         "redirect_uri": f"{PUBLIC_URL}/api/v1/auth/callback",
         "preset": "generic",
-        "require_mfa": False,
         "mfa_amr": ["mfa"],
         "acr_values": None,
         "totp_fallback": False,
@@ -591,19 +590,17 @@ def test_the_identity_providers_mfa_settings_are_stored(harness: Harness) -> Non
 
     default = client.put("/api/v1/settings/oidc", json=oidc_body())
     assert default.json()["preset"] == "generic"
-    assert default.json()["require_mfa"] is False
     assert default.json()["acr_values"] is None
 
-    saved = client.put("/api/v1/settings/oidc", json=oidc_body(preset="auth0", require_mfa=True))
+    saved = client.put("/api/v1/settings/oidc", json=oidc_body(preset="auth0"))
     read = client.get("/api/v1/settings/oidc").json()
 
     assert saved.status_code == 200, saved.text
     assert read["preset"] == "auth0"
-    assert read["require_mfa"] is True
     assert read["mfa_amr"] == ["mfa"]
     assert read["acr_values"] == "http://schemas.openid.net/pape/policies/2007/06/multi-factor"
     details = harness.audit()[-1][2]
-    assert details["preset"] == "auth0" and details["require_mfa"] is True
+    assert details["preset"] == "auth0" and "require_mfa" not in details
 
     custom = client.put(
         "/api/v1/settings/oidc",
@@ -614,9 +611,7 @@ def test_the_identity_providers_mfa_settings_are_stored(harness: Harness) -> Non
     refused = client.put("/api/v1/settings/oidc", json=oidc_body(mfa_amr=["has space"]))
     assert refused.status_code == 422
 
-    totp_on = client.put(
-        "/api/v1/settings/oidc", json=oidc_body(require_mfa=True, totp_fallback=True)
-    )
+    totp_on = client.put("/api/v1/settings/oidc", json=oidc_body(totp_fallback=True))
     assert totp_on.status_code == 200, totp_on.text
     assert client.get("/api/v1/settings/oidc").json()["totp_fallback"] is True
     assert harness.audit()[-1][2]["totp_fallback"] is True
@@ -628,9 +623,7 @@ def test_built_in_totp_needs_the_secret_key(
     client = admin_client(harness, Role.ADMIN)
     monkeypatch.delenv("BALUARTE_SECRET_KEY_FILE")
 
-    refused = client.put(
-        "/api/v1/settings/oidc", json=oidc_body(require_mfa=True, totp_fallback=True)
-    )
+    refused = client.put("/api/v1/settings/oidc", json=oidc_body(totp_fallback=True))
 
     assert refused.status_code == 409
     assert "BALUARTE_SECRET_KEY_FILE" in refused.json()["detail"]

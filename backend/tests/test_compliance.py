@@ -49,6 +49,7 @@ SETTINGS = {
     "job_retention_days": 90,
     "session_idle_minutes": 30,
     "session_lifetime_minutes": 480,
+    "require_mfa": False,
     "require_review": True,
     "legal_hold": False,
     "backup_interval_hours": 24,
@@ -119,6 +120,7 @@ def engine(migrated_engine: Engine, monkeypatch: pytest.MonkeyPatch) -> Iterator
     for name in (
         "BALUARTE_SESSION_IDLE_MINUTES",
         "BALUARTE_SESSION_LIFETIME_MINUTES",
+        "BALUARTE_OIDC_REQUIRE_MFA",
         "BALUARTE_DEVELOPMENT_MODE",
     ):
         monkeypatch.delenv(name, raising=False)
@@ -206,10 +208,36 @@ def test_saving_a_profile_sets_the_settings_and_review(engine: Engine) -> None:
         assert event.details["previous"]["configured"] is False
         assert event.details["settings"]["session_idle_minutes"] == 15
     # Sessions follow the profile.
-    limited = effective._with_session_limits(make_settings())
+    limited = effective._with_session_policy(make_settings())
     assert limited is not None
     assert limited.session_idle == timedelta(minutes=15)
     assert limited.session_lifetime == timedelta(minutes=480)
+
+
+@pytest.mark.db
+def test_require_mfa_applies_to_every_way_of_signing_in(
+    engine: Engine, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    admin = client(engine, 1, Role.ADMIN)
+
+    saved = admin.put("/api/v1/compliance/profile", json=body(["soc2"], require_mfa=True))
+
+    assert saved.status_code == 200, saved.text
+    effective.invalidate()
+    local_only = effective._with_session_policy(make_settings(issuer="", client_id=""))
+    assert local_only is not None and local_only.mfa.required
+    # The sandbox's personas never give a second factor.
+    sandbox = effective._with_session_policy(make_settings(), mfa=False)
+    assert sandbox is not None and not sandbox.mfa.required
+
+    # The environment can turn it on, never off.
+    monkeypatch.setenv("BALUARTE_OIDC_REQUIRE_MFA", "true")
+    refused = admin.put("/api/v1/compliance/profile", json=body(["soc2"], require_mfa=False))
+    assert refused.status_code == 409
+    assert refused.json()["detail"]["settings"] == ["require_mfa"]
+    assert admin.get("/api/v1/compliance/profile").json()["sources"]["require_mfa"] == (
+        "deployment"
+    )
 
 
 @pytest.mark.db
