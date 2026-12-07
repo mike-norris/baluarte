@@ -116,4 +116,16 @@ describe("navigation", () => {
     );
     expect(screen.getByRole("main")).toHaveAttribute("id", "main");
   });
+
+  it("shows the copyright footer with a link to the About page", async () => {
+    const user = userEvent.setup();
+    renderAt("/");
+
+    const footer = screen.getByRole("contentinfo");
+    expect(footer).toHaveTextContent("© 2026 Open Range Labs, LLC");
+    await user.click(within(footer).getByRole("link", { name: "About" }));
+    expect(
+      await screen.findByRole("heading", { level: 1, name: "About Baluarte" }),
+    ).toBeInTheDocument();
+  });
 });

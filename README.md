@@ -1,3 +1,10 @@
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/baluarte-logo.svg">
+    <img src="docs/assets/baluarte-logo-light.svg" alt="Baluarte" width="160">
+  </picture>
+</p>
+
 # Baluarte
 
 **Defend the Standard. Prove the Trust.**
@@ -50,6 +57,8 @@ To set the GitLab connection in the deployment rather than the UI, follow the st
 ## License
 
 Licensed under the Mozilla Public License 2.0. See [LICENSE](LICENSE).
+
+Baluarte is developed by Open Range Labs, LLC, Acworth, GA ([openrangelabs@outlook.com](mailto:openrangelabs@outlook.com)). Maintainer: Mike Norris ([GitHub](https://github.com/mike-norris), [LinkedIn](https://www.linkedin.com/in/mikednorris)).
 
 ## Contributing
 

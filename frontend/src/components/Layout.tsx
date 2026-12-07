@@ -1,4 +1,4 @@
-import { IconDots, IconMenu2, IconMoon, IconShieldLock, IconSun, IconX } from "@tabler/icons-react";
+import { IconDots, IconMenu2, IconMoon, IconSun, IconX } from "@tabler/icons-react";
 import { useId, useMemo, useState } from "react";
 import { Link, NavLink, Outlet, useLocation } from "react-router";
 
@@ -15,6 +15,7 @@ import { useDeviceClass } from "../ui/device";
 import { useTheme } from "../ui/theme";
 import { ThemeProvider } from "../ui/ThemeProvider";
 import { AccountMenu } from "./AccountMenu";
+import { BrandMark, COMPANY } from "./BrandMark";
 import { WorkspaceSwitcher } from "./WorkspaceSwitcher";
 import { BuiltinAdminBanner } from "./BuiltinAdminBanner";
 import { DevelopmentModeBanner } from "./DevelopmentModeBanner";
@@ -85,7 +86,7 @@ function Sidebar({ items }: { items: readonly NavItem[] }) {
           )}
         </button>
         <span className="navbar-brand navbar-brand-autodark">
-          <IconShieldLock size={24} className="me-2" aria-hidden="true" />
+          <BrandMark className="me-2" />
           Baluarte
         </span>
         <div id={menuId} className={`collapse navbar-collapse ${open ? "show" : ""}`}>
@@ -268,7 +269,7 @@ function Shell() {
                 <div className="container-xl">
                   {(!user || phone) && (
                     <span className="navbar-brand">
-                      <IconShieldLock size={24} className="me-2" aria-hidden="true" />
+                      <BrandMark className="me-2" />
                       Baluarte
                     </span>
                   )}
@@ -292,6 +293,11 @@ function Shell() {
                   <Outlet />
                 </div>
               </main>
+              <footer className="footer footer-transparent d-print-none py-3">
+                <div className="container-xl text-secondary small">
+                  © 2026 {COMPANY} · <Link to="/about">About</Link>
+                </div>
+              </footer>
             </div>
           </div>
           {user && phone && <BottomNav items={items} />}

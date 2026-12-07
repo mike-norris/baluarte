@@ -118,6 +118,7 @@ export const routes: RouteObject[] = [
       { path: "/sign-in", element: <SignInPage /> },
       { path: "/mfa", element: <MfaPage /> },
       { path: "/change-password", element: <ChangePasswordPage /> },
+      { path: "/about", element: page(() => import("./pages/AboutPage"), "AboutPage") },
       {
         element: <RequireSession />,
         children: [
