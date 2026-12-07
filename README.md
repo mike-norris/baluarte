@@ -1,8 +1,5 @@
 <p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/baluarte-logo.svg">
-    <img src="docs/assets/baluarte-logo-light.svg" alt="Baluarte" width="160">
-  </picture>
+  <img src="docs/assets/baluarte-logo-no-word.svg" alt="Baluarte" width="120">
 </p>
 
 # Baluarte
