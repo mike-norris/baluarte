@@ -3355,6 +3355,7 @@ class UserSession(Base):
         ),
         CheckConstraint("mfa_failures >= 0", name="mfa_failures_nonnegative"),
         CheckConstraint("NOT mfa_pending OR mfa_method IS NULL", name="pending_without_method"),
+        CheckConstraint("NOT (mfa_pending AND password_pending)", name="one_step_pending"),
     )
 
     id: Mapped[int] = pk()
@@ -3376,6 +3377,54 @@ class UserSession(Base):
     mfa_pending: Mapped[bool] = mapped_column(Boolean, server_default=text("false"))
     # Wrong codes entered; the session ends at totp.MAX_FAILURES.
     mfa_failures: Mapped[int] = mapped_column(SmallInteger, server_default=text("0"))
+    # A local account that must choose a new password first; such a session grants nothing else.
+    password_pending: Mapped[bool] = mapped_column(Boolean, server_default=text("false"))
+
+
+LOCAL_ISSUER = "baluarte:local"
+
+
+class LocalAccount(Base):
+    """A local account's credentials (docs/SIGN_IN.md). The user is an ``app_user`` with issuer
+    ``baluarte:local`` and a random subject; only a scrypt hash of the password is stored."""
+
+    __tablename__ = "local_account"
+    __table_args__ = (
+        CheckConstraint("username = lower(username)", name="username_lowercase"),
+        CheckConstraint("username ~ '^[a-z0-9][a-z0-9._-]{0,63}$'", name="username_format"),
+        CheckConstraint("failed_attempts >= 0", name="failed_attempts_nonnegative"),
+    )
+
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("app_user.id", ondelete="CASCADE"), primary_key=True
+    )
+    username: Mapped[str] = mapped_column(Text, unique=True)
+    password_hash: Mapped[str] = mapped_column(Text)
+    must_change_password: Mapped[bool] = mapped_column(Boolean, server_default=text("true"))
+    # The account created on a fresh install (``admin``); flagged while it is enabled.
+    builtin: Mapped[bool] = mapped_column(Boolean, server_default=text("false"))
+    disabled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    failed_attempts: Mapped[int] = mapped_column(SmallInteger, server_default=text("0"))
+    locked_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    password_changed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = utc_now()
+
+
+class LocalRole(Base):
+    """A role an administrator gave a local account in a workspace; read at sign-in."""
+
+    __tablename__ = "local_role"
+    __table_args__ = (
+        CheckConstraint(f"role IN ({', '.join(map(repr, ROLES))})", name="role_allowed"),
+    )
+
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("local_account.user_id", ondelete="CASCADE"), primary_key=True
+    )
+    workspace_id: Mapped[int] = mapped_column(
+        ForeignKey("workspace.id", ondelete="CASCADE"), primary_key=True
+    )
+    role: Mapped[str] = mapped_column(Text, primary_key=True)
 
 
 class UserTotp(Base):
@@ -3483,44 +3532,21 @@ class StoredSecret(Base):
 
 
 class SetupState(Base):
-    """First-run setup: a single row. Only the SHA-256 digest of the setup code is stored.
-
-    Setup completes, once, when the first user with the admin role signs in through the identity
-    provider configured during setup; the code is cleared at that point.
-    """
+    """First run: a single row. The built-in administrator is created once, on a fresh install
+    (docs/SIGN_IN.md); setup completes when the first administrator signs in."""
 
     __tablename__ = "setup_state"
     __table_args__ = (
         CheckConstraint("id = 1", name="single_row"),
-        sha256_hex("code_digest"),
-        CheckConstraint("failed_attempts >= 0", name="failed_attempts_nonnegative"),
         CheckConstraint(
             "(completed_at IS NULL) = (completed_by_user_id IS NULL)", name="completed_by_whom"
         ),
-        CheckConstraint("completed_at IS NULL OR code_digest IS NULL", name="code_cleared"),
     )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=False)
-    code_digest: Mapped[str | None] = mapped_column(Text)
-    code_issued_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
-    failed_attempts: Mapped[int] = mapped_column(Integer, server_default="0")
-    failures_since: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     completed_by_user_id: Mapped[int | None] = mapped_column(ForeignKey("app_user.id"))
-
-
-class SetupSession(Base):
-    """A browser that entered the setup code. Only the SHA-256 digest of the cookie is stored."""
-
-    __tablename__ = "setup_session"
-    __table_args__ = (
-        sha256_hex("token_digest"),
-        CheckConstraint("expires_at > created_at", name="expires_after_created"),
-    )
-
-    token_digest: Mapped[str] = mapped_column(Text, primary_key=True)
-    created_at: Mapped[datetime] = utc_now()
-    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+    builtin_admin_created_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 TAG_NAME_FORMAT = "^[a-z0-9][a-z0-9._-]{0,62}$"

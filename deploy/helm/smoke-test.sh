@@ -60,9 +60,14 @@ secret_key=$("${kubectl[@]}" get secret "$release-secret-key" -o jsonpath='{.dat
 echo "ok  secret key generated"
 
 api=$("${kubectl[@]}" get pod -l app.kubernetes.io/component=api -o jsonpath='{.items[0].metadata.name}')
-code=$("${kubectl[@]}" exec "$api" -- baluarte-setup-code | tail -1)
-[[ $code =~ ^[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}$ ]] || fail "baluarte-setup-code printed: $code"
-echo "ok  baluarte-setup-code issues a setup code"
+created=""
+for _ in $(seq 1 30); do
+  created=$("${kubectl[@]}" logs "$api" | grep -c "sign in to the web UI as 'admin'" || true)
+  [[ $created -gt 0 ]] && break
+  sleep 2
+done
+[[ $created -gt 0 ]] || fail "the built-in administrator was not created"
+echo "ok  the built-in administrator was created"
 
 for component in api web worker; do
   pod=$("${kubectl[@]}" get pod -l "app.kubernetes.io/component=$component" -o jsonpath='{.items[0].metadata.name}')

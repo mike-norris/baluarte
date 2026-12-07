@@ -8,13 +8,11 @@ No Ingress is enabled. To reach the UI locally:
   open http://127.0.0.1:8080
 {{- end }}
 
-{{- if not .Values.auth.oidc.issuer }}
 
-Finish setup in the web UI. It asks for the one-time setup code from the API log:
-  kubectl -n {{ .Release.Namespace }} logs deploy/{{ include "baluarte.apiName" . }} | grep 'setup code'
-or issue a new one:
-  kubectl -n {{ .Release.Namespace }} exec deploy/{{ include "baluarte.apiName" . }} -- baluarte-setup-code
-{{- end }}
+On a new installation, sign in straight away as admin with the default password from the
+quickstart (docs/QUICKSTART.md) and choose a new password; until you do, anyone who can reach
+Baluarte can. Then give each administrator an account and disable or delete admin
+(docs/SIGN_IN.md).
 {{- if not .Values.secretKey.existingSecret }}
 
 Secrets entered in the web UI are sealed with the key in Secret {{ include "baluarte.secretKeyName" . }}.

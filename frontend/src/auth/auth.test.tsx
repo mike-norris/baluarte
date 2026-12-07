@@ -27,22 +27,21 @@ describe("session gate", () => {
     expect(
       await screen.findByRole("heading", { level: 1, name: "Sign in to Baluarte" }),
     ).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Sign in" })).toHaveAttribute(
-      "href",
-      "/api/v1/auth/login?return_to=%2Ffindings%3Fstate%3Dopen",
-    );
+    expect(
+      await screen.findByRole("link", { name: "Sign in with single sign-on" }),
+    ).toHaveAttribute("href", "/api/v1/auth/login?return_to=%2Ffindings%3Fstate%3Dopen");
     expect(screen.queryByRole("navigation", { name: "Primary" })).not.toBeInTheDocument();
   });
 
-  it("explains when sign-in is not configured", async () => {
+  it("explains when the API has no database", async () => {
     mockApi({ "GET /api/v1/auth/me": () => json({ detail: "not configured" }, 503) });
 
     renderAt("/");
 
     expect(
-      await screen.findByRole("heading", { level: 1, name: "Sign-in is not configured" }),
+      await screen.findByRole("heading", { level: 1, name: "Baluarte is not configured" }),
     ).toBeInTheDocument();
-    expect(screen.queryByRole("link", { name: "Sign in" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /Sign in/ })).not.toBeInTheDocument();
   });
 
   it("shows progress while the session is checked", () => {
@@ -67,9 +66,7 @@ describe("session gate", () => {
     renderAt("/inventory");
     await user.click(await screen.findByRole("button", { name: "Try again" }));
 
-    expect(
-      await screen.findByRole("heading", { level: 1, name: "Inventory" }),
-    ).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { level: 1, name: "Inventory" })).toBeInTheDocument();
   });
 
   it("sends the session cookie when checking the session", async () => {
@@ -148,7 +145,7 @@ describe("sign-in page", () => {
     renderAt(`/sign-in?error=${code}`);
 
     expect(await screen.findByRole("alert")).toHaveTextContent(message);
-    expect(screen.getByRole("link", { name: "Sign in" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "Sign in with single sign-on" })).toHaveAttribute(
       "href",
       "/api/v1/auth/login?return_to=%2F",
     );
@@ -169,9 +166,7 @@ describe("sign-in page", () => {
 
     const router = renderAt("/sign-in");
 
-    expect(
-      await screen.findByRole("heading", { level: 1, name: "Dashboard" }),
-    ).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { level: 1, name: "Dashboard" })).toBeInTheDocument();
     expect(router.state.location.pathname).toBe("/");
   });
 });

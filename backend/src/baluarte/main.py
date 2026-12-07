@@ -9,9 +9,8 @@ from fastapi.responses import JSONResponse
 
 from baluarte import __version__
 from baluarte.api import v1
-from baluarte.auth.settings import deployment_auth_present
 from baluarte.configuration import effective
-from baluarte.configuration.setup import issue_startup_code_when_ready
+from baluarte.configuration.setup import create_builtin_admin_when_ready
 from baluarte.sandbox import SandboxRefused, install_outbound_guard, sandbox_mode
 from baluarte.settings import configure_logging_from_env, development_mode
 
@@ -29,12 +28,11 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
             "profile; evidence from this instance is not audit evidence"
         )
     if sandbox_mode():
-        # Fictional data only: nothing leaves the deployment, and there is no setup code.
+        # Fictional data only: nothing leaves the deployment, and people sign in as personas.
         install_outbound_guard()
         logger.warning("sandbox mode: fictional data; outbound calls and real sign-in are refused")
-    elif not deployment_auth_present():
-        # Until setup completes, each start issues a new setup code and logs it once.
-        issue_startup_code_when_ready(lambda: effective.engine_provider())
+    else:
+        create_builtin_admin_when_ready(lambda: effective.engine_provider())
     yield
 
 

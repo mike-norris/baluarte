@@ -1,9 +1,11 @@
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState, type FormEvent } from "react";
 import { Navigate, useNavigate, useSearchParams } from "react-router";
 
+import { ApiError } from "../api/client";
+import { getSignInMethods, signInLocally, type SignInMethods } from "../api/localAuth";
 import { getSandbox, signInAs, type SandboxInfo } from "../api/sandbox";
 import { useAuth } from "../auth/context";
-import { signInHref } from "../auth/session";
+import { localPath, signInHref } from "../auth/session";
 import { useEnvironment } from "../components/SandboxBanner";
 
 /** Messages for the error codes the API's sign-in callback redirects with. */
@@ -20,18 +22,34 @@ export const signInErrors: Record<string, string> = {
 
 const fallbackError = signInErrors.sign_in_failed;
 
+/** The methods this deployment offers; null while loading, and on failure single sign-on. */
+function useSignInMethods(skip: boolean): SignInMethods | null {
+  const [methods, setMethods] = useState<SignInMethods | null>(null);
+  useEffect(() => {
+    if (skip) return;
+    const controller = new AbortController();
+    getSignInMethods(controller.signal).then(setMethods, () => {
+      if (!controller.signal.aborted) setMethods({ provider: true, local: false });
+    });
+    return () => controller.abort();
+  }, [skip]);
+  return methods;
+}
+
 export function SignInPage() {
   const { session } = useAuth();
   const [params] = useSearchParams();
   const code = params.get("error");
+  const returnTo = localPath(params.get("return_to"));
   const environment = useEnvironment();
+  const methods = useSignInMethods(environment !== "live");
 
   if (session.status === "signed_in" && !code) {
-    return <Navigate to="/" replace />;
+    return <Navigate to={returnTo} replace />;
   }
   if (environment === "sandbox") return <SandboxSignIn />;
   // Until the environment is known, offer no sign-in: the sandbox has no identity provider.
-  if (environment === null) {
+  if (environment === null || methods === null) {
     return (
       <p role="status" className="container container-tight py-4 text-secondary">
         Loading…
@@ -51,16 +69,96 @@ export function SignInPage() {
               {signInErrors[code] ?? fallbackError}
             </p>
           )}
-          {session.status === "not_configured" ? (
-            <p className="mt-3 text-secondary">Sign-in is not configured.</p>
-          ) : (
-            <a href={signInHref("/")} className="btn btn-primary w-100 mt-3">
-              Sign in
+          {methods.local && <LocalSignIn returnTo={returnTo} />}
+          {methods.local && methods.provider && (
+            <div className="hr-text" aria-hidden="true">
+              or
+            </div>
+          )}
+          {methods.provider && (
+            <a
+              href={signInHref(returnTo)}
+              className={`btn w-100 ${methods.local ? "" : "btn-primary mt-3"}`}
+            >
+              Sign in with single sign-on
             </a>
+          )}
+          {!methods.local && !methods.provider && (
+            <p className="mt-3 text-secondary">Sign-in is not configured.</p>
           )}
         </div>
       </div>
     </section>
+  );
+}
+
+/** A local account's username and password (docs/SIGN_IN.md). */
+function LocalSignIn({ returnTo }: { returnTo: string }) {
+  const id = useId();
+  const [username, setUsername] = useState("");
+  const [password, setPassword] = useState("");
+  const [failure, setFailure] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const name = username.trim();
+    if (!name || !password) {
+      setFailure("Enter your username and password.");
+      return;
+    }
+    setBusy(true);
+    setFailure(null);
+    try {
+      // A full load, so the new session is read afresh.
+      window.location.assign(await signInLocally(name, password, returnTo));
+    } catch (error) {
+      setFailure(error instanceof ApiError ? error.message : "Sign-in did not work. Try again.");
+      setPassword("");
+      setBusy(false);
+    }
+  }
+
+  return (
+    <form className="stack-3" onSubmit={(event) => void submit(event)} noValidate>
+      {failure && (
+        <p role="alert" className="alert alert-danger text-body mb-0">
+          {failure}
+        </p>
+      )}
+      <div>
+        <label htmlFor={`${id}-username`} className="form-label">
+          Username
+        </label>
+        <input
+          id={`${id}-username`}
+          className="form-control"
+          autoComplete="username"
+          autoCapitalize="none"
+          spellCheck={false}
+          value={username}
+          onChange={(event) => setUsername(event.target.value)}
+          required
+        />
+      </div>
+      <div>
+        <label htmlFor={`${id}-password`} className="form-label">
+          Password
+        </label>
+        <input
+          id={`${id}-password`}
+          type="password"
+          className="form-control"
+          autoComplete="current-password"
+          value={password}
+          onChange={(event) => setPassword(event.target.value)}
+          required
+        />
+      </div>
+      <button type="submit" className="btn btn-primary w-100" disabled={busy}>
+        {busy ? "Signing in…" : "Sign in"}
+      </button>
+    </form>
   );
 }
 

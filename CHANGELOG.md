@@ -9,6 +9,17 @@ the API or the database schema; the release notes say how to upgrade.
 
 ### Added
 
+- **Local accounts and the built-in administrator** (M23.1): people can sign in with a username
+  and password kept by Baluarte, as well as, or instead of, an identity provider. A new
+  installation has one local account, `admin`, with the password `adminO123`, which only lets it
+  choose a new password at its first sign-in. While `admin` can sign in, administrators see a
+  banner and the compliance control *The built-in administrator is disabled or deleted* is not
+  met. Passwords are hashed with scrypt; 5 wrong passwords in a row lock an account for 15
+  minutes; with Require MFA on, local accounts also give a code from the built-in authenticator.
+  Signed-in local accounts change their own password from the account menu. Migration `0073`.
+  New endpoints `GET /api/v1/auth/methods`, `POST /api/v1/auth/local/login`,
+  `GET`/`POST /api/v1/auth/local/password` and `POST /api/v1/auth/password` (docs/SIGN_IN.md).
+
 - **GitHub accepted against a live organization** (M22.6): one baseline evaluates a GitLab
   instance and a GitHub organization in the same workspace, with GitHub changes arriving through
   scheduled collection and through the relay. On a GitHub connection the baseline pages and
@@ -93,6 +104,14 @@ the API or the database schema; the release notes say how to upgrade.
 - **Light theme:** the sidebar (and its top bar on tablets) was white under white text, hiding the
   logo, the title and the navigation. It is dark in both themes now. The account avatar in the
   header has a tint, so its initials no longer fade into the header.
+
+### Removed
+
+- **The setup code and setup wizard.** A new installation is set up by signing in as `admin`
+  and using Settings. `baluarte-setup-code`, the `/setup` page and `/api/v1/setup/*` are gone,
+  and migration `0073` drops `setup_session` and the code columns of `setup_state`. An upgraded
+  deployment that already has users gets no `admin` account. Without an identity provider,
+  `/api/v1/auth/me` and the protected endpoints now answer 401 instead of 503.
 
 ## [0.2.0]
 

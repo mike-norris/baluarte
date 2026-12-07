@@ -108,12 +108,10 @@ Sign-in, failed sign-in (with a reason code) and sign-out are written to `audit_
 
 [ADR-0008](architecture/ADR-0008-settings-in-the-database.md) has the reasoning.
 
-- **Setup code.**
-  - Until setup completes, each API start logs a new one-time code at WARNING (`setup: ... setup code XXXX-XXXX-XXXX`). `baluarte-setup-code`, run in the API or worker container, issues a new one and ends every setup session.
-  - Only its SHA-256 digest is stored. Five wrong codes within 15 minutes return 429 until the window ends. Wrong codes are logged, not audited, so anonymous requests cannot grow the audit table.
-  - The code unlocks a 60-minute setup session (cookie and CSRF token, as for sign-in) that can save and test the identity provider and GitLab settings.
-- **Completion.** Setup completes when the first user who maps to `admin` signs in through the settings entered in the wizard. After that every setup endpoint answers 409, and changes need `settings:manage` on the Settings page (`/api/v1/settings/oidc`, `/api/v1/settings/gitlab`, CSRF-protected).
-- **Precedence.** When the environment configures sign-in or GitLab, that section comes only from the environment and the UI cannot change it (409). When sign-in comes from the environment there is no setup step and no setup code.
+- **Built-in administrator.** A fresh installation creates one local account, `admin`, with a published password that only lets it choose a new one ([SIGN_IN.md](SIGN_IN.md)). It is created once, only while the database has no users, and never in the sandbox. Until its password is changed anyone who can reach Baluarte can take it, so sign in straight after installing. While it can sign in, administrators see a banner and the compliance control `builtin-admin` is not met.
+- **Local accounts.** Passwords are hashed with scrypt (N=2^15, r=8, p=1, random salt) and checked in constant time; at least 12 characters, not a common password, not containing the username. 5 wrong passwords in a row lock the account for 15 minutes. Every refusal is the same 401, and an unknown username costs the same hash, so the answer does not tell which usernames exist. Failures on an existing account are audited; for an unknown username they are only logged. Sign-in needs the `X-Baluarte-Sign-In` header, which a cross-site form cannot send, and a matching `Origin` when the browser sends one. With Require MFA on, local accounts also give a code from the built-in authenticator.
+- **Completion.** Setup completes at the first sign-in by an administrator, of either kind. Settings changes need `settings:manage` (`/api/v1/settings/oidc`, `/api/v1/settings/gitlab`, CSRF-protected).
+- **Precedence.** When the environment configures sign-in or GitLab, that section comes only from the environment and the UI cannot change it (409). 
 - **Sealing.**
   - Stored secrets are sealed with AES-256-GCM under the key in `BALUARTE_SECRET_KEY_FILE` (32 random bytes, base64: `openssl rand -base64 32`), with a random nonce and the secret's name as associated data. They are never returned, and audit events record only that a secret was replaced or cleared.
   - Without the key, secrets cannot be saved. With a different key, they cannot be read, and sign-in or collection reports a configuration error.

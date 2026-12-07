@@ -13,7 +13,7 @@ Every way in ends in the same server-side session, the same per-workspace roles 
 
 | Step | Delivers | Status |
 |---|---|---|
-| M23.1 | Local accounts and the built-in administrator: password sign-in, password change, lockout, a second factor through the built-in authenticator app when Require MFA is on, the default `admin` account on a fresh install, the banner and the compliance check. The setup code is replaced: a fresh install is set up by signing in as `admin`, and the setup wizard stays behind that sign-in with its identity provider step optional | Planned |
+| M23.1 | Local accounts and the built-in administrator: password sign-in, password change, lockout, a second factor through the built-in authenticator app when Require MFA is on, the default `admin` account on a fresh install, the banner and the compliance check. The setup code and wizard are replaced: a fresh install is set up by signing in as `admin` and using Settings | Built |
 | M23.2 | Managing accounts: create, assign roles per workspace, reset a password, disable, enable and delete, with the guard on the last administrator; one sign-in page that offers every configured way in | Planned |
 | M23.3 | GitHub sign-in: the OAuth web flow, the allowed organization, teams mapped to roles in the default workspace and per workspace, settings in the UI and the environment, tested against the scripted GitHub and then the test organization | Planned |
 | M23.4 | Acceptance: GitLab, GitHub and local sign-in on one deployment; docs, help, Helm and Compose brought up to date | Planned |
@@ -26,18 +26,18 @@ Every way in ends in the same server-side session, the same per-workspace roles 
   - At least 12 characters, not one of a list of common passwords, and not the username. No rules on character classes (NIST SP 800-63B).
   - An administrator who creates an account or resets its password sets a temporary password; the person must choose their own at their next sign-in, before anything else.
 - **Lockout.** Five wrong passwords in a row lock the account for 15 minutes; a successful sign-in resets the count. The answer to a wrong username, a wrong password, a locked account and a disabled account is the same, so it does not tell an attacker which. The sign-in endpoint shares the web server's per-address rate limit with the other sign-in endpoints.
-- **Second factor.** When **Require MFA** is on, a local account must also give a code from an authenticator app, with the built-in authenticator and recovery codes that identity provider sign-ins use. **Require MFA** becomes a deployment-wide setting rather than part of the identity provider settings.
+- **Second factor.** When **Require MFA** is on, a local account must also give a code from an authenticator app, with the built-in authenticator and recovery codes that identity provider sign-ins use. **Require MFA** stays in the identity provider settings for now; with no identity provider it comes from `BALUARTE_OIDC_REQUIRE_MFA`. M23.2 makes it a deployment-wide setting.
 - **Roles.** An administrator assigns a local account's roles in each workspace. They are read at sign-in and fixed for the session, as provider roles are. A local account with no role anywhere cannot sign in.
 - **Managing them.** Administrators (`users:manage`, in the default workspace) create accounts, assign roles, reset passwords, disable, enable and delete them from **Settings → Accounts**. Disabling or deleting an account ends its sessions. Nobody can disable or delete their own account. The last enabled local administrator cannot be disabled or deleted while no identity provider or GitHub sign-in is configured with an administrator group or team, so a deployment always keeps a way in. Deleting an account keeps its audit events and the records it made, under its name.
 - **Audit.** Sign-in, failed sign-in (with a reason code that is not shown to the person), lockout, password change, password reset, role changes, disable, enable and delete are audit events.
 
 ## The built-in administrator (M23.1)
 
-- **Created once, on a fresh install.** The migration creates the local account `admin` with the password `adminO123`, holding the administrator role in the default workspace, only when the database has no users. An upgraded deployment never gets it.
+- **Created once, on a fresh install.** The API creates the local account `admin` when it starts with the password `adminO123`, holding the administrator role in the default workspace, only when the database has no users. It records that it did, so a deleted `admin` never comes back, and an upgraded deployment never gets it. The API log says when it is created.
 - **The password works once.** Signing in as `admin` with `adminO123` leads straight to choosing a new password; nothing else is reachable until then.
 - **Visible while it exists.** While the built-in administrator is enabled, a banner tells administrators to create their own accounts and disable or delete it, and the compliance profile's identity check is not met.
 - **Removable.** It can be disabled or deleted like any local account, subject to the last-administrator guard.
-- **The setup code goes.** A fresh install is set up by signing in as `admin`. The setup wizard stays, shown to that first administrator. Its identity provider step becomes optional, since local accounts are enough to start.
+- **The setup code goes.** A fresh install is set up by signing in as `admin`, then entering GitLab, the compliance profile and, optionally, an identity provider in Settings. The setup wizard is removed: its forms were the Settings forms. Setup completes at the first administrator sign-in of any kind.
 - **In the sandbox** the personas stay as they are; the built-in administrator is not created.
 
 ## GitHub sign-in (M23.3)

@@ -2,7 +2,7 @@
 
 Baluarte keeps audit evidence, so it is itself in scope when an auditor examines how that evidence was produced. The **operating profile** says which frameworks Baluarte itself is run to and checks Baluarte against them. It is separate from the baselines Baluarte applies to the GitLab instance it monitors ([POLICY_ENGINE.md](POLICY_ENGINE.md)).
 
-Choose the profile in the setup wizard (setup cannot complete without it) and change it later in Settings > Compliance. Any combination of these can be selected:
+Choose the profile in Settings > Compliance, after signing in as an administrator. Any combination of these can be selected:
 
 | ID | Framework |
 |---|---|
@@ -68,6 +68,7 @@ Each control is a **setting** (met when its setting meets the requirement), a **
 | `change-review` | setting | CC8.1 | A.8.32 | CM-3 | `require_review` is on |
 | `audit-integrity` | check | CC7.2 | A.8.15 | AU-9 | Every audit event matches its digest (rechecked at most every 5 minutes per process) |
 | `audit-protection` | check | CC7.2 | A.8.15 | AU-9 | The application's database role is not a superuser, does not own `audit_event`, and has no `UPDATE`, `DELETE` or `TRUNCATE` on it ([DEPLOYMENT.md](DEPLOYMENT.md#database-roles)) |
+| `builtin-admin` | check | CC6.1, CC6.2 | A.5.16, A.5.17 | AC-2, IA-5 | The built-in local administrator `admin` is disabled or deleted ([SIGN_IN.md](SIGN_IN.md)) |
 | `secrets-sealed` | check | CC6.1 | A.8.24 | SC-12, SC-28 | A secret key is configured |
 | `tls-web` | check | CC6.7 | A.5.14, A.8.24 | SC-8 | The public URL is https |
 | `tls-database` | check | CC6.7 | A.5.14, A.8.24 | SC-8 | The database connection is encrypted and `sslmode` is `require`, `verify-ca` or `verify-full` |
@@ -111,7 +112,6 @@ Reading needs `compliance:read` (admin and auditor); every change needs `setting
 | `GET /api/v1/compliance/backups` | `interval_hours`, the last successful run and the last 20 runs |
 | `GET /api/v1/compliance/services` | The services the profile needs (`backup`, `audit-shipping`): whether each is required, seen and healthy, Compose and Helm how-tos, and for the backup a generated `.env` fragment and Helm values file |
 | `GET`, `PUT /api/v1/settings/audit-shipping`, `POST .../test` | Audit shipping settings (`settings:manage`). `PUT` is audited as `settings.audit_shipping_updated`; `test` sends one `connection_test` message without saving |
-| `GET`, `PUT /api/v1/setup/compliance` | The same profile during first-run setup, with a setup session |
 
 The evidence manifest states the profile and posture at export time (`operations`, [AUDIT_EVIDENCE.md](AUDIT_EVIDENCE.md#manifest-and-verification)). Retention is described in [OPERATIONS.md](OPERATIONS.md#retention).
 

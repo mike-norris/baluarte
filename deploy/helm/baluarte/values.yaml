@@ -40,7 +40,7 @@ api:
   service:
     port: 8000
   # The API process holds about 180 MiB once loaded; administrative commands run in the same
-  # container (baluarte-setup-code, baluarte-reencrypt-secrets) need about 90 MiB more.
+  # container (baluarte-reencrypt-secrets) need about 90 MiB more.
   resources:
     requests:
       cpu: 100m
@@ -146,9 +146,9 @@ migrations:
     limits:
       memory: 256Mi
 
-# OIDC sign-in (authorization code flow with PKCE). With oidc.issuer empty, an administrator
-# enters the identity provider in the web UI's setup wizard instead (unlocked by the setup code
-# in the API log); until then sign-in and every protected endpoint answer 503.
+# OIDC sign-in (authorization code flow with PKCE). With oidc.issuer empty, an administrator can
+# enter an identity provider in Settings instead; local accounts work either way, starting with
+# the built-in administrator on a fresh install (docs/SIGN_IN.md).
 auth:
   # Browser-facing https origin. Defaults to https://<ingress.host> when ingress.enabled.
   publicUrl: ""

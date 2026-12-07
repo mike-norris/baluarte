@@ -409,6 +409,18 @@ CONTROLS: tuple[Control, ...] = (
         attestation_days=365,
     ),
     Control(
+        "builtin-admin",
+        "The built-in administrator is disabled or deleted",
+        "Access",
+        "check",
+        "A fresh install starts with a local administrator named admin whose first password is "
+        "published. Once its password is changed it is an ordinary account, but it is shared by "
+        "whoever installed Baluarte rather than belonging to one person.",
+        "Create a local account or sign-in for each administrator, then disable or delete the "
+        "built-in admin account in Settings > Accounts (docs/SIGN_IN.md).",
+        _maps(["CC6.1", "CC6.2"], ["A.5.16", "A.5.17"], ["AC-2", "IA-5"]),
+    ),
+    Control(
         "access-review",
         "Access is reviewed",
         "Access",

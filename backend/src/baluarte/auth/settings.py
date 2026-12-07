@@ -16,6 +16,8 @@ from baluarte.auth.roles import Role
 from baluarte.settings import ConfigurationError, env, read_secret
 
 LOOPBACK_HOSTS = frozenset({"localhost", "127.0.0.1", "::1"})
+# Where the Compose quickstart serves Baluarte, when BALUARTE_PUBLIC_URL is not set.
+DEFAULT_PUBLIC_URL = "http://127.0.0.1:8080"
 CALLBACK_PATH = "/api/v1/auth/callback"
 
 SESSION_IDLE_ENV = "BALUARTE_SESSION_IDLE_MINUTES"
@@ -24,7 +26,9 @@ SESSION_LIFETIME_ENV = "BALUARTE_SESSION_LIFETIME_MINUTES"
 DEFAULT_SESSION_IDLE_MINUTES = 60
 DEFAULT_SESSION_LIFETIME_MINUTES = 8 * 60
 
+# Any of these configures an identity provider in the environment; all are then required.
 _REQUIRED = ("BALUARTE_PUBLIC_URL", "BALUARTE_OIDC_ISSUER", "BALUARTE_OIDC_CLIENT_ID")
+_PROVIDER = _REQUIRED[1:]
 _GROUP_VARIABLES = {
     Role.ADMIN: "BALUARTE_OIDC_ADMIN_GROUPS",
     Role.ANALYST: "BALUARTE_OIDC_ANALYST_GROUPS",
@@ -143,6 +147,11 @@ class AuthSettings:
     mfa: MfaPolicy = MfaPolicy()
 
     @property
+    def provider_configured(self) -> bool:
+        """False for local accounts only, with no identity provider (docs/SIGN_IN.md)."""
+        return bool(self.issuer)
+
+    @property
     def redirect_uri(self) -> str:
         return self.public_url + CALLBACK_PATH
 
@@ -209,8 +218,9 @@ def _minutes(name: str, default: int) -> timedelta:
 
 
 def deployment_auth_present() -> bool:
-    """Whether the environment configures sign-in, even partially (and so wins over the UI)."""
-    return any(env(name) for name in _REQUIRED)
+    """Whether the environment configures an identity provider, even partially (and so wins
+    over the UI). ``BALUARTE_PUBLIC_URL`` alone does not: local accounts need it too."""
+    return any(env(name) for name in _PROVIDER)
 
 
 def session_lifetimes() -> tuple[timedelta, timedelta]:
@@ -270,9 +280,9 @@ def stored_auth_settings(
 
 def load_auth_settings() -> AuthSettings | None:
     """The deployment's settings, or None when its environment does not configure sign-in."""
-    present = [name for name in _REQUIRED if env(name)]
-    if not present:
+    if not deployment_auth_present():
         return None
+    present = [name for name in _REQUIRED if env(name)]
     if len(present) != len(_REQUIRED):
         missing = ", ".join(name for name in _REQUIRED if name not in present)
         raise ConfigurationError(f"Authentication is partially configured; missing {missing}")
@@ -299,12 +309,34 @@ def load_auth_settings() -> AuthSettings | None:
         group_roles=group_roles,
         session_idle=idle,
         session_lifetime=lifetime,
-        mfa=mfa_policy(
-            env(PRESET_ENV),
-            _flag(REQUIRE_MFA_ENV),
-            env(MFA_AMR_ENV).split(","),
-            env(ACR_VALUES_ENV),
-            (PRESET_ENV, MFA_AMR_ENV, ACR_VALUES_ENV),
-            _flag(MFA_TOTP_ENV),
-        ),
+        mfa=_environment_mfa(),
+    )
+
+
+def _environment_mfa() -> MfaPolicy:
+    return mfa_policy(
+        env(PRESET_ENV),
+        _flag(REQUIRE_MFA_ENV),
+        env(MFA_AMR_ENV).split(","),
+        env(ACR_VALUES_ENV),
+        (PRESET_ENV, MFA_AMR_ENV, ACR_VALUES_ENV),
+        _flag(MFA_TOTP_ENV),
+    )
+
+
+def local_auth_settings() -> AuthSettings:
+    """Session settings with no identity provider: local accounts only. MFA comes from the
+    environment's switches."""
+    idle, lifetime = session_lifetimes()
+    return AuthSettings(
+        public_url=public_url(env("BALUARTE_PUBLIC_URL") or DEFAULT_PUBLIC_URL),
+        issuer="",
+        client_id="",
+        client_secret=None,
+        scopes="openid",
+        roles_claim="groups",
+        group_roles={},
+        session_idle=idle,
+        session_lifetime=lifetime,
+        mfa=_environment_mfa(),
     )

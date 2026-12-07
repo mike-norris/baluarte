@@ -7,7 +7,6 @@ import {
   type ComplianceSettings,
   type FrameworkId,
   type Profile,
-  type ProfilePath,
   type SettingName,
   type Violation,
 } from "../api/compliance";
@@ -75,24 +74,20 @@ export function ViolationList({
 
 /**
  * The operating profile: which frameworks Baluarte itself must meet, and the settings they
- * constrain. Shared by the setup wizard (minimums enforced here) and Settings, where a value
- * below a minimum is sent so the API can accept it under an exception or list what is missing.
+ * constrain. A value below a minimum is sent, so the API can accept it under an exception or
+ * list what is missing.
  */
 export function ComplianceForm({
-  path,
   csrf,
   profile,
-  enforceMinimums,
   submitLabel = "Save",
   onSaved,
   onError,
   onCancel,
   violationAction,
 }: {
-  path: ProfilePath;
   csrf: string;
   profile: Profile | null;
-  enforceMinimums: boolean;
   submitLabel?: string;
   onSaved: (profile: Profile) => void;
   onError?: (error: ApiError) => void;
@@ -128,16 +123,9 @@ export function ComplianceForm({
     }
     for (const name of settingOrder) {
       const value = settings[name];
-      const info = settingInfo[name];
-      if (typeof value === "number") {
-        if (Number.isNaN(value) || value < 1) {
-          found.push(`${info.label}: enter a whole number of ${info.unit ?? ""} of 1 or more.`);
-          continue;
-        }
-      }
-      const requirement = strictest(selected, name);
-      if (enforceMinimums && requirement && !locked(name) && !meets(value, requirement)) {
-        found.push(`${info.label}: ${describeRequirement(name, requirement).toLowerCase()}.`);
+      if (typeof value === "number" && (Number.isNaN(value) || value < 1)) {
+        const info = settingInfo[name];
+        found.push(`${info.label}: enter a whole number of ${info.unit ?? ""} of 1 or more.`);
       }
     }
     if (settings.session_idle_minutes > settings.session_lifetime_minutes) {
@@ -155,7 +143,7 @@ export function ComplianceForm({
     if (found.length > 0) return;
     setSaving(true);
     try {
-      onSaved(await saveProfile(path, { frameworks: none ? [] : selected, settings }, csrf));
+      onSaved(await saveProfile({ frameworks: none ? [] : selected, settings }, csrf));
     } catch (error) {
       if (error instanceof BelowMinimum) {
         setViolations(error.violations);
@@ -240,9 +228,7 @@ export function ComplianceForm({
             <p id={`${fieldId}-warning`} className="small fw-medium text-danger-emphasis">
               {fixed
                 ? "The deployment's value does not meet the profile; the Compliance page shows this control as not met."
-                : enforceMinimums
-                  ? `Must be ${describeRequirement(name, requirement).toLowerCase()}.`
-                  : "Below the profile's minimum: saving needs an exception in force for this control."}
+                : "Below the profile's minimum: saving needs an exception in force for this control."}
             </p>
           );
           if (typeof value === "boolean") {

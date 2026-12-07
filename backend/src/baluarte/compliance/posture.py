@@ -17,6 +17,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from baluarte.audit import details_digest
+from baluarte.auth import local
 from baluarte.compliance import attestations, operations
 from baluarte.compliance.catalogue import CONTROLS, Control, FrameworkId
 from baluarte.compliance.exceptions import controls_in_force
@@ -566,6 +567,19 @@ def _identity_mfa(db: Session, context: Context) -> Result:
     )
 
 
+def _builtin_admin(db: Session, context: Context) -> Result:
+    enabled = local.builtin_admin_enabled(db)
+    evidence = {"builtin_admin_enabled": enabled}
+    if enabled:
+        return Result(
+            "not_met",
+            "The built-in administrator account is still enabled. Give each administrator their "
+            "own account, then disable or delete it.",
+            evidence,
+        )
+    return Result("met", "The built-in administrator account is disabled or deleted.", evidence)
+
+
 CHECKS: dict[str, Callable[[Session, Context], Result]] = {
     "audit-integrity": _audit_integrity,
     "audit-protection": _audit_protection,
@@ -579,6 +593,7 @@ CHECKS: dict[str, Callable[[Session, Context], Result]] = {
     "backup-offsite": _backup_offsite,
     "restore-test": _restore_test,
     "identity-mfa": _identity_mfa,
+    "builtin-admin": _builtin_admin,
     "collection-health": _collection_health,
     "inventory-population": _inventory_population,
 }

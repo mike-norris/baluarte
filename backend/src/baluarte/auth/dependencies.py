@@ -72,6 +72,10 @@ def _oidc_client(settings: AuthSettings) -> OidcClient:
 
 
 def oidc_client(settings: Annotated[AuthSettings, Depends(auth_settings)]) -> OidcClient:
+    if not settings.provider_configured:
+        raise HTTPException(
+            status.HTTP_503_SERVICE_UNAVAILABLE, "No identity provider is configured"
+        )
     return _oidc_client(settings)
 
 

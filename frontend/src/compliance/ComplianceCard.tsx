@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { Link } from "react-router";
 
-import { getProfile, PROFILE, type Profile, type Violation } from "../api/compliance";
+import { getProfile, type Profile, type Violation } from "../api/compliance";
 import { useLoad } from "../api/useLoad";
 import { useAuth } from "../auth/context";
 import { ErrorMessage } from "../components/ErrorMessage";
@@ -24,9 +24,7 @@ function settingValue(profile: Profile, name: (typeof settingOrder)[number]): Re
 export function ComplianceCard({ csrf }: { csrf: string }) {
   const { refresh } = useAuth();
   const [version, setVersion] = useState(0);
-  const loaded = useLoad(`settings-compliance#${String(version)}`, (signal) =>
-    getProfile(PROFILE, signal),
-  );
+  const loaded = useLoad(`settings-compliance#${String(version)}`, (signal) => getProfile(signal));
   const [editing, setEditing] = useState(false);
   const [requesting, setRequesting] = useState<Violation | null>(null);
   const [message, setMessage] = useState<string | null>(null);
@@ -44,10 +42,8 @@ export function ComplianceCard({ csrf }: { csrf: string }) {
     body = (
       <>
         <ComplianceForm
-          path={PROFILE}
           csrf={csrf}
           profile={loaded.data}
-          enforceMinimums={false}
           onSaved={() => {
             setEditing(false);
             setRequesting(null);

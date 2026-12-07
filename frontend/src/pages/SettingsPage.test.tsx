@@ -4,7 +4,7 @@ import { RouterProvider, createMemoryRouter } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { ChangeEvidenceSettings } from "../api/changes";
-import type { GitLabConfig, OidcConfig, SettingsInfo } from "../api/setup";
+import type { GitLabConfig, OidcConfig, SettingsInfo } from "../api/settings";
 import type { CurrentUser } from "../auth/session";
 import { routes } from "../routes";
 import { analyst, json, mockApi, type Call } from "../test/api";

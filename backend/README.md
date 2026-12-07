@@ -78,23 +78,21 @@ OIDC sign-in from the environment needs `BALUARTE_PUBLIC_URL`, `BALUARTE_OIDC_IS
 
 To trust a private CA for the identity provider, point `SSL_CERT_FILE` at a CA bundle. Certificate verification cannot be disabled.
 
-## First-run setup and the Settings page
+## Local accounts and the Settings page
 
-See [ADR-0008](../docs/architecture/ADR-0008-settings-in-the-database.md) and [docs/SECURITY.md](../docs/SECURITY.md#setup-and-secrets-entered-in-the-web-ui).
+See [docs/SIGN_IN.md](../docs/SIGN_IN.md), [ADR-0026](../docs/architecture/ADR-0026-local-and-github-sign-in.md) and [ADR-0008](../docs/architecture/ADR-0008-settings-in-the-database.md).
 
-- **Setup code.** Until setup completes, each API start logs a one-time setup code (`setup: ... setup code XXXX-XXXX-XXXX`). `baluarte-setup-code` issues a new one and ends every setup session.
-- **Public setup endpoints** (`/api/v1/setup`):
-  - `GET /status`
-  - `POST /session` with `{"code"}`, which returns `csrf_token` and sets the setup cookie
-  - `DELETE /session`
-- **Setup-session endpoints**, which need the cookie, plus `X-CSRF-Token` on changes:
-  - `GET`, `PUT` `/oidc` and `POST /oidc/test`
-  - `GET`, `PUT` `/gitlab` and `POST /gitlab/test`
-- **Completion.** The first sign-in by a user who maps to `admin` completes setup. After that every setup endpoint except `/status` answers 409.
+- **Built-in administrator.** On a fresh database (no users), the API creates the local account `admin` with the password `adminO123`, once, and logs a WARNING saying so. It must choose a new password at its first sign-in. Never created in the sandbox, nor on a deployment that already has users.
+- **Public sign-in endpoints:**
+  - `GET /api/v1/auth/methods`: `{"provider", "local"}`, the ways to sign in.
+  - `POST /api/v1/auth/local/login` with `{"username", "password", "return_to"}` and the header `X-Baluarte-Sign-In: 1`. Sets the session cookie and returns `{"next"}`: the page to return to, `/change-password` or `/mfa`. Every refusal is the same 401; 5 wrong passwords in a row lock the account for 15 minutes.
+  - `GET`, `POST /api/v1/auth/local/password`: the sign-in waiting for a new password, and choosing it (CSRF).
+- **`POST /api/v1/auth/password`** with `{"current_password", "new_password"}`: a signed-in local account changes its own password and ends its other sessions.
+- **Completion.** Setup completes at the first sign-in by an administrator, of either kind (`setup.completed` in the audit log).
 - **Admin endpoints** (`settings:manage`, CSRF on changes):
   - `GET`, `PUT` `/api/v1/settings/oidc` and `POST /api/v1/settings/oidc/test`
   - `GET`, `PUT`, `DELETE` `/api/v1/settings/gitlab` and `POST /api/v1/settings/gitlab/test`
-- **Rules shared by both:**
+- **Rules:**
   - `GET` returns 404 when nothing is set, and a section set by the environment comes back with `source: "deployment"`.
   - `PUT` answers 409 for such a section, 409 when a secret is sent without `BALUARTE_SECRET_KEY_FILE`, and 422 for invalid values. A `null` secret keeps the stored one, but must be sent again when the issuer or GitLab URL changes.
   - Tests store nothing. Testing with the stored GitLab token only works for its URL.

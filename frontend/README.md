@@ -19,22 +19,12 @@ The app asks `GET /api/v1/auth/me` for the session on load and shows sections on
 
 Hiding sections in the browser is a convenience only: the API enforces every permission. To sign in through the Vite dev server, set the backend's `BALUARTE_PUBLIC_URL=http://localhost:5173` and register `http://localhost:5173/api/v1/auth/callback` with your identity provider.
 
-## Setup and Settings
+## Signing in and Settings
 
-`/setup` is the first-run wizard. It sits outside the signed-in shell and uses the API in `src/api/setup.ts`.
-
-- **Routing:** a visitor without a session (401 or 503 from `/auth/me`) is sent to `/setup` when `GET /api/v1/setup/status` reports `needs_setup` or `awaiting_admin_sign_in`. A 404 (an API without setup) or any failure keeps the usual sign-in prompt.
-- **Setup code:** the code from the API's log, or from `baluarte-setup-code`, is exchanged at `POST /api/v1/setup/session` for an `HttpOnly` setup cookie and a CSRF token. The token is kept in `sessionStorage` for that tab only, so a reload keeps the wizard open. Setup endpoints answer 409 once setup is complete, 401 without a setup session, and 403 when the CSRF token or Origin is refused.
-  - **401 or 403:** the token is dropped and the code is asked for again, with a notice.
-  - **409:** the status is fetched again. If setup is complete, the page leaves `/setup`, for `/sign-in`, or `/` when signed in. Otherwise the 409 was a refused change, and its reason is shown on the form.
-
-  The Helm help notes that the API deployment is `<release>-api` when the release name already contains "baluarte", and that `fullnameOverride` changes it too.
-- **Steps:**
-  1. **Identity provider:** the address is prefilled from the page's origin, and the redirect URI to register is shown with a copy button. "Test discovery" checks the issuer. Groups are entered one per line, with at least one admin group required. There are hints for GitLab as the provider.
-  2. **GitLab (optional):** "Test connection" shows the version, the token's user, its scopes and expiry, a warning for an administrator token, and every check. The step can be skipped.
-  3. **Compliance:** the frameworks Baluarte itself must meet (SOC 2 Type II, ISO/IEC 27001:2022, NIST SP 800-53 Rev 5 Moderate, or "None of these") and the seven operating settings they constrain (`GET`/`PUT /api/v1/setup/compliance`). It explains that this governs Baluarte, not the GitLab baselines. Choosing a framework raises each setting to its requirement, the strictest when several are chosen; here a value below a requirement is refused before sending. A choice is required: there is no way past the step until a profile is saved. Servers that report no `compliance` section in the status have no such step.
-  4. **Review and finish:** the saved values, then "Sign in to finish setup". The first sign-in by a user in an admin group completes setup on the server. Sign-in is not offered while the compliance profile is missing.
-- **Read-only cases:** sections whose `source` is `deployment` are shown read-only. When `secret_key_configured` is false, the page explains `BALUARTE_SECRET_KEY_FILE` instead of asking for secrets.
+- **Routing:** a visitor without a session (401 from `/auth/me`) is sent to `/sign-in?return_to=…`. A 503 (the API has no database) shows that Baluarte is not configured.
+- **`/sign-in`** asks `GET /api/v1/auth/methods` which ways to offer: a username and password form for local accounts (`src/api/localAuth.ts`), single sign-on, or both. A server without the endpoint offers single sign-on only. After a local sign-in the page loads the `next` path the API returns.
+- **`/change-password`** chooses a new password for a sign-in waiting for one (the built-in `admin`'s default password always is), or, for a signed-in local account, changes its own; the account menu links to it.
+- **Built-in admin banner:** shown to administrators while `builtin_admin_enabled` is true in `/auth/me`.
 
 `/settings` is for users with `settings:manage` (admins). The navigation hides it from everyone else, and the page fetches nothing for them.
 

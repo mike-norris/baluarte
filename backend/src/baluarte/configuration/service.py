@@ -1,8 +1,8 @@
 """Viewing, changing and testing the identity provider and GitLab settings (ADR-0008).
 
-Shared by the setup wizard and the admin Settings page. Secret values are accepted but never
-returned. A stored secret is only ever sent to the host it was entered for: changing the issuer
-or the GitLab URL requires entering the secret again.
+Used by the admin Settings page. Secret values are accepted but never returned. A stored secret
+is only ever sent to the host it was entered for: changing the issuer or the GitLab URL requires
+entering the secret again.
 """
 
 import logging
@@ -33,16 +33,12 @@ from baluarte.configuration.schemas import (
     OidcConfig,
     OidcTestResult,
     OidcUpdate,
-    SectionStatus,
-    SetupStatus,
 )
-from baluarte.configuration.setup import setup_state
 from baluarte.configuration.store import (
     GITLAB,
     GITLAB_TOKEN,
     OIDC,
     OIDC_CLIENT_SECRET,
-    OPERATIONS,
     auth_from_value,
     delete_secret,
     delete_setting,
@@ -106,43 +102,6 @@ def secret_key_configured() -> bool:
 def _finish(db: Session) -> None:
     db.commit()
     effective.invalidate()
-
-
-# Status
-
-
-def setup_status(db: Session, has_session: bool) -> SetupStatus:
-    state = setup_state(db)
-    if state == "complete":
-        return SetupStatus(
-            state=state,
-            setup_session=False,
-            secret_key_configured=None,
-            oidc=None,
-            gitlab=None,
-            compliance=None,
-        )
-    oidc_stored = read_setting(db, OIDC) is not None
-    profile_stored = read_setting(db, OPERATIONS) is not None
-    if deployment_gitlab_present():
-        gitlab = SectionStatus(source="deployment", configured=True)
-    elif read_setting(db, GITLAB) is not None:
-        gitlab = SectionStatus(source="database", configured=True)
-    else:
-        gitlab = SectionStatus(source=None, configured=False)
-    return SetupStatus(
-        state=state,
-        setup_session=has_session,
-        secret_key_configured=secret_key_configured(),
-        oidc=SectionStatus(source="database" if oidc_stored else None, configured=oidc_stored),
-        gitlab=gitlab,
-        compliance=SectionStatus(
-            source="database" if profile_stored else None, configured=profile_stored
-        ),
-    )
-
-
-# Identity provider
 
 
 def _oidc_out(settings: AuthSettings, secret: bool) -> OidcConfig:

@@ -10,7 +10,7 @@ from gitlab_fake import TOKEN, URL, FakeGitLab, paged, project
 from oidc_fake import make_settings
 from sqlalchemy import Engine, select
 from sqlalchemy.orm import Session
-from test_setup import write_key
+from test_settings_store import write_key
 
 from baluarte import connections
 from baluarte.api.v1.gitlab import gitlab_transport

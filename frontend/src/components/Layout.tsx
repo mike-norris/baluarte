@@ -16,6 +16,7 @@ import { useTheme } from "../ui/theme";
 import { ThemeProvider } from "../ui/ThemeProvider";
 import { AccountMenu } from "./AccountMenu";
 import { WorkspaceSwitcher } from "./WorkspaceSwitcher";
+import { BuiltinAdminBanner } from "./BuiltinAdminBanner";
 import { DevelopmentModeBanner } from "./DevelopmentModeBanner";
 import { SandboxBanner, useSandbox } from "./SandboxBanner";
 import { HelpButton } from "../help/HelpButton";
@@ -262,6 +263,7 @@ function Shell() {
             <div className="page-wrapper">
               {sandbox && <SandboxBanner />}
               {user?.development_mode === true && <DevelopmentModeBanner />}
+              {user?.builtin_admin_enabled === true && <BuiltinAdminBanner />}
               <header className="navbar navbar-expand d-print-none border-bottom">
                 <div className="container-xl">
                   {(!user || phone) && (
