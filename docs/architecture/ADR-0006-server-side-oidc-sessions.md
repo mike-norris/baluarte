@@ -1,6 +1,6 @@
 # ADR-0006: The API is the OIDC client and keeps sessions in PostgreSQL
 
-- Status: Accepted
+- Status: Accepted; extended by [ADR-0026](ADR-0026-local-and-github-sign-in.md) (local accounts and GitHub sign-in)
 - Date: 2026-10-28
 
 ## Context
