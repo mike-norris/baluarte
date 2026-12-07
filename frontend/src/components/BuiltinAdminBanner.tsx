@@ -15,8 +15,8 @@ export function BuiltinAdminBanner() {
           <span className="d-none d-md-inline">
             Give each administrator their own account, then disable or delete admin.{" "}
           </span>
-          <Link to="/help/sign-in" className="text-reset text-decoration-underline">
-            How
+          <Link to="/accounts" className="text-reset text-decoration-underline">
+            Manage accounts
           </Link>
         </p>
       </div>

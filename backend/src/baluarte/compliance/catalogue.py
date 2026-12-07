@@ -62,6 +62,8 @@ SETTINGS: tuple[SettingSpec, ...] = (
     SettingSpec("job_retention_days", 90, 7, 3650),
     SettingSpec("session_idle_minutes", 60, 5, 1440, "BALUARTE_SESSION_IDLE_MINUTES"),
     SettingSpec("session_lifetime_minutes", 480, 15, 10080, "BALUARTE_SESSION_LIFETIME_MINUTES"),
+    # Every sign-in, through a provider or a local account, proves a second factor.
+    SettingSpec("require_mfa", False, env="BALUARTE_OIDC_REQUIRE_MFA"),
     SettingSpec("require_review", False),
     SettingSpec("legal_hold", False),
     SettingSpec("backup_interval_hours", 24, 1, 168),
@@ -398,13 +400,14 @@ CONTROLS: tuple[Control, ...] = (
         "check",
         "Everyone who signs in to Baluarte proves a second factor. With Require MFA on, "
         "Baluarte refuses a sign-in whose ID token does not prove MFA in its amr claim, or asks "
-        "for a code from an authenticator app (built-in TOTP), and every live session must have "
-        "begun with it.",
+        "for a code from an authenticator app (built-in TOTP); local accounts always give a "
+        "code. Every live session must have begun with it.",
         "Require MFA in the identity provider for the groups mapped to Baluarte roles, then turn "
-        "on **Require MFA** in Settings > Identity provider, choosing the Okta or Auth0 preset "
-        "if it applies (docs/SECURITY.md#multi-factor-authentication). If the provider does not "
-        "report MFA in amr, also turn on the authenticator app option (built-in TOTP), or attest "
-        "here that the provider enforces it.",
+        "on **Require MFA** in Settings > Compliance, and choose the Okta or Auth0 preset in "
+        "Settings > Identity provider if it applies "
+        "(docs/SECURITY.md#multi-factor-authentication). If the provider does not report MFA in "
+        "amr, also turn on the authenticator app option (built-in TOTP), or attest here that the "
+        "provider enforces it.",
         _maps(["CC6.1"], ["A.8.5"], ["IA-2(1)", "IA-2(2)"]),
         attestation_days=365,
     ),

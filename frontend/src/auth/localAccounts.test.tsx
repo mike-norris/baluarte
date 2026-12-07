@@ -197,7 +197,10 @@ describe("a signed-in local account", () => {
     renderAt("/");
 
     expect(await screen.findByText("The built-in admin account is enabled.")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "How" })).toHaveAttribute("href", "/help/sign-in");
+    expect(screen.getByRole("link", { name: "Manage accounts" })).toHaveAttribute(
+      "href",
+      "/accounts",
+    );
   });
 
   it("offers no password change to single sign-on accounts", async () => {

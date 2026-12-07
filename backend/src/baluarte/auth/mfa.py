@@ -9,9 +9,9 @@ from sqlalchemy import delete, func, select, update
 from sqlalchemy.orm import Session
 
 from baluarte.auth import totp
-from baluarte.auth.sessions import utcnow
+from baluarte.auth.sessions import end_sessions, utcnow
 from baluarte.configuration.crypto import Sealed, SecretBox
-from baluarte.db.models import AppUser, UserRecoveryCode, UserSession, UserTotp
+from baluarte.db.models import AppUser, UserRecoveryCode, UserTotp
 
 
 def secret_name(user_id: int) -> str:
@@ -178,17 +178,7 @@ def reset(db: Session, user_id: int) -> int | None:
     db.execute(delete(UserRecoveryCode).where(UserRecoveryCode.user_id == user_id))
     if removed is None:
         return None
-    ended = db.execute(
-        update(UserSession)
-        .where(
-            UserSession.user_id == user_id,
-            UserSession.revoked_at.is_(None),
-            UserSession.expires_at > func.now(),
-        )
-        .values(revoked_at=utcnow())
-        .returning(UserSession.id)
-    ).all()
-    return len(ended)
+    return end_sessions(db, user_id)
 
 
 def reseal(db: Session, box: SecretBox) -> int:

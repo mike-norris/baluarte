@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from datetime import timedelta
 from typing import Literal
 
-from sqlalchemy import exists, select
+from sqlalchemy import delete, exists, select
 from sqlalchemy.orm import Session
 
 from baluarte.auth.passwords import hash_password, verify_password
@@ -20,7 +20,10 @@ from baluarte.db.models import (
     LocalRole,
     SetupState,
 )
-from baluarte.workspaces import default_workspace_id
+from baluarte.workspaces import ALL_WORKSPACES, default_workspace_id
+
+# Local roles span workspaces; read and replaced whole, whichever workspace a request acts in.
+EVERY_WORKSPACE = {ALL_WORKSPACES: True}
 
 MAX_FAILURES = 5
 LOCKOUT = timedelta(minutes=15)
@@ -91,7 +94,9 @@ def set_password(account: LocalAccount, password: str, *, must_change: bool) -> 
 def workspace_roles(db: Session, user_id: int) -> dict[int, frozenset[Role]]:
     held: dict[int, set[Role]] = {}
     for workspace_id, role in db.execute(
-        select(LocalRole.workspace_id, LocalRole.role).where(LocalRole.user_id == user_id)
+        select(LocalRole.workspace_id, LocalRole.role)
+        .where(LocalRole.user_id == user_id)
+        .execution_options(**EVERY_WORKSPACE)
     ):
         held.setdefault(workspace_id, set()).add(Role(role))
     return {workspace_id: frozenset(roles) for workspace_id, roles in held.items()}
@@ -129,9 +134,7 @@ def create_account(
     )
     db.add(account)
     db.flush()
-    for workspace_id, held in roles.items():
-        for role in sorted(set(held)):
-            db.add(LocalRole(user_id=user.id, workspace_id=workspace_id, role=role.value))
+    set_roles(db, user.id, roles)
     return account, user
 
 
@@ -167,3 +170,41 @@ def ensure_builtin_admin(db: Session) -> bool:
     )
     state.builtin_admin_created_at = utcnow()
     return True
+
+
+class LastAdministrator(Exception):
+    """The change would leave no way for an administrator to sign in (HTTP 409)."""
+
+
+def set_roles(db: Session, user_id: int, roles: Mapping[int, Iterable[Role]]) -> None:
+    """Replace an account's roles in every workspace."""
+    db.execute(
+        delete(LocalRole).where(LocalRole.user_id == user_id).execution_options(**EVERY_WORKSPACE)
+    )
+    for workspace_id, held in roles.items():
+        for role in sorted(set(held)):
+            db.add(LocalRole(user_id=user_id, workspace_id=workspace_id, role=role.value))
+    db.flush()
+
+
+def check_admin_remains(db: Session, provider_admins: bool) -> None:
+    """Refuse a change that leaves no enabled local administrator in the default workspace,
+    unless a sign-in provider maps a group or team to the administrator role. Call it after the
+    change is flushed."""
+    if provider_admins:
+        return
+    remaining = db.scalar(
+        select(
+            exists().where(
+                LocalRole.user_id == LocalAccount.user_id,
+                LocalRole.workspace_id == default_workspace_id(db),
+                LocalRole.role == Role.ADMIN.value,
+                LocalAccount.disabled_at.is_(None),
+            )
+        )
+    )
+    if not remaining:
+        raise LastAdministrator(
+            "This is the last enabled local administrator, and no sign-in provider maps a group "
+            "to the administrator role. Give another account the administrator role first."
+        )

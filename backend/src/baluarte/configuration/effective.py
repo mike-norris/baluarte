@@ -22,7 +22,7 @@ from baluarte.auth.settings import (
     load_auth_settings,
     local_auth_settings,
 )
-from baluarte.compliance.operations import session_minutes
+from baluarte.compliance.operations import session_policy
 from baluarte.configuration.crypto import load_secret_box
 from baluarte.configuration.store import load_stored_auth, load_stored_gitlab
 from baluarte.db.session import get_engine
@@ -87,18 +87,21 @@ def _from_store[T](read: Callable[[Session], T | None]) -> T | None:
         ) from exc
 
 
-def _with_session_limits(settings: AuthSettings | None) -> AuthSettings | None:
+def _with_session_policy(settings: AuthSettings | None, mfa: bool = True) -> AuthSettings | None:
+    """The compliance profile's session limits and Require MFA, which apply to every way of
+    signing in. The sandbox's personas never give a second factor."""
     if settings is None:
         return None
-    limits = _cached("sessions", lambda: _from_store(session_minutes))
-    if limits is None:
+    policy = _cached("sessions", lambda: _from_store(session_policy))
+    if policy is None:
         return settings
-    idle, lifetime = limits
+    idle, lifetime, require_mfa = policy
     return replace(
         settings,
         # An idle limit longer than the lifetime could never apply.
         session_idle=timedelta(minutes=min(idle, lifetime)),
         session_lifetime=timedelta(minutes=lifetime),
+        mfa=replace(settings.mfa, required=require_mfa) if mfa else settings.mfa,
     )
 
 
@@ -107,16 +110,16 @@ def effective_auth_settings() -> AuthSettings | None:
     accounts only (docs/SIGN_IN.md). The sandbox has its own: sessions without an identity
     provider (docs/SANDBOX.md)."""
     if sandbox_mode():
-        return _with_session_limits(personas.auth_settings())
+        return _with_session_policy(personas.auth_settings(), mfa=False)
 
     if deployment_auth_present():
-        return _with_session_limits(load_auth_settings())
+        return _with_session_policy(load_auth_settings())
 
     def load() -> AuthSettings | None:
         box = load_secret_box()
         return _from_store(lambda db: load_stored_auth(db, box))
 
-    return _with_session_limits(_cached("auth", load) or local_auth_settings())
+    return _with_session_policy(_cached("auth", load) or local_auth_settings())
 
 
 def effective_gitlab_settings() -> GitLabSettings | None:

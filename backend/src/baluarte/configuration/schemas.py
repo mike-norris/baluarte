@@ -28,8 +28,8 @@ class OidcUpdate(BaseModel):
     manager_groups: list[GroupName] = Field(default=[], max_length=100)
     finance_groups: list[GroupName] = Field(default=[], max_length=100)
     # Multi-factor authentication (docs/SECURITY.md#multi-factor-authentication).
+    # Require MFA itself is in the compliance profile and applies to every way of signing in.
     preset: Preset = "generic"
-    require_mfa: bool = False
     # Empty takes the preset's: amr values that prove MFA, and acr_values that ask for it.
     mfa_amr: list[AmrValue] = Field(default=[], max_length=20)
     acr_values: str = Field(default="", max_length=512)
@@ -53,7 +53,6 @@ class OidcConfig(BaseModel):
     # Register this with the identity provider.
     redirect_uri: str
     preset: Preset
-    require_mfa: bool
     mfa_amr: list[str]
     acr_values: str | None
     totp_fallback: bool

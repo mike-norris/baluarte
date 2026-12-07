@@ -104,7 +104,7 @@ def auth_from_value(value: dict[str, Any], client_secret: str | None) -> AuthSet
         groups=value.get("groups") or {},
         mfa=mfa_policy(
             str(value.get("preset", "")),
-            value.get("require_mfa") is True,
+            False,
             [str(item) for item in value.get("mfa_amr") or []],
             str(value.get("acr_values") or ""),
             totp=value.get("totp_fallback") is True,

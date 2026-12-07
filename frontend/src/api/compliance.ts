@@ -23,6 +23,7 @@ export interface ComplianceSettings {
   job_retention_days: number;
   session_idle_minutes: number;
   session_lifetime_minutes: number;
+  require_mfa: boolean;
   require_review: boolean;
   legal_hold: boolean;
   backup_interval_hours: number;

@@ -19,6 +19,14 @@ the API or the database schema; the release notes say how to upgrade.
   Signed-in local accounts change their own password from the account menu. Migration `0073`.
   New endpoints `GET /api/v1/auth/methods`, `POST /api/v1/auth/local/login`,
   `GET`/`POST /api/v1/auth/local/password` and `POST /api/v1/auth/password` (docs/SIGN_IN.md).
+- **Managing local accounts** (M23.2): Administration → Accounts lists local accounts and lets
+  administrators of the default workspace create them with a temporary password, give them roles
+  in each workspace, reset a password, disable, enable and delete them. Disabling, deleting, a
+  reset and a role change sign the person out. Nobody disables, deletes or resets their own
+  account, and the last enabled local administrator stays while no identity provider group is
+  mapped to administrators. Deleting keeps the person's name on their audit events and records.
+  New permission `users:manage` and endpoints under `/api/v1/accounts`; audit events
+  `accounts.*`. The built-in admin banner links to the page.
 
 - **GitHub accepted against a live organization** (M22.6): one baseline evaluates a GitLab
   instance and a GitHub organization in the same workspace, with GitHub changes arriving through
@@ -93,6 +101,12 @@ the API or the database schema; the release notes say how to upgrade.
 
 - Time entries need a unit (45m, 1.5h, 1h 30m, 1d): a bare number such as "8" is refused, because
   it was recorded as minutes when hours were meant.
+- **Require MFA applies to every sign-in** (M23.2): it moved from Settings > Identity provider to
+  the compliance profile (Settings > Compliance, `require_mfa`), and covers identity provider and
+  local account sign-ins alike. Migration `0074` carries a saved setting over.
+  `BALUARTE_OIDC_REQUIRE_MFA=true` still turns it on, now for every sign-in. The identity
+  provider settings keep the preset, `amr`, `acr_values` and the authenticator-app fallback;
+  `require_mfa` is no longer part of `/api/v1/settings/oidc`.
 
 ### Fixed
 

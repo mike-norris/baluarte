@@ -14,7 +14,6 @@ from urllib.parse import urlencode
 from fastapi import APIRouter, Depends, Header, HTTPException, Request, Response, status
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
-from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from baluarte import audit
@@ -38,11 +37,12 @@ from baluarte.auth.sessions import (
     complete_password_change,
     create_session,
     csrf_token,
+    end_sessions,
     resolve_session,
     revoke_token,
 )
 from baluarte.auth.settings import AuthSettings
-from baluarte.db.models import LocalAccount, UserSession
+from baluarte.db.models import LocalAccount
 from baluarte.sandbox import sandbox_mode
 
 logger = logging.getLogger(__name__)
@@ -323,14 +323,7 @@ def change_password(body: PasswordChange, principal: SignedIn, db: Database) -> 
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "The current password is not right.")
     _checked(account, body.new_password)
     local.set_password(account, body.new_password, must_change=False)
-    for other in db.scalars(
-        select(UserSession).where(
-            UserSession.user_id == principal.user_id,
-            UserSession.id != principal.session_id,
-            UserSession.revoked_at.is_(None),
-        )
-    ):
-        other.revoked_at = account.password_changed_at
+    end_sessions(db, principal.user_id, keep=principal.session_id)
     _audit_change(db, principal.user_id, {"forced": False, "builtin": account.builtin})
     db.commit()
     return Response(status_code=status.HTTP_204_NO_CONTENT)
