@@ -118,6 +118,7 @@ SETTING_KEYS = (
     "remediation_write_token",
     "template_write_token",
     "finding_deadlines",
+    "github_signin",
 )
 SECRET_NAMES = (
     "oidc_client_secret",
@@ -129,6 +130,7 @@ SECRET_NAMES = (
     "notifications_webhook_url",
     "remediation_write_token",
     "template_write_token",
+    "github_signin_client_secret",
 )
 NOTIFICATION_EVENTS = (
     "new_findings",
@@ -221,6 +223,10 @@ class Workspace(Base):
             "group_roles IS NULL OR jsonb_typeof(group_roles) = 'object'",
             name="group_roles_object",
         ),
+        CheckConstraint(
+            "github_team_roles IS NULL OR jsonb_typeof(github_team_roles) = 'object'",
+            name="github_team_roles_object",
+        ),
     )
 
     id: Mapped[int] = pk()
@@ -229,6 +235,9 @@ class Workspace(Base):
     # Identity provider groups per role, {"admin": ["group", ...]}; NULL for the default
     # workspace, which uses the sign-in settings' mapping.
     group_roles: Mapped[dict[str, list[str]] | None] = mapped_column(JSONB)
+    # GitHub organization teams per role, the same shape; NULL for the default workspace, which
+    # uses the GitHub sign-in settings' teams. Kept apart from group_roles (docs/SIGN_IN.md).
+    github_team_roles: Mapped[dict[str, list[str]] | None] = mapped_column(JSONB)
     created_at: Mapped[datetime] = utc_now()
 
 

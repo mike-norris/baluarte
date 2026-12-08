@@ -12,6 +12,15 @@ import httpx
 from sqlalchemy.orm import Session
 
 from baluarte import audit
+from baluarte.auth import local
+from baluarte.auth.github_signin import (
+    FIELD_NAMES,
+    GitHubSignInSettings,
+    checked_settings,
+    deployment_github_signin_present,
+    load_deployment_github_signin,
+    redirect_uri,
+)
 from baluarte.auth.roles import Role
 from baluarte.auth.settings import (
     AuthSettings,
@@ -25,6 +34,8 @@ from baluarte.configuration import effective
 from baluarte.configuration.crypto import SecretBox, load_secret_box
 from baluarte.configuration.schemas import (
     CheckResult,
+    GitHubSignInConfig,
+    GitHubSignInUpdate,
     GitLabConfig,
     GitLabTest,
     GitLabTestResult,
@@ -35,6 +46,8 @@ from baluarte.configuration.schemas import (
     OidcUpdate,
 )
 from baluarte.configuration.store import (
+    GITHUB_SIGNIN,
+    GITHUB_SIGNIN_CLIENT_SECRET,
     GITLAB,
     GITLAB_TOKEN,
     OIDC,
@@ -42,6 +55,7 @@ from baluarte.configuration.store import (
     auth_from_value,
     delete_secret,
     delete_setting,
+    github_signin_from_value,
     read_secret_value,
     read_setting,
     secret_stored,
@@ -471,3 +485,129 @@ def check_gitlab_connection(
         ],
         error=failed.summary if failed is not None else None,
     )
+
+
+# GitHub sign-in (docs/SIGN_IN.md)
+
+
+def _github_out(
+    settings: GitHubSignInSettings, secret: bool, public_url: str
+) -> GitHubSignInConfig:
+    teams = settings.team_roles
+    return GitHubSignInConfig(
+        source=settings.source,
+        client_id=settings.client_id,
+        client_secret="configured" if secret else "not_set",
+        organization=settings.organization,
+        admin_teams=sorted(teams.get(Role.ADMIN, ())),
+        analyst_teams=sorted(teams.get(Role.ANALYST, ())),
+        auditor_teams=sorted(teams.get(Role.AUDITOR, ())),
+        manager_teams=sorted(teams.get(Role.MANAGER, ())),
+        finance_teams=sorted(teams.get(Role.FINANCE, ())),
+        redirect_uri=redirect_uri(public_url),
+    )
+
+
+def github_signin_config(db: Session, public_url: str) -> GitHubSignInConfig:
+    """The GitHub sign-in settings in force; NotStored when there are none."""
+    if deployment_github_signin_present():
+        settings = load_deployment_github_signin()
+        if settings is None:  # pragma: no cover - present means configured or an error
+            raise NotStored
+        return _github_out(settings, True, public_url)
+    value = read_setting(db, GITHUB_SIGNIN)
+    if value is None:
+        raise NotStored
+    return _github_out(
+        github_signin_from_value(value, None),
+        secret_stored(db, GITHUB_SIGNIN_CLIENT_SECRET),
+        public_url,
+    )
+
+
+def update_github_signin(
+    db: Session, update: GitHubSignInUpdate, actor: str, public_url: str
+) -> GitHubSignInConfig:
+    if deployment_github_signin_present():
+        raise SettingsConflict("GitHub sign-in is managed by the deployment")
+    box = _secret_box()
+    if update.client_secret is not None and box is None:
+        raise SettingsConflict(CANNOT_STORE)
+    try:
+        checked = checked_settings(
+            client_id=update.client_id,
+            client_secret=None,
+            organization=update.organization,
+            teams={
+                Role.ADMIN: update.admin_teams,
+                Role.ANALYST: update.analyst_teams,
+                Role.AUDITOR: update.auditor_teams,
+                Role.MANAGER: update.manager_teams,
+                Role.FINANCE: update.finance_teams,
+            },
+            names=FIELD_NAMES,
+            source="database",
+        )
+    except ConfigurationError as exc:
+        raise SettingsInvalid(str(exc)) from exc
+
+    previous = read_setting(db, GITHUB_SIGNIN)
+    stored = secret_stored(db, GITHUB_SIGNIN_CLIENT_SECRET)
+    if update.client_secret is None:
+        if not stored:
+            raise SettingsInvalid("Enter the OAuth App's client secret")
+        if previous is None or previous.get("client_id") != checked.client_id:
+            raise SettingsInvalid("Enter the client secret again when changing the client ID")
+
+    teams = {role.value: sorted(checked.team_roles[role]) for role in Role}
+    write_setting(
+        db,
+        GITHUB_SIGNIN,
+        {"client_id": checked.client_id, "organization": checked.organization, "teams": teams},
+        actor,
+    )
+    if update.client_secret is not None and box is not None:
+        write_secret(db, GITHUB_SIGNIN_CLIENT_SECRET, update.client_secret, box, actor)
+    audit.record(
+        db,
+        actor=actor,
+        action="settings.github_signin_updated",
+        resource_type="settings",
+        resource_id=GITHUB_SIGNIN,
+        details={
+            "client_id": checked.client_id,
+            "organization": checked.organization,
+            "teams": teams,
+            "client_secret_replaced": update.client_secret is not None,
+        },
+    )
+    _finish(db)
+    return github_signin_config(db, public_url)
+
+
+def remove_github_signin(db: Session, actor: str, provider_admins: bool) -> None:
+    """Turn GitHub sign-in off. Refused when it is the only way an administrator can sign in;
+    ``provider_admins`` says whether the identity provider maps a group to administrators."""
+    if deployment_github_signin_present():
+        raise SettingsConflict("GitHub sign-in is managed by the deployment")
+    if read_setting(db, GITHUB_SIGNIN) is None:
+        raise NotStored
+    delete_setting(db, GITHUB_SIGNIN)
+    delete_secret(db, GITHUB_SIGNIN_CLIENT_SECRET)
+    db.flush()
+    try:
+        local.check_admin_remains(db, provider_admins)
+    except local.LastAdministrator as exc:
+        db.rollback()
+        raise SettingsConflict(
+            "Administrators could not sign in without GitHub: give a local account or an "
+            "identity provider group the administrator role first"
+        ) from exc
+    audit.record(
+        db,
+        actor=actor,
+        action="settings.github_signin_removed",
+        resource_type="settings",
+        resource_id=GITHUB_SIGNIN,
+    )
+    _finish(db)

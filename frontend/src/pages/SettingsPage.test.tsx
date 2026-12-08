@@ -97,6 +97,7 @@ function api(user: CurrentUser, routes: Routes = {}): Call[] {
     "GET /api/v1/settings": () => json(info),
     "GET /api/v1/settings/gitlab": () => json(gitlabConfig),
     "GET /api/v1/settings/oidc": () => json(oidcConfig),
+    "GET /api/v1/settings/github-signin": () => json({ detail: "Not configured" }, 404),
     "GET /api/v1/settings/governance": () => json({ require_review: false }),
     "GET /api/v1/settings/change-evidence": () => json(changeSettings),
     "GET /api/v1/settings/finding-deadlines": () =>
@@ -263,6 +264,50 @@ describe("settings page", () => {
       client_secret: null,
       admin_groups: ["platform/security"],
       analyst_groups: ["platform"],
+    });
+  });
+
+  it("sets up GitHub sign-in with the callback URL to register", async () => {
+    const saved = {
+      source: "database",
+      client_id: "Ov-client",
+      client_secret: "configured",
+      organization: "acme",
+      admin_teams: ["platform-admins"],
+      analyst_teams: [],
+      auditor_teams: [],
+      manager_teams: [],
+      finance_teams: [],
+      redirect_uri: "https://baluarte.example.test/api/v1/auth/github/callback",
+    };
+    const calls = api(admin, { "PUT /api/v1/settings/github-signin": () => json(saved) });
+    const user = userEvent.setup();
+
+    renderSettings();
+    const github = await card("GitHub sign-in");
+    await user.click(await within(github).findByRole("button", { name: "Set up GitHub sign-in" }));
+    expect(
+      within(github).getByText(`${info.authentication.public_url}/api/v1/auth/github/callback`),
+    ).toBeInTheDocument();
+    await user.click(within(github).getByRole("button", { name: "Save GitHub sign-in" }));
+    expect(within(github).getByText("Enter the OAuth App's client secret.")).toBeInTheDocument();
+
+    await user.type(within(github).getByLabelText("Organization"), "acme");
+    await user.type(within(github).getByLabelText("Client ID"), "Ov-client");
+    await user.type(within(github).getByLabelText("Client secret"), "s3cret");
+    await user.type(within(github).getByLabelText("Admin teams"), "platform-admins");
+    await user.click(within(github).getByRole("button", { name: "Save GitHub sign-in" }));
+
+    expect(await within(github).findByText(/GitHub sign-in saved/)).toBeInTheDocument();
+    expect(bodyOf(calls, "PUT", "/api/v1/settings/github-signin")).toEqual({
+      client_id: "Ov-client",
+      client_secret: "s3cret",
+      organization: "acme",
+      admin_teams: ["platform-admins"],
+      analyst_teams: [],
+      auditor_teams: [],
+      manager_teams: [],
+      finance_teams: [],
     });
   });
 

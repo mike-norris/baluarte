@@ -182,18 +182,21 @@ def group_roles_of(value: Mapping[str, object] | None) -> dict[Role, frozenset[s
 
 
 def roles_by_workspace(
-    db: Session, claim: object, default_mapping: Mapping[Role, frozenset[str]]
+    db: Session,
+    claim: object,
+    default_mapping: Mapping[Role, frozenset[str]],
+    github_teams: bool = False,
 ) -> dict[int, frozenset[Role]]:
     """The roles a groups claim grants in each workspace; workspaces granting none are left out.
 
-    The default workspace uses the sign-in settings' mapping; every other workspace its own.
+    The default workspace uses the sign-in settings' mapping; every other workspace its own:
+    its GitHub teams for a GitHub sign-in (``github_teams``), else its identity provider groups.
     """
     default_id = default_workspace_id(db)
     granted: dict[int, frozenset[Role]] = {}
     for workspace in db.scalars(select(Workspace).order_by(Workspace.id)):
-        mapping = (
-            default_mapping if workspace.id == default_id else group_roles_of(workspace.group_roles)
-        )
+        stored = workspace.github_team_roles if github_teams else workspace.group_roles
+        mapping = default_mapping if workspace.id == default_id else group_roles_of(stored)
         roles = roles_from_claim(claim, mapping)
         if roles:
             granted[workspace.id] = roles

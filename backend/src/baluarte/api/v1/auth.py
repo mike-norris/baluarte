@@ -47,10 +47,11 @@ from baluarte.auth.sessions import (
 )
 from baluarte.auth.settings import AuthSettings
 from baluarte.configuration.crypto import SecretBox, SecretUnavailable, load_secret_box
+from baluarte.configuration.effective import effective_github_signin
 from baluarte.configuration.setup import complete_setup
 from baluarte.db.models import AppUser, LocalAccount, UserSession, Workspace
 from baluarte.sandbox import environment_name, sandbox_mode
-from baluarte.settings import development_mode
+from baluarte.settings import ConfigurationError, development_mode
 from baluarte.workspaces import roles_by_workspace
 
 logger = logging.getLogger(__name__)
@@ -103,6 +104,8 @@ class SignInMethods(BaseModel):
     provider: bool
     # At least one local account can sign in: offer the username and password form.
     local: bool
+    # GitHub sign-in is configured: offer "Sign in with GitHub" through /auth/github/login.
+    github: bool = False
 
 
 class WorkspaceAccess(BaseModel):
@@ -141,14 +144,15 @@ def _failed(
     error: str,
     reason: str,
     subject: str | None = None,
+    method: Literal["oidc", "github"] = "oidc",
 ) -> RedirectResponse:
     logger.warning("auth: sign-in failed (%s)", reason)
     audit.record(
         db,
-        actor=f"oidc:{subject}" if subject else "anonymous",
+        actor=f"{method}:{subject}" if subject else "anonymous",
         action="auth.login_failed",
         resource_type="session",
-        details={"reason": reason},
+        details={"reason": reason} if method == "oidc" else {"reason": reason, "method": method},
     )
     db.commit()
     return _to_sign_in_page(settings, error)
@@ -301,18 +305,40 @@ def callback(
         display_name=_text(profile.get("name")) or _text(profile.get("preferred_username")),
         username=_text(profile.get("preferred_username")) or _text(profile.get("nickname")),
     )
+    return finish_sign_in(
+        request,
+        db,
+        settings,
+        user,
+        workspace_roles,
+        pending.return_to,
+        mfa_method="provider" if amr is not None else None,
+        needs_totp=needs_totp,
+        details={"amr": amr_seen},
+    )
+
+
+def finish_sign_in(
+    request: Request,
+    db: Session,
+    settings: AuthSettings,
+    user: AppUser,
+    workspace_roles: Mapping[int, frozenset[Role]],
+    return_to: str,
+    *,
+    mfa_method: Literal["provider"] | None,
+    needs_totp: bool,
+    details: dict[str, Any],
+) -> RedirectResponse:
+    """Start the session after a browser sign-in and send the browser on: to the code page
+    when a second factor is still needed, else where it was going."""
+    roles = frozenset().union(*workspace_roles.values())
     # A fresh session per sign-in; any session this browser already had is ended.
     previous = request.cookies.get(settings.session_cookie)
     if previous:
         revoke_token(db, previous)
     token = create_session(
-        db,
-        user,
-        roles,
-        settings,
-        workspace_roles,
-        "provider" if amr is not None else None,
-        mfa_pending=needs_totp,
+        db, user, roles, settings, workspace_roles, mfa_method, mfa_pending=needs_totp
     )
     db.flush()
     if needs_totp:
@@ -322,18 +348,14 @@ def callback(
             actor=f"user:{user.id}",
             action="auth.mfa_challenged",
             resource_type="session",
-            details={"amr": amr_seen, "enrolled": mfa.enrolled(db, user.id)},
+            details={**details, "enrolled": mfa.enrolled(db, user.id)},
         )
-        destination = f"{MFA_PAGE}?{urlencode({'return_to': pending.return_to})}"
+        destination = f"{MFA_PAGE}?{urlencode({'return_to': return_to})}"
     else:
         record_sign_in(
-            db,
-            user.id,
-            roles,
-            workspace_roles,
-            {"mfa": amr is not None, "amr": amr_seen},
+            db, user.id, roles, workspace_roles, {"mfa": mfa_method is not None, **details}
         )
-        destination = pending.return_to
+        destination = return_to
     db.commit()
 
     response = RedirectResponse(destination, status.HTTP_303_SEE_OTHER)
@@ -356,7 +378,17 @@ def methods(settings: Settings, db: Database) -> SignInMethods:
     return SignInMethods(
         provider=settings.provider_configured and not sandbox_mode(),
         local=not sandbox_mode() and local.any_enabled(db),
+        github=github_signin_ready(),
     )
+
+
+def github_signin_ready() -> bool:
+    try:
+        github = effective_github_signin()
+    except ConfigurationError as exc:
+        logger.error("auth: GitHub sign-in: %s", exc)
+        return False
+    return github is not None and github.ready
 
 
 @router.get("/me", response_model=CurrentUser, summary="Current user and session")

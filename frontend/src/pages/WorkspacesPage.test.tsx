@@ -99,9 +99,11 @@ describe("WorkspacesPage", () => {
     await userEvent.type(within(form).getByLabelText("Name"), "Beta");
     await userEvent.type(within(form).getByLabelText("Short name"), "beta");
     await userEvent.type(
-      within(form).getByLabelText(/Analysts/),
+      within(form).getByLabelText("Analysts: identity provider groups"),
       "beta-analysts{enter}beta-readers",
     );
+    await userEvent.click(within(form).getByText("GitHub teams"));
+    await userEvent.type(within(form).getByLabelText("Auditors: GitHub teams"), "beta-audit");
     await userEvent.click(within(form).getByRole("button", { name: "Create workspace" }));
 
     expect(await screen.findByText(/Workspace Beta created/)).toBeInTheDocument();
@@ -109,6 +111,7 @@ describe("WorkspacesPage", () => {
       slug: "beta",
       name: "Beta",
       group_roles: { analyst: ["beta-analysts", "beta-readers"] },
+      github_team_roles: { auditor: ["beta-audit"] },
     });
   });
 

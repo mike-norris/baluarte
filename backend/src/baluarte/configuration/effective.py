@@ -16,6 +16,11 @@ from sqlalchemy import Engine
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
+from baluarte.auth.github_signin import (
+    GitHubSignInSettings,
+    deployment_github_signin_present,
+    load_deployment_github_signin,
+)
 from baluarte.auth.settings import (
     AuthSettings,
     deployment_auth_present,
@@ -24,7 +29,11 @@ from baluarte.auth.settings import (
 )
 from baluarte.compliance.operations import session_policy
 from baluarte.configuration.crypto import load_secret_box
-from baluarte.configuration.store import load_stored_auth, load_stored_gitlab
+from baluarte.configuration.store import (
+    load_stored_auth,
+    load_stored_github_signin,
+    load_stored_gitlab,
+)
 from baluarte.db.session import get_engine
 from baluarte.integrations.gitlab.settings import (
     GitLabSettings,
@@ -120,6 +129,21 @@ def effective_auth_settings() -> AuthSettings | None:
         return _from_store(lambda db: load_stored_auth(db, box))
 
     return _with_session_policy(_cached("auth", load) or local_auth_settings())
+
+
+def effective_github_signin() -> GitHubSignInSettings | None:
+    """GitHub sign-in settings in force, or None when neither the deployment nor the UI sets
+    them. The sandbox never offers it."""
+    if sandbox_mode():
+        return None
+    if deployment_github_signin_present():
+        return load_deployment_github_signin()
+
+    def load() -> GitHubSignInSettings | None:
+        box = load_secret_box()
+        return _from_store(lambda db: load_stored_github_signin(db, box))
+
+    return _cached("github_signin", load)
 
 
 def effective_gitlab_settings() -> GitLabSettings | None:

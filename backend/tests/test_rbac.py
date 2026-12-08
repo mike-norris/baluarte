@@ -24,6 +24,8 @@ PUBLIC_ROUTES = {
     ("GET", "/api/v1/ready"),
     ("GET", "/api/v1/auth/login"),
     ("GET", "/api/v1/auth/callback"),
+    ("GET", "/api/v1/auth/github/login"),
+    ("GET", "/api/v1/auth/github/callback"),
     # Local accounts (tests/test_local_accounts.py).
     ("GET", "/api/v1/auth/methods"),
     ("POST", "/api/v1/auth/local/login"),

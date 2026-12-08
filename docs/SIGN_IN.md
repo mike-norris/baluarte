@@ -15,7 +15,7 @@ Every way in ends in the same server-side session, the same per-workspace roles 
 |---|---|---|
 | M23.1 | Local accounts and the built-in administrator: password sign-in, password change, lockout, a second factor through the built-in authenticator app when Require MFA is on, the default `admin` account on a fresh install, the banner and the compliance check. The setup code and wizard are replaced: a fresh install is set up by signing in as `admin` and using Settings | Built |
 | M23.2 | Managing accounts: create, assign roles per workspace, reset a password, disable, enable and delete, with the guard on the last administrator; Require MFA becomes one deployment-wide setting in the compliance profile; one sign-in page that offers every configured way in | Built |
-| M23.3 | GitHub sign-in: the OAuth web flow, the allowed organization, teams mapped to roles in the default workspace and per workspace, settings in the UI and the environment, tested against the scripted GitHub and then the test organization | Planned |
+| M23.3 | GitHub sign-in: the OAuth web flow, the allowed organization, teams mapped to roles in the default workspace and per workspace, settings in the UI and the environment, tested against the scripted GitHub and then the test organization | Built |
 | M23.4 | Acceptance: GitLab, GitHub and local sign-in on one deployment; docs, help, Helm and Compose brought up to date | Planned |
 
 ## Local accounts (M23.1, M23.2)
@@ -42,11 +42,41 @@ Every way in ends in the same server-side session, the same per-workspace roles 
 
 ## GitHub sign-in (M23.3)
 
-- **The flow.** GitHub's OAuth web flow on github.com, with `state` and, where GitHub accepts it, PKCE. It works with an OAuth App or with a GitHub App's user authorization; the guide recommends a separate OAuth App with only the `read:org` scope. The client secret is sealed like other credentials and never returned.
-- **Who it is.** The person is identified by their GitHub user ID (issuer `https://github.com`), never by their login, which can change.
-- **Who may sign in.** Only members of the one allowed organization. Roles come from that organization's teams: the settings map teams to roles in the default workspace (`BALUARTE_GITHUB_SIGNIN_ADMIN_TEAMS` and the like, or Settings → GitHub sign-in), and each workspace maps its own teams. GitHub teams are kept apart from identity provider groups, so a team and a group with the same name never grant each other's roles. Someone in no mapped team cannot sign in.
-- **What is read.** `GET /user` and the person's team memberships in the allowed organization, once at sign-in. The token is then discarded.
-- **Second factor.** GitHub does not report how a person signed in, so a GitHub sign-in counts as not proving a second factor. With **Require MFA** on, it continues to Baluarte's authenticator, as other unproven sign-ins do.
+- **The flow.** GitHub's OAuth web flow on github.com (`/api/v1/auth/github/login`, then GitHub, then `/api/v1/auth/github/callback`), with `state` bound to the browser and PKCE. It uses an OAuth App owned by the organization, asking only for the `read:org` scope. The client secret is sealed like other credentials and never returned.
+- **Who it is.** The person is identified by their GitHub user ID (issuer `https://github.com`), never by their login, which can change. Their login becomes the account's username, and their name (or login) the display name.
+- **Who may sign in.** Only active members of the one allowed organization. Roles come from that organization's teams, by slug: the settings map teams to roles in the default workspace, and each other workspace maps its own (`workspace.github_team_roles`, migration `0075`; Workspaces → Edit → GitHub teams). GitHub teams are kept apart from identity provider groups, so a team and a group with the same name never grant each other's roles. Someone in no mapped team cannot sign in.
+- **What is read.** `GET /user`, `GET /user/memberships/orgs/{org}` and `GET /user/teams`, once at sign-in. The access token is then revoked (`DELETE /applications/{client_id}/token`); Baluarte keeps no GitHub token.
+- **Second factor.** GitHub does not report how a person signed in, so a GitHub sign-in counts as not proving a second factor. With **Require MFA** on, it continues to Baluarte's authenticator, as local accounts do.
+- **Settings.** **Settings → GitHub sign-in** (`GET`/`PUT`/`DELETE /api/v1/settings/github-signin`, administrators of the default workspace) holds the organization, client ID, client secret and teams per role, and shows the callback URL to register. The secret is required the first time and whenever the client ID changes. Turning GitHub sign-in off is refused while it is the only way an administrator can sign in. Or set it in the environment, which then wins and is read-only in the UI:
+
+  | Variable | Meaning |
+  |---|---|
+  | `BALUARTE_GITHUB_SIGNIN_ORGANIZATION` | The organization's login; only its members can sign in |
+  | `BALUARTE_GITHUB_SIGNIN_CLIENT_ID` | The OAuth App's client ID |
+  | `BALUARTE_GITHUB_SIGNIN_CLIENT_SECRET_FILE` | A file holding the OAuth App's client secret |
+  | `BALUARTE_GITHUB_SIGNIN_ADMIN_TEAMS`, `_ANALYST_TEAMS`, `_AUDITOR_TEAMS`, `_MANAGER_TEAMS`, `_FINANCE_TEAMS` | Comma-separated team slugs granting each role in the default workspace; at least one |
+
+- **Last administrator.** A GitHub team mapped to administrators counts as a way in for the guard on the last local administrator.
+- **Audit.** A GitHub sign-in is `auth.login` with `"method": "github"` and the person's teams in the organization; a refusal is `auth.login_failed` with actor `github:<user id>` and a reason (`not_an_organization_member`, `no_mapped_team`, `scope_not_granted`, `token_error:<code>` and the like) that is not shown to the person. Saving and removing the settings are `settings.github_signin_updated` and `settings.github_signin_removed`.
+
+### Setting it up
+
+The same guide is in the app's help, under *Setting up GitHub sign-in*.
+
+1. **Create the OAuth App.** As an owner of the organization, open `github.com/organizations/<org>/settings/applications` → **New OAuth App**:
+
+   | Field | Value |
+   |---|---|
+   | Application name | `Baluarte`, or a name people will recognize when GitHub asks them to authorize it |
+   | Homepage URL | Baluarte's address, such as `https://baluarte.example.com` |
+   | Authorization callback URL | Baluarte's address followed by `/api/v1/auth/github/callback`; Settings → GitHub sign-in shows the exact value |
+   | Enable Device Flow | Off |
+
+   Register it, then **Generate a new client secret** and copy it (GitHub shows it once), with the client ID.
+2. **Choose the teams.** Use existing teams or create them on the organization's **Teams** tab, such as `baluarte-admins` and `baluarte-analysts`, and add people to them directly. Baluarte uses each team's slug, the last part of `github.com/orgs/<org>/teams/<slug>`.
+3. **Turn it on.** In Baluarte, **Settings → GitHub sign-in → Set up GitHub sign-in**: enter the organization, client ID, client secret and teams per role, and save. The sign-in page then offers **Sign in with GitHub**. Try it in a private window before signing out.
+
+**If sign-in does not work:** a "redirect_uri is not associated" page on GitHub means the OAuth App's callback URL does not match the one in Settings exactly (scheme, host and port). "Not in a group or team that has access" means the person is not an active member or is in no mapped team; the audit log's reason says which. "Sign-in could not be completed" with a `token_` reason usually means the client secret was regenerated on GitHub.
 
 ## Not in M23
 

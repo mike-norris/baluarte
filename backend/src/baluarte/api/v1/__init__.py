@@ -26,6 +26,7 @@ from baluarte.api.v1 import (
     exports,
     finance,
     frameworks,
+    github_auth,
     gitlab,
     health,
     issue_plans,
@@ -79,6 +80,7 @@ public.include_router(ready.router)
 gated = APIRouter(dependencies=[Depends(sandbox.environment_open)])
 gated.include_router(auth.public_router)
 gated.include_router(local_auth.public_router)
+gated.include_router(github_auth.public_router)
 gated.include_router(sandbox.router)
 gated.include_router(webhooks.router, dependencies=[Depends(sandbox.not_in_sandbox)])
 public.include_router(gated)

@@ -5,6 +5,7 @@ from alembic import command
 from alembic.autogenerate import compare_metadata
 from alembic.migration import MigrationContext
 from sqlalchemy import Engine, inspect, text
+from sqlalchemy.exc import IntegrityError
 
 from baluarte.db import models  # noqa: F401
 from baluarte.db.base import Base
@@ -261,6 +262,39 @@ def test_0074_moves_require_mfa_to_the_compliance_profile(empty_engine: Engine) 
         "oidc": {"issuer": "https://idp.test", "require_mfa": True},
         "operations": {"settings": {}},
     }
+
+
+def test_0075_stores_github_sign_in_and_workspace_teams(empty_engine: Engine) -> None:
+    _migrate(empty_engine, "0075")
+    with empty_engine.begin() as connection:
+        connection.execute(
+            text(
+                "INSERT INTO app_setting (key, value, updated_by) "
+                "VALUES ('github_signin', '{\"client_id\": \"Iv-1\"}', 'user:1')"
+            )
+        )
+        connection.execute(
+            text(
+                'UPDATE workspace SET github_team_roles = \'{"admin": ["ops"]}\' '
+                "WHERE slug = 'default'"
+            )
+        )
+        with pytest.raises(IntegrityError):
+            with connection.begin_nested():
+                connection.execute(text("UPDATE workspace SET github_team_roles = '[]'"))
+
+    _migrate(empty_engine, "0074", down=True)
+
+    with empty_engine.connect() as connection:
+        keys = connection.execute(text("SELECT key FROM app_setting")).scalars().all()
+        columns = connection.execute(
+            text(
+                "SELECT column_name FROM information_schema.columns "
+                "WHERE table_name = 'workspace' AND column_name = 'github_team_roles'"
+            )
+        ).all()
+    assert "github_signin" not in keys
+    assert columns == []
 
 
 def test_0015_records_what_is_in_force_as_approved_and_migrated(empty_engine: Engine) -> None:

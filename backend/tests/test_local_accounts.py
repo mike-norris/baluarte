@@ -156,7 +156,11 @@ def test_the_default_password_only_leads_to_choosing_a_new_one(harness: Harness)
     with Session(harness.engine) as db:
         local.ensure_builtin_admin(db)
         db.commit()
-    assert harness.client.get("/api/v1/auth/methods").json() == {"provider": False, "local": True}
+    assert harness.client.get("/api/v1/auth/methods").json() == {
+        "provider": False,
+        "local": True,
+        "github": False,
+    }
 
     signed = harness.login("Admin", local.BUILTIN_PASSWORD)
 
@@ -370,4 +374,8 @@ def test_the_sandbox_has_no_local_sign_in(
     monkeypatch.setenv("BALUARTE_SANDBOX", "true")
 
     assert harness.login("ada", NEW_PASSWORD).status_code == 404
-    assert harness.client.get("/api/v1/auth/methods").json() == {"provider": False, "local": False}
+    assert harness.client.get("/api/v1/auth/methods").json() == {
+        "provider": False,
+        "local": False,
+        "github": False,
+    }

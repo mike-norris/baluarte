@@ -94,9 +94,10 @@ export function signInPage(returnTo: string): string {
 }
 
 /** Full-page navigation to the API, which redirects to the identity provider. */
-export function signInHref(returnTo: string): string {
+export function signInHref(returnTo: string, via: "provider" | "github" = "provider"): string {
   const path = returnTo.startsWith("/sign-in") ? "/" : returnTo;
-  return `/api/v1/auth/login?${new URLSearchParams({ return_to: path }).toString()}`;
+  const start = via === "github" ? "/api/v1/auth/github/login" : "/api/v1/auth/login";
+  return `${start}?${new URLSearchParams({ return_to: path }).toString()}`;
 }
 
 export function displayName(user: CurrentUser): string {

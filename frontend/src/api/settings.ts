@@ -161,6 +161,48 @@ export function saveOidc(update: OidcUpdate, csrf: string): Promise<OidcConfig> 
   return required(sendJson<OidcConfig>("PUT", `${SETTINGS}/oidc`, update, csrf));
 }
 
+/** GitHub sign-in (docs/SIGN_IN.md): an OAuth App, one organization, teams mapped to roles. */
+export interface GitHubSignInConfig {
+  source: ConfigSource;
+  client_id: string;
+  client_secret: SecretState;
+  organization: string;
+  admin_teams: string[];
+  analyst_teams: string[];
+  auditor_teams: string[];
+  manager_teams: string[];
+  finance_teams: string[];
+  /** Register this as the OAuth App's authorization callback URL. */
+  redirect_uri: string;
+}
+
+export interface GitHubSignInUpdate {
+  client_id: string;
+  /** Null keeps the stored secret; required the first time and when the client ID changes. */
+  client_secret: string | null;
+  organization: string;
+  admin_teams: string[];
+  analyst_teams: string[];
+  auditor_teams: string[];
+  manager_teams: string[];
+  finance_teams: string[];
+}
+
+export function getGitHubSignIn(signal?: AbortSignal): Promise<GitHubSignInConfig | null> {
+  return getOrNull<GitHubSignInConfig>(`${SETTINGS}/github-signin`, signal);
+}
+
+export function saveGitHubSignIn(
+  update: GitHubSignInUpdate,
+  csrf: string,
+): Promise<GitHubSignInConfig> {
+  return required(sendJson<GitHubSignInConfig>("PUT", `${SETTINGS}/github-signin`, update, csrf));
+}
+
+export async function removeGitHubSignIn(csrf: string): Promise<void> {
+  await sendJson("DELETE", `${SETTINGS}/github-signin`, undefined, csrf);
+}
+
 export function getGitLabConfig(signal?: AbortSignal): Promise<GitLabConfig | null> {
   return getOrNull<GitLabConfig>(`${SETTINGS}/gitlab`, signal);
 }

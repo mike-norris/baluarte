@@ -15,8 +15,10 @@ from sqlalchemy.orm import Session
 
 from baluarte import audit
 from baluarte.auth.dependencies import Principal, current_principal, database
+from baluarte.auth.github_signin import team_list
 from baluarte.auth.roles import Role
 from baluarte.db.models import GitLabInstance, Workspace
+from baluarte.settings import ConfigurationError
 from baluarte.workspaces import (
     DEFAULT_SLUG,
     configured_settings,
@@ -71,6 +73,8 @@ class WorkspaceOut(BaseModel):
     # Groups per role; shown to deployment administrators only. None for the default workspace,
     # which uses the sign-in settings' groups.
     group_roles: dict[Role, list[str]] | None
+    # GitHub organization teams per role, the same way; kept apart from the groups.
+    github_team_roles: dict[Role, list[str]] | None = None
     connections: list[ConnectionChoice]
 
 
@@ -106,6 +110,9 @@ def _out(
         default=row.id == default_id,
         roles=sorted(held),
         group_roles=_groups(row.group_roles) if admin and row.id != default_id else None,
+        github_team_roles=(
+            _groups(row.github_team_roles or {}) if admin and row.id != default_id else None
+        ),
         connections=[
             ConnectionChoice(
                 id=connection.id,
@@ -152,25 +159,46 @@ def _checked_groups(value: dict[Role, list[str]]) -> dict[Role, list[str]]:
     return {role: sorted({group.strip() for group in groups}) for role, groups in value.items()}
 
 
+def _checked_teams(value: dict[Role, list[str]]) -> dict[Role, list[str]]:
+    try:
+        return {
+            role: sorted(team_list(teams, f"{role.value} teams")) for role, teams in value.items()
+        }
+    except ConfigurationError as exc:
+        raise ValueError(str(exc)) from exc
+
+
 class WorkspaceCreate(BaseModel):
     slug: str = Field(pattern=SLUG.pattern)
     name: str = Field(min_length=1, max_length=200)
     group_roles: dict[Role, list[str]] = {}
+    github_team_roles: dict[Role, list[str]] = {}
 
     @field_validator("group_roles")
     @classmethod
     def _groups(cls, value: dict[Role, list[str]]) -> dict[Role, list[str]]:
         return _checked_groups(value)
 
+    @field_validator("github_team_roles")
+    @classmethod
+    def _teams(cls, value: dict[Role, list[str]]) -> dict[Role, list[str]]:
+        return _checked_teams(value)
+
 
 class WorkspaceUpdate(BaseModel):
     name: str | None = Field(default=None, min_length=1, max_length=200)
     group_roles: dict[Role, list[str]] | None = None
+    github_team_roles: dict[Role, list[str]] | None = None
 
     @field_validator("group_roles")
     @classmethod
     def _groups(cls, value: dict[Role, list[str]] | None) -> dict[Role, list[str]] | None:
         return None if value is None else _checked_groups(value)
+
+    @field_validator("github_team_roles")
+    @classmethod
+    def _teams(cls, value: dict[Role, list[str]] | None) -> dict[Role, list[str]] | None:
+        return None if value is None else _checked_teams(value)
 
 
 def _stored(group_roles: dict[Role, list[str]]) -> dict[str, list[str]]:
@@ -195,7 +223,12 @@ def create_workspace(
     db: Annotated[Session, Depends(database)],
 ) -> WorkspaceOut:
     _require_deployment_admin(db, principal)
-    row = Workspace(slug=body.slug, name=body.name.strip(), group_roles=_stored(body.group_roles))
+    row = Workspace(
+        slug=body.slug,
+        name=body.name.strip(),
+        group_roles=_stored(body.group_roles),
+        github_team_roles=_stored(body.github_team_roles),
+    )
     db.add(row)
     try:
         db.flush()
@@ -208,7 +241,11 @@ def create_workspace(
         action="workspace.created",
         resource_type="workspace",
         resource_id=row.slug,
-        details={"name": row.name, "group_roles": row.group_roles},
+        details={
+            "name": row.name,
+            "group_roles": row.group_roles,
+            "github_team_roles": row.github_team_roles,
+        },
     )
     db.commit()
     return _out(db, row, principal, True, default_workspace_id(db))
@@ -217,7 +254,7 @@ def create_workspace(
 @router.patch(
     "/{slug}",
     response_model=WorkspaceOut,
-    summary="Rename a workspace or change its groups",
+    summary="Rename a workspace or change its groups and teams",
     description="Deployment administrators only. The default workspace's groups are the sign-in "
     "settings'. Requires the `X-CSRF-Token` header.",
     responses={
@@ -245,6 +282,13 @@ def change_workspace(
                 "The default workspace's groups are set in the sign-in settings",
             )
         row.group_roles = changed["group_roles"] = _stored(body.group_roles)
+    if body.github_team_roles is not None:
+        if row.slug == DEFAULT_SLUG:
+            raise HTTPException(
+                status.HTTP_409_CONFLICT,
+                "The default workspace's teams are set in the GitHub sign-in settings",
+            )
+        row.github_team_roles = changed["github_team_roles"] = _stored(body.github_team_roles)
     if changed:
         audit.record(
             db,

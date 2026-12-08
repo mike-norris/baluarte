@@ -25,8 +25,10 @@ from baluarte.auth.passwords import MAX_LENGTH, password_problem
 from baluarte.auth.roles import Permission, Role
 from baluarte.auth.sessions import end_sessions, utcnow
 from baluarte.auth.settings import AuthSettings
+from baluarte.configuration.effective import effective_github_signin
 from baluarte.db.models import AppUser, LocalAccount, Workspace
 from baluarte.sandbox import sandbox_mode
+from baluarte.settings import ConfigurationError
 
 router = APIRouter(prefix="/accounts", tags=["accounts"])
 
@@ -90,7 +92,15 @@ router.dependencies.append(Depends(_not_in_sandbox))
 
 
 def provider_admins(settings: AuthSettings) -> bool:
-    return settings.provider_configured and bool(settings.group_roles.get(Role.ADMIN))
+    """Whether administrators can sign in another way: an identity provider group or a GitHub
+    team mapped to administrators."""
+    if settings.provider_configured and settings.group_roles.get(Role.ADMIN):
+        return True
+    try:
+        github = effective_github_signin()
+    except ConfigurationError:
+        return False
+    return github is not None and github.ready and github.admin_teams
 
 
 def _workspace_ids(db: Session, roles: RoleMap) -> dict[int, list[Role]]:
