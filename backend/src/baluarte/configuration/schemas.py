@@ -111,3 +111,32 @@ class GitLabTestResult(BaseModel):
     token_expires_at: str | None
     checks: list[CheckResult]
     error: str | None
+
+
+TeamSlug = Annotated[str, Field(max_length=100)]
+
+
+class GitHubSignInUpdate(BaseModel):
+    client_id: str = Field(min_length=1, max_length=255)
+    # Null keeps the stored secret; it must be entered again when the client ID changes.
+    client_secret: str | None = Field(default=None, min_length=1, max_length=4096)
+    organization: str = Field(min_length=1, max_length=39)
+    admin_teams: list[TeamSlug] = Field(default=[], max_length=100)
+    analyst_teams: list[TeamSlug] = Field(default=[], max_length=100)
+    auditor_teams: list[TeamSlug] = Field(default=[], max_length=100)
+    manager_teams: list[TeamSlug] = Field(default=[], max_length=100)
+    finance_teams: list[TeamSlug] = Field(default=[], max_length=100)
+
+
+class GitHubSignInConfig(BaseModel):
+    source: Source
+    client_id: str
+    client_secret: SecretState
+    organization: str
+    admin_teams: list[str]
+    analyst_teams: list[str]
+    auditor_teams: list[str]
+    manager_teams: list[str]
+    finance_teams: list[str]
+    # Register this as the OAuth App's authorization callback URL.
+    redirect_uri: str

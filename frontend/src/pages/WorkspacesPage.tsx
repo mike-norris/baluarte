@@ -51,33 +51,65 @@ function parseGroups(text: string): string[] {
   ];
 }
 
-function groupsFrom(data: FormData): Groups {
+/** Form fields for GitHub teams are named with this prefix and the role. */
+const TEAM_FIELD = "team-";
+
+function groupsFrom(data: FormData, prefix = ""): Groups {
   const groups: Groups = {};
   for (const { role } of ROLES) {
-    const entry = data.get(role);
+    const entry = data.get(prefix + role);
     const parsed = typeof entry === "string" ? parseGroups(entry) : [];
     if (parsed.length > 0) groups[role] = parsed;
   }
   return groups;
 }
 
-function GroupFields({ value }: { value: Groups | null }) {
+function GroupFields({ value, teams = false }: { value: Groups | null; teams?: boolean }) {
   return (
     <div className="d-grid gap-3 cols-sm-2">
       {ROLES.map(({ role, label }) => (
         <label key={role} className="fw-medium">
-          {label}: identity provider groups
+          {label}: {teams ? "GitHub teams" : "identity provider groups"}
           <textarea
-            name={role}
+            name={(teams ? TEAM_FIELD : "") + role}
             rows={2}
             defaultValue={(value?.[role] ?? []).join("\n")}
-            placeholder="One group per line"
+            placeholder={teams ? "One team slug per line" : "One group per line"}
             className="form-control mt-1"
           />
         </label>
       ))}
     </div>
   );
+}
+
+/** Both mappings: identity provider groups, then GitHub teams for GitHub sign-in. */
+function RoleFields({ workspace }: { workspace: WorkspaceInfo | null }) {
+  return (
+    <>
+      <GroupFields value={workspace?.group_roles ?? null} />
+      <details open={Object.keys(workspace?.github_team_roles ?? {}).length > 0}>
+        <summary className="fw-medium">GitHub teams</summary>
+        <p className="small text-secondary mt-2">
+          For people who sign in with GitHub: teams in the organization set in Settings → GitHub
+          sign-in. Teams and identity provider groups never grant each other&apos;s roles.
+        </p>
+        <GroupFields value={workspace?.github_team_roles ?? null} teams />
+      </details>
+    </>
+  );
+}
+
+function RoleList({ mapping, suffix }: { mapping: Groups | null | undefined; suffix: string }) {
+  return ROLES.filter(({ role }) => (mapping?.[role] ?? []).length > 0).map(({ role, label }) => (
+    <div key={role} className="d-flex gap-2">
+      <dt className="fw-medium">
+        {label}
+        {suffix}:
+      </dt>
+      <dd className="mb-0">{(mapping?.[role] ?? []).join(", ")}</dd>
+    </div>
+  ));
 }
 
 function NewWorkspaceForm({ onCreated }: { onCreated: (message: string) => void }) {
@@ -93,7 +125,12 @@ function NewWorkspaceForm({ onCreated }: { onCreated: (message: string) => void 
       const entry = data.get(name);
       return typeof entry === "string" ? entry.trim() : "";
     };
-    const body = { slug: text("slug"), name: text("name"), group_roles: groupsFrom(data) };
+    const body = {
+      slug: text("slug"),
+      name: text("name"),
+      group_roles: groupsFrom(data),
+      github_team_roles: groupsFrom(data, TEAM_FIELD),
+    };
     const found: string[] = [];
     if (!WORKSPACE_SLUG.test(body.slug)) {
       found.push(
@@ -101,8 +138,13 @@ function NewWorkspaceForm({ onCreated }: { onCreated: (message: string) => void 
       );
     }
     if (!body.name) found.push("Enter a name.");
-    if (Object.keys(body.group_roles).length === 0) {
-      found.push("Map at least one identity provider group, or nobody can work in the workspace.");
+    if (
+      Object.keys(body.group_roles).length === 0 &&
+      Object.keys(body.github_team_roles).length === 0
+    ) {
+      found.push(
+        "Map at least one identity provider group or GitHub team, or nobody can work in the workspace.",
+      );
     }
     setProblems(found);
     if (found.length > 0) return;
@@ -139,7 +181,7 @@ function NewWorkspaceForm({ onCreated }: { onCreated: (message: string) => void 
           <input name="slug" maxLength={63} placeholder="acme" className="form-control mt-1" />
         </label>
       </div>
-      <GroupFields value={null} />
+      <RoleFields workspace={null} />
       <button type="submit" disabled={saving} className="btn btn-primary">
         {saving ? "Creating…" : "Create workspace"}
       </button>
@@ -165,17 +207,22 @@ function WorkspaceCard({
     event.preventDefault();
     const data = new FormData(event.currentTarget);
     const name = data.get("name");
-    const body: { name?: string; group_roles?: Groups } = {};
+    const body: { name?: string; group_roles?: Groups; github_team_roles?: Groups } = {};
     if (typeof name === "string" && name.trim() && name.trim() !== workspace.name) {
       body.name = name.trim();
     }
-    if (!workspace.default) body.group_roles = groupsFrom(data);
+    if (!workspace.default) {
+      body.group_roles = groupsFrom(data);
+      body.github_team_roles = groupsFrom(data, TEAM_FIELD);
+    }
     setSaving(true);
     setProblems([]);
     try {
       await changeWorkspace(workspace.slug, body, csrf);
       setEditing(false);
-      onChanged(`${workspace.name} saved. Group changes apply from each person's next sign-in.`);
+      onChanged(
+        `${workspace.name} saved. Group and team changes apply from each person's next sign-in.`,
+      );
     } catch (error) {
       setProblems(failure(error));
     } finally {
@@ -200,20 +247,14 @@ function WorkspaceCard({
       </p>
       {workspace.default ? (
         <p className="small text-secondary mb-0">
-          Roles in the default workspace come from the identity provider groups on the{" "}
-          <Link to="/settings">Settings page</Link>.
+          Roles in the default workspace come from the identity provider groups and GitHub teams on
+          the <Link to="/settings">Settings page</Link>.
         </p>
       ) : (
         workspace.group_roles && (
           <dl className="mb-0">
-            {ROLES.filter(({ role }) => (workspace.group_roles?.[role] ?? []).length > 0).map(
-              ({ role, label }) => (
-                <div key={role} className="d-flex gap-2">
-                  <dt className="fw-medium">{label}:</dt>
-                  <dd className="mb-0">{(workspace.group_roles?.[role] ?? []).join(", ")}</dd>
-                </div>
-              ),
-            )}
+            <RoleList mapping={workspace.group_roles} suffix="" />
+            <RoleList mapping={workspace.github_team_roles} suffix=" (GitHub teams)" />
           </dl>
         )
       )}
@@ -252,7 +293,7 @@ function WorkspaceCard({
               className="form-control mt-1"
             />
           </label>
-          {!workspace.default && <GroupFields value={workspace.group_roles} />}
+          {!workspace.default && <RoleFields workspace={workspace} />}
           <div className="d-flex gap-2">
             <button type="submit" disabled={saving} className="btn btn-primary">
               {saving ? "Saving…" : "Save"}

@@ -9,6 +9,14 @@ the API or the database schema; the release notes say how to upgrade.
 
 ### Added
 
+- **GitHub sign-in** (M23.3): members of one GitHub organization can sign in with their GitHub
+  account, with roles from the organization's teams, mapped in **Settings → GitHub sign-in** for
+  the default workspace and under Workspaces for the others. Baluarte uses an OAuth App owned by
+  the organization, asks only for `read:org`, identifies people by their GitHub user ID and
+  revokes the token after sign-in. With Require MFA on, GitHub sign-ins continue to the built-in
+  authenticator. Migration `0075`; endpoints `/api/v1/auth/github/login`,
+  `/api/v1/auth/github/callback` and `/api/v1/settings/github-signin`; environment variables
+  `BALUARTE_GITHUB_SIGNIN_*`; a new help topic, *Setting up GitHub sign-in*.
 - **Logo, footer and About page**: the Baluarte logo appears in the sidebar, the header, the
   browser tab and the README. Every page has a copyright footer linking to a new About page
   (`/about`, also before sign-in) with details of Open Range Labs, LLC.

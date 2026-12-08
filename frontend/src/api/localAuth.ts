@@ -8,6 +8,8 @@ export interface SignInMethods {
   provider: boolean;
   /** Local accounts can sign in. */
   local: boolean;
+  /** GitHub sign-in is configured; absent on servers that predate it. */
+  github?: boolean;
 }
 
 /** Where to go after a step of sign-in: the page asked for, the new password page or MFA. */

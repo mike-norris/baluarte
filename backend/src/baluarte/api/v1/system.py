@@ -31,6 +31,8 @@ from baluarte.config import database_url
 from baluarte.configuration import service
 from baluarte.configuration.crypto import load_secret_box
 from baluarte.configuration.schemas import (
+    GitHubSignInConfig,
+    GitHubSignInUpdate,
     GitLabConfig,
     GitLabTest,
     GitLabTestResult,
@@ -189,6 +191,52 @@ def read_settings(
             session_lifetime_minutes=int(auth.session_lifetime.total_seconds() // 60),
         ),
     )
+
+
+Auth = Annotated[AuthSettings, Depends(auth_settings)]
+
+
+@router.get(
+    "/github-signin",
+    response_model=GitHubSignInConfig,
+    summary="GitHub sign-in settings",
+    responses={404: {"description": "Not configured"}},
+)
+def read_github_signin(_: Admin, auth: Auth, db: Database) -> GitHubSignInConfig:
+    with http_errors():
+        return service.github_signin_config(db, auth.public_url)
+
+
+@router.put(
+    "/github-signin",
+    response_model=GitHubSignInConfig,
+    summary="Set up or change GitHub sign-in",
+    description="409 when the deployment sets it. The client secret is required the first "
+    "time and when the client ID changes; it is never returned. Requires the `X-CSRF-Token` "
+    "header.",
+)
+def write_github_signin(
+    body: GitHubSignInUpdate, principal: Admin, auth: Auth, db: Database
+) -> GitHubSignInConfig:
+    with http_errors():
+        return service.update_github_signin(db, body, principal.actor, auth.public_url)
+
+
+@router.delete(
+    "/github-signin",
+    status_code=status.HTTP_204_NO_CONTENT,
+    summary="Turn GitHub sign-in off",
+    description="409 when the deployment sets it, or when administrators could then no longer "
+    "sign in. Requires the `X-CSRF-Token` header.",
+)
+def delete_github_signin(principal: Admin, auth: Auth, db: Database) -> Response:
+    with http_errors():
+        service.remove_github_signin(
+            db,
+            principal.actor,
+            auth.provider_configured and bool(auth.group_roles.get(Role.ADMIN)),
+        )
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 @router.get("/oidc", response_model=OidcConfig, summary="Identity provider settings")

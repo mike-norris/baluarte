@@ -1,3 +1,4 @@
+import { IconBrandGithub } from "@tabler/icons-react";
 import { useEffect, useId, useState, type FormEvent } from "react";
 import { Navigate, useNavigate, useSearchParams } from "react-router";
 
@@ -14,7 +15,7 @@ export const signInErrors: Record<string, string> = {
   provider_denied: "The identity provider did not complete sign-in.",
   provider_unavailable: "The identity provider could not be reached. Try again later.",
   not_authorized:
-    "Your account is not in a group that has access to Baluarte. Ask an administrator for access.",
+    "Your account is not in a group or team that has access to Baluarte. Ask an administrator for access.",
   sign_in_failed: "Sign-in could not be completed. Try again, or contact an administrator.",
   mfa_required:
     "Baluarte requires multi-factor authentication, and the identity provider did not confirm a second factor. Sign in again and complete the second step, or ask an administrator to require MFA in the provider.",
@@ -57,6 +58,10 @@ export function SignInPage() {
     );
   }
 
+  const redirects: ["provider" | "github", string][] = [];
+  if (methods.provider) redirects.push(["provider", "Sign in with single sign-on"]);
+  if (methods.github) redirects.push(["github", "Sign in with GitHub"]);
+
   return (
     <section aria-labelledby="page-title" className="container container-tight py-4">
       <div className="card card-md">
@@ -70,20 +75,24 @@ export function SignInPage() {
             </p>
           )}
           {methods.local && <LocalSignIn returnTo={returnTo} />}
-          {methods.local && methods.provider && (
+          {methods.local && redirects.length > 0 && (
             <div className="hr-text" aria-hidden="true">
               or
             </div>
           )}
-          {methods.provider && (
+          {redirects.map(([via, label], index) => (
             <a
-              href={signInHref(returnTo)}
-              className={`btn w-100 ${methods.local ? "" : "btn-primary mt-3"}`}
+              key={via}
+              href={signInHref(returnTo, via)}
+              className={`btn w-100 ${methods.local || index > 0 ? "mt-2" : "btn-primary mt-3"}`}
             >
-              Sign in with single sign-on
+              {via === "github" && (
+                <IconBrandGithub size={18} className="me-2" aria-hidden="true" />
+              )}
+              {label}
             </a>
-          )}
-          {!methods.local && !methods.provider && (
+          ))}
+          {!methods.local && redirects.length === 0 && (
             <p className="mt-3 text-secondary">Sign-in is not configured.</p>
           )}
         </div>

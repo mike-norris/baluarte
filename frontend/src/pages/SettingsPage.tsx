@@ -25,6 +25,7 @@ import { MfaEnrollmentsCard } from "../settings/MfaEnrollmentsCard";
 import { NotificationsCard } from "../settings/NotificationsCard";
 import { TimeSettingsCard } from "../settings/TimeSettingsCard";
 import { describeInterval, PRESETS } from "../settings/format";
+import { GitHubSignInCard } from "../settings/GitHubSignInCard";
 import { GitLabForm } from "../settings/GitLabForm";
 import { OidcForm } from "../settings/OidcForm";
 import {
@@ -433,6 +434,11 @@ function SettingsContent({ csrf }: { csrf: string }) {
     <>
       <GitLabCard csrf={csrf} secretKey={secretKey} />
       <OidcCard csrf={csrf} secretKey={secretKey} />
+      <GitHubSignInCard
+        csrf={csrf}
+        secretKey={secretKey}
+        publicUrl={info.data?.authentication.public_url}
+      />
       <ReviewCard csrf={csrf} />
       <ChangeEvidenceCard csrf={csrf} />
       <FindingDeadlinesCard csrf={csrf} />

@@ -35,6 +35,8 @@ export interface WorkspaceInfo {
   default: boolean;
   roles: WorkspaceRole[];
   group_roles: Partial<Record<WorkspaceRole, string[]>> | null;
+  /** GitHub organization teams per role, for GitHub sign-in; kept apart from the groups. */
+  github_team_roles?: Partial<Record<WorkspaceRole, string[]>> | null;
   connections: ConnectionChoice[];
 }
 
@@ -51,6 +53,7 @@ export interface NewWorkspace {
   slug: string;
   name: string;
   group_roles: Partial<Record<WorkspaceRole, string[]>>;
+  github_team_roles?: Partial<Record<WorkspaceRole, string[]>>;
 }
 
 export async function createWorkspace(body: NewWorkspace, csrf: string): Promise<WorkspaceInfo> {

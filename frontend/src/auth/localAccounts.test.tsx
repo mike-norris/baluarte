@@ -87,6 +87,22 @@ describe("local sign-in", () => {
     expect(screen.getByRole("link", { name: "Sign in with single sign-on" })).toBeInTheDocument();
   });
 
+  it("offers GitHub when it is configured, keeping where the person was going", async () => {
+    mockApi({
+      ...ANONYMOUS,
+      "GET /api/v1/auth/methods": () => json({ provider: false, local: true, github: true }),
+    });
+
+    renderAt("/sign-in?return_to=%2Ffindings");
+
+    expect(await screen.findByLabelText("Username")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Sign in with GitHub" })).toHaveAttribute(
+      "href",
+      "/api/v1/auth/github/login?return_to=%2Ffindings",
+    );
+    expect(screen.queryByRole("link", { name: /single sign-on/ })).not.toBeInTheDocument();
+  });
+
   it("never returns to another site", () => {
     expect(localPath("/findings?open=1")).toBe("/findings?open=1");
     expect(localPath("//evil.example.test")).toBe("/");

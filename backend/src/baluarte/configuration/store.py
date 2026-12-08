@@ -10,6 +10,8 @@ from sqlalchemy import delete, func
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
+from baluarte.auth.github_signin import FIELD_NAMES, GitHubSignInSettings, checked_settings
+from baluarte.auth.roles import Role
 from baluarte.auth.settings import AuthSettings, mfa_policy, stored_auth_settings
 from baluarte.configuration.crypto import Sealed, SecretBox, SecretUnavailable
 from baluarte.db.models import StoredSecret, StoredSetting
@@ -31,6 +33,8 @@ AUDIT_SHIPPING_ES_PASSWORD = "audit_shipping_es_password"  # noqa: S105
 # Names of stored secrets, not secret values.
 OIDC_CLIENT_SECRET = "oidc_client_secret"  # noqa: S105
 GITLAB_TOKEN = "gitlab_token"  # noqa: S105
+GITHUB_SIGNIN = "github_signin"
+GITHUB_SIGNIN_CLIENT_SECRET = "github_signin_client_secret"  # noqa: S105
 
 
 def read_setting(db: Session, key: str) -> dict[str, Any] | None:
@@ -117,6 +121,27 @@ def load_stored_auth(db: Session, box: SecretBox | None) -> AuthSettings | None:
     if value is None:
         return None
     return auth_from_value(value, read_secret_value(db, OIDC_CLIENT_SECRET, box))
+
+
+def github_signin_from_value(
+    value: dict[str, Any], client_secret: str | None
+) -> GitHubSignInSettings:
+    teams = value.get("teams") or {}
+    return checked_settings(
+        client_id=str(value.get("client_id", "")),
+        client_secret=client_secret,
+        organization=str(value.get("organization", "")),
+        teams={role: [str(team) for team in teams.get(role.value) or []] for role in Role},
+        names=FIELD_NAMES,
+        source="database",
+    )
+
+
+def load_stored_github_signin(db: Session, box: SecretBox | None) -> GitHubSignInSettings | None:
+    value = read_setting(db, GITHUB_SIGNIN)
+    if value is None:
+        return None
+    return github_signin_from_value(value, read_secret_value(db, GITHUB_SIGNIN_CLIENT_SECRET, box))
 
 
 def load_stored_gitlab(db: Session, box: SecretBox | None) -> GitLabSettings | None:

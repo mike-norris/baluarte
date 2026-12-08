@@ -346,18 +346,25 @@ export const helpTopics: readonly HelpTopic[] = [
   {
     slug: "sign-in",
     title: "Signing in",
-    summary: "Single sign-on, local accounts and the built-in admin account.",
+    summary: "Single sign-on, GitHub, local accounts and the built-in admin account.",
     group: "Start here",
     paths: ["/sign-in", "/change-password", "/accounts"],
     body: (
       <>
-        <p>Baluarte offers two ways to sign in, and a deployment can use either or both.</p>
+        <p>Baluarte offers three ways to sign in, and a deployment can use any of them together.</p>
         <Table
           head={["Way", "How it works"]}
           rows={[
             [
               "Single sign-on",
               "Your organization's identity provider, such as GitLab, Okta or Entra ID. Roles come from its groups, mapped in Settings.",
+            ],
+            [
+              "GitHub",
+              <>
+                Members of one GitHub organization, with roles from its teams. See{" "}
+                <Link to="/help/github-sign-in">Setting up GitHub sign-in</Link>.
+              </>,
             ],
             [
               "Local account",
@@ -390,8 +397,8 @@ export const helpTopics: readonly HelpTopic[] = [
         <ul>
           <li>Nobody can disable, delete or reset the password of their own account.</li>
           <li>
-            The last enabled local administrator stays while no identity provider group is mapped to
-            administrators, so there is always a way in.
+            The last enabled local administrator stays while no identity provider group or GitHub
+            team is mapped to administrators, so there is always a way in.
           </li>
           <li>
             A deleted account&apos;s audit events and records keep its name, and its username can be
@@ -417,6 +424,167 @@ export const helpTopics: readonly HelpTopic[] = [
             give a code from an authenticator app.
           </li>
         </ul>
+      </>
+    ),
+  },
+  {
+    slug: "github-sign-in",
+    title: "Setting up GitHub sign-in",
+    summary: "Let members of a GitHub organization sign in, with roles from its teams.",
+    group: "Administration",
+    paths: [],
+    body: (
+      <>
+        <p>
+          People in a GitHub organization can sign in with their GitHub account. Baluarte asks
+          GitHub who they are and which of the organization&apos;s teams they are in, and the teams
+          decide their roles, as identity provider groups do. Someone outside the organization, or
+          in none of the mapped teams, cannot sign in.
+        </p>
+        <h2 className="h3">Before you start</h2>
+        <ul>
+          <li>You are an owner of the GitHub organization, to create the OAuth App and teams.</li>
+          <li>You are an administrator in Baluarte&apos;s default workspace.</li>
+          <li>
+            Baluarte has its secret key (<code>BALUARTE_SECRET_KEY_FILE</code>), which encrypts the
+            client secret. Settings says so if it is missing.
+          </li>
+        </ul>
+        <h2 className="h3">1. Create the OAuth App on GitHub</h2>
+        <Steps>
+          <li>
+            Open <code>github.com/organizations/your-org/settings/applications</code> and choose{" "}
+            <strong>New OAuth App</strong>. Creating it under the organization rather than your own
+            account keeps it working if you leave.
+          </li>
+          <li>
+            Fill in the form:
+            <Table
+              head={["Field", "Value"]}
+              rows={[
+                [
+                  "Application name",
+                  "Baluarte, or a name people will recognize when GitHub asks them to authorize it",
+                ],
+                ["Homepage URL", "Baluarte's address, such as https://baluarte.example.com"],
+                [
+                  "Authorization callback URL",
+                  <>
+                    Baluarte&apos;s address followed by <code>/api/v1/auth/github/callback</code>.{" "}
+                    <strong>Settings → GitHub sign-in</strong> shows the exact value with a Copy
+                    button.
+                  </>,
+                ],
+                ["Enable Device Flow", "Leave it off"],
+              ]}
+            />
+          </li>
+          <li>
+            Choose <strong>Register application</strong>.
+          </li>
+          <li>
+            Choose <strong>Generate a new client secret</strong> and copy it straight away: GitHub
+            shows it only once. Note the <strong>Client ID</strong> too.
+          </li>
+        </Steps>
+        <h2 className="h3">2. Choose the teams</h2>
+        <p>
+          Use teams you already have, or create them on the organization&apos;s{" "}
+          <strong>Teams</strong> tab and add people to them directly. For example:
+        </p>
+        <Table
+          head={["Team", "Role in Baluarte"]}
+          rows={[
+            [<code key="a">baluarte-admins</code>, "Administrator"],
+            [<code key="b">baluarte-analysts</code>, "Analyst"],
+            [<code key="c">baluarte-auditors</code>, "Auditor"],
+          ]}
+        />
+        <p>
+          Baluarte uses each team&apos;s slug, the last part of its address{" "}
+          <code>github.com/orgs/your-org/teams/team-slug</code>. A person gets every role whose
+          teams they are in.
+        </p>
+        <h2 className="h3">3. Turn it on in Baluarte</h2>
+        <Steps>
+          <li>
+            Open <Link to="/settings">Settings</Link> and, under <strong>GitHub sign-in</strong>,
+            choose <strong>Set up GitHub sign-in</strong>.
+          </li>
+          <li>
+            Enter the organization, the client ID, the client secret and the teams for each role,
+            then choose <strong>Save GitHub sign-in</strong>.
+          </li>
+          <li>
+            The sign-in page now offers <strong>Sign in with GitHub</strong>. The first time, GitHub
+            asks each person to authorize the app.
+          </li>
+        </Steps>
+        <Note>
+          Try it in a private window before you sign out, so a mistake in the teams cannot lock you
+          out.
+        </Note>
+        <h2 className="h3">What GitHub shares</h2>
+        <ul>
+          <li>
+            Baluarte asks only for <code>read:org</code>: enough to see the person&apos;s membership
+            and teams. It cannot read code or change anything on GitHub.
+          </li>
+          <li>
+            It reads the person&apos;s GitHub user ID, login, name and public email, then revokes
+            the token. Baluarte keeps no GitHub token.
+          </li>
+          <li>
+            People are recognized by their GitHub user ID, so changing their login does not make a
+            new account.
+          </li>
+        </ul>
+        <h2 className="h3">Other workspaces</h2>
+        <p>
+          The teams in Settings give roles in the default workspace. Each other workspace maps its
+          own under <Link to="/workspaces">Workspaces</Link> → <strong>Edit</strong> →{" "}
+          <strong>GitHub teams</strong>. Teams and identity provider groups are kept apart: a team
+          never gets the roles of a group with the same name.
+        </p>
+        <h2 className="h3">Multi-factor authentication</h2>
+        <p>
+          GitHub does not tell Baluarte whether a person used a second factor. With{" "}
+          <strong>Require MFA</strong> on in Settings → Compliance, people who sign in with GitHub
+          then give a code from an authenticator app, as local accounts do. To require GitHub&apos;s
+          own two-factor authentication too, turn it on in the organization&apos;s settings on
+          GitHub.
+        </p>
+        <h2 className="h3">If sign-in does not work</h2>
+        <Table
+          head={["What you see", "What to check"]}
+          rows={[
+            [
+              "GitHub says the redirect_uri is not associated with this application",
+              "The OAuth App's callback URL must match the one in Settings exactly, including http or https and the port.",
+            ],
+            [
+              "Your account is not in a group or team that has access",
+              "The person must be an active member of the organization (not an open invitation) and in at least one mapped team, spelled as its slug. The audit log's auth.login_failed event says which: not_an_organization_member or no_mapped_team.",
+            ],
+            [
+              "Sign-in could not be completed",
+              "The client secret may be wrong or was regenerated on GitHub; enter the new one in Settings. The audit log's reason starts with token_.",
+            ],
+            [
+              "No Sign in with GitHub button",
+              "GitHub sign-in is not saved yet, or has no client secret.",
+            ],
+          ]}
+        />
+        <h2 className="h3">Setting it in the deployment instead</h2>
+        <p>
+          Set <code>BALUARTE_GITHUB_SIGNIN_ORGANIZATION</code>,{" "}
+          <code>BALUARTE_GITHUB_SIGNIN_CLIENT_ID</code>,{" "}
+          <code>BALUARTE_GITHUB_SIGNIN_CLIENT_SECRET_FILE</code> and at least one of{" "}
+          <code>BALUARTE_GITHUB_SIGNIN_ADMIN_TEAMS</code>, <code>_ANALYST_TEAMS</code>,{" "}
+          <code>_AUDITOR_TEAMS</code>, <code>_MANAGER_TEAMS</code> or <code>_FINANCE_TEAMS</code>{" "}
+          (comma-separated slugs). Settings then shows them read-only.
+        </p>
       </>
     ),
   },
