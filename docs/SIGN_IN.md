@@ -16,7 +16,7 @@ Every way in ends in the same server-side session, the same per-workspace roles 
 | M23.1 | Local accounts and the built-in administrator: password sign-in, password change, lockout, a second factor through the built-in authenticator app when Require MFA is on, the default `admin` account on a fresh install, the banner and the compliance check. The setup code and wizard are replaced: a fresh install is set up by signing in as `admin` and using Settings | Built |
 | M23.2 | Managing accounts: create, assign roles per workspace, reset a password, disable, enable and delete, with the guard on the last administrator; Require MFA becomes one deployment-wide setting in the compliance profile; one sign-in page that offers every configured way in | Built |
 | M23.3 | GitHub sign-in: the OAuth web flow, the allowed organization, teams mapped to roles in the default workspace and per workspace, settings in the UI and the environment, tested against the scripted GitHub and then the test organization | Built |
-| M23.4 | Acceptance: GitLab, GitHub and local sign-in on one deployment; docs, help, Helm and Compose brought up to date | Planned |
+| M23.4 | Acceptance: GitLab, GitHub and local sign-in on one deployment; docs, help, Helm and Compose brought up to date | Built: see [As built (M23.4)](#as-built-m234) |
 
 ## Local accounts (M23.1, M23.2)
 
@@ -77,6 +77,14 @@ The same guide is in the app's help, under *Setting up GitHub sign-in*.
 3. **Turn it on.** In Baluarte, **Settings → GitHub sign-in → Set up GitHub sign-in**: enter the organization, client ID, client secret and teams per role, and save. The sign-in page then offers **Sign in with GitHub**. Try it in a private window before signing out.
 
 **If sign-in does not work:** a "redirect_uri is not associated" page on GitHub means the OAuth App's callback URL does not match the one in Settings exactly (scheme, host and port). "Not in a group or team that has access" means the person is not an active member or is in no mapped team; the audit log's reason says which. "Sign-in could not be completed" with a `token_` reason usually means the client secret was regenerated on GitHub.
+
+## As built (M23.4)
+
+- **Acceptance.** One deployment offered all three ways in on its sign-in page: single sign-on through a GitLab identity provider, GitHub sign-in for a test organization (an OAuth App owned by it, with an admin team and an analyst team), and a local account. Each signed in with the roles its mapping gave: GitLab and GitHub administrators through their group and team, and a local analyst whose first sign-in went through choosing a new password.
+- **One person, several accounts.** Each way in is its own account (issuer and subject), so someone who signs in with GitLab and with GitHub is two users in Baluarte, each with the roles its own mapping gives. Baluarte does not link them; [People](TIME_CAPTURE.md) can link both to one person for time and approvals.
+- **Last sign-in.** A local account whose first sign-in must choose a new password counts as signed in once it has chosen one, not when the temporary password was accepted.
+- **Helm.** `auth.github` (organization, client ID, a Secret with the client secret, team slugs per role) sets GitHub sign-in from the chart, read-only in Settings, as `auth.oidc` does for the identity provider. `BALUARTE_PUBLIC_URL` and the session lifetimes are now passed whenever they are set, not only with `auth.oidc`, so a deployment that signs in only with GitHub or local accounts gets the right callback URL. `ci/github-signin-values.yaml` is linted and rendered in CI, and incomplete GitHub settings fail to render.
+- **Compose.** The API service passes the `BALUARTE_GITHUB_SIGNIN_*` variables; Settings remains the usual way to set GitHub sign-in up.
 
 ## Not in M23
 

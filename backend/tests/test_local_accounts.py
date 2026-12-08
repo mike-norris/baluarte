@@ -1,7 +1,7 @@
 """Local accounts and the built-in administrator (docs/SIGN_IN.md), against PostgreSQL."""
 
 from collections.abc import Iterator
-from datetime import timedelta
+from datetime import datetime, timedelta
 from typing import Any
 
 import httpx
@@ -166,6 +166,13 @@ def test_the_default_password_only_leads_to_choosing_a_new_one(harness: Harness)
 
     assert signed.status_code == 200
     assert signed.json() == {"next": "/change-password"}
+
+    def last_login() -> datetime | None:
+        with Session(harness.engine) as db:
+            return db.scalars(select(AppUser.last_login_at)).one()
+
+    # Not signed in yet: the sign-in counts once a new password is chosen.
+    assert last_login() is None
     # Nothing else is reachable until a new password is chosen.
     assert harness.client.get("/api/v1/auth/me").status_code == 401
     assert harness.client.get("/api/v1/auth/local/password").json()["username"] == "admin"
@@ -176,6 +183,7 @@ def test_the_default_password_only_leads_to_choosing_a_new_one(harness: Harness)
 
     assert chosen.status_code == 200
     assert chosen.json() == {"next": "/"}
+    assert last_login() is not None
     me = harness.client.get("/api/v1/auth/me").json()
     assert me["roles"] == ["admin"]
     assert me["local_account"] is True

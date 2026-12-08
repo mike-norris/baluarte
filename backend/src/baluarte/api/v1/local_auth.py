@@ -40,6 +40,7 @@ from baluarte.auth.sessions import (
     end_sessions,
     resolve_session,
     revoke_token,
+    utcnow,
 )
 from baluarte.auth.settings import AuthSettings
 from baluarte.db.models import LocalAccount
@@ -292,6 +293,7 @@ def choose_password(
     account = _account(db, user.id)
     _checked(account, body.new_password)
     local.set_password(account, body.new_password, must_change=False)
+    user.last_login_at = utcnow()
     _audit_change(db, user.id, {"forced": True, "builtin": account.builtin})
     mfa_next = _mfa_next(settings)
     token = complete_password_change(session, settings, mfa_next)

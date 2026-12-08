@@ -207,18 +207,25 @@ https://{{ .Values.ingress.host }}
 {{- if .Values.auth.oidc.issuer }}true{{ end -}}
 {{- end }}
 
+{{- define "baluarte.githubSignInEnabled" -}}
+{{- if .Values.auth.github.organization }}true{{ end -}}
+{{- end }}
+
 {{- define "baluarte.authEnv" -}}
-{{- if include "baluarte.authEnabled" . }}
-{{- $oidc := .Values.auth.oidc }}
 {{- $publicUrl := include "baluarte.publicUrl" . }}
-{{- if not (hasPrefix "https://" $publicUrl) }}
+{{- $providerSignIn := or (include "baluarte.authEnabled" .) (include "baluarte.githubSignInEnabled" .) }}
+{{- if and $providerSignIn (not (hasPrefix "https://" $publicUrl)) }}
 {{- fail "auth.publicUrl must be an https origin (or enable ingress so it can be derived)" }}
 {{- end }}
-{{- if not (or $oidc.adminGroups $oidc.analystGroups $oidc.auditorGroups) }}
-{{- fail "auth.oidc needs at least one of adminGroups, analystGroups or auditorGroups" }}
-{{- end }}
+{{- if $publicUrl }}
 - name: BALUARTE_PUBLIC_URL
   value: {{ $publicUrl | quote }}
+{{- end }}
+{{- if include "baluarte.authEnabled" . }}
+{{- $oidc := .Values.auth.oidc }}
+{{- if not (or $oidc.adminGroups $oidc.analystGroups $oidc.auditorGroups $oidc.managerGroups $oidc.financeGroups) }}
+{{- fail "auth.oidc needs at least one of adminGroups, analystGroups, auditorGroups, managerGroups or financeGroups" }}
+{{- end }}
 - name: BALUARTE_OIDC_ISSUER
   value: {{ $oidc.issuer | quote }}
 - name: BALUARTE_OIDC_CLIENT_ID
@@ -249,6 +256,33 @@ https://{{ .Values.ingress.host }}
 - name: BALUARTE_OIDC_MFA_TOTP
   value: {{ ternary "true" "false" (.totp | default false) | quote }}
 {{- end }}
+{{- if $oidc.existingSecret }}
+- name: BALUARTE_OIDC_CLIENT_SECRET_FILE
+  value: /var/run/secrets/baluarte/oidc/client-secret
+{{- end }}
+{{- end }}
+{{- if include "baluarte.githubSignInEnabled" . }}
+{{- $github := .Values.auth.github }}
+{{- if not (or $github.adminTeams $github.analystTeams $github.auditorTeams $github.managerTeams $github.financeTeams) }}
+{{- fail "auth.github needs at least one of adminTeams, analystTeams, auditorTeams, managerTeams or financeTeams" }}
+{{- end }}
+- name: BALUARTE_GITHUB_SIGNIN_ORGANIZATION
+  value: {{ $github.organization | quote }}
+- name: BALUARTE_GITHUB_SIGNIN_CLIENT_ID
+  value: {{ required "auth.github.clientId is required when auth.github.organization is set" $github.clientId | quote }}
+- name: BALUARTE_GITHUB_SIGNIN_CLIENT_SECRET_FILE
+  value: /var/run/secrets/baluarte/github/client-secret
+- name: BALUARTE_GITHUB_SIGNIN_ADMIN_TEAMS
+  value: {{ join "," ($github.adminTeams | default list) | quote }}
+- name: BALUARTE_GITHUB_SIGNIN_ANALYST_TEAMS
+  value: {{ join "," ($github.analystTeams | default list) | quote }}
+- name: BALUARTE_GITHUB_SIGNIN_AUDITOR_TEAMS
+  value: {{ join "," ($github.auditorTeams | default list) | quote }}
+- name: BALUARTE_GITHUB_SIGNIN_MANAGER_TEAMS
+  value: {{ join "," ($github.managerTeams | default list) | quote }}
+- name: BALUARTE_GITHUB_SIGNIN_FINANCE_TEAMS
+  value: {{ join "," ($github.financeTeams | default list) | quote }}
+{{- end }}
 {{- with .Values.auth.session.idleMinutes }}
 - name: BALUARTE_SESSION_IDLE_MINUTES
   value: {{ . | quote }}
@@ -257,17 +291,17 @@ https://{{ .Values.ingress.host }}
 - name: BALUARTE_SESSION_LIFETIME_MINUTES
   value: {{ . | quote }}
 {{- end }}
-{{- if $oidc.existingSecret }}
-- name: BALUARTE_OIDC_CLIENT_SECRET_FILE
-  value: /var/run/secrets/baluarte/oidc/client-secret
-{{- end }}
-{{- end }}
 {{- end }}
 
 {{- define "baluarte.authVolumeMount" -}}
 {{- if and (include "baluarte.authEnabled" .) .Values.auth.oidc.existingSecret }}
 - name: oidc-client-secret
   mountPath: /var/run/secrets/baluarte/oidc
+  readOnly: true
+{{- end }}
+{{- if include "baluarte.githubSignInEnabled" . }}
+- name: github-signin-client-secret
+  mountPath: /var/run/secrets/baluarte/github
   readOnly: true
 {{- end }}
 {{- end }}
@@ -280,6 +314,15 @@ https://{{ .Values.ingress.host }}
     defaultMode: 0440
     items:
       - key: {{ .Values.auth.oidc.clientSecretKey }}
+        path: client-secret
+{{- end }}
+{{- if include "baluarte.githubSignInEnabled" . }}
+- name: github-signin-client-secret
+  secret:
+    secretName: {{ required "auth.github.existingSecret is required when auth.github.organization is set" .Values.auth.github.existingSecret }}
+    defaultMode: 0440
+    items:
+      - key: {{ .Values.auth.github.clientSecretKey }}
         path: client-secret
 {{- end }}
 {{- end }}

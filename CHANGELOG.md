@@ -110,6 +110,10 @@ the API or the database schema; the release notes say how to upgrade.
 
 ### Changed
 
+- **Helm and Compose know GitHub sign-in** (M23.4): the chart's `auth.github` values and the
+  Compose API service's `BALUARTE_GITHUB_SIGNIN_*` variables. The chart now passes
+  `auth.publicUrl` and the session lifetimes even without `auth.oidc`, so a deployment that
+  signs in only with GitHub or local accounts gets the right callback URL.
 - Time entries need a unit (45m, 1.5h, 1h 30m, 1d): a bare number such as "8" is refused, because
   it was recorded as minutes when hours were meant.
 - **Require MFA applies to every sign-in** (M23.2): it moved from Settings > Identity provider to
@@ -121,6 +125,8 @@ the API or the database schema; the release notes say how to upgrade.
 
 ### Fixed
 
+- **Last sign-in of a new local account:** it was recorded when the temporary password was
+  accepted, before the person had chosen their own; it is now recorded once they have.
 - **GitHub change links:** a GitHub change's detail page labelled its link "In GitLab"; it now
   says "On GitHub".
 - **GitHub mergers:** who merged a pull request was never recorded, because GitHub's pull request

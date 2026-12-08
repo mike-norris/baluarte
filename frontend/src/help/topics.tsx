@@ -538,6 +538,11 @@ export const helpTopics: readonly HelpTopic[] = [
             People are recognized by their GitHub user ID, so changing their login does not make a
             new account.
           </li>
+          <li>
+            A GitHub sign-in is its own account. Someone who also signs in with single sign-on or a
+            local account has a separate account for each, with the roles each one&apos;s mapping
+            gives.
+          </li>
         </ul>
         <h2 className="h3">Other workspaces</h2>
         <p>

@@ -146,9 +146,9 @@ migrations:
     limits:
       memory: 256Mi
 
-# OIDC sign-in (authorization code flow with PKCE). With oidc.issuer empty, an administrator can
-# enter an identity provider in Settings instead; local accounts work either way, starting with
-# the built-in administrator on a fresh install (docs/SIGN_IN.md).
+# Sign-in (docs/SIGN_IN.md): an OIDC identity provider, GitHub, local accounts, or any mix. Each
+# left empty here can be set up in Settings instead; local accounts work either way, starting
+# with the built-in administrator on a fresh install.
 auth:
   # Browser-facing https origin. Defaults to https://<ingress.host> when ingress.enabled.
   publicUrl: ""
@@ -180,6 +180,22 @@ auth:
       # With required: ask for a code from an authenticator app (built-in TOTP) when the ID token
       # does not prove MFA, instead of refusing. Needs secretKey.
       totp: false
+  # GitHub sign-in (docs/SIGN_IN.md): members of one organization sign in through an OAuth App
+  # owned by it, with roles from its teams. With organization empty, an administrator can set it
+  # up in Settings instead. The OAuth App's callback URL is <publicUrl>/api/v1/auth/github/callback.
+  github:
+    # The organization's login, as in github.com/<organization>. Only its members can sign in.
+    organization: ""
+    clientId: ""
+    # Secret holding the OAuth App's client secret. Required when organization is set.
+    existingSecret: ""
+    clientSecretKey: client-secret
+    # Team slugs granted each role in the default workspace; at least one.
+    adminTeams: []
+    analystTeams: []
+    auditorTeams: []
+    managerTeams: []
+    financeTeams: []
   # Session idle and absolute expiry in minutes. Empty (the default) leaves them to the operating
   # profile chosen in the web UI; a value here overrides it there.
   session:

@@ -12,7 +12,7 @@ from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import Engine, select
+from sqlalchemy import Engine, func, select
 from sqlalchemy.orm import Session
 from test_assessments import ASSESSMENTS, NARRATIVE
 from test_change_evidence import (  # noqa: F401
@@ -72,12 +72,15 @@ def assess(engine: Engine, citations: list[dict[str, Any]]) -> int:
     return int(ident)
 
 
-def package(api: TestClient) -> zipfile.ZipFile:
+def package(engine: Engine, api: TestClient) -> zipfile.ZipFile:
+    # The database clock, which stamps the evaluation run, can be ahead of this one.
+    with engine.connect() as connection:
+        now = connection.execute(select(func.now())).scalar_one()
     response = api.post(
         "/api/v1/evidence/packages",
         json={
-            "from": stamp(datetime.now(UTC) - timedelta(days=30)),
-            "to": stamp(datetime.now(UTC)),
+            "from": stamp(now - timedelta(days=30)),
+            "to": stamp(now),
             "framework": "soc2",
             "control_id": "CC8.1",
             "sample": {"size": 1},
@@ -124,7 +127,7 @@ def test_an_assessed_control_is_exported_and_verified_offline(
         ],
     )
 
-    archive = package(auditor(engine))
+    archive = package(engine, auditor(engine))
     names = set(archive.namelist())
     manifest = json.loads(archive.read("manifest.json"))
     assert manifest["export_format"] == "baluarte.evidence-package/v3"
@@ -173,11 +176,11 @@ def test_restricted_items_are_left_out_for_those_who_may_not_read_them(
     )
 
     # A reviewer sees it.
-    seen = package(auditor(engine))
+    seen = package(engine, auditor(engine))
     assert str(secret["id"]) in {r["id"] for r in rows(seen, "evidence_items.csv")}
 
     # Someone else without evidence:review does not; the omission is listed and verifies.
-    other = package(client(engine, CY, Role.ANALYST))
+    other = package(engine, client(engine, CY, Role.ANALYST))
     assert str(secret["id"]) not in {r["id"] for r in rows(other, "evidence_items.csv")}
     assert not [n for n in other.namelist() if n.startswith("evidence/files/")]
     [citation] = rows(other, "assessment_evidence.csv")
@@ -236,7 +239,7 @@ def test_the_verifier_catches_self_review_bad_citations_and_altered_files(
             {"kind": "control_status", "rationale": "The automated status."},
         ],
     )
-    archive = package(auditor(engine))
+    archive = package(engine, auditor(engine))
     manifest = json.loads(archive.read("manifest.json"))
     summary = manifest["evidence_package"]["evidence_management"]
 
