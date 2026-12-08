@@ -91,8 +91,8 @@ services:
     image: ${BALUARTE_IMAGE_PREFIX:-}baluarte-app:${BALUARTE_VERSION:-dev}
     environment:
       <<: [*app-env, *secret-key-env]
-      # OIDC sign-in, read from the shell or a .env file. Until it is configured, sign-in and
-      # every protected endpoint answer 503. See backend/README.md.
+      # Sign-in from the shell or a .env file (docs/SIGN_IN.md). Each way in left empty here can
+      # be set up in Settings; local accounts work either way. See backend/README.md.
       BALUARTE_PUBLIC_URL: ${BALUARTE_PUBLIC_URL:-}
       BALUARTE_OIDC_ISSUER: ${BALUARTE_OIDC_ISSUER:-}
       BALUARTE_OIDC_CLIENT_ID: ${BALUARTE_OIDC_CLIENT_ID:-}
@@ -109,6 +109,16 @@ services:
       BALUARTE_OIDC_ACR_VALUES: ${BALUARTE_OIDC_ACR_VALUES:-}
       # Built-in TOTP when MFA is required and the provider does not prove it (needs secret_key).
       BALUARTE_OIDC_MFA_TOTP: ${BALUARTE_OIDC_MFA_TOTP:-}
+      # GitHub sign-in (docs/SIGN_IN.md), usually set up in Settings instead. Setting it here
+      # also needs the client secret in a file mounted into this container by an override.
+      BALUARTE_GITHUB_SIGNIN_ORGANIZATION: ${BALUARTE_GITHUB_SIGNIN_ORGANIZATION:-}
+      BALUARTE_GITHUB_SIGNIN_CLIENT_ID: ${BALUARTE_GITHUB_SIGNIN_CLIENT_ID:-}
+      BALUARTE_GITHUB_SIGNIN_CLIENT_SECRET_FILE: ${BALUARTE_GITHUB_SIGNIN_CLIENT_SECRET_FILE:-}
+      BALUARTE_GITHUB_SIGNIN_ADMIN_TEAMS: ${BALUARTE_GITHUB_SIGNIN_ADMIN_TEAMS:-}
+      BALUARTE_GITHUB_SIGNIN_ANALYST_TEAMS: ${BALUARTE_GITHUB_SIGNIN_ANALYST_TEAMS:-}
+      BALUARTE_GITHUB_SIGNIN_AUDITOR_TEAMS: ${BALUARTE_GITHUB_SIGNIN_AUDITOR_TEAMS:-}
+      BALUARTE_GITHUB_SIGNIN_MANAGER_TEAMS: ${BALUARTE_GITHUB_SIGNIN_MANAGER_TEAMS:-}
+      BALUARTE_GITHUB_SIGNIN_FINANCE_TEAMS: ${BALUARTE_GITHUB_SIGNIN_FINANCE_TEAMS:-}
     secrets: [app_database_password, secret_key]
     depends_on:
       migrate:

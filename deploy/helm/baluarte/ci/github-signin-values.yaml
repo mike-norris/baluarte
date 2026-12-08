@@ -1,0 +1,10 @@
+devDatabase:
+  enabled: true
+auth:
+  publicUrl: https://baluarte.example.internal
+  github:
+    organization: acme
+    clientId: Ov-example-client
+    existingSecret: baluarte-github-signin
+    adminTeams: [baluarte-admins]
+    analystTeams: [baluarte-analysts]

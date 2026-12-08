@@ -41,6 +41,17 @@ helm upgrade baluarte deploy/helm/baluarte -n baluarte --reuse-values \
   --set 'auth.oidc.adminGroups={baluarte-admins}'
 ```
 
+GitHub sign-in works the same way. Create an OAuth App owned by the organization with the callback URL `https://baluarte.example.internal/api/v1/auth/github/callback` (the [help topic](../../../docs/SIGN_IN.md#setting-it-up) has every field), then:
+
+```sh
+kubectl -n baluarte create secret generic baluarte-github-signin --from-file=client-secret=./github-client-secret
+helm upgrade baluarte deploy/helm/baluarte -n baluarte --reuse-values \
+  --set auth.github.organization=your-org \
+  --set auth.github.clientId=<client ID> \
+  --set auth.github.existingSecret=baluarte-github-signin \
+  --set 'auth.github.adminTeams={baluarte-admins}'
+```
+
 For evaluation only, `--set devDatabase.enabled=true` runs a single PostgreSQL pod with a generated password. It has no backups or high availability. Back up the external database with your provider's tooling; restore and verification steps are in [docs/OPERATIONS.md](../../../docs/OPERATIONS.md#kubernetes-helm).
 
 ## Key values
@@ -63,10 +74,13 @@ For evaluation only, `--set devDatabase.enabled=true` runs a single PostgreSQL p
 | `devDatabase.enabled` | `false` | Single-pod PostgreSQL for evaluation and CI |
 | `secretKey.existingSecret`, `secretKey.key` | `""`, `secret-key` | Key that seals secrets entered in the web UI (32 random bytes, base64). Empty generates `<fullname>-secret-key` on install, kept across upgrades and on uninstall |
 | `auth.oidc.issuer`, `auth.oidc.clientId` | `""` | OIDC provider and client. Empty issuer leaves the identity provider to Settings; local accounts work either way |
-| `auth.publicUrl` | `https://<ingress.host>` | Browser-facing https origin; register `<publicUrl>/api/v1/auth/callback` with the provider |
+| `auth.publicUrl` | `https://<ingress.host>` | Browser-facing https origin; register `<publicUrl>/api/v1/auth/callback` with the provider and `<publicUrl>/api/v1/auth/github/callback` with GitHub |
 | `auth.oidc.existingSecret`, `auth.oidc.clientSecretKey` | `""`, `client-secret` | Secret holding the client secret; empty for a PKCE-only public client |
 | `auth.oidc.adminGroups`, `analystGroups`, `auditorGroups`, `managerGroups`, `financeGroups` | `[]` | Provider groups granted each role; at least one is required |
 | `auth.oidc.rolesClaim`, `auth.oidc.scopes` | `groups`, `openid profile email` | Groups claim and requested scopes |
+| `auth.github.organization`, `auth.github.clientId` | `""` | GitHub sign-in: the organization whose members may sign in, and its OAuth App's client ID. Empty organization leaves GitHub sign-in to Settings |
+| `auth.github.existingSecret`, `auth.github.clientSecretKey` | `""`, `client-secret` | Secret holding the OAuth App's client secret; required with an organization |
+| `auth.github.adminTeams`, `analystTeams`, `auditorTeams`, `managerTeams`, `financeTeams` | `[]` | Team slugs granted each role in the default workspace; at least one is required |
 | `backup.enabled`, `backup.recipient`, `backup.schedule`, `backup.keep` | `false`, `""`, `17 2 * * *`, `14` | Encrypted `pg_dump` CronJob ([OPERATIONS.md](../../../docs/OPERATIONS.md#scheduled-backups)). `recipient` is an age public key and is required when enabled |
 | `backup.user`, `backup.existingSecret`, `backup.passwordKey` | `baluarte_backup`, `""`, `password` | Read-only role the migration Job creates for backups; `existingSecret` holds its password and is required with an external database |
 | `backup.existingClaim` | `""` | PersistentVolumeClaim you create for the backup files; required when enabled, and not removed on uninstall |

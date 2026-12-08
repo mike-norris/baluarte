@@ -129,6 +129,17 @@ jobs:
             fi
           done
 
+      - name: Rendering with incomplete GitHub sign-in settings must fail
+        run: |
+          base=(-f deploy/helm/baluarte/ci/dev-database-values.yaml --set auth.publicUrl=https://b --set auth.github.organization=acme)
+          for extra in "--set auth.github.clientId=c --set auth.github.existingSecret=s" "--set auth.github.clientId=c --set auth.github.adminTeams={a}" "--set auth.github.existingSecret=s --set auth.github.adminTeams={a}"; do
+            # shellcheck disable=SC2086
+            if helm template ci deploy/helm/baluarte "${base[@]}" $extra > /dev/null 2>&1; then
+              echo "chart rendered with incomplete GitHub sign-in settings: $extra" >&2
+              exit 1
+            fi
+          done
+
       - name: Rendering with invalid GitLab settings must fail
         run: |
           base=(-f deploy/helm/baluarte/ci/dev-database-values.yaml)

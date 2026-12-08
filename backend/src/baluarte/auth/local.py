@@ -79,7 +79,9 @@ def authenticate(db: Session, username: str, password: str) -> Attempt:
         return Attempt("disabled", account, user)
     account.failed_attempts = 0
     account.locked_until = None
-    user.last_login_at = now
+    # A sign-in that must first choose a password counts once it has (``choose_password``).
+    if not account.must_change_password:
+        user.last_login_at = now
     return Attempt("ok", account, user)
 
 
