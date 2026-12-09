@@ -2,6 +2,8 @@
 
 Implemented in `baluarte.remediation` and `/api/v1/remediation/plans` (BAL-031, BAL-032). **A plan describes the GitLab changes that would fix open findings. Creating, submitting and approving it change nothing in GitLab.** An approved plan changes GitLab only when someone applies it ([Applying a plan](#applying-a-plan)). Applying needs `BALUARTE_REMEDIATION_WRITES=true` and a remediation write token, separate from the read-only token. Without them, Baluarte makes only `GET` requests to GitLab, and approved plans are [applied by hand](#applying-a-plan-by-hand).
 
+Plans for a GitHub connection make the same two fixes on GitHub repositories, behind `BALUARTE_GITHUB_WRITES` and the GitHub App's Administration write permission; see [GITHUB_FIXES.md](GITHUB_FIXES.md). This page describes GitLab.
+
 The design follows the [remediation research](REMEDIATION_RESEARCH.md), [ADR-0007](architecture/ADR-0007-remediation-constraints.md) and [ADR-0012](architecture/ADR-0012-remediation-writes.md).
 
 ## What gets planned
@@ -171,4 +173,3 @@ All in `backend/tests/test_remediation_plans.py`.
 - **Live verification:** the [open questions](REMEDIATION_RESEARCH.md#open-questions) still need tests against real GitLab versions and tiers. Applying is built to fail safe on them (see [ADR-0012](architecture/ADR-0012-remediation-writes.md#consequences)).
 - **Rollback plans:** each step records the prior value (`current`) so a reverse plan can be generated later.
 - **More actions:** for example tightening an existing protection with `PATCH`.
-- **GitHub:** the same two actions for GitHub repositories are planned in M24 ([GITHUB_FIXES.md](GITHUB_FIXES.md)).

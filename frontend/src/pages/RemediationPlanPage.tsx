@@ -71,11 +71,16 @@ function Lines({ lines }: { lines: string[] }) {
   );
 }
 
-function outcomeLines(progress: StepProgress): string[] {
+/** Where the plan's changes are made. */
+function siteOf(plan: Plan): string {
+  return plan.plan.provider === "github" ? "GitHub" : "GitLab";
+}
+
+function outcomeLines(progress: StepProgress, site: string): string[] {
   const lines: string[] = [];
   if (progress.message) lines.push(progress.message);
   if (progress.request_status !== undefined && progress.request_status !== null) {
-    lines.push(`GitLab answered the write with ${String(progress.request_status)}.`);
+    lines.push(`${site} answered the write with ${String(progress.request_status)}.`);
   }
   if (progress.verified === true)
     lines.push("A read with the read-only token showed the intended value.");
@@ -86,17 +91,36 @@ function outcomeLines(progress: StepProgress): string[] {
   return lines;
 }
 
-function sentNote(progress: StepProgress | undefined): string {
+function sentNote(progress: StepProgress | undefined, site: string): string {
   if (!progress || progress.status === "pending") {
-    return "Sent once, with the remediation write token, only when the approved plan is applied.";
+    const credential =
+      site === "GitHub"
+        ? "a GitHub App token for this repository alone"
+        : "the remediation write token";
+    return `Sent once, with ${credential}, only when the approved plan is applied.`;
   }
   if (progress.request_status !== undefined && progress.request_status !== null) {
-    return `Sent once; GitLab answered ${String(progress.request_status)}.`;
+    return `Sent once; ${site} answered ${String(progress.request_status)}.`;
   }
   return "Not sent.";
 }
 
-function Step({ step, progress }: { step: PlanStep; progress: StepProgress | undefined }) {
+function requirement(step: PlanStep): string {
+  const { requires } = step;
+  return "permission" in requires
+    ? `${requires.permission}; plan: ${requires.plan}`
+    : `${requires.role}; tier: ${requires.tier}`;
+}
+
+function Step({
+  step,
+  progress,
+  site,
+}: {
+  step: PlanStep;
+  progress: StepProgress | undefined;
+  site: string;
+}) {
   const label = actionLabels[step.action] ?? step.action;
   const headingId = `step-${String(step.step)}`;
   return (
@@ -116,7 +140,7 @@ function Step({ step, progress }: { step: PlanStep; progress: StepProgress | und
           {progress && progress.status !== "pending" && (
             <Field term="Outcome">
               <ul className="list-unstyled mb-0 stack-1">
-                {outcomeLines(progress).map((line) => (
+                {outcomeLines(progress, site).map((line) => (
                   <li key={line}>{line}</li>
                 ))}
               </ul>
@@ -141,7 +165,7 @@ function Step({ step, progress }: { step: PlanStep; progress: StepProgress | und
             <pre aria-label={`Request for step ${String(step.step)}`} className={codeClass}>
               {requestText(step.request)}
             </pre>
-            <p className="mt-1 mb-0 text-secondary">{sentNote(progress)}</p>
+            <p className="mt-1 mb-0 text-secondary">{sentNote(progress, site)}</p>
           </Field>
           <Field term="Verified by reading">
             <pre
@@ -165,7 +189,7 @@ function Step({ step, progress }: { step: PlanStep; progress: StepProgress | und
               ))}
             </ul>
           </Field>
-          <Field term="GitLab requires">{`${step.requires.role}; tier: ${step.requires.tier}`}</Field>
+          <Field term={`${site} requires`}>{requirement(step)}</Field>
           <Field term="Based on">
             <ul className="list-unstyled mb-0 stack-1">
               <li>
@@ -196,8 +220,10 @@ function Step({ step, progress }: { step: PlanStep; progress: StepProgress | und
 
 type Action = "submit" | "approve" | "reject" | "apply";
 
-const actionText: Record<Action, { open: string; heading: string; confirm: string; done: string }> =
-  {
+type ActionText = Record<Action, { open: string; heading: string; confirm: string; done: string }>;
+
+function actionTexts(site: string): ActionText {
+  return {
     submit: {
       open: "Submit for approval…",
       heading: "Submit this plan for approval?",
@@ -217,14 +243,16 @@ const actionText: Record<Action, { open: string; heading: string; confirm: strin
       done: "rejected",
     },
     apply: {
-      open: "Apply to GitLab…",
-      heading: "Apply this plan to GitLab?",
-      confirm: "Apply to GitLab",
+      open: `Apply to ${site}…`,
+      heading: `Apply this plan to ${site}?`,
+      confirm: `Apply to ${site}`,
       done: "is being applied",
     },
   };
+}
 
 function effect(action: Action, plan: Plan): string {
+  const site = siteOf(plan);
   if (action === "submit") {
     return "Someone other than you must then approve or reject it before it expires.";
   }
@@ -232,16 +260,20 @@ function effect(action: Action, plan: Plan): string {
     return (
       `Your approval binds to plan digest ${plan.plan_digest}: it covers exactly the steps ` +
       "shown, and is refused if the plan's findings or evidence have changed. Approving " +
-      "changes nothing in GitLab; applying the plan is a separate step."
+      `changes nothing in ${site}; applying the plan is a separate step.`
     );
   }
   if (action === "apply") {
+    const credential =
+      site === "GitHub"
+        ? "a GitHub App token for that repository alone and read back with a read-only token. "
+        : "the remediation write token and read back with the read-only token. ";
     return (
-      `This changes GitLab: ${plural(plan.steps, "step")}, as shown. ` +
+      `This changes ${site}: ${plural(plan.steps, "step")}, as shown. ` +
       "Each step is first checked with a fresh read; a change already made, or a project " +
-      "changed since the plan, is left alone. Otherwise the request is sent once with the " +
-      "remediation write token and read back with the read-only token. The plan stops at the " +
-      "first step that fails, and nothing is retried."
+      "changed since the plan, is left alone. Otherwise the request is sent once with " +
+      credential +
+      "The plan stops at the first step that fails, and nothing is retried."
     );
   }
   return "Nothing will be done with it; a new plan can be built.";
@@ -266,7 +298,7 @@ function Confirm({
   onCancel: () => void;
 }) {
   const { refresh } = useAuth();
-  const text = actionText[action];
+  const text = actionTexts(siteOf(plan))[action];
   const [failure, setFailure] = useState<Failure | null>(null);
   const [sending, setSending] = useState(false);
   const alert = useRef<HTMLDivElement>(null);
@@ -384,9 +416,11 @@ function Actions({
     device === "phone"
       ? available.filter((item) => item !== "submit" && item !== "apply")
       : available;
+  const site = siteOf(plan);
+  const texts = actionTexts(site);
   const summary = available.includes("apply")
-    ? "Applying changes GitLab: each step is checked, written once and read back."
-    : "Approving binds to the plan digest shown; nothing is changed in GitLab.";
+    ? `Applying changes ${site}: each step is checked, written once and read back.`
+    : `Approving binds to the plan digest shown; nothing is changed in ${site}.`;
 
   return (
     <>
@@ -400,13 +434,13 @@ function Actions({
             }}
             className={item === "reject" ? "btn" : "btn btn-primary"}
           >
-            {actionText[item].open}
+            {texts[item].open}
           </button>
         ))}
       </DecisionBar>
       <Dialog
         open={action !== null}
-        title={action ? actionText[action].heading : ""}
+        title={action ? texts[action].heading : ""}
         onClose={() => {
           setAction(null);
         }}
@@ -453,6 +487,7 @@ function Detail({
   const pending = plan.state === "draft" || plan.state === "submitted";
   const applying = plan.state === "applying";
   const progress = new Map(plan.progress.map((entry) => [entry.step, entry]));
+  const site = siteOf(plan);
 
   useEffect(() => {
     if (changed || created) status.current?.focus();
@@ -468,12 +503,12 @@ function Detail({
 
   let message: string | null = null;
   if (changed) {
-    message = `Plan ${String(plan.id)} ${actionText[changed.action].done}.`;
-    if (changed.action !== "apply") message += " Nothing was changed in GitLab.";
+    message = `Plan ${String(plan.id)} ${actionTexts(site)[changed.action].done}.`;
+    if (changed.action !== "apply") message += ` Nothing was changed in ${site}.`;
   } else if (created) {
     message =
       `Plan ${String(plan.id)} created as a draft. Review it, then submit it for approval. ` +
-      "Nothing was changed in GitLab.";
+      `Nothing was changed in ${site}.`;
   }
 
   return (
@@ -569,7 +604,7 @@ function Detail({
         </h2>
         <ol className="list-unstyled d-grid gap-3 mb-0 stack-4">
           {doc.steps.map((step) => (
-            <Step key={step.step} step={step} progress={progress.get(step.step)} />
+            <Step key={step.step} step={step} progress={progress.get(step.step)} site={site} />
           ))}
         </ol>
       </section>

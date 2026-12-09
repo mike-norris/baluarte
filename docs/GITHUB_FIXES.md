@@ -9,7 +9,7 @@ Roadmap M24. Decided in [ADR-0027](architecture/ADR-0027-github-fixes.md).
 | Step | Delivers | Status |
 |---|---|---|
 | M24.1 | Write access: installation tokens narrowed to what each job needs, the granted permissions read from the installation, `BALUARTE_GITHUB_WRITES`, a GitHub writer, and the connection page showing whether fixes are possible and how to allow them | Built |
-| M24.2 | GitHub fixes: plans for GitHub repositories with the two actions, applied and verified by the worker, tested against the scripted GitHub | Planned |
+| M24.2 | GitHub fixes: plans for GitHub repositories with the two actions, applied and verified by the worker, tested against the scripted GitHub | Built |
 | M24.3 | Acceptance against the test organization; docs, help, Helm and Compose brought up to date | Planned |
 
 Release v0.3.0 follows M24.
@@ -34,7 +34,6 @@ Release v0.3.0 follows M24.
 - `baluarte.integrations.github.writer.GitHubWriter` takes only a repository-scoped `AppAuth`. It sends `PATCH /repos/:owner/:repo` with `private` or `internal` only, and `POST /repos/:owner/:repo/rulesets` with the ruleset described below. Each request is sent once, with no retry and no redirect, and a failed token mint becomes a failed write that sends nothing. The sandbox refuses to create it.
 - `connections.github_fix_auth` builds a fix's credential from a connection, and refuses a token connection.
 - `GET /api/v1/connections` returns `fixes` for GitHub connections: `writes_enabled`, `app`, `permission` (`write`, `read` or `unknown`, from the latest capability snapshot) and `allowed`. The Connections page shows them in a *Fixes for findings* panel, with the steps to allow fixes when the permission is missing.
-- Nothing applies a fix yet; M24.2 plans and applies them.
 
 ## GitHub fixes (M24.2)
 
@@ -57,6 +56,14 @@ The rules are the ones GitHub repositories are already judged by, so planning ne
 - **Refusals** (`can_apply` and 409 `reasons`): `github_writes_disabled`, `github_write_permission_missing`, `github_app_required`, and the existing `not_approved`, `expired`, `stale`, `projects_not_current` and `already_applying`.
 - **Audit events** are the remediation events, with the provider in their details.
 - **Tests** use the scripted GitHub, rebuilt from recordings of the requests' real answers made against throwaway repositories in M24.3.
+
+### As built (M24.2)
+
+- `baluarte.remediation.plans` builds GitHub steps when the plan's connection is GitHub's. The plan carries `"provider": "github"`, the GitHub `excluded_actions` and its own `execution` note. Each step's `target` is the repository's GitHub ID and `owner/name`, and `requires` is `{"permission": "administration: write", "plan": "all"}`. The protection step's `request.body` is exactly what the writer sends (`writer.ruleset_body`). GitLab plans are unchanged.
+- `can_apply` and the 409 from `POST /remediation/plans/:id/apply` give `github_writes_disabled`, `github_app_required` (a token connection) and `github_write_permission_missing` (the last collection's `repos.administration_write` probe is not `supported`) in place of the GitLab switch and token reasons.
+- The worker's applier (`baluarte.remediation.execute`) reads with the connection's collection token and writes each step with `GitHubWriter` and a token for that repository alone (`baluarte.remediation.github_steps`). A protection step lists the repository's rulesets (`GET /repos/:owner/:repo/rulesets`) and the branch's rules: when the branch's rules include `deletion`, `non_fast_forward` and `pull_request` from a ruleset named `Baluarte: protect <branch>` the step is `skipped`; such a ruleset that does not apply them, any other active rule, or classic protection leaves the step `out_of_date` without writing. If the App lost Administration write after approval, minting the token fails, nothing is sent and the step fails.
+- After the plan finishes, the connection is collected again (`github.collect`), so findings resolve through new evidence.
+- The plan page names GitHub (*Apply to GitHub*, *GitHub requires*) for GitHub plans, and the Remediation help topic explains GitHub fixes.
 
 ## Acceptance (M24.3)
 

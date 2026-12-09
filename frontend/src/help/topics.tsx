@@ -1380,6 +1380,20 @@ export const helpTopics: readonly HelpTopic[] = [
           On GitLab Free, GitLab keeps no audit record of these changes, so Baluarte&apos;s audit
           log is the record. When applying by hand, note the plan ID and digest in your ticket.
         </Note>
+        <h2 className="h3">GitHub repositories</h2>
+        <p>
+          Plans for a GitHub connection make a repository private, or add a ruleset named{" "}
+          <strong>Baluarte: protect</strong> and the branch name that stops deletion and force
+          pushes of the default branch and takes changes by pull request, with no bypass. An
+          existing protection or ruleset is never changed.
+        </p>
+        <p>
+          <strong>Apply to GitHub</strong> is offered only when the deployment allows fixes on
+          GitHub and the connection&apos;s GitHub App has Administration set to Read and write. The
+          connection&apos;s <strong>Fixes for findings</strong> panel in{" "}
+          <Link to="/connections">Connections</Link> shows both. Each write uses a token for that
+          one repository, and a read-only token reads it back.
+        </p>
       </>
     ),
   },

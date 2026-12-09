@@ -71,7 +71,8 @@ export interface PlanStep {
   verify: PlanRequest;
   preconditions: string[];
   effects: string[];
-  requires: { role: string; tier: string };
+  /** GitLab: the role and tier; GitHub: the App permission and plan. */
+  requires: { role: string; tier: string } | { permission: string; plan: string };
   idempotency_key: string;
 }
 
@@ -87,6 +88,8 @@ export interface SkippedFinding {
 /** The stored plan document; its canonical JSON is what ``plan_digest`` covers. */
 export interface PlanDocument {
   format: string;
+  /** Set on GitHub plans; GitLab plans leave it out. */
+  provider?: "github";
   dry_run: boolean;
   instance: string;
   created_at: string;
@@ -143,6 +146,12 @@ export const applyBlockText: Record<string, string> = {
   projects_not_current:
     "The projects collection is not current. Run project discovery, then try again.",
   already_applying: "Another plan is applying the same change. Wait for it to finish.",
+  github_writes_disabled:
+    "Fixes on GitHub are turned off for this deployment (BALUARTE_GITHUB_WRITES is not true).",
+  github_app_required:
+    "The connection uses a token. Only connections through the GitHub App apply fixes.",
+  github_write_permission_missing:
+    "The GitHub App's Administration permission is not Read and write. Connections shows how to allow fixes.",
 };
 
 /** A sentence for each reason the plan can't be applied; unknown codes read as words. */

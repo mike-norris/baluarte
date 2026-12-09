@@ -20,7 +20,15 @@ from baluarte.integrations.gitlab.client import GitLabError
 from baluarte.integrations.gitlab.writer import WriteResult
 from baluarte.sandbox import refuse
 
-__all__ = ["GITHUB_WRITES", "RESTRICTED", "GitHubWriter", "WriteResult", "ruleset_name"]
+__all__ = [
+    "GITHUB_WRITES",
+    "RESTRICTED",
+    "RULESET_RULES",
+    "GitHubWriter",
+    "WriteResult",
+    "ruleset_body",
+    "ruleset_name",
+]
 
 logger = logging.getLogger(__name__)
 
@@ -37,6 +45,36 @@ def writes_enabled() -> bool:
 
 def ruleset_name(branch: str) -> str:
     return f"Baluarte: protect {branch}"
+
+
+# The rules the fix's ruleset applies, in the order it sends them.
+RULESET_RULES = ("deletion", "non_fast_forward", "pull_request")
+
+
+def ruleset_body(branch: str) -> dict[str, Any]:
+    """The ruleset that keeps ``branch`` from deletion and force pushes and takes changes by pull
+    request only (no required approvals), with no bypass."""
+    return {
+        "name": ruleset_name(branch),
+        "target": "branch",
+        "enforcement": "active",
+        "conditions": {"ref_name": {"include": [f"refs/heads/{branch}"], "exclude": []}},
+        "rules": [
+            {"type": "deletion"},
+            {"type": "non_fast_forward"},
+            {
+                "type": "pull_request",
+                "parameters": {
+                    "required_approving_review_count": 0,
+                    "dismiss_stale_reviews_on_push": False,
+                    "require_code_owner_review": False,
+                    "require_last_push_approval": False,
+                    "required_review_thread_resolution": False,
+                },
+            },
+        ],
+        "bypass_actors": [],
+    }
 
 
 def _full_name(full_name: str) -> str:
@@ -108,28 +146,4 @@ class GitHubWriter:
         changes by pull request only, with no bypass."""
         if not branch or any(c in branch for c in "*?[]\\") or branch.startswith("refs/"):
             raise ValueError("one branch by name, without wildcards")
-        return self._send(
-            "POST",
-            f"/repos/{_full_name(full_name)}/rulesets",
-            {
-                "name": ruleset_name(branch),
-                "target": "branch",
-                "enforcement": "active",
-                "conditions": {"ref_name": {"include": [f"refs/heads/{branch}"], "exclude": []}},
-                "rules": [
-                    {"type": "deletion"},
-                    {"type": "non_fast_forward"},
-                    {
-                        "type": "pull_request",
-                        "parameters": {
-                            "required_approving_review_count": 0,
-                            "dismiss_stale_reviews_on_push": False,
-                            "require_code_owner_review": False,
-                            "require_last_push_approval": False,
-                            "required_review_thread_resolution": False,
-                        },
-                    },
-                ],
-                "bypass_actors": [],
-            },
-        )
+        return self._send("POST", f"/repos/{_full_name(full_name)}/rulesets", ruleset_body(branch))

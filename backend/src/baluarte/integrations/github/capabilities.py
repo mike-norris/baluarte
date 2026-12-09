@@ -6,7 +6,7 @@ protected branches on private repositories); any other 403 is ``forbidden``.
 """
 
 from datetime import UTC, datetime
-from typing import Any
+from typing import Any, Literal
 
 from baluarte.integrations.github.client import API_URL, GitHubClient
 from baluarte.integrations.gitlab.capabilities import (
@@ -68,6 +68,18 @@ def _fix_probe(client: GitHubClient) -> Probe:
         endpoint=FIX_ENDPOINT,
         detail=f"The App's Administration permission is {level or 'not granted'}, not write",
     )
+
+
+FixPermission = Literal["write", "read", "unknown"]
+_FIX_PERMISSION: dict[str, FixPermission] = {"supported": "write", "forbidden": "read"}
+
+
+def fix_permission(snapshot: dict[str, Any] | None) -> FixPermission:
+    """The Administration permission a stored capability snapshot shows for fixes."""
+    probes = (snapshot or {}).get("probes")
+    probe = probes.get(FIX_PROBE) if isinstance(probes, dict) else None
+    status = probe.get("status") if isinstance(probe, dict) else None
+    return _FIX_PERMISSION.get(status, "unknown") if isinstance(status, str) else "unknown"
 
 
 def detect(
