@@ -22,7 +22,7 @@ Each fact names its source page on docs.github.com (REST API version `2022-11-28
 
 ## Authentication
 
-- **GitHub App installation, preferred** ([ADR-0014](architecture/ADR-0014-provider-integrations.md)). Permissions are requested per resource, each as read or write. The ones Baluarte reads with are: repository `administration`, `actions`, `contents` (commits), `deployments`, `issues`, `metadata`, `pull_requests`, `secret_scanning_alerts` and `security_events`, plus organization `members` and organization `administration` (the organization rulesets endpoints). The App Baluarte creates asks for exactly these (M22.3). Collection asks for read only. Writes keep ADR-0007's separate credential and switch. *Source: Permissions required for GitHub Apps; the installation permissions schema in Organizations.*
+- **GitHub App installation, preferred** ([ADR-0014](architecture/ADR-0014-provider-integrations.md)). Permissions are requested per resource, each as read or write. The ones Baluarte reads with are: repository `administration`, `actions`, `contents` (commits), `deployments`, `issues`, `metadata`, `pull_requests`, `secret_scanning_alerts` and `security_events`, plus organization `members` and organization `administration` (the organization rulesets endpoints). The App Baluarte creates asks for exactly these (M22.3). Collection asks for read only. Fixes for findings (M24) use the same App with repository `administration` raised to write, each token narrowed to what its job needs ([ADR-0027](architecture/ADR-0027-github-fixes.md), [GITHUB_FIXES.md](GITHUB_FIXES.md)). *Source: Permissions required for GitHub Apps; the installation permissions schema in Organizations.*
 - **Fine-grained personal access token, fallback**, with the same permissions under their display names ("Administration", "Actions", "Members", …). *Source: Permissions required for fine-grained personal access tokens.* **To verify:** availability and minimum version on GitHub Enterprise Server, which that page does not state.
 - **Classic tokens** are not supported. They grant broad scopes (`repo`, `admin:org`, `security_events`), which conflicts with least privilege.
 
@@ -159,7 +159,7 @@ Decided 2026-12-04 ([ADR-0025](architecture/ADR-0025-github-live-organization.md
   - **The App's webhook.** The App is created without a webhook (M22.3). The guide shows how to switch it on in the App's settings with the relay's address and the secret from *Set up webhook*, and which events to tick.
   - GitHub only in M22. The contract is provider-neutral, so GitLab.com can use it later; a self-managed GitLab inside the same network needs no relay.
 - **Acceptance** (M22.6). A workspace with the local GitLab connection and the test organization's GitHub connection is evaluated by one baseline, and every GitHub result cites recorded evidence. GitHub changes reach Baluarte both by scheduled collection and through the Supabase relay, each delivery processed once and acknowledged.
-- **Not in M22:** writes to GitHub settings, GitHub Enterprise Server, and behaviour that needs a paid plan unless a paid test organization becomes available.
+- **Not in M22:** writes to GitHub settings (fixes for findings are M24), GitHub Enterprise Server, and behaviour that needs a paid plan unless a paid test organization becomes available.
 
 ### As built (M22.1)
 

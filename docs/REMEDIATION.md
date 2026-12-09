@@ -171,3 +171,4 @@ All in `backend/tests/test_remediation_plans.py`.
 - **Live verification:** the [open questions](REMEDIATION_RESEARCH.md#open-questions) still need tests against real GitLab versions and tiers. Applying is built to fail safe on them (see [ADR-0012](architecture/ADR-0012-remediation-writes.md#consequences)).
 - **Rollback plans:** each step records the prior value (`current`) so a reverse plan can be generated later.
 - **More actions:** for example tightening an existing protection with `PATCH`.
+- **GitHub:** the same two actions for GitHub repositories are planned in M24 ([GITHUB_FIXES.md](GITHUB_FIXES.md)).

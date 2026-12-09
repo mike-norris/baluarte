@@ -241,6 +241,18 @@ Decided 2026-12-06 ([ADR-0026](architecture/ADR-0026-local-and-github-sign-in.md
 
 Acceptance: one deployment offers GitLab, GitHub and local sign-in; each ends in the same kind of session with the right roles in each workspace; the built-in administrator cannot be used without changing its password, and a deployment always keeps a way in.
 
+### M24 — Fixes for findings on GitHub
+
+Decided 2026-12-08 ([ADR-0027](architecture/ADR-0027-github-fixes.md)); three steps (M24.1 to M24.3), with steps and status in [GITHUB_FIXES.md](GITHUB_FIXES.md). Release v0.3.0 follows.
+
+- Remediation plans fix GitHub repositories with the two GitLab actions: restrict visibility, and protect the default branch (with a new ruleset).
+- The existing GitHub App gains repository administration write when an administrator allows it; each installation token asks only for what its job needs, so collection never holds a token that can write.
+- `BALUARTE_GITHUB_WRITES`, separate from the GitLab write switches.
+
+Acceptance: on the test organization, an approved plan protects a default branch and the next collection resolves the finding; a repeat writes nothing; without the switch, the permission or an App connection, nothing is sent to GitHub; nothing is written to GitLab.
+
+Not in M24: GitHub change sets and label plans. GitHub Enterprise Server is deferred until an Enterprise account is available.
+
 ## Each milestone also
 
 - Tests the behaviour that matters for its area, including isolation, authorization, partial failures and provider capability gaps.
