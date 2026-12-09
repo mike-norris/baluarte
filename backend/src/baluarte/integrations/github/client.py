@@ -1,9 +1,10 @@
 """The GitHub REST client (docs/GITHUB_INTEGRATION.md).
 
 Every request is a GET except minting an App installation token, which changes nothing in the
-organization. A rate-limit wait longer than ``max_wait_seconds`` is not slept through: it fails
-as ``RateLimited`` and the job retries later. Redirects are not followed. Errors use the GitLab
-client's classes so shared discovery treats both providers alike.
+organization; writes go through ``baluarte.integrations.github.writer`` only. A rate-limit wait
+longer than ``max_wait_seconds`` is not slept through: it fails as ``RateLimited`` and the job
+retries later. Redirects are not followed. Errors use the GitLab client's classes so shared
+discovery treats both providers alike.
 """
 
 import logging
@@ -44,6 +45,23 @@ MAX_WAIT_SECONDS = 300.0
 PER_PAGE = 100
 # Installation tokens last an hour; one is renewed this long before it expires.
 TOKEN_MARGIN = timedelta(minutes=5)
+# The permissions collection reads with (docs/GITHUB_INTEGRATION.md, Authentication). A
+# collection token asks for these, read only, whatever else the installation grants (ADR-0027).
+READ_PERMISSIONS = (
+    "actions",
+    "administration",
+    "contents",
+    "deployments",
+    "issues",
+    "metadata",
+    "pull_requests",
+    "secret_scanning_alerts",
+    "security_events",
+    "members",
+    "organization_administration",
+)
+# What a fix's token asks for, for its one repository (docs/GITHUB_FIXES.md).
+FIX_PERMISSIONS = {"administration": "write", "metadata": "read"}
 
 __all__ = [
     "API_URL",
@@ -89,7 +107,13 @@ class TokenAuth:
 
 class AppAuth:
     """A GitHub App installation: a JWT signed with the App's private key is exchanged for an
-    installation access token, cached until shortly before it expires."""
+    installation access token, cached until shortly before it expires.
+
+    The token is narrowed to its purpose (ADR-0027). Without ``repository_id`` it reads only,
+    with the read permissions the installation grants. With one, it may write repository
+    administration on that repository and nothing else, and is refused before asking GitHub
+    when the installation does not grant Administration write.
+    """
 
     def __init__(
         self,
@@ -97,13 +121,23 @@ class AppAuth:
         installation_id: int,
         private_key: str,
         clock: Callable[[], datetime] = lambda: datetime.now(UTC),
+        repository_id: int | None = None,
     ) -> None:
         self.app_id = app_id
         self.installation_id = installation_id
+        self.repository_id = repository_id
         self._key = private_key
         self._clock = clock
         self._token: str | None = None
         self._expires: datetime | None = None
+        # What the installation grants, as GitHub last reported it when a token was minted.
+        self.granted: dict[str, str] | None = None
+
+    def for_repository(self, repository_id: int) -> "AppAuth":
+        """The same installation, with tokens that write administration on one repository."""
+        return AppAuth(
+            self.app_id, self.installation_id, self._key, self._clock, repository_id=repository_id
+        )
 
     def app_jwt(self) -> str:
         now = self._clock()
@@ -118,16 +152,44 @@ class AppAuth:
         except (ValueError, TypeError, jwt.PyJWTError) as error:
             raise Unauthorized("The GitHub App private key could not be used") from error
 
+    def _send(
+        self, http: httpx.Client, method: str, path: str, signed: str, body: Any = None
+    ) -> Any:
+        try:
+            response = http.request(
+                method, path, headers={"Authorization": f"Bearer {signed}"}, json=body
+            )
+        except httpx.TransportError as error:
+            raise Unreachable(f"could not reach GitHub ({type(error).__name__})") from error
+        _raise_for(response, path)
+        return _json(response, path)
+
+    def _narrowed(self, http: httpx.Client, signed: str) -> dict[str, Any]:
+        """The token request's body: the permissions (and repository) this token is for."""
+        path = f"/app/installations/{self.installation_id}"
+        body = self._send(http, "GET", path, signed)
+        granted = body.get("permissions") if isinstance(body, dict) else None
+        if not isinstance(granted, dict):
+            raise InvalidResponse(f"{path}: no permissions in the response")
+        self.granted = {k: v for k, v in granted.items() if isinstance(v, str)}
+        if self.repository_id is None:
+            reads = {name: "read" for name in READ_PERMISSIONS if name in self.granted}
+            if not reads:
+                raise Forbidden("The installation grants none of the permissions Baluarte reads")
+            return {"permissions": reads}
+        if self.granted.get("administration") != "write":
+            raise Forbidden(
+                "The GitHub App's Administration permission is not Read and write, so it cannot "
+                "apply fixes"
+            )
+        return {"permissions": FIX_PERMISSIONS, "repository_ids": [self.repository_id]}
+
     def header(self, http: httpx.Client) -> str:
         now = self._clock()
         if self._token is None or self._expires is None or now >= self._expires - TOKEN_MARGIN:
+            signed = self.app_jwt()
             path = f"/app/installations/{self.installation_id}/access_tokens"
-            try:
-                response = http.post(path, headers={"Authorization": f"Bearer {self.app_jwt()}"})
-            except httpx.TransportError as error:
-                raise Unreachable(f"could not reach GitHub ({type(error).__name__})") from error
-            _raise_for(response, path)
-            body = _json(response, path)
+            body = self._send(http, "POST", path, signed, self._narrowed(http, signed))
             token = body.get("token") if isinstance(body, dict) else None
             expires = body.get("expires_at") if isinstance(body, dict) else None
             if not isinstance(token, str) or not isinstance(expires, str):
@@ -228,6 +290,11 @@ class GitHubClient:
             follow_redirects=False,
             transport=transport,
         )
+
+    @property
+    def granted_permissions(self) -> dict[str, str] | None:
+        """What an App installation grants, once a token was minted; None for a token."""
+        return self._auth.granted if isinstance(self._auth, AppAuth) else None
 
     @property
     def acts_as_user(self) -> bool:

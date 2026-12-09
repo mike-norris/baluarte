@@ -18,6 +18,9 @@ from baluarte.integrations.gitlab.capabilities import (
 from baluarte.integrations.gitlab.client import Forbidden, GitLabError, NotFound, Unauthorized
 
 CORE_PROBES = ("org.read", "repos.list", "repos.visibility", "repos.default_branch")
+# Whether fixes may write repository administration; never a core probe (ADR-0027).
+FIX_PROBE = "repos.administration_write"
+FIX_ENDPOINT = "GET /app/installations/:id"
 
 
 def _failed(endpoint: str, error: GitLabError) -> Probe:
@@ -50,6 +53,21 @@ def _field(endpoint: str, sample: Any, name: str) -> Probe:
     if name in sample:
         return Probe(status="supported", endpoint=endpoint)
     return Probe(status="error", endpoint=endpoint, detail=f"response has no {name!r} field")
+
+
+def _fix_probe(client: GitHubClient) -> Probe:
+    """Whether the installation lets fixes write repository administration (ADR-0027)."""
+    if client.acts_as_user:
+        detail = "Only GitHub App connections apply fixes"
+        return Probe(status="skipped", endpoint=FIX_ENDPOINT, detail=detail)
+    level = (client.granted_permissions or {}).get("administration")
+    if level == "write":
+        return Probe(status="supported", endpoint=FIX_ENDPOINT)
+    return Probe(
+        status="forbidden",
+        endpoint=FIX_ENDPOINT,
+        detail=f"The App's Administration permission is {level or 'not granted'}, not write",
+    )
 
 
 def detect(
@@ -120,6 +138,8 @@ def detect(
             )
         probes[key] = probe
 
+    probes[FIX_PROBE] = _fix_probe(client)
+
     token_user: TokenUser | None = None
     if client.acts_as_user:  # an App installation acts as no user
         user, probes["user.read"] = _get(client, "GET /user", "/user")
@@ -145,4 +165,4 @@ def detect(
     )
 
 
-__all__ = ["API_URL", "CORE_PROBES", "detect"]
+__all__ = ["API_URL", "CORE_PROBES", "FIX_PROBE", "detect"]

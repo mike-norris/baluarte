@@ -342,6 +342,40 @@ describe("ConnectionsPage", () => {
     expect(within(card).getByRole("button", { name: "Collect now" })).toBeInTheDocument();
   });
 
+  it("says whether fixes are allowed on a GitHub connection, and how to allow them", async () => {
+    const github = { provider: "github", primary: false, source: "connections_page" } as const;
+    const readOnly = connection(5, {
+      ...github,
+      url: "https://github.com/acme",
+      auth_kind: "app",
+      fixes: { writes_enabled: true, app: true, permission: "read", allowed: false },
+    });
+    const allowed = connection(6, {
+      ...github,
+      url: "https://github.com/beta",
+      auth_kind: "app",
+      fixes: { writes_enabled: true, app: true, permission: "write", allowed: true },
+    });
+    api(admin, {
+      "GET /api/v1/connections": () => json({ connections: [readOnly, allowed] }),
+      "GET /api/v1/connections/5/webhook": () => json(webhook(false)),
+      "GET /api/v1/connections/6/webhook": () => json(webhook(false)),
+    });
+    renderAt("/connections");
+
+    const blocked = within(await screen.findByRole("region", { name: "github.com/acme" }));
+    const fixes = within(blocked.getByRole("region", { name: "Fixes for findings" }));
+    expect(fixes.getByText("Not allowed")).toBeInTheDocument();
+    expect(fixes.getByText("Read only")).toBeInTheDocument();
+    expect(fixes.getByText("To allow fixes")).toBeInTheDocument();
+
+    const open = within(screen.getByRole("region", { name: "github.com/beta" }));
+    const ready = within(open.getByRole("region", { name: "Fixes for findings" }));
+    expect(ready.getByText("Allowed")).toBeInTheDocument();
+    expect(ready.getByText("Read and write")).toBeInTheDocument();
+    expect(ready.queryByText("To allow fixes")).not.toBeInTheDocument();
+  });
+
   it("sets up a GitHub webhook, shows its secret once and lists deliveries", async () => {
     const org = connection(5, {
       provider: "github",

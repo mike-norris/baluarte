@@ -94,6 +94,7 @@ For evaluation only, `--set devDatabase.enabled=true` runs a single PostgreSQL p
 | `gitlab.remediationWrites` | `false` | Allow approved remediation plans to be applied to GitLab with their own write token, entered in the web UI (docs/REMEDIATION.md) |
 | `backup.restoreTest.enabled` | `false` | A monthly restore test CronJob; needs `backup.restoreTest.existingSecret`, a Secret with the age private key (docs/OPERATIONS.md#restore-tests) |
 | `backup.offsite.endpoint` | `""` | S3-compatible endpoint the encrypted backups are also copied to; with `backup.offsite.bucket` and `backup.offsite.existingSecret` (docs/OPERATIONS.md#off-site-copies) |
+| `github.writes` | `false` | Allow approved fixes for findings to be applied to GitHub through the connection's App, once its Administration permission is Read and write (docs/GITHUB_FIXES.md) |
 | `gitlab.templateWrites` | `false` | Allow approved template change sets to be applied to GitLab with their own write token, entered in the web UI (docs/CONFIGURATION_TEMPLATES.md) |
 | `timeTracking.perPerson` | `true` | Show time per person to managers and administrators; `false` shows only totals (docs/TIME_TRACKING.md) |
 | `networkPolicy.enabled` | `true` | NetworkPolicies so that only the web pod accepts connections from outside the release (needs a CNI that enforces them) |
