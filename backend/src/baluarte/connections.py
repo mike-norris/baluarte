@@ -49,7 +49,7 @@ CONNECTION = "connection_id"
 Resolver = Callable[[str], Sequence[str]]
 
 if TYPE_CHECKING:
-    from baluarte.integrations.github.client import Auth
+    from baluarte.integrations.github.client import AppAuth, Auth
 
 
 class ConnectionRefused(ValueError):
@@ -211,6 +211,22 @@ def github_connection(
     else:
         auth = TokenAuth(secret)
     return connection, auth, connection.timeout_seconds
+
+
+def github_fix_auth(
+    db: Session, connection_id: int, box: SecretBox | None, repository_id: int
+) -> "AppAuth":
+    """The App credential a fix writes one repository with (ADR-0027).
+
+    Raises ConnectionRefused as ``github_connection`` does, and for a token connection, which is
+    never written to.
+    """
+    from baluarte.integrations.github.client import AppAuth
+
+    _, auth, _ = github_connection(db, connection_id, box)
+    if not isinstance(auth, AppAuth):
+        raise ConnectionRefused(f"Connection {connection_id} uses a token; only Apps apply fixes")
+    return auth.for_repository(repository_id)
 
 
 def active(db: Session) -> list[GitLabInstance]:

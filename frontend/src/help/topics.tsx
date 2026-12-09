@@ -2607,6 +2607,14 @@ export const helpTopics: readonly HelpTopic[] = [
             </ul>
           </li>
           <li>
+            <strong>Fixes for findings</strong> on a GitHub connection shows whether approved
+            remediation plans may change its repositories. Baluarte writes only through a GitHub
+            App, only after the App&apos;s Administration permission is raised to Read and write on
+            GitHub and accepted by an organization owner, and only while the deployment sets{" "}
+            <code>BALUARTE_GITHUB_WRITES=true</code>. Collection still asks GitHub for read-only
+            tokens.
+          </li>
+          <li>
             <strong>Pause</strong> stops scheduled collection; <strong>Remove</strong> also forgets
             the token. Either way, the inventory, findings and evidence stay. Adding a removed URL
             again restores it.

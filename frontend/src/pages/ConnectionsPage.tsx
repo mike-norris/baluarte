@@ -24,6 +24,7 @@ import { errorReasons } from "../api/send";
 import { useLoad } from "../api/useLoad";
 import { useAuth } from "../auth/context";
 import { ErrorMessage } from "../components/ErrorMessage";
+import { FixesPanel } from "../connections/FixesPanel";
 import { WebhookPanel } from "../connections/WebhookPanel";
 import { freshnessColor, freshnessLabels } from "../freshness/status";
 import { asApiError, Problems, Values } from "../settings/parts";
@@ -510,6 +511,7 @@ function ConnectionCard({
       {manage && connection.provider === "github" && (
         <WebhookPanel connectionId={connection.id} csrf={csrf} />
       )}
+      {manage && connection.fixes && <FixesPanel fixes={connection.fixes} />}
       {manage && (
         <div className="d-flex flex-wrap gap-2">
           {connection.provider === "gitlab" && (

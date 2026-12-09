@@ -62,7 +62,10 @@ you, is in [COMPLIANCE.md](COMPLIANCE.md).
    fixes. Limit it to those groups, give it an expiry, and turn the switch on only while you apply
    plans from Baluarte ([REMEDIATION.md](REMEDIATION.md#applying-a-plan)). Template writes
    (`BALUARTE_TEMPLATE_WRITES`) use a fourth token with the same care
-   ([CONFIGURATION_TEMPLATES.md](CONFIGURATION_TEMPLATES.md#execution)).
+   ([CONFIGURATION_TEMPLATES.md](CONFIGURATION_TEMPLATES.md#execution)). Fixes on GitHub
+   (`BALUARTE_GITHUB_WRITES`) need the App's Administration permission raised to Read and write;
+   raise it, and turn the switch on, only while you apply fixes from Baluarte
+   ([GITHUB_FIXES.md](GITHUB_FIXES.md)).
 6. **Map roles to dedicated identity provider groups**, and keep the admin group small. Review its
    membership at least quarterly; the operating profile's `access-review` attestation records it.
 7. **Leave development mode off.** `BALUARTE_DEVELOPMENT_MODE=true` lets one person decide their

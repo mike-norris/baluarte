@@ -9,6 +9,14 @@ the API or the database schema; the release notes say how to upgrade.
 
 ### Added
 
+- **Write access for fixes on GitHub** (M24.1): a GitHub connection's App can be allowed to apply
+  approved fixes by raising its Administration permission to Read and write on GitHub and setting
+  `BALUARTE_GITHUB_WRITES=true` (Helm `github.writes`), separately from the GitLab write
+  switches. Installation tokens are now narrowed to their purpose: collection asks GitHub for
+  read-only permissions, and a fix asks for Administration write on one repository. The
+  Connections page shows whether fixes are allowed and how to allow them. Applying fixes comes in
+  M24.2 ([GITHUB_FIXES.md](docs/GITHUB_FIXES.md)).
+
 - **GitHub sign-in** (M23.3): members of one GitHub organization can sign in with their GitHub
   account, with roles from the organization's teams, mapped in **Settings → GitHub sign-in** for
   the default workspace and under Workspaces for the others. Baluarte uses an OAuth App owned by

@@ -34,6 +34,9 @@ x-app-env: &app-env
   # settings) be applied with their own write token (docs/CONFIGURATION_TEMPLATES.md).
   # Off by default.
   BALUARTE_TEMPLATE_WRITES: ${BALUARTE_TEMPLATE_WRITES:-false}
+  # true lets approved fixes for findings be applied to GitHub through the connection's App,
+  # once its Administration permission is Read and write (docs/GITHUB_FIXES.md). Off by default.
+  BALUARTE_GITHUB_WRITES: ${BALUARTE_GITHUB_WRITES:-false}
   # Comma-separated hosts whose evidence links may be checked over https
   # (docs/EVIDENCE_MANAGEMENT.md). Empty by default: no link is fetched.
   BALUARTE_EVIDENCE_CHECK_HOSTS: ${BALUARTE_EVIDENCE_CHECK_HOSTS:-}

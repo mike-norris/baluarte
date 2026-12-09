@@ -8,7 +8,7 @@ Roadmap M24. Decided in [ADR-0027](architecture/ADR-0027-github-fixes.md).
 
 | Step | Delivers | Status |
 |---|---|---|
-| M24.1 | Write access: installation tokens narrowed to what each job needs, the granted permissions read from the installation, `BALUARTE_GITHUB_WRITES`, a GitHub writer, and the connection page showing whether fixes are possible and how to allow them | Planned |
+| M24.1 | Write access: installation tokens narrowed to what each job needs, the granted permissions read from the installation, `BALUARTE_GITHUB_WRITES`, a GitHub writer, and the connection page showing whether fixes are possible and how to allow them | Built |
 | M24.2 | GitHub fixes: plans for GitHub repositories with the two actions, applied and verified by the worker, tested against the scripted GitHub | Planned |
 | M24.3 | Acceptance against the test organization; docs, help, Helm and Compose brought up to date | Planned |
 
@@ -22,10 +22,19 @@ Release v0.3.0 follows M24.
   1. In the App's settings on GitHub, set the repository permission Administration to *Read and write* and save.
   2. An organization owner accepts the new permission on the installation's page.
   Until both are done, plans for the connection can be created and approved but not applied.
-- **The switch.** `BALUARTE_GITHUB_WRITES=true` allows GitHub fixes for the whole deployment, separately from `BALUARTE_REMEDIATION_WRITES` for GitLab. It is shown read only in Settings like the other write switches. Helm: `writes.github`. Compose: in the API and worker environment.
+- **The switch.** `BALUARTE_GITHUB_WRITES=true` allows GitHub fixes for the whole deployment, separately from `BALUARTE_REMEDIATION_WRITES` for GitLab. It is off in the sandbox whatever it says. The connection's *Fixes for findings* panel shows it. Helm: `github.writes`. Compose: in the API and worker environment.
 - **The writer.** A small client that sends only the two requests below, refuses anything else, and never retries. It has no read methods. Reads go through the collection client.
 - **Token connections.** A GitHub connection that uses a token instead of the App is never written to. Its plans give the reason `github_app_required`.
 - **Sandbox.** The sandbox refuses to create the writer, as it refuses the GitLab writers.
+
+### As built (M24.1)
+
+- `AppAuth` reads the installation (`GET /app/installations/:id`) before minting each token and keeps what it grants. A collection token asks for each permission in `READ_PERMISSIONS` the installation grants, at `read`, and is refused when it grants none. `AppAuth.for_repository(id)` gives a fix's credential: its token asks for `FIX_PERMISSIONS` and `repository_ids: [id]`, and is refused without a request to GitHub when Administration is not `write`. The App manifest's permissions come from the same list.
+- The capability probe `repos.administration_write` is `supported` when the installation grants Administration write, `forbidden` when it grants less, and `skipped` for a token connection. It is not a core probe, so a read-only App still collects as `ok`.
+- `baluarte.integrations.github.writer.GitHubWriter` takes only a repository-scoped `AppAuth`. It sends `PATCH /repos/:owner/:repo` with `private` or `internal` only, and `POST /repos/:owner/:repo/rulesets` with the ruleset described below. Each request is sent once, with no retry and no redirect, and a failed token mint becomes a failed write that sends nothing. The sandbox refuses to create it.
+- `connections.github_fix_auth` builds a fix's credential from a connection, and refuses a token connection.
+- `GET /api/v1/connections` returns `fixes` for GitHub connections: `writes_enabled`, `app`, `permission` (`write`, `read` or `unknown`, from the latest capability snapshot) and `allowed`. The Connections page shows them in a *Fixes for findings* panel, with the steps to allow fixes when the permission is missing.
+- Nothing applies a fix yet; M24.2 plans and applies them.
 
 ## GitHub fixes (M24.2)
 
