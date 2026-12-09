@@ -31,7 +31,7 @@ from baluarte.connections import ConnectionConflict, ConnectionRefused
 from baluarte.db.models import GitLabInstance, WebhookDelivery, WebhookRelay
 from baluarte.integrations.github import app_setup, relay, webhooks
 from baluarte.integrations.github import writer as github_writer
-from baluarte.integrations.github.capabilities import FIX_PROBE
+from baluarte.integrations.github.capabilities import FixPermission, fix_permission
 from baluarte.integrations.gitlab.client import GitLabClient, GitLabError
 from baluarte.integrations.gitlab.diagnostics import DiagnosticsReport, run_diagnostics
 from baluarte.integrations.gitlab.freshness import (
@@ -58,22 +58,12 @@ class GitHubFixes(BaseModel):
     # Only GitHub App connections are written to, never token ones.
     app: bool
     # The App's Administration permission as the last collection read it.
-    permission: Literal["write", "read", "unknown"]
+    permission: FixPermission
     allowed: bool
 
 
-# The fix probe's status, as the App's Administration permission.
-_FIX_PERMISSION: dict[str, Literal["write", "read", "unknown"]] = {
-    "supported": "write",
-    "forbidden": "read",
-}
-
-
 def _fixes(row: GitLabInstance) -> GitHubFixes:
-    probes = (row.capability_snapshot or {}).get("probes") or {}
-    probe = probes.get(FIX_PROBE) if isinstance(probes, dict) else None
-    status = probe.get("status") if isinstance(probe, dict) else None
-    permission = _FIX_PERMISSION.get(status, "unknown") if isinstance(status, str) else "unknown"
+    permission = fix_permission(row.capability_snapshot)
     enabled = github_writer.writes_enabled()
     app = row.auth_kind == "app"
     return GitHubFixes(

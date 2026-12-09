@@ -1,8 +1,9 @@
-"""Remediation plans: create, submit, approve, reject, apply and read (BAL-031, BAL-032).
+"""Remediation plans: create, submit, approve, reject, apply and read (BAL-031, BAL-032, M24).
 
-No endpoint here sends anything to GitLab: applying only queues the worker's applier, and only
-while ``BALUARTE_REMEDIATION_WRITES`` is true and a write token is stored. Nobody approves their
-own plan. Every change needs the ``X-CSRF-Token`` header and is audited.
+No endpoint here sends anything to GitLab or GitHub: applying only queues the worker's applier,
+and only while the provider's writes are allowed (``BALUARTE_REMEDIATION_WRITES`` and a write
+token for GitLab, ``BALUARTE_GITHUB_WRITES`` and an App with Administration write for GitHub).
+Nobody approves their own plan. Every change needs the ``X-CSRF-Token`` header and is audited.
 """
 
 from datetime import datetime, timedelta
@@ -191,11 +192,11 @@ def _read(db: Session, plan_id: int) -> PlanOut:
     response_model=PlanOut,
     status_code=status.HTTP_201_CREATED,
     summary="Create a dry-run remediation plan for open findings",
-    description="Builds, from stored evidence, the GitLab changes that would fix open, failing "
-    "findings: restricting project visibility and protecting default branches. Findings that "
-    "are unknown, unsupported, excepted, resolved or not backed by the latest evidence are "
-    "listed as skipped with a reason. Nothing is sent to GitLab, now or on approval. Requires "
-    "the `X-CSRF-Token` header.",
+    description="Builds, from stored evidence, the GitLab or GitHub changes that would fix open, "
+    "failing findings: restricting project visibility and protecting default branches (on "
+    "GitHub, with a ruleset). Findings that are unknown, unsupported, excepted, resolved or not "
+    "backed by the latest evidence are listed as skipped with a reason. Nothing is sent to the "
+    "provider, now or on approval. Requires the `X-CSRF-Token` header.",
     responses={
         409: {"description": "GitLab is not configured"},
         422: {
@@ -406,14 +407,16 @@ def reject_plan(
     "/remediation/plans/{plan_id}/apply",
     response_model=PlanOut,
     status_code=status.HTTP_202_ACCEPTED,
-    summary="Apply an approved plan to GitLab",
+    summary="Apply an approved plan to GitLab or GitHub",
     description="Queues the applier and returns the plan `applying`; follow `progress`. "
-    "Refused (409, `reasons` lists every code, `stale` the stale reasons) unless "
-    "`BALUARTE_REMEDIATION_WRITES` is true, a remediation write token is stored, the plan is "
-    "approved, unexpired and not stale, the projects collection is current, and no other plan "
-    "is applying the same change. Each step is checked with a fresh read, written once with "
-    "the remediation write token, and read back with the read-only token; the plan stops at "
-    "the first failed step. Requires the `X-CSRF-Token` header. Audited.",
+    "Refused (409, `reasons` lists every code, `stale` the stale reasons) unless the provider's "
+    "writes are allowed (GitLab: `BALUARTE_REMEDIATION_WRITES` is true and a remediation write "
+    "token is stored; GitHub: `BALUARTE_GITHUB_WRITES` is true and the connection is a GitHub "
+    "App with Administration write), the plan is approved, unexpired and not stale, the "
+    "projects collection is current, and no other plan is applying the same change. Each step "
+    "is checked with a fresh read, written once (on GitHub with a token for that repository "
+    "only), and read back with a read-only token; the plan stops at the first failed step. "
+    "Requires the `X-CSRF-Token` header. Audited.",
     responses={
         **_TRANSITION_RESPONSES,
         409: {"description": "Not allowed now; `reasons` lists every reason code"},

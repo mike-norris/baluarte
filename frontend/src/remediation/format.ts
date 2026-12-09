@@ -12,8 +12,8 @@ import type { Tone } from "../ui/Badge";
 
 export const DRY_RUN_NOTICE =
   "A plan describes the changes that would fix failing findings. Creating, submitting and " +
-  "approving one change nothing in GitLab. An approved plan changes GitLab only when someone " +
-  "applies it, and only while this deployment allows remediation writes with its own write token.";
+  "approving one change nothing in GitLab or GitHub. An approved plan changes them only when " +
+  "someone applies it, and only while this deployment allows those writes.";
 
 export const planStateLabels: Record<PlanState, string> = {
   draft: "Draft",

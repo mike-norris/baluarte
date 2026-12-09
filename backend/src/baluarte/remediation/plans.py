@@ -15,7 +15,7 @@ needs ``BALUARTE_REMEDIATION_WRITES``, a stored write token, current collection,
 plan applying a step with the same idempotency key.
 """
 
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from typing import Any, Literal
@@ -37,6 +37,9 @@ from baluarte.db.models import (
     RemediationPlan,
 )
 from baluarte.evidence.observations import latest, verify
+from baluarte.integrations.github import writer as github_writer
+from baluarte.integrations.github.capabilities import fix_permission
+from baluarte.integrations.github.discovery import REPOSITORY_SOURCES as GITHUB_REPOSITORY_SOURCES
 from baluarte.integrations.gitlab.projects import PROJECT_SOURCES
 from baluarte.jobs import queue
 from baluarte.policy.loader import parse_policy
@@ -84,6 +87,30 @@ PROTECTION_EFFECTS = (
     "A repeat POST for an already protected branch is reported to fail with 409; it must be "
     "resolved by reading the protection back, never by deleting and recreating it.",
     "GitLab records protected_branch_created only on Premium and Ultimate.",
+)
+
+GITHUB_EXCLUDED_ACTIONS = {
+    "change or delete an existing protection or ruleset": "classic protection is replaced whole "
+    "by PUT, and a changed ruleset could drop rules someone relies on",
+    "required review counts": "left to the approvals rule and a manual change",
+    "security features": "left as a manual change",
+    "organization settings such as two-factor authentication": "left as a manual change",
+}
+GITHUB_VISIBILITY_EFFECTS = (
+    "Everyone outside the organization loses access at once, anonymous users included. Clones, "
+    "workflows and integrations that rely on that access stop working.",
+    "GitHub documents effects that cannot be undone by making the repository public again: "
+    "stars and watchers are removed and public forks are separated into their own network.",
+    "GitHub accepts internal only for organizations on Enterprise Cloud; elsewhere the write is "
+    "refused and the step fails.",
+)
+GITHUB_PROTECTION_EFFECTS = (
+    "Nobody can delete or force-push the default branch, administrators included, because the "
+    "ruleset has no bypass actors.",
+    "Changes reach the branch only by pull request; no approvals are required, which stays "
+    "with the approvals rule.",
+    "The ruleset is added, never changed: if one with the same name exists the step counts as "
+    "done when it applies as intended, and is otherwise left for a manual change.",
 )
 
 
@@ -195,7 +222,11 @@ def _rule(db: Session, policy_id: int, rule_id: str) -> tuple[Policy, Rule | Non
 
 
 def _family(source: str) -> Sequence[str]:
-    return PROJECT_SOURCES if source in PROJECT_SOURCES else (source,)
+    """The sources that report the same fields: a project's listing and its lookup."""
+    for family in (PROJECT_SOURCES, GITHUB_REPOSITORY_SOURCES):
+        if source in family:
+            return family
+    return (source,)
 
 
 def _evidence_is_latest(db: Session, observation: Observation) -> bool:
@@ -225,18 +256,46 @@ def _skip(finding: Finding, path: str, code: str, reason: str) -> dict[str, Any]
     }
 
 
-def _visibility_step(
-    project: GitLabProject, rule: ProjectVisibilityRule, current: Any
-) -> tuple[dict[str, Any] | None, tuple[str, str] | None]:
+Skip = tuple[str, str]
+Built = tuple[dict[str, Any] | None, Skip | None]
+
+
+def _intended_visibility(rule: ProjectVisibilityRule, current: Any) -> str | Skip:
+    """The least exposed allowed visibility, or the skip when restricting cannot reach it."""
     if current not in EXPOSURE:
-        return None, ("value_unknown", f"The observed visibility {current!r} is not recognised.")
+        return ("value_unknown", f"The observed visibility {current!r} is not recognised.")
     intended = min(rule.allowed, key=EXPOSURE.index)
     if EXPOSURE.index(intended) >= EXPOSURE.index(current):
-        return None, (
+        return (
             "would_widen_access",
             f"The policy allows only {', '.join(rule.allowed)}; changing {current} to "
             f"{intended} would widen access, which remediation never does.",
         )
+    return intended
+
+
+def _unprotected_branch(
+    project: GitLabProject, rule: DefaultBranchProtectedRule, observed: Any
+) -> str | Skip:
+    """The default branch evidence shows unprotected, or the skip when it does not clearly."""
+    if not rule.required:
+        return ("not_required", "The rule does not require protection.")
+    if not isinstance(observed, dict) or observed.get("protected") is not False:
+        return ("value_unknown", "The observed protection is not a clear 'unprotected'.")
+    branch = observed.get("branch")
+    if not isinstance(branch, str) or branch != project.default_branch:
+        return (
+            "branch_changed",
+            f"Protection was read for branch {branch}, but the default branch is now "
+            f"{project.default_branch}; it is read again at the next project discovery.",
+        )
+    return branch
+
+
+def _visibility_step(project: GitLabProject, rule: ProjectVisibilityRule, current: Any) -> Built:
+    intended = _intended_visibility(rule, current)
+    if isinstance(intended, tuple):
+        return None, intended
     path = f"/projects/{project.gitlab_id}"
     return {
         "action": "restrict_project_visibility",
@@ -255,18 +314,10 @@ def _visibility_step(
 
 def _protection_step(
     project: GitLabProject, rule: DefaultBranchProtectedRule, observed: Any
-) -> tuple[dict[str, Any] | None, tuple[str, str] | None]:
-    if not rule.required:
-        return None, ("not_required", "The rule does not require protection.")
-    if not isinstance(observed, dict) or observed.get("protected") is not False:
-        return None, ("value_unknown", "The observed protection is not a clear 'unprotected'.")
-    branch = observed.get("branch")
-    if not isinstance(branch, str) or branch != project.default_branch:
-        return None, (
-            "branch_changed",
-            f"Protection was read for branch {branch}, but the default branch is now "
-            f"{project.default_branch}; it is read again at the next project discovery.",
-        )
+) -> Built:
+    branch = _unprotected_branch(project, rule, observed)
+    if isinstance(branch, tuple):
+        return None, branch
     path = f"/projects/{project.gitlab_id}/protected_branches"
     body = {
         "name": branch,
@@ -295,7 +346,83 @@ def _protection_step(
     }, None
 
 
-def _plan_one(db: Session, instance_id: int, finding: Finding, built: _Built) -> None:
+def _github_visibility_step(
+    project: GitLabProject, rule: ProjectVisibilityRule, current: Any
+) -> Built:
+    intended = _intended_visibility(rule, current)
+    if isinstance(intended, tuple):
+        return None, intended
+    path = f"/repos/{project.path_with_namespace}"
+    return {
+        "action": "restrict_project_visibility",
+        "current": {"visibility": current},
+        "intended": {"visibility": intended},
+        "request": {"method": "PATCH", "path": path, "body": {"visibility": intended}},
+        "verify": {"method": "GET", "path": path, "expect": {"visibility": intended}},
+        "preconditions": [
+            f"GET {path} still reports visibility {current}",
+            f"GET {path} reports the repository is not archived",
+        ],
+        "effects": list(GITHUB_VISIBILITY_EFFECTS),
+        "requires": {"permission": "administration: write", "plan": "all"},
+    }, None
+
+
+def _github_protection_step(
+    project: GitLabProject, rule: DefaultBranchProtectedRule, observed: Any
+) -> Built:
+    branch = _unprotected_branch(project, rule, observed)
+    if isinstance(branch, tuple):
+        return None, branch
+    repository = f"/repos/{project.path_with_namespace}"
+    rules_path = f"{repository}/rules/branches/{branch}"
+    name = github_writer.ruleset_name(branch)
+    return {
+        "action": "protect_default_branch",
+        "current": {"branch": branch, "protected": False},
+        "intended": {
+            "branch": branch,
+            "protected": True,
+            "ruleset": name,
+            "rules": list(github_writer.RULESET_RULES),
+        },
+        "request": {
+            "method": "POST",
+            "path": f"{repository}/rulesets",
+            "body": github_writer.ruleset_body(branch),
+        },
+        "verify": {
+            "method": "GET",
+            "path": rules_path,
+            "expect": {"ruleset": name, "rules": list(github_writer.RULESET_RULES)},
+        },
+        "preconditions": [
+            f"GET {repository} still reports default branch {branch}, not archived",
+            f"GET {repository}/branches/{branch}/protection still answers 404",
+            f"GET {rules_path} still shows no active rule",
+        ],
+        "effects": list(GITHUB_PROTECTION_EFFECTS),
+        "requires": {"permission": "administration: write", "plan": "all"},
+    }, None
+
+
+StepBuilder = Callable[[GitLabProject, Any, Any], Built]
+
+STEPS: dict[str, dict[type[Rule], StepBuilder]] = {
+    "gitlab": {
+        ProjectVisibilityRule: _visibility_step,
+        DefaultBranchProtectedRule: _protection_step,
+    },
+    "github": {
+        ProjectVisibilityRule: _github_visibility_step,
+        DefaultBranchProtectedRule: _github_protection_step,
+    },
+}
+
+
+def _plan_one(
+    db: Session, instance_id: int, provider: str, finding: Finding, built: _Built
+) -> None:
     project = db.get_one(GitLabProject, finding.project_id)
     path = project.path_with_namespace
 
@@ -318,7 +445,9 @@ def _plan_one(db: Session, instance_id: int, finding: Finding, built: _Built) ->
     if project.archived:
         skip(
             "project_archived",
-            "The project is archived; whether GitLab accepts setting changes on archived "
+            "The repository is archived and read only on GitHub, so it is left for a manual change."
+            if provider == "github"
+            else "The project is archived; whether GitLab accepts setting changes on archived "
             "projects is unverified, so it is left for a manual change.",
         )
         return
@@ -345,13 +474,10 @@ def _plan_one(db: Session, instance_id: int, finding: Finding, built: _Built) ->
     if rule is None:
         skip("rule_missing", "The rule is not in the policy version that was evaluated.")
         return
-    if isinstance(rule, ProjectVisibilityRule):
-        step, skipped = _visibility_step(project, rule, evaluation.observed)
-    elif isinstance(rule, DefaultBranchProtectedRule):
-        step, skipped = _protection_step(project, rule, evaluation.observed)
-    else:
-        # GitLab security policies live in a policy project; Baluarte plans no change to them.
-        step, skipped = None, ("no_action", f"No remediation action exists for {rule.type}.")
+    # Only these two rule types have actions; GitLab security policies, for one, live in a
+    # policy project and are never changed.
+    builder = STEPS[provider].get(type(rule))
+    step, skipped = (None, None) if builder is None else builder(project, rule, evaluation.observed)
     if step is None:
         skip(*(skipped or ("no_action", f"No remediation action exists for {rule.type}.")))
         return
@@ -379,6 +505,7 @@ def _plan_one(db: Session, instance_id: int, finding: Finding, built: _Built) ->
 def build(db: Session, instance_id: int, scope: Scope) -> _Built:
     """Steps and skips for the findings in scope, from stored evidence only."""
     built = _Built()
+    provider = db.get_one(GitLabInstance, instance_id).provider
     found = _findings(db, instance_id, scope)
     missing = sorted(set(scope.finding_ids) - {finding.id for finding in found})
     for finding_id in missing:
@@ -393,7 +520,7 @@ def build(db: Session, instance_id: int, scope: Scope) -> _Built:
             }
         )
     for finding in found:
-        _plan_one(db, instance_id, finding, built)
+        _plan_one(db, instance_id, provider, finding, built)
     return built
 
 
@@ -438,8 +565,10 @@ def create(
         raise NothingToPlan(built.skipped)
     now: datetime = db.execute(select(func.now())).scalar_one()
     expires_at = now + ttl
+    github = instance.provider == "github"
     plan = {
         "format": FORMAT,
+        **({"provider": "github"} if github else {}),
         "dry_run": True,
         "instance": instance.base_url,
         "created_at": now.isoformat(),
@@ -448,8 +577,12 @@ def create(
         "scope": scope.as_dict(),
         "steps": built.steps,
         "skipped": built.skipped,
-        "excluded_actions": EXCLUDED_ACTIONS,
-        "execution": "Approving this plan changes nothing in GitLab. Once approved it can be "
+        "excluded_actions": GITHUB_EXCLUDED_ACTIONS if github else EXCLUDED_ACTIONS,
+        "execution": "Approving this plan changes nothing on GitHub. Once approved it can be "
+        "applied from Baluarte, only while BALUARTE_GITHUB_WRITES is true and the connection's "
+        "GitHub App has Administration write, or by hand (docs/GITHUB_FIXES.md)."
+        if github
+        else "Approving this plan changes nothing in GitLab. Once approved it can be "
         "applied from Baluarte, only while BALUARTE_REMEDIATION_WRITES is true and a remediation "
         "write token is stored, or by hand (docs/REMEDIATION.md).",
     }
@@ -612,6 +745,11 @@ def summary(plan: dict[str, Any]) -> list[str]:
             change = (
                 f"visibility {step['current']['visibility']} -> {step['intended']['visibility']}"
             )
+        elif "ruleset" in step["intended"]:
+            change = (
+                f"default branch {step['current']['branch']}: unprotected -> ruleset "
+                f"{step['intended']['ruleset']!r}"
+            )
         else:
             change = f"default branch {step['current']['branch']}: unprotected -> protected"
         lines.append(
@@ -639,7 +777,35 @@ APPLY_REFUSALS = {
     "projects_not_current": "The projects collection is not current; plans are applied only on "
     "current evidence.",
     "already_applying": "Another plan is applying the same change.",
+    "github_writes_disabled": "Fixes on GitHub are off for this deployment "
+    "(BALUARTE_GITHUB_WRITES).",
+    "github_app_required": "The connection uses a token; only GitHub App connections apply fixes.",
+    "github_write_permission_missing": "The GitHub App's Administration permission is not Read "
+    "and write, or the last collection could not tell.",
 }
+
+
+def _switch(enabled: Callable[[], bool]) -> bool:
+    try:
+        return bool(enabled())
+    except ConfigurationError:
+        return False
+
+
+def _write_access(db: Session, row: RemediationPlan) -> list[str]:
+    """Why the deployment or the connection cannot write the plan's provider now."""
+    instance = db.get_one(GitLabInstance, row.instance_id)
+    if instance.provider == "github":
+        reasons = [] if _switch(github_writer.writes_enabled) else ["github_writes_disabled"]
+        if instance.auth_kind != "app":
+            reasons.append("github_app_required")
+        elif fix_permission(instance.capability_snapshot) != "write":
+            reasons.append("github_write_permission_missing")
+        return reasons
+    reasons = [] if _switch(WRITE_TOKEN.writes_enabled) else ["remediation_writes_disabled"]
+    if not WRITE_TOKEN.status(db).set:
+        reasons.append("write_token_missing")
+    return reasons
 
 
 def _keys(row: RemediationPlan) -> set[str]:
@@ -650,15 +816,7 @@ def apply_refusals(
     db: Session, row: RemediationPlan, projects_freshness: str | None
 ) -> tuple[list[str], list[str]]:
     """Why the plan cannot be applied now: reason codes, and the stale reasons if any."""
-    reasons: list[str] = []
-    try:
-        enabled = WRITE_TOKEN.writes_enabled()
-    except ConfigurationError:
-        enabled = False
-    if not enabled:
-        reasons.append("remediation_writes_disabled")
-    if not WRITE_TOKEN.status(db).set:
-        reasons.append("write_token_missing")
+    reasons = _write_access(db, row)
     state = _current(db, row)
     if state == "expired":
         reasons.append("expired")
