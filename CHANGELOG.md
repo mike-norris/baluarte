@@ -9,6 +9,21 @@ the API or the database schema; the release notes say how to upgrade.
 
 ### Added
 
+- **Write access for fixes on GitHub** (M24.1): a GitHub connection's App can be allowed to apply
+  approved fixes by raising its Administration permission to Read and write on GitHub and setting
+  `BALUARTE_GITHUB_WRITES=true` (Helm `github.writes`), separately from the GitLab write
+  switches. Installation tokens are now narrowed to their purpose: collection asks GitHub for
+  read-only permissions, and a fix asks for Administration write on one repository. The
+  Connections page shows whether fixes are allowed and how to allow them.
+- **Fixes for findings on GitHub** (M24.2): remediation plans for a GitHub connection make a
+  public repository private, or add an active ruleset named `Baluarte: protect <branch>` that
+  stops deletion and force pushes of the default branch and takes changes by pull request, with
+  no bypass. Once approved by someone else, the worker applies each step once with a token for
+  that repository alone and reads it back; an existing protection or ruleset is never changed.
+  Applying is refused with `github_writes_disabled`, `github_app_required` or
+  `github_write_permission_missing` when the switch, the App or its permission is missing
+  ([GITHUB_FIXES.md](docs/GITHUB_FIXES.md)).
+
 - **GitHub sign-in** (M23.3): members of one GitHub organization can sign in with their GitHub
   account, with roles from the organization's teams, mapped in **Settings → GitHub sign-in** for
   the default workspace and under Workspaces for the others. Baluarte uses an OAuth App owned by

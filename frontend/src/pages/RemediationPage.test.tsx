@@ -153,7 +153,7 @@ function headerOf(call: Call | undefined, name: string): string | undefined {
   return (call?.init?.headers as Record<string, string> | undefined)?.[name];
 }
 
-const dryRun = /changes GitLab only when someone applies it/;
+const dryRun = /changes them only when someone applies it/;
 
 describe("remediation plans list", () => {
   afterEach(() => {
@@ -175,7 +175,7 @@ describe("remediation plans list", () => {
     });
     expect(
       screen.getByRole("region", {
-        name: "Plans change GitLab only when applied",
+        name: "Plans change GitLab or GitHub only when applied",
       }),
     ).toHaveTextContent(dryRun);
     const rows = within(table).getAllByRole("row");
@@ -235,7 +235,7 @@ describe("a remediation plan", () => {
     });
     expect(
       screen.getByRole("region", {
-        name: "Plans change GitLab only when applied",
+        name: "Plans change GitLab or GitHub only when applied",
       }),
     ).toHaveTextContent(dryRun);
     expect(within(step).getByText("visibility: public")).toBeInTheDocument();
@@ -369,6 +369,65 @@ describe("a remediation plan", () => {
       ),
     ).toHaveTextContent("No remediation write token is set.");
     expect(screen.queryByRole("button", { name: "Apply to GitLab…" })).not.toBeInTheDocument();
+  });
+
+  it("names GitHub, the App permission and GitHub's refusals on a GitHub plan", async () => {
+    const user = userEvent.setup();
+    const githubStep: PlanStep = {
+      ...visibilityStep,
+      target: { project_gitlab_id: 2, project_path: "acme/web" },
+      request: { method: "PATCH", path: "/repos/acme/web", body: { visibility: "private" } },
+      requires: { permission: "administration: write", plan: "all" },
+    };
+    const base = plan();
+    const approved = plan({
+      state: "approved",
+      approved_digest: DIGEST,
+      decided_by_user_id: 2,
+      decided_at: "2026-10-29T09:00:00Z",
+      can_apply: { allowed: true, reasons: [] },
+      plan: { ...base.plan, provider: "github", steps: [githubStep] },
+    });
+    api(planner, { [PLAN]: () => json(approved) });
+    renderAt("/remediation/7");
+
+    expect(await screen.findByText("administration: write; plan: all")).toBeInTheDocument();
+    expect(screen.getByText("GitHub requires")).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "Sent once, with a GitHub App token for this repository alone, only when the approved plan is applied.",
+      ),
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Apply to GitHub…" }));
+    const confirm = screen.getByRole("form", { name: "Apply this plan to GitHub?" });
+    expect(confirm).toHaveTextContent("This changes GitHub: 1 step, as shown.");
+    expect(confirm).toHaveTextContent("a GitHub App token for that repository alone");
+  });
+
+  it("explains why a GitHub plan cannot be applied", async () => {
+    const base = plan();
+    api(planner, {
+      [PLAN]: () =>
+        json(
+          plan({
+            state: "approved",
+            approved_digest: DIGEST,
+            can_apply: {
+              allowed: false,
+              reasons: ["github_writes_disabled", "github_write_permission_missing"],
+            },
+            plan: { ...base.plan, provider: "github" },
+          }),
+        ),
+    });
+    renderAt("/remediation/7");
+
+    expect(
+      await screen.findByText(
+        /It cannot be applied from here now\. Fixes on GitHub are turned off/,
+      ),
+    ).toHaveTextContent("Administration permission is not Read and write");
+    expect(screen.queryByRole("button", { name: "Apply to GitHub…" })).not.toBeInTheDocument();
   });
 
   it("shows each step's outcome and where a failed plan stopped", async () => {
@@ -566,7 +625,7 @@ describe("creating a remediation plan", () => {
     expect(await screen.findByRole("button", { name: "Remove Project 105" })).toBeInTheDocument();
     expect(
       screen.getByRole("region", {
-        name: "Plans change GitLab only when applied",
+        name: "Plans change GitLab or GitHub only when applied",
       }),
     ).toHaveTextContent(dryRun);
 

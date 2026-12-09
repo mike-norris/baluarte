@@ -232,6 +232,13 @@ gitlab:
   # is applied.
   templateWrites: false
 
+# GitHub organizations are added on the Connections page (docs/GITHUB_INTEGRATION.md).
+github:
+  # Allow approved fixes for findings (restrict visibility, protect the default branch) to be
+  # applied to GitHub through the connection's App, once its Administration permission is Read
+  # and write (docs/GITHUB_FIXES.md). Separate from gitlab.remediationWrites.
+  writes: false
+
 # Time tracking (docs/TIME_TRACKING.md). perPerson false hides time per person everywhere:
 # only totals are shown.
 timeTracking:

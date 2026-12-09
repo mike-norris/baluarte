@@ -33,6 +33,7 @@ from baluarte.db.models import GitHubAppSetup, GitLabInstance
 from baluarte.integrations.github.client import (
     API_URL,
     API_VERSION,
+    READ_PERMISSIONS,
     WEB_HOST,
     AppAuth,
     _json,
@@ -47,21 +48,8 @@ from baluarte.workspaces import ALL_WORKSPACES, current_workspace_id
 # GitHub's limit for the whole manifest flow.
 CODE_LIFETIME = timedelta(hours=1)
 NAME_LIMIT = 34
-# The repository and organization permissions collection reads with (docs/GITHUB_INTEGRATION.md,
-# Authentication), all read only.
-PERMISSIONS: dict[str, str] = {
-    "actions": "read",
-    "administration": "read",
-    "contents": "read",
-    "deployments": "read",
-    "issues": "read",
-    "metadata": "read",
-    "pull_requests": "read",
-    "secret_scanning_alerts": "read",
-    "security_events": "read",
-    "members": "read",
-    "organization_administration": "read",
-}
+# A new App asks for read access only; fixes need Administration raised by hand (ADR-0027).
+PERMISSIONS: dict[str, str] = dict.fromkeys(READ_PERMISSIONS, "read")
 CODE = re.compile(r"^[A-Za-z0-9_-]{1,200}$")
 SLUG = re.compile(r"^[a-z0-9][a-z0-9-]{0,99}$")
 

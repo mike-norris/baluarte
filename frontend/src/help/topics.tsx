@@ -1380,6 +1380,20 @@ export const helpTopics: readonly HelpTopic[] = [
           On GitLab Free, GitLab keeps no audit record of these changes, so Baluarte&apos;s audit
           log is the record. When applying by hand, note the plan ID and digest in your ticket.
         </Note>
+        <h2 className="h3">GitHub repositories</h2>
+        <p>
+          Plans for a GitHub connection make a repository private, or add a ruleset named{" "}
+          <strong>Baluarte: protect</strong> and the branch name that stops deletion and force
+          pushes of the default branch and takes changes by pull request, with no bypass. An
+          existing protection or ruleset is never changed.
+        </p>
+        <p>
+          <strong>Apply to GitHub</strong> is offered only when the deployment allows fixes on
+          GitHub and the connection&apos;s GitHub App has Administration set to Read and write. The
+          connection&apos;s <strong>Fixes for findings</strong> panel in{" "}
+          <Link to="/connections">Connections</Link> shows both. Each write uses a token for that
+          one repository, and a read-only token reads it back.
+        </p>
       </>
     ),
   },
@@ -2605,6 +2619,14 @@ export const helpTopics: readonly HelpTopic[] = [
                 <code>deploy/webhook-relay</code> folder and <code>docs/WEBHOOK_RELAY.md</code>.
               </li>
             </ul>
+          </li>
+          <li>
+            <strong>Fixes for findings</strong> on a GitHub connection shows whether approved
+            remediation plans may change its repositories. Baluarte writes only through a GitHub
+            App, only after the App&apos;s Administration permission is raised to Read and write on
+            GitHub and accepted by an organization owner, and only while the deployment sets{" "}
+            <code>BALUARTE_GITHUB_WRITES=true</code>. Collection still asks GitHub for read-only
+            tokens.
           </li>
           <li>
             <strong>Pause</strong> stops scheduled collection; <strong>Remove</strong> also forgets

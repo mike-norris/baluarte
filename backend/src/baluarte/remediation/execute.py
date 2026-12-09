@@ -8,7 +8,8 @@ step. Every write and step outcome is audited.
 """
 
 import logging
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
+from contextlib import AbstractContextManager, contextmanager
 from dataclasses import dataclass, field
 from typing import Any, Literal
 
@@ -17,8 +18,11 @@ from sqlalchemy import Engine, func, select
 from sqlalchemy.orm import Session
 
 from baluarte import audit
-from baluarte.configuration.crypto import load_secret_box
-from baluarte.db.models import RemediationPlan
+from baluarte.configuration.crypto import SecretUnavailable, load_secret_box
+from baluarte.connections import ConnectionRefused, github_connection, payload_for
+from baluarte.db.models import GitLabInstance, RemediationPlan
+from baluarte.integrations.github import writer as github_writer
+from baluarte.integrations.github.client import AppAuth, GitHubClient
 from baluarte.integrations.gitlab.branches import matches
 from baluarte.integrations.gitlab.client import GitLabClient, GitLabError
 from baluarte.integrations.gitlab.remediation_writer import (
@@ -52,6 +56,8 @@ class StepOutcome:
 
 
 Audit = Callable[[WriteResult], None]
+# Applies one step and audits its write; open for the whole plan.
+StepRunner = Callable[[dict[str, Any], Audit], StepOutcome]
 
 
 def _maintainers_only(entries: Any) -> bool:
@@ -113,7 +119,7 @@ def _write_failed(result: WriteResult) -> str:
     return f"{result.method} {result.path} failed: {reason}"
 
 
-def _verdict(result: WriteResult, verified: bool, observed: dict[str, Any]) -> StepOutcome:
+def verdict(result: WriteResult, verified: bool, observed: dict[str, Any]) -> StepOutcome:
     if verified:
         message = (
             "Written and read back as intended."
@@ -156,7 +162,7 @@ def _visibility(
         return StepOutcome(
             "failed", f"The write was sent but could not be read back: {error}", result.status
         )
-    return _verdict(result, after == intended, {"visibility": after})
+    return verdict(result, after == intended, {"visibility": after})
 
 
 def _protection(
@@ -197,7 +203,7 @@ def _protection(
             "failed", f"The write was sent but could not be read back: {error}", result.status
         )
     observed = {"default_branch": branch, "rules": _covering(after, branch)}
-    return _verdict(result, protected_as_intended(after, branch), observed)
+    return verdict(result, protected_as_intended(after, branch), observed)
 
 
 ACTIONS = {
@@ -288,14 +294,52 @@ def _finish(db: Session, row: RemediationPlan, failure: tuple[int, str] | None) 
         },
     )
     # Read again so findings resolve through evidence; imported here to avoid an import cycle.
-    from baluarte.integrations.gitlab.jobs import DISCOVER_PROJECTS
+    from baluarte.integrations.gitlab.jobs import DISCOVER_PROJECTS, GITHUB_COLLECT
     from baluarte.jobs import queue
 
-    queue.enqueue(db, DISCOVER_PROJECTS, f"{DISCOVER_PROJECTS}:after-remediation-plan:{row.id}")
+    if db.get_one(GitLabInstance, row.instance_id).provider == "github":
+        queue.enqueue(
+            db,
+            GITHUB_COLLECT,
+            f"{GITHUB_COLLECT}:after-remediation-plan:{row.id}",
+            payload_for(row.instance_id),
+        )
+    else:
+        queue.enqueue(db, DISCOVER_PROJECTS, f"{DISCOVER_PROJECTS}:after-remediation-plan:{row.id}")
 
 
-def _credentials(db: Session, row: RemediationPlan) -> tuple[GitLabSettings, str] | str:
-    """The GitLab settings and the write token, or why the plan cannot be applied now."""
+@contextmanager
+def _gitlab_steps(
+    settings: GitLabSettings, token: str, transport: httpx.BaseTransport | None
+) -> Iterator[StepRunner]:
+    with (
+        GitLabClient(settings, transport=transport) as client,
+        RemediationWriter(settings, token, transport=transport) as writer,
+    ):
+        yield lambda step, audit_write: apply_step(client, writer, step, audit_write)
+
+
+@contextmanager
+def _github_steps(
+    auth: AppAuth, timeout: float, transport: httpx.BaseTransport | None
+) -> Iterator[StepRunner]:
+    """Reads use the collection token; each step writes with a token for its repository only."""
+    from baluarte.remediation import github_steps
+
+    def run(step: dict[str, Any], audit_write: Audit) -> StepOutcome:
+        fix = auth.for_repository(int(step["target"]["project_gitlab_id"]))
+        with github_writer.GitHubWriter(fix, timeout, transport) as writer:
+            return github_steps.apply_step(client, writer, step, audit_write)
+
+    with GitHubClient(auth, timeout_seconds=timeout, transport=transport) as client:
+        yield run
+
+
+Opened = Callable[[], AbstractContextManager[StepRunner]]
+
+
+def _gitlab(db: Session, transport: httpx.BaseTransport | None) -> Opened | str:
+    """The GitLab steps with the write token, or why the plan cannot be applied now."""
     try:
         settings = load_gitlab_settings()
         if not WRITE_TOKEN.writes_enabled():
@@ -305,9 +349,30 @@ def _credentials(db: Session, row: RemediationPlan) -> tuple[GitLabSettings, str
         return str(exc)
     if settings is None or token is None:
         return "GitLab or the remediation write token is no longer configured."
+    return lambda: _gitlab_steps(settings, token, transport)
+
+
+def _github(db: Session, connection_id: int, transport: httpx.BaseTransport | None) -> Opened | str:
+    """The GitHub steps with the connection's App, or why the plan cannot be applied now."""
+    try:
+        if not github_writer.writes_enabled():
+            return APPLY_REFUSALS["github_writes_disabled"]
+        _, auth, timeout = github_connection(db, connection_id, load_secret_box())
+    except (ConnectionRefused, ConfigurationError, SecretUnavailable) as exc:
+        return str(exc)
+    if not isinstance(auth, AppAuth):
+        return APPLY_REFUSALS["github_app_required"]
+    return lambda: _github_steps(auth, timeout, transport)
+
+
+def _steps(
+    db: Session, row: RemediationPlan, transport: httpx.BaseTransport | None
+) -> Opened | str:
     if not digest_valid(row):
         return "The stored plan no longer matches its digest."
-    return settings, token
+    if db.get_one(GitLabInstance, row.instance_id).provider == "github":
+        return _github(db, row.instance_id, transport)
+    return _gitlab(db, transport)
 
 
 def make_apply_remediation_plan(
@@ -321,12 +386,11 @@ def make_apply_remediation_plan(
                 return
             steps = list(row.plan.get("steps", []))
             done = {e["step"] for e in row.progress if e.get("status") != "pending"}
-            credentials = _credentials(db, row)
-            if isinstance(credentials, str):
-                _finish(db, row, (steps[0]["step"] if steps else 0, credentials))
+            opened = _steps(db, row, transport)
+            if isinstance(opened, str):
+                _finish(db, row, (steps[0]["step"] if steps else 0, opened))
                 db.commit()
                 return
-            settings, token = credentials
             db.commit()
 
         def audit_write(step: dict[str, Any]) -> Audit:
@@ -352,14 +416,11 @@ def make_apply_remediation_plan(
             return record
 
         failure: tuple[int, str] | None = None
-        with (
-            GitLabClient(settings, transport=transport) as client,
-            RemediationWriter(settings, token, transport=transport) as writer,
-        ):
+        with opened() as run_step:
             for step in steps:
                 if step["step"] in done:
                     continue
-                outcome = apply_step(client, writer, step, audit_write(step))
+                outcome = run_step(step, audit_write(step))
                 with Session(engine) as db:
                     row = locked(db, plan_id)
                     if row is None:

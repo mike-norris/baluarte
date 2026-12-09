@@ -57,6 +57,19 @@ def checked(token: str) -> str:
     return token
 
 
+def switch_on(switch: str) -> bool:
+    """Whether a deployment write switch (an environment variable, off by default) is on. Never
+    in the sandbox, whatever the switch says."""
+    if sandbox_mode():
+        return False
+    raw = env(switch).lower()
+    if raw in ("", "false"):
+        return False
+    if raw == "true":
+        return True
+    raise ConfigurationError(f"{switch} must be true or false")
+
+
 @dataclass(frozen=True)
 class WriteToken:
     # The stored secret's and setting's name, also the audit action's stem.
@@ -67,16 +80,8 @@ class WriteToken:
     writes: str
 
     def writes_enabled(self) -> bool:
-        """Whether the deployment allows this token to be used (its switch). Never in the
-        sandbox, whatever the switch says."""
-        if sandbox_mode():
-            return False
-        raw = env(self.switch).lower()
-        if raw in ("", "false"):
-            return False
-        if raw == "true":
-            return True
-        raise ConfigurationError(f"{self.switch} must be true or false")
+        """Whether the deployment allows this token to be used (its switch)."""
+        return switch_on(self.switch)
 
     def status(self, db: Session) -> TokenStatus:
         stored = secret_stored(db, self.name)

@@ -6,6 +6,17 @@ import { sendJson } from "./send";
 
 export type ConnectionSource = "deployment" | "settings_page" | "connections_page";
 
+/** Whether approved fixes can be applied to a GitHub connection (ADR-0027). */
+export interface GitHubFixes {
+  /** BALUARTE_GITHUB_WRITES. */
+  writes_enabled: boolean;
+  /** Only GitHub App connections are written to. */
+  app: boolean;
+  /** The App's Administration permission as the last collection read it. */
+  permission: "write" | "read" | "unknown";
+  allowed: boolean;
+}
+
 export interface Connection {
   id: number;
   provider: string;
@@ -28,6 +39,8 @@ export interface Connection {
   created_at: string;
   health: Freshness;
   collections: Record<string, KindFreshness>;
+  /** GitHub connections only. */
+  fixes?: GitHubFixes | null;
 }
 
 export interface NewConnection {

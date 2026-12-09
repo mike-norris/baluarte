@@ -3,6 +3,7 @@
 GitHub is scripted with an ``httpx.MockTransport``; nothing here reaches github.com.
 """
 
+import json
 from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from typing import Any
@@ -275,25 +276,52 @@ def _key() -> tuple[str, Any]:
 def test_an_app_installation_token_is_minted_with_a_signed_jwt_and_reused() -> None:
     pem, public = _key()
     now = datetime.now(UTC)
-    minted: list[str] = []
+    minted: list[Any] = []
 
-    def mint(request: httpx.Request) -> httpx.Response:
+    def signed(request: httpx.Request) -> None:
         claims = jwt.decode(
             request.headers["Authorization"].removeprefix("Bearer "), public, algorithms=["RS256"]
         )
         assert claims["iss"] == "77"
         assert claims["exp"] - claims["iat"] <= 600
-        minted.append(request.url.path)
+
+    def installation(request: httpx.Request) -> httpx.Response:
+        signed(request)
+        granted = {
+            "administration": "write",
+            "metadata": "read",
+            "issues": "write",
+            "workflows": "write",
+        }
+        return httpx.Response(200, json={"id": 88, "permissions": granted})
+
+    def mint(request: httpx.Request) -> httpx.Response:
+        signed(request)
+        minted.append(json.loads(request.content))
         expires = (now + timedelta(hours=1)).isoformat().replace("+00:00", "Z")
         return httpx.Response(201, json={"token": "ghs_installation", "expires_at": expires})
 
-    fake = github(**{"POST /app/installations/88/access_tokens": mint})
+    fake = github(
+        **{
+            "GET /app/installations/88": installation,
+            "POST /app/installations/88/access_tokens": mint,
+        }
+    )
     auth = AppAuth(77, 88, pem, clock=lambda: now)
     with GitHubClient(auth, transport=fake.transport) as client:
         client.get_json("/orgs/acme")
         client.get_json("/orgs/acme/teams")
-    assert minted == ["/app/installations/88/access_tokens"]
-    gets = [r for r in fake.requests if r.method == "GET"]
+        assert client.granted_permissions == {
+            "administration": "write",
+            "metadata": "read",
+            "issues": "write",
+            "workflows": "write",
+        }
+    # Collection asks for the read permissions it uses, read only, whatever else is granted.
+    assert minted == [
+        {"permissions": {"administration": "read", "issues": "read", "metadata": "read"}}
+    ]
+    gets = [r for r in fake.requests if r.url.path.startswith("/orgs/")]
     assert all(r.headers["Authorization"] == "Bearer ghs_installation" for r in gets)
 
 
