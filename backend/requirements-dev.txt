@@ -1506,9 +1506,9 @@ types-pyyaml==6.0.12.20261122 \
     --hash=sha256:689fbbe883b60471166dede9dba6ac0dbdbcf0ea98062d7ec195430f5bbdb009 \
     --hash=sha256:7fa577c893a1db255cbb02320884ffcb97b7a219fe515bec6c5f15d5d3af41ed
     # via baluarte (pyproject.toml)
-types-reportlab==5.1.0.20261122 \
-    --hash=sha256:648577b042c7008df45763bcc2c74d2e74ed83c41c8e1dcfb5da5ed11015b484 \
-    --hash=sha256:78237a2ac7d3458315f61cce242f74eae3d8fb8afc6204aef2dac0b2561a29aa
+types-reportlab==5.1.0.20261204 \
+    --hash=sha256:0e8379676ee70780524ca931129972522e4e680b6a7a1b9242ebaf26a92d5d00 \
+    --hash=sha256:61f6f971571646127b01eab297c27ced0cc3b3c741eb71712409a48d5f0002c2
     # via baluarte (pyproject.toml)
 typing-extensions==4.16.0 \
     --hash=sha256:481caa481374e813c1b176ada14e97f1f67a4539ce9cfeb3f350d78d6370c2e8 \
