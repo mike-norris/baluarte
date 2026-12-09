@@ -27,6 +27,10 @@ Record a decision here when it changes or establishes a foundational choice: run
 | [ADR-0021](ADR-0021-portfolio-planning.md) | Portfolio planning: plans in Baluarte with read-only provider links, fixed levels, one initiative per work item, estimates kept apart, initiative budgets set by finance, cost aggregates for managers | Accepted |
 | [ADR-0022](ADR-0022-reporting.md) | Reporting: every figure with its definition and drill-down, fiscal year by start month, dated department and cost center on people, .xlsx with CSV, DORA metrics only where data exists and never per engineer, pay withheld below three people | Accepted |
 | [ADR-0023](ADR-0023-sandbox.md) | Sandbox: a separate deployment of fictional data, guarded by a setting and an unchangeable database mark, closed to outbound calls, labelled in every page and export, with persona sign-in and Compose only | Accepted |
+| [ADR-0024](ADR-0024-forms-and-actions.md) | Forms and actions: one computed queue of decisions waiting for you, pickers instead of typed IDs, forms that show each question only when needed | Accepted |
+| [ADR-0025](ADR-0025-github-live-organization.md) | GitHub against a live test organization: recordings, the App installed from Baluarte, a webhook relay for private networks | Accepted |
+| [ADR-0026](ADR-0026-local-and-github-sign-in.md) | Local accounts and GitHub sign-in alongside OpenID Connect; a built-in administrator replaces the setup code | Accepted |
+| [ADR-0027](ADR-0027-github-fixes.md) | Fixes for findings on GitHub: the existing App gains repository administration write, tokens narrowed per job, its own switch, a ruleset for protection | Accepted |
 
 ## Template
 
