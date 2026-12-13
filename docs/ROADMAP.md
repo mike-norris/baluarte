@@ -6,20 +6,20 @@ This page records where Baluarte stands against that goal, the constraints that 
 
 ## Where Baluarte stands
 
-Released as v0.2.0, which delivers milestones M11 to M20. Everything below works today in one deployment, with **several workspaces**, each with **several GitLab and GitHub.com connections**. A sandbox shows all of it on fictional data ([SANDBOX.md](SANDBOX.md)).
+Released as v0.3.0, which delivers milestones M11 to M24. Everything below works today in one deployment, with **several workspaces**, each with **several GitLab and GitHub.com connections**. A sandbox shows all of it on fictional data ([SANDBOX.md](SANDBOX.md)).
 
 | Area | Works today | Partial | Missing |
 |---|---|---|---|
 | A. Provider integrations and inventory | Workspaces with several connections; self-managed GitLab and GitHub.com connections with capability detection, discovery, reconciliation and freshness; checks against server-side request forgery on every connection URL; GitHub webhooks verified by signature and processed once per delivery; issues and epics collected for the register | GitHub is tested against a live free-plan organization, not paid plans; GitLab is read by scheduled collection only; GitHub releases are read only from deployments made by Actions workflows (M22.4) | GitHub Enterprise Server |
-| B. Security governance | Versioned baselines with inheritance; rules for GitLab and GitHub, with `unsupported` where a provider or plan lacks a setting; findings with owners and deadlines; exceptions with approval, expiry and reassessment; release practices and release checks, including separation of duties; two-person review | Remediation applies two allowlisted GitLab fixes behind a switch and its own token | |
-| C. Bulk administration | Configuration templates with inheritance, overrides, drift and template exceptions; change sets with target selection, checks, warnings, approval, staged execution, verification, cancellation, resumption and rollback, behind a switch and their own token; automatic proposals that people approve; tags synchronized to GitLab topics when asked; label taxonomy and label plans | Change sets and label plans are applied to GitLab only; GitHub settings are judged, not changed | |
+| B. Security governance | Versioned baselines with inheritance; rules for GitLab and GitHub, with `unsupported` where a provider or plan lacks a setting; findings with owners and deadlines; exceptions with approval, expiry and reassessment; release practices and release checks, including separation of duties; two-person review | Remediation applies two allowlisted fixes, on GitLab with its own token and on GitHub through the App, each behind its own switch | |
+| C. Bulk administration | Configuration templates with inheritance, overrides, drift and template exceptions; change sets with target selection, checks, warnings, approval, staged execution, verification, cancellation, resumption and rollback, behind a switch and their own token; automatic proposals that people approve; tags synchronized to GitLab topics when asked; label taxonomy and label plans | Change sets and label plans are applied to GitLab only; on GitHub only the two remediation fixes are written | |
 | D. Compliance and evidence | Framework versions as data; control catalogue and reviewed mapping for SOC 2, ISO 27001 and NIST 800-53; evidence uploads and references with review and freshness; human control assessments separate from rule results; evidence gaps; retention; Baluarte's own operating profile | | |
 | E. Auditable issue register | Selection rules and inclusion; issue-to-control mappings with rationale; change evidence per merge request, push, pull request and deployment; exports per issue, selection, control or period; audit packages with samples; audit release exports; auditor report PDF; offline verification | | |
 | F. Portfolio management | Portfolios, programs, initiatives, milestones and products linked to provider work; dependencies, risks, assumptions and status; teams, capacity and allocations; budgets against approved cost; manager space | Links read provider work; nothing is written back | |
 | G. Time tracking | GitLab time logs and native entries in one ledger; timers and work outside issues; schedules, leave, holidays and timesheet periods; submission, approval, rejection and correction with history; missing and short time; source of record per person | GitHub has no time logs to import | |
 | H. CapEx/OpEx and labor cost | Finance role; versioned capitalization policies; classifications proposed by engineering and approved by finance; effective-dated rates and exchange rates; costs from approved time only; monthly closing with reopening and adjustments; reconciliation and exports | | |
 | I. Reporting | Engineering, security, delivery and finance reports with drill-down to source records; fiscal calendars; capitalization schedules; budget versus actual; CSV, JSON and spreadsheet exports; auditor PDF | Delivery metrics only where the source data exists | |
-| J. Architecture and security | Modular monolith, PostgreSQL job queue, OIDC with MFA (provider-verified or built-in TOTP), server-side RBAC per workspace, sealed secrets, append-only audit log with shipping, TLS, encrypted off-site backups with restore tests, pinned dependencies, signed images and chart, a sandbox kept apart from live data | | Multi-tenant hosting beyond workspaces in one deployment |
+| J. Architecture and security | Modular monolith, PostgreSQL job queue, OIDC, GitHub and local sign-in with MFA (provider-verified or built-in TOTP), server-side RBAC per workspace, sealed secrets, append-only audit log with shipping, TLS, encrypted off-site backups with restore tests, pinned dependencies, signed images and chart, a sandbox kept apart from live data | | Multi-tenant hosting beyond workspaces in one deployment |
 | K. User experience | Navigation by product area, role-aware pages, phone rules, loading, empty, stale and permission states, in-app help for every area, sandbox personas | | |
 
 ## Constraints
@@ -60,7 +60,7 @@ Made to keep the work moving; each is revisited in the milestone that depends on
 | M8 Consistency | Label taxonomy, drift, applied label plans ([ADR-0009](architecture/ADR-0009-label-writes.md)) |
 | M9 Manager space | Manager role, results by group or tag, trends, time tracking, tags ([ADR-0010](architecture/ADR-0010-time-tracking-personal-data.md)) |
 | M10 Notifications | Email and chat webhook, once each, off by default ([NOTIFICATIONS.md](NOTIFICATIONS.md)) |
-| Releases | v0.1.0 and v0.1.1; v0.2.0 (M11 to M20) |
+| Releases | v0.1.0 and v0.1.1; v0.2.0 (M11 to M20); v0.3.0 (M21 to M24) |
 
 ## Next
 
@@ -217,6 +217,8 @@ Decided 2026-12-04 ([ADR-0024](architecture/ADR-0024-forms-and-actions.md)); fiv
 
 Acceptance: in the sandbox, each persona finds every decision waiting for them from one page without the help, no field asks for an ID, path, code or comma-separated list that Baluarte could offer, and the common tasks take fewer steps than before.
 
+Done (M21.5); see [Acceptance walks (M21.5)](FORMS_AND_ACTIONS.md#acceptance-walks-m215).
+
 ### M22 — GitHub against a live organization
 
 Decided 2026-12-04 ([ADR-0025](architecture/ADR-0025-github-live-organization.md)); six steps (M22.1 to M22.6), with steps and status in [GITHUB_INTEGRATION.md](GITHUB_INTEGRATION.md#live-organization-m22).
@@ -243,7 +245,7 @@ Acceptance: one deployment offers GitLab, GitHub and local sign-in; each ends in
 
 ### M24 — Fixes for findings on GitHub
 
-Decided 2026-12-08 ([ADR-0027](architecture/ADR-0027-github-fixes.md)); three steps (M24.1 to M24.3), with steps and status in [GITHUB_FIXES.md](GITHUB_FIXES.md). Release v0.3.0 follows.
+Decided 2026-12-08 ([ADR-0027](architecture/ADR-0027-github-fixes.md)); three steps (M24.1 to M24.3), with steps and status in [GITHUB_FIXES.md](GITHUB_FIXES.md). Done (M24.3) and released as v0.3.0; see [Results (M24.3)](GITHUB_FIXES.md#results-m243).
 
 - Remediation plans fix GitHub repositories with the two GitLab actions: restrict visibility, and protect the default branch (with a new ruleset).
 - The existing GitHub App gains repository administration write when an administrator allows it; each installation token asks only for what its job needs, so collection never holds a token that can write.
