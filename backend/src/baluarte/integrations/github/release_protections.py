@@ -15,7 +15,7 @@ from sqlalchemy.orm import Session
 
 from baluarte.db.models import GitLabInstance
 from baluarte.evidence.observations import Observed, Provenance, record
-from baluarte.integrations.github.branches import _plan_refused
+from baluarte.integrations.github.branches import plan_refused
 from baluarte.integrations.github.client import GitHubClient
 from baluarte.integrations.github.repositories import targets
 from baluarte.integrations.gitlab.client import (
@@ -33,7 +33,7 @@ TAG_RULES = frozenset({"creation", "update", "deletion", "non_fast_forward"})
 
 
 def _status(error: GitLabError) -> str:
-    if _plan_refused(error):
+    if plan_refused(error):
         return "unsupported"
     if isinstance(error, Unauthorized | Forbidden):
         return "forbidden"

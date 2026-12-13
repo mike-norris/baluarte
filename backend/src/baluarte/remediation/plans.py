@@ -521,6 +521,11 @@ def build(db: Session, instance_id: int, scope: Scope) -> _Built:
         )
     for finding in found:
         _plan_one(db, instance_id, provider, finding, built)
+    if provider == "github":
+        # GitHub Free has no branch rules on private repositories, so protect branches first.
+        built.steps.sort(key=lambda step: step["action"] != "protect_default_branch")
+        for number, step in enumerate(built.steps, start=1):
+            step["step"] = number
     return built
 
 

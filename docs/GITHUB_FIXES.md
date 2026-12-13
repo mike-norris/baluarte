@@ -10,7 +10,7 @@ Roadmap M24. Decided in [ADR-0027](architecture/ADR-0027-github-fixes.md).
 |---|---|---|
 | M24.1 | Write access: installation tokens narrowed to what each job needs, the granted permissions read from the installation, `BALUARTE_GITHUB_WRITES`, a GitHub writer, and the connection page showing whether fixes are possible and how to allow them | Built |
 | M24.2 | GitHub fixes: plans for GitHub repositories with the two actions, applied and verified by the worker, tested against the scripted GitHub | Built |
-| M24.3 | Acceptance against the test organization; docs, help, Helm and Compose brought up to date | Planned |
+| M24.3 | Acceptance against the test organization; docs, help, Helm and Compose brought up to date | Built |
 
 Release v0.3.0 follows M24.
 
@@ -44,7 +44,7 @@ The rules are the ones GitHub repositories are already judged by, so planning ne
 | `restrict_project_visibility` | `gitlab.project.visibility` | `PATCH /repos/:owner/:repo` with `{"visibility": ...}` | The least exposed level the rule allows: `private`, or `internal` only on Enterprise Cloud. A change that would make the repository more visible is skipped | `administration` write |
 | `protect_default_branch` | `gitlab.branch.default_protected` | `POST /repos/:owner/:repo/rulesets` creating an active branch ruleset named `Baluarte: protect <branch>` that targets exactly `refs/heads/<branch>`, with the rules `deletion`, `non_fast_forward` and `pull_request` (no required approvals; review counts belong to the approvals rule) and no bypass actors | Nobody can delete or force-push the default branch, and changes arrive by pull request | `administration` write |
 
-- **Planning** is unchanged. Plans come from stored evidence only, `unknown` and `unsupported` results are never planned, and the skip reasons are the same. A private repository on the free plan, where GitHub refuses protection, is `unsupported` and so is never planned. A step records the repository's owner and name, its GitHub ID and the evidence it came from.
+- **Planning** is unchanged, except that a plan that fixes both protects the branch first. Plans come from stored evidence only, `unknown` and `unsupported` results are never planned, and the skip reasons are the same. A private repository on the free plan, where GitHub refuses protection, is `unsupported` and so is never planned. A step records the repository's owner and name, its GitHub ID and the evidence it came from.
 - **Preconditions read before writing.** For visibility: the repository is still at the planned visibility and not archived. For protection: the default branch is still the planned one, classic protection still answers `404 Branch not protected`, and `GET /repos/:owner/:repo/rules/branches/:branch` still shows no active rule. A ruleset named `Baluarte: protect <branch>` that is already there counts as already done.
 - **Verify by reading back** with a collection token. Visibility: the repository shows the intended visibility. Protection: the branch's rules include the three rules from a ruleset with that name.
 - **Effects recorded in each step.** Making a repository private hides it from everyone outside the organization at once. GitHub's documentation also lists effects that cannot be undone, such as stars and watchers being removed and public forks being separated. The effects are confirmed against the test organization in M24.3. Protecting the branch stops direct pushes, including from administrators, because there are no bypass actors.
@@ -55,7 +55,7 @@ The rules are the ones GitHub repositories are already judged by, so planning ne
   - Organization settings such as two-factor authentication.
 - **Refusals** (`can_apply` and 409 `reasons`): `github_writes_disabled`, `github_write_permission_missing`, `github_app_required`, and the existing `not_approved`, `expired`, `stale`, `projects_not_current` and `already_applying`.
 - **Audit events** are the remediation events, with the provider in their details.
-- **Tests** use the scripted GitHub, rebuilt from recordings of the requests' real answers made against throwaway repositories in M24.3.
+- **Tests** use the scripted GitHub, which answers as the test organization did in M24.3, including the `403` GitHub Free gives for rules on a private repository.
 
 ### As built (M24.2)
 
@@ -64,6 +64,11 @@ The rules are the ones GitHub repositories are already judged by, so planning ne
 - The worker's applier (`baluarte.remediation.execute`) reads with the connection's collection token and writes each step with `GitHubWriter` and a token for that repository alone (`baluarte.remediation.github_steps`). A protection step lists the repository's rulesets (`GET /repos/:owner/:repo/rulesets`) and the branch's rules: when the branch's rules include `deletion`, `non_fast_forward` and `pull_request` from a ruleset named `Baluarte: protect <branch>` the step is `skipped`; such a ruleset that does not apply them, any other active rule, or classic protection leaves the step `out_of_date` without writing. If the App lost Administration write after approval, minting the token fails, nothing is sent and the step fails.
 - After the plan finishes, the connection is collected again (`github.collect`), so findings resolve through new evidence.
 - The plan page names GitHub (*Apply to GitHub*, *GitHub requires*) for GitHub plans, and the Remediation help topic explains GitHub fixes.
+
+### As built (M24.3)
+
+- **Protection before visibility.** GitHub Free offers no branch rules on private repositories: once a repository is private, both creating and listing rulesets answer `403` with an invitation to upgrade. A plan that fixes both findings for a repository therefore orders the protection step first, so the branch is protected while the repository is still public, and then makes it private.
+- **Refused by the plan.** A step that GitHub refuses because the organization's plan lacks the feature (`403` asking to upgrade) is `out_of_date` with nothing written, and the plan's other steps still run. Before M24.3 such a step failed and stopped the plan.
 
 ## Acceptance (M24.3)
 
@@ -74,6 +79,17 @@ On the test organization, with the App's Administration permission raised and ac
 - A repository made private by a plan shows the effects the step listed.
 - Without the switch, without the permission, or for a token connection, the plan is refused with the matching reason, and nothing is sent to GitHub.
 - `BALUARTE_REMEDIATION_WRITES` stays off throughout, and nothing is written to GitLab.
+
+### Results (M24.3)
+
+Run on 2026-12-13 against the test organization on GitHub Free, with `BALUARTE_GITHUB_WRITES=true` on the local stack only:
+
+- A plan for a throwaway public repository with an unprotected default branch protected the branch first (`POST .../rulesets`, `201`, read back with `deletion`, `non_fast_forward` and `pull_request`), then made it private (`PATCH`, `200`, read back as `private`). Each step wrote once. The audit log holds the submission, approval, each write with its method, path and status, each step's read-back, and the result.
+- The collection that followed resolved the visibility finding. Protection was then reported `unsupported`, because GitHub Free hides rules on private repositories, so neither finding could be planned again and applying the same change again could not write anything. A step whose fix is already in place is `skipped` without writing, which the tests cover.
+- An earlier plan, which made a repository private before protecting its branch, showed why the order matters: GitHub refused the ruleset on the now private repository. That refusal is now `out_of_date`, as above.
+- The approval was given in development mode by the same person, recorded as a development decision. In production, someone else must approve.
+- The refusals for a disabled switch, a missing permission and a token connection are covered by the tests against the scripted GitHub.
+- `BALUARTE_REMEDIATION_WRITES` stayed off, and nothing was written to GitLab.
 
 ## Not in M24
 
