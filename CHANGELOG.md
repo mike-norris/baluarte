@@ -7,6 +7,39 @@ the API or the database schema; the release notes say how to upgrade.
 
 ## [Unreleased]
 
+## [0.3.0]
+
+Milestones M21 to M24 ([roadmap](docs/ROADMAP.md#where-baluarte-stands)):
+- forms and actions: one page of everything waiting for you, pickers instead of typed IDs and
+  paths, and forms in side panels and steps;
+- GitHub against a live organization: the GitHub App created from Baluarte, GitHub releases, and
+  webhooks through a relay for deployments GitHub cannot reach;
+- local accounts with a built-in administrator, and GitHub sign-in;
+- fixes for findings on GitHub, behind their own switch.
+
+Upgrade with `helm upgrade … --version 0.3.0`, or with `BALUARTE_VERSION=0.3.0` for Compose.
+
+### Upgrading
+
+- **Back up the database first.** Migrations `0071` to `0075` run in the migration Job (Helm) or
+  the `migrate` service (Compose), as usual.
+- **The setup code and setup wizard are gone.** A deployment that already has users is unchanged
+  and gets no `admin` account. A new installation starts with the local account `admin`, whose
+  password must be changed at the first sign-in. Without an identity provider, `/api/v1/auth/me`
+  and the protected endpoints answer 401 instead of 503.
+- **Require MFA moved** to the compliance profile and now covers every sign-in. Migration `0074`
+  carries a saved setting over; `BALUARTE_OIDC_REQUIRE_MFA=true` still turns it on.
+- **New settings, all off or empty by default:**
+  - GitHub fixes: `BALUARTE_GITHUB_WRITES` (Helm `github.writes`). It also needs the GitHub App's
+    Administration permission raised to Read and write and accepted on GitHub.
+  - GitHub sign-in: `BALUARTE_GITHUB_SIGNIN_*` (Helm `auth.github`), usually set up in Settings
+    instead. The chart now passes `auth.publicUrl` and the session lifetimes without
+    `auth.oidc` too.
+  - Webhook relay: `BALUARTE_RELAY_POLL_SECONDS` (default 10), used only when a relay is set up.
+- **Content security policy:** `form-action` now allows `https://github.com`, so the GitHub App
+  can be created from the Connections page. A proxy that sets its own policy must allow it too.
+- **Time entries need a unit** (45m, 1.5h, 1d); a bare number is refused.
+
 ### Added
 
 - **Write access for fixes on GitHub** (M24.1): a GitHub connection's App can be allowed to apply

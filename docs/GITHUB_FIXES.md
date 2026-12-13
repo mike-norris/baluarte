@@ -12,7 +12,7 @@ Roadmap M24. Decided in [ADR-0027](architecture/ADR-0027-github-fixes.md).
 | M24.2 | GitHub fixes: plans for GitHub repositories with the two actions, applied and verified by the worker, tested against the scripted GitHub | Built |
 | M24.3 | Acceptance against the test organization; docs, help, Helm and Compose brought up to date | Built |
 
-Release v0.3.0 follows M24.
+M24 is done and released as v0.3.0.
 
 ## Write access (M24.1)
 
