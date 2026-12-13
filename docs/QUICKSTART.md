@@ -8,7 +8,7 @@ server, use the [Helm chart](../deploy/helm/baluarte/README.md) and [HARDENING.m
 
 To look around before connecting anything, start the sandbox: a separate Baluarte filled with
 fictional data, with no identity provider and no GitLab token needed. It is in releases from
-v0.3.0, and it needs only Docker with Compose v2, `git` and `openssl`.
+v0.2.0, and it needs only Docker with Compose v2, `git` and `openssl`.
 
 ```sh
 git clone --depth 1 --branch v0.3.0 https://github.com/mike-norris/baluarte.git
