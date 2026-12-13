@@ -1394,6 +1394,10 @@ export const helpTopics: readonly HelpTopic[] = [
           <Link to="/connections">Connections</Link> shows both. Each write uses a token for that
           one repository, and a read-only token reads it back.
         </p>
+        <p>
+          GitHub Free has no branch rules for private repositories, so a plan that fixes both
+          protects the branch first and then makes the repository private.
+        </p>
       </>
     ),
   },

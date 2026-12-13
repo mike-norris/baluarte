@@ -9,6 +9,7 @@ existing protection or ruleset is never changed.
 from typing import Any
 from urllib.parse import quote
 
+from baluarte.integrations.github.branches import plan_refused
 from baluarte.integrations.github.client import GitHubClient
 from baluarte.integrations.github.writer import (
     RULESET_RULES,
@@ -168,4 +169,10 @@ def apply_step(
     try:
         return action(client, writer, step, audit_write)
     except GitLabError as error:
+        if plan_refused(error):
+            return StepOutcome(
+                "out_of_date",
+                f"GitHub does not offer this on the organization's plan for "
+                f"{step['target']['project_path']} now ({error}); nothing was written.",
+            )
         return StepOutcome("failed", f"{step['target']['project_path']} could not be read: {error}")

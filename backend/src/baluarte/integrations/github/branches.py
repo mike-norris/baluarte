@@ -44,12 +44,13 @@ _RULE_PARAMETERS = {
 }
 
 
-def _plan_refused(error: GitLabError) -> bool:
+def plan_refused(error: GitLabError) -> bool:
+    """GitHub refused because the organization's plan lacks the feature (403, upgrade)."""
     return isinstance(error, Forbidden) and "upgrade" in str(error).lower()
 
 
 def _status(error: GitLabError) -> str:
-    if _plan_refused(error):
+    if plan_refused(error):
         return "unsupported"
     if isinstance(error, Unauthorized | Forbidden):
         return "forbidden"

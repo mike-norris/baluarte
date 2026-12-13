@@ -22,7 +22,10 @@ the API or the database schema; the release notes say how to upgrade.
   that repository alone and reads it back; an existing protection or ruleset is never changed.
   Applying is refused with `github_writes_disabled`, `github_app_required` or
   `github_write_permission_missing` when the switch, the App or its permission is missing
-  ([GITHUB_FIXES.md](docs/GITHUB_FIXES.md)).
+  ([GITHUB_FIXES.md](docs/GITHUB_FIXES.md)). A plan that fixes both protects the branch before
+  making the repository private, because GitHub Free has no branch rules for private
+  repositories, and a step GitHub refuses for the organization's plan is left out of date
+  without stopping the others (M24.3).
 
 - **GitHub sign-in** (M23.3): members of one GitHub organization can sign in with their GitHub
   account, with roles from the organization's teams, mapped in **Settings → GitHub sign-in** for

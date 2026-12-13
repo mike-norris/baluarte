@@ -201,7 +201,8 @@ def test_plans_for_github_repositories_name_the_github_requests(world: World) ->
     assert body["provider"] == "github"
     assert body["excluded_actions"] == GITHUB_EXCLUDED_ACTIONS
     assert "BALUARTE_GITHUB_WRITES" in body["execution"]
-    visibility, protection = body["steps"]
+    # The branch is protected first: GitHub Free has no branch rules on private repositories.
+    protection, visibility = body["steps"]
     assert visibility["action"] == "restrict_project_visibility"
     assert visibility["target"] == {"project_gitlab_id": 2, "project_path": "acme/web"}
     assert visibility["request"] == {
@@ -219,10 +220,10 @@ def test_plans_for_github_repositories_name_the_github_requests(world: World) ->
     assert protection["intended"]["ruleset"] == NAME
     assert any("no bypass actors" in effect for effect in protection["effects"])
     assert plan["summary"][:2] == [
-        "~ acme/web: visibility public -> private (PATCH /repos/acme/web; "
-        f"finding {visibility['finding_id']})",
         f"~ acme/web: default branch main: unprotected -> ruleset {NAME!r} "
         f"(POST /repos/acme/web/rulesets; finding {protection['finding_id']})",
+        "~ acme/web: visibility public -> private (PATCH /repos/acme/web; "
+        f"finding {visibility['finding_id']})",
     ]
     assert world.github.fake.requests == []
 
@@ -258,15 +259,15 @@ def test_an_approved_plan_is_written_once_per_step_and_read_back(world: World) -
     assert done["state"] == "applied", done
     assert statuses(done) == ["applied", "applied"]
     assert [step["verified"] for step in done["progress"]] == [True, True]
-    assert done["progress"][0]["observed"] == {"visibility": "private"}
-    assert done["progress"][1]["observed"]["rules"] == [
+    assert done["progress"][1]["observed"] == {"visibility": "private"}
+    assert done["progress"][0]["observed"]["rules"] == [
         "deletion",
         "non_fast_forward",
         "pull_request",
     ]
     assert world.github.writes() == [
-        ("PATCH", "/repos/acme/web", {"visibility": "private"}),
         ("POST", "/repos/acme/web/rulesets", ruleset_body("main")),
+        ("PATCH", "/repos/acme/web", {"visibility": "private"}),
     ]
     # Reads are narrowed to reading; each write's token is for acme/web alone.
     fix = {"permissions": FIX_PERMISSIONS, "repository_ids": [2]}
@@ -309,7 +310,7 @@ def test_a_changed_branch_is_left_alone(world: World, change: str, message: str)
     make_app(world.engine, world.connection_id)
     plan = world.approved()
     github = world.github
-    github.visibility = "private"  # Step 1 is already done.
+    github.visibility = "private"  # The visibility step is already done.
     routes = github.fake.routes
     if change == "classic":
         routes["GET /repos/acme/web/branches/main/protection"] = {"enforce_admins": None}
@@ -322,8 +323,8 @@ def test_a_changed_branch_is_left_alone(world: World, change: str, message: str)
     else:
         routes["GET /repos/acme/web"] = repo(2, "web", visibility="private", default_branch="trunk")
     done = world.apply(plan["id"])
-    assert statuses(done)[1] == "out_of_date"
-    assert message in done["progress"][1]["message"]
+    assert statuses(done) == ["out_of_date", "skipped"]
+    assert message in done["progress"][0]["message"]
     assert world.github.writes() == []
 
 
@@ -334,7 +335,7 @@ def test_a_refused_write_is_sent_once_and_fails_the_plan(world: World) -> None:
     assert done["state"] == "failed"
     assert statuses(done) == ["failed", "not_run"]
     assert done["progress"][0]["request_status"] == 422
-    assert world.github.writes() == [("PATCH", "/repos/acme/web", {"visibility": "private"})]
+    assert world.github.writes() == [("POST", "/repos/acme/web/rulesets", ruleset_body("main"))]
 
 
 def test_a_missing_permission_at_run_time_sends_no_write(world: World) -> None:
@@ -348,3 +349,19 @@ def test_a_missing_permission_at_run_time_sends_no_write(world: World) -> None:
     assert done["state"] == "failed"
     assert "Administration permission is not Read and write" in done["progress"][0]["message"]
     assert world.github.writes() == []
+
+
+def test_a_branch_rule_the_plan_does_not_offer_is_left_and_the_rest_still_runs(
+    world: World,
+) -> None:
+    """GitHub Free answers 403 'Upgrade to GitHub Pro' for branch rules on a private repository."""
+    make_app(world.engine, world.connection_id)
+    plan = world.approved()
+    upgrade = httpx.Response(
+        403, json={"message": "Upgrade to GitHub Pro or make this repository public to enable it."}
+    )
+    world.github.fake.routes["GET /repos/acme/web/rules/branches/main"] = lambda _: upgrade
+    done = world.apply(plan["id"])
+    assert statuses(done) == ["out_of_date", "applied"]
+    assert "does not offer this on the organization's plan" in done["progress"][0]["message"]
+    assert world.github.writes() == [("PATCH", "/repos/acme/web", {"visibility": "private"})]
