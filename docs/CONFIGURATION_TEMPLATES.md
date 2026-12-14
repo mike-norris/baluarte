@@ -130,7 +130,7 @@ Baluarte tags ([TAGS.md](TAGS.md)) stay in Baluarte unless someone asks for them
 - topics of those keys that no longer match a tag are removed (`team:old` once the project is tagged `team=web`);
 - every other topic, including those of keys not chosen, is kept.
 
-Topics are collected by project discovery (`gitlab_project.topics`, migration `0047`, and the project evidence). A project whose topics have not been collected yet is skipped as `unknown`; a GitHub connection is skipped as `unsupported`, since sets are applied to GitLab only. Topic changes carry no warnings and never make a set sensitive. The set is reviewed, approved, applied in stages, verified, checked against evidence and rolled back like any other: the write is `PUT /projects/:id` with only `topics`, sent with the template write token, and rollback writes the previous list back.
+Topics are collected by project discovery (`gitlab_project.topics`, migration `0047`, and the project evidence). A project whose topics have not been collected yet is skipped as `unknown`. On GitHub, topics are written `key-value` ([GITHUB_CHANGE_SETS.md](GITHUB_CHANGE_SETS.md#settings-on-github-m252)). Topic changes carry no warnings and never make a set sensitive. The set is reviewed, approved, applied in stages, verified, checked against evidence and rolled back like any other: the write is `PUT /projects/:id` with only `topics`, sent with the template write token, and rollback writes the previous list back.
 
 ## Automatic proposals
 

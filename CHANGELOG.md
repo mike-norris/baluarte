@@ -15,6 +15,10 @@ the API or the database schema; the release notes say how to upgrade.
   *Change sets* panel beside *Fixes for findings*. GitHub collection now stores repository topics
   and lists each repository's rulesets as evidence
   ([GITHUB_CHANGE_SETS.md](docs/GITHUB_CHANGE_SETS.md)).
+- **Change sets built for GitHub** (M25.2): on a GitHub connection, protection and approval
+  changes are left to people (a new `manual` skip, *Left to people*) when classic protection or
+  another ruleset covers the default branch; enabling code scanning is `manual`; tags are
+  synchronized as `key-value` topics.
 
 ## [0.3.0]
 

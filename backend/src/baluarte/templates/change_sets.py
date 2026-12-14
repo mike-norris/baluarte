@@ -42,6 +42,7 @@ from baluarte.settings import development_mode, own_decision_refused
 from baluarte.tags import NAME as TAG_NAME
 from baluarte.tags import TagIndex
 from baluarte.tags import index as tag_index
+from baluarte.templates import github
 from baluarte.templates.drift import judge_for
 from baluarte.templates.exceptions import open_for_project
 from baluarte.templates.loader import parse_settings
@@ -329,6 +330,8 @@ def _target(
     judge = judge_for(db, instance, project, collections, capabilities, ancestry)
     waivers = open_for_project(db, project.id)
     baselines = _baselines(db, instance, project)
+    on_github = instance.provider == "github"
+    branch_skip = github.branch_skip(judge.context.project) if on_github else None
     changes: list[dict[str, Any]] = []
     skipped: list[dict[str, str]] = []
     unchanged: list[str] = []
@@ -371,6 +374,19 @@ def _target(
         if conflict is not None:
             skipped.append(_skip(key, "conflicts_with_baseline", conflict))
             continue
+        if branch_skip is not None and key in github.BRANCH_KEYS:
+            skipped.append(_skip(key, *branch_skip))
+            continue
+        if (
+            on_github
+            and key == "security_features"
+            and github.CODE_SCANNING in wanted
+            and github.CODE_SCANNING not in before
+        ):
+            skipped.append(_skip(key, "manual", github.CODE_SCANNING_MANUAL))
+            wanted = sorted(set(before) | (set(wanted) - {github.CODE_SCANNING}))
+            if wanted == before:
+                continue
         change: dict[str, Any] = {
             "key": key,
             "before": before,
@@ -414,11 +430,6 @@ def _topics_target(
         "skipped": [],
         "unchanged": [],
     }
-    if instance.provider != "gitlab":
-        target["skipped"].append(
-            _skip(TOPICS, "unsupported", "Tags are synchronized to GitLab topics only so far.")
-        )
-        return target
     if project.topics is None:
         target["skipped"].append(
             _skip(
@@ -429,10 +440,25 @@ def _topics_target(
         )
         return target
     managed = set(keys)
-    wanted_tags = {
-        topic_of(tag.key, tag.value) for tag in tags.of_project(project.id) if tag.key in managed
-    }
-    kept = {topic for topic in project.topics if topic.split(":", 1)[0] not in managed}
+    chosen = [tag for tag in tags.of_project(project.id) if tag.key in managed]
+    if instance.provider == "github":
+        written = {tag: github.topic_of(tag.key, tag.value) for tag in chosen}
+        refused = sorted(f"{tag.key}={tag.value}" for tag, topic in written.items() if not topic)
+        if refused:
+            target["skipped"].append(
+                _skip(
+                    TOPICS,
+                    "unsupported",
+                    "GitHub topics allow only lowercase letters, digits and hyphens, at most 50 "
+                    f"characters, so these tags cannot be written: {', '.join(refused)}.",
+                )
+            )
+            return target
+        wanted_tags = {topic for topic in written.values() if topic}
+        kept = {topic for topic in project.topics if not github.managed(topic, managed)}
+    else:
+        wanted_tags = {topic_of(tag.key, tag.value) for tag in chosen}
+        kept = {topic for topic in project.topics if topic.split(":", 1)[0] not in managed}
     before = sorted(project.topics)
     after = sorted(kept | wanted_tags)
     if before == after:

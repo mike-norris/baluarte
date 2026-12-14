@@ -252,8 +252,8 @@ class ChangeSetIn(BaseModel):
     topics: Annotated[
         TopicsIn | None,
         Field(
-            description="Synchronize these tag keys to GitLab project topics (`key:value`), "
-            "instead of template settings"
+            description="Synchronize these tag keys to project topics (`key:value` on GitLab, "
+            "`key-value` on GitHub), instead of template settings"
         ),
     ] = None
     expires_in_hours: Annotated[int, Field(ge=1, le=change_sets.MAX_CHANGE_SET_HOURS)] = (
@@ -557,7 +557,7 @@ def read_change_set(
     summary="Build a change set from stored evidence",
     description="For the current connection: the selection's projects, each setting of the "
     "template version, the settings given, or each project's own effective settings "
-    "(`effective`, which remediates drift), or tag keys synchronized to GitLab topics "
+    "(`effective`, which remediates drift), or tag keys synchronized to project topics "
     "(`topics`), with before and after values, skips and warnings. "
     "Nothing is changed on the provider. Requires the `X-CSRF-Token` header. Audited.",
     responses={

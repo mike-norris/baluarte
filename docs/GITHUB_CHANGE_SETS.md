@@ -9,7 +9,7 @@ Roadmap M25. Decided in [ADR-0028](architecture/ADR-0028-github-change-sets.md).
 | Step | Delivers | Status |
 |---|---|---|
 | M25.1 | Write access and collection: `BALUARTE_GITHUB_TEMPLATE_WRITES`, a change set token purpose, repository topics and Baluarte's own ruleset collected as evidence, the connection page showing whether change sets are allowed, and each request below checked against the test organization | Built |
-| M25.2 | Change sets built for GitHub: every setting GitHub supports becomes a change instead of an `unsupported` skip, with GitHub's skips, warnings and irreversible effects | Planned |
+| M25.2 | Change sets built for GitHub: every setting GitHub supports becomes a change instead of an `unsupported` skip, with GitHub's skips, warnings and irreversible effects | Built |
 | M25.3 | Change sets applied on GitHub: the worker writes, reads back, rolls back and verifies through collection, tested against the scripted GitHub | Planned |
 | M25.4 | Label plans on GitHub: plans per repository, `BALUARTE_GITHUB_LABEL_WRITES`, and the App's Issues permission raised to write when an administrator allows it | Planned |
 | M25.5 | Acceptance against the test organization; docs, help, Helm and Compose brought up to date | Planned |
@@ -49,6 +49,14 @@ Roadmap M25. Decided in [ADR-0028](architecture/ADR-0028-github-change-sets.md).
 - **Baluarte's ruleset.** Each default branch has at most one ruleset Baluarte owns, named `Baluarte: protect <branch>`, the same ruleset fixes create ([GITHUB_FIXES.md](GITHUB_FIXES.md#github-fixes-m242)). A change set may create it, change its rules and their parameters, or delete it on rollback or when a template says `default_branch_protected: false`. It never edits classic protection, another ruleset or an organization ruleset. A branch that classic protection or another active ruleset already covers makes the protection and approval changes for that repository `manual`, with the reason.
 - **Skips** are GitLab's (`unsupported`, `unknown`, `excepted`, `conflicts_with_baseline`, `label_plans`) plus `manual` with a reason. Whether a plan offers a setting comes from evidence, so a private repository on GitHub Free gets `unsupported` for protection and approvals.
 - **Warnings** are GitLab's: wider visibility and removed protection or approvals weaken protection, narrower visibility removes access, new protection, more approvals and push protection disrupt work.
+
+### As built (M25.2)
+
+- Building a GitHub set already listed changes for every setting with evidence; until M25.3 they cannot be applied. M25.2 adds what differs on GitHub, in `baluarte.templates.github`.
+- **`manual`** is a new skip code, shown as *Left to people*. Protection, required approvals and resetting approvals on push are `manual` when the default branch's evidence shows classic protection or a rule from any ruleset other than `Baluarte: protect <branch>`, naming it. When the branch has rules but its rulesets could not be listed they are `unknown`. A setting already as wanted stays `unchanged` whatever covers the branch.
+- **Code scanning** in `security_features` is `manual`; the other listed features still change, so the change's `after` leaves code scanning out.
+- **Topics** are `key-value`. A tag whose key or value holds `.` or `_`, or whose topic would pass 50 characters, makes the repository's topics `unsupported`, naming the tags. Topics beginning `key-` for a chosen key are managed, so a key that is the start of another key's name (`team`, `team-lead`) manages both.
+- The change sets page and help say *Tags to topics* instead of *Tags to GitLab topics*.
 
 ## Applying on GitHub (M25.3)
 

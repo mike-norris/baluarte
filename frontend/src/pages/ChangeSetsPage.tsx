@@ -113,6 +113,7 @@ export const skipLabels: Record<SkipCode, string> = {
   excepted: "Exception approved",
   conflicts_with_baseline: "Conflicts with a baseline",
   label_plans: "Changed by label plans",
+  manual: "Left to people",
 };
 
 function usePermissions() {
@@ -320,7 +321,7 @@ const changeKinds: [ChangeKind, string][] = [
   ["template", "A template version"],
   ["settings", "Settings"],
   ["effective", "Each project's templates (fix drift)"],
-  ["topics", "Tags to GitLab topics"],
+  ["topics", "Tags to topics"],
 ];
 
 export const BUILD_STEPS = ["What to change", "Where", "Review the projects", "Submit"] as const;
@@ -415,7 +416,7 @@ function BuildForm({
       : kind === "settings"
         ? "Settings given as JSON"
         : kind === "topics"
-          ? `Tags to GitLab topics: ${list(topicKeys).join(", ")}`
+          ? `Tags to topics: ${list(topicKeys).join(", ")}`
           : "Each project's own templates (fix drift)";
   const whatMissing = firstReason([
     [kind === "template" && !template.trim(), "Choose a template version."],
@@ -950,7 +951,7 @@ export function sourceText(set: ChangeSet): string {
   if (set.source_kind === "effective") return "each project's templates";
   if (set.source_kind === "topics") {
     const keys = set.document.source.topics?.keys ?? [];
-    return `tags to GitLab topics (${keys.join(", ")})`;
+    return `tags to topics (${keys.join(", ")})`;
   }
   return set.source ?? "settings";
 }
