@@ -61,7 +61,7 @@ When the top-level group could not be read, its hierarchy reports only `unknown`
 
 ### GitHub
 
-GitHub organizations define no labels that repositories inherit, so on a GitHub connection each repository in the taxonomy's scope is its own hierarchy: every kind above is judged on the repository, and a label is `missing` when the repository itself does not define it. The `github.collect` job reads the labels (`GET /repos/:owner/:repo/labels`) as a `labels` run ([GITHUB_INTEGRATION.md](GITHUB_INTEGRATION.md#connections-and-collection)). Label plans are refused on GitHub connections for now (`409 provider_not_supported`).
+GitHub organizations define no labels that repositories inherit, so on a GitHub connection each repository in the taxonomy's scope is its own hierarchy: every kind above is judged on the repository, and a label is `missing` when the repository itself does not define it. The `github.collect` job reads the labels (`GET /repos/:owner/:repo/labels`) as a `labels` run ([GITHUB_INTEGRATION.md](GITHUB_INTEGRATION.md#connections-and-collection)). Label plans are refused on GitHub connections for now (`409 provider_not_supported`); M25 applies them per repository ([GITHUB_CHANGE_SETS.md](GITHUB_CHANGE_SETS.md#label-plans-on-github-m254)).
 
 ## The rule
 

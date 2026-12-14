@@ -1,0 +1,93 @@
+# Change sets and label plans on GitHub
+
+Roadmap M25. Decided in [ADR-0028](architecture/ADR-0028-github-change-sets.md).
+
+[Change sets](CONFIGURATION_TEMPLATES.md#change-sets) put template settings in force on GitLab projects, and [label plans](LABELS.md#plans) apply the label taxonomy to GitLab groups. On a GitHub connection both are built and judged today, but every GitHub change is skipped as `unsupported` and label plans are refused. M25 applies them to GitHub repositories. The sets and plans keep their lifecycle, approvals, separation of duties, staged rollout, checks before and after each write, rollback and records. Only the requests sent differ.
+
+## Steps
+
+| Step | Delivers | Status |
+|---|---|---|
+| M25.1 | Write access and collection: `BALUARTE_GITHUB_TEMPLATE_WRITES`, a change set token purpose, repository topics and Baluarte's own ruleset collected as evidence, the connection page showing whether change sets are allowed, and each request below checked against the test organization | Planned |
+| M25.2 | Change sets built for GitHub: every setting GitHub supports becomes a change instead of an `unsupported` skip, with GitHub's skips, warnings and irreversible effects | Planned |
+| M25.3 | Change sets applied on GitHub: the worker writes, reads back, rolls back and verifies through collection, tested against the scripted GitHub | Planned |
+| M25.4 | Label plans on GitHub: plans per repository, `BALUARTE_GITHUB_LABEL_WRITES`, and the App's Issues permission raised to write when an administrator allows it | Planned |
+| M25.5 | Acceptance against the test organization; docs, help, Helm and Compose brought up to date | Planned |
+
+## Write access (M25.1)
+
+- **The same App.** Change sets use the App Baluarte already uses, with repository `administration` write as for fixes ([GITHUB_FIXES.md](GITHUB_FIXES.md#write-access-m241)). A change set's token asks for `administration: write` and `metadata: read` for the one repository being changed. Collection tokens stay read only.
+- **Its own switch.** `BALUARTE_GITHUB_TEMPLATE_WRITES=true` allows GitHub change sets for the whole deployment (Helm `github.templateWrites`), separately from `BALUARTE_GITHUB_WRITES` (fixes) and from the GitLab switches. It is off by default and always off in the sandbox. The connection's panel shows *Change sets: allowed* or what is missing.
+- **Token connections** are never written to, as for fixes: their sets are refused with `github_app_required`.
+- **New evidence.** Discovery stores each repository's `topics`, which GitHub already returns with the repository. Collection reads the rulesets of each repository (`GET /repos/:owner/:repo/rulesets` and each Baluarte-named ruleset in full), so a set knows what Baluarte's ruleset holds before changing it.
+- **To verify** against the test organization before M25.2 relies on them, recorded as for M22: the permission each request below needs, the answers on GitHub Free for public and private repositories, and how `PUT .../rulesets/:id` and `DELETE` answer for a ruleset that someone else changed.
+
+## Settings on GitHub (M25.2)
+
+| Setting | Request | Notes |
+|---|---|---|
+| `visibility` | `PATCH /repos/:owner/:repo` with `visibility` | `internal` only on Enterprise Cloud. Making a repository private has effects that cannot be undone, as for fixes; making it public is disclosed the same way and is a **weakens protection** change, so the set is sensitive |
+| `default_branch_protected` | `true`: create or update Baluarte's ruleset for the branch. `false`: remove that ruleset | Protection that comes from classic protection or another ruleset is `manual` |
+| `merge_requests.min_approvals` | The `pull_request` rule's `required_approving_review_count` in Baluarte's ruleset | GitHub enforces the strictest of all rules that apply, so lowering it while another rule requires more is `manual` |
+| `merge_requests.reset_approvals_on_push` | The `pull_request` rule's `dismiss_stale_reviews_on_push` | As above |
+| `merge_requests.forbid_author_approval` | None | Always holds on GitHub, so always `unchanged` |
+| `merge_requests.forbid_committer_approval`, `forbid_override` | None | Still `unsupported`: GitHub has no equivalent |
+| `deployments.forbid_pipeline_triggerer_approval` | None | Still `unsupported` |
+| `security_features` | `secret_scanning` and `secret_scanning_push_protection`: `PATCH /repos/:owner/:repo` with `security_and_analysis`. `dependabot_security_updates`: `PUT /repos/:owner/:repo/automated-security-fixes`. `code_scanning`: `manual`, since enabling it means choosing a setup and languages | A template lists the features that must be on; a set only turns listed features on and never turns others off. On private repositories, secret scanning and push protection need GitHub Advanced Security, which makes them `unsupported` there |
+| Topics (`source: topics`) | `PUT /repos/:owner/:repo/topics` with the full list | GitHub topics allow only lowercase letters, digits and hyphens, at most 50 characters, so a tag is written `key-value` (`team-payments`). A tag that cannot be written that way is skipped as `unsupported` with the reason. Topics of the chosen keys that no longer match a tag are removed; every other topic is kept |
+| `labels_consistent` | None | Label plans change labels (M25.4) |
+
+- **Baluarte's ruleset.** Each default branch has at most one ruleset Baluarte owns, named `Baluarte: protect <branch>`, the same ruleset fixes create ([GITHUB_FIXES.md](GITHUB_FIXES.md#github-fixes-m242)). A change set may create it, change its rules and their parameters, or delete it on rollback or when a template says `default_branch_protected: false`. It never edits classic protection, another ruleset or an organization ruleset. A branch that classic protection or another active ruleset already covers makes the protection and approval changes for that repository `manual`, with the reason.
+- **Skips** are GitLab's (`unsupported`, `unknown`, `excepted`, `conflicts_with_baseline`, `label_plans`) plus `manual` with a reason. Whether a plan offers a setting comes from evidence, so a private repository on GitHub Free gets `unsupported` for protection and approvals.
+- **Warnings** are GitLab's: wider visibility and removed protection or approvals weaken protection, narrower visibility removes access, new protection, more approvals and push protection disrupt work.
+
+## Applying on GitHub (M25.3)
+
+Applying an approved GitHub set is refused unless all of these hold, with every reason given:
+
+- `BALUARTE_GITHUB_TEMPLATE_WRITES=true` (`github_template_writes_disabled`);
+- the connection uses the App (`github_app_required`) and the last collection shows Administration write (`github_write_permission_missing`);
+- the set's existing conditions: approved, unexpired, not stale, no other set of the connection running, irreversible changes acknowledged, and the person applying is not one of its approvers.
+
+Each change is then applied as on GitLab ([Execution](CONFIGURATION_TEMPLATES.md#execution)):
+
+- read again with a collection token first: `skipped` when it already has the wanted value, `out_of_date` when it shows neither the value the set was built from nor the wanted one, and for protection, `manual` when another rule now covers the branch;
+- one write with a token for that repository alone, then read back: `applied` only when it shows the wanted value;
+- on a rate limit (honouring `Retry-After` and GitHub's secondary limits), a server error or no answer, read again and write again only while the old value remains, at most three attempts;
+- the plan-refused `403` asking to upgrade is `unsupported` with nothing written, and the other changes still run.
+
+**Rolling back** writes each recorded previous value back while GitHub still shows the value written, in reverse order: the previous visibility, the previous topics, the previous ruleset (or deleting it when the set created it), and a security feature turned off again. A private repository made public by a rollback has the effects already disclosed. After every run `github.collect` is queued, so drift and the evidence check follow from new evidence. Writes, outcomes and runs are audited with the change set events, with the provider in their details.
+
+## Label plans on GitHub (M25.4)
+
+GitHub labels belong to each repository, so a GitHub label plan's owners are the repositories in the taxonomy's scope, each read and written on its own.
+
+| Step | Request |
+|---|---|
+| `create` | `POST /repos/:owner/:repo/labels` with `name`, `color`, `description` |
+| `rename` | `PATCH /repos/:owner/:repo/labels/:name` with `new_name`, `color`, `description` |
+| `update` | `PATCH /repos/:owner/:repo/labels/:name` with `color`, `description` |
+
+- **Nothing is deleted**, as on GitLab. Duplicates, labels outside the taxonomy and renames whose name already exists are `manual`.
+- **Permission.** Labels need the App's repository `issues` permission at write. It stays read until an administrator raises it on GitHub and an owner accepts, shown on the connection page like Administration. A label token asks for `issues: write` and `metadata: read` for one repository.
+- **Its own switch.** `BALUARTE_GITHUB_LABEL_WRITES=true` (Helm `github.labelWrites`), separate from the GitLab `BALUARTE_LABEL_WRITES`. Refusals: `github_label_writes_disabled`, `github_app_required`, `github_issues_permission_missing`.
+- **Applying** follows GitLab label plans: each label read first, one write, read back, and the plan stops at the first failure with the remaining steps `not_run`. A label collection is queued afterwards.
+- At most 500 repositories per plan, as for groups and projects.
+
+## Acceptance (M25.5)
+
+On the test organization, with the App's Administration and Issues permissions raised and accepted, and the two switches on the local stack only:
+
+- A template assigned to throwaway public repositories drifts. One change set, approved by two people because it is sensitive and applied by a third, puts visibility, protection, approvals, a security feature and topics in force. One repository whose branch has another ruleset gets `manual` for protection, and the others are applied. The next collection shows them `verified`.
+- Rolling the set back restores the previous values, deletes the ruleset it created and leaves the other ruleset untouched.
+- Applying a set built from stale evidence is `out_of_date` without writing.
+- A label plan creates a missing label, renames one and updates a colour in several repositories, and the next collection shows no label drift.
+- Without either switch, without the permission, or for a token connection, nothing is sent to GitHub.
+- `BALUARTE_TEMPLATE_WRITES`, `BALUARTE_LABEL_WRITES` and `BALUARTE_REMEDIATION_WRITES` stay off throughout, and nothing is written to GitLab.
+
+## Not in M25
+
+- Classic branch protection, rulesets Baluarte did not create, and organization rulesets.
+- Enabling code scanning.
+- Deleting labels.
+- GitHub Enterprise Server.

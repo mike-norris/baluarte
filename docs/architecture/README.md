@@ -31,6 +31,7 @@ Record a decision here when it changes or establishes a foundational choice: run
 | [ADR-0025](ADR-0025-github-live-organization.md) | GitHub against a live test organization: recordings, the App installed from Baluarte, a webhook relay for private networks | Accepted |
 | [ADR-0026](ADR-0026-local-and-github-sign-in.md) | Local accounts and GitHub sign-in alongside OpenID Connect; a built-in administrator replaces the setup code | Accepted |
 | [ADR-0027](ADR-0027-github-fixes.md) | Fixes for findings on GitHub: the existing App gains repository administration write, tokens narrowed per job, its own switch, a ruleset for protection | Accepted |
+| [ADR-0028](ADR-0028-github-change-sets.md) | Change sets and label plans on GitHub: every setting GitHub supports, only Baluarte's own ruleset, their own switches, the same App | Accepted |
 
 ## Template
 
