@@ -147,7 +147,7 @@ Applying an approved change set writes to GitLab. It is refused unless **all** o
 - `BALUARTE_TEMPLATE_WRITES=true` for the deployment (Helm: `gitlab.templateWrites`), off by default;
 - a **template write token** is stored on the Settings page. It is separate from the read-only token and the label and remediation write tokens, because a change set can widen visibility or remove a protection when two people approved that. Visibility needs the Owner role; protections, approval settings, topics and whether a pipeline's starter may approve its deployments ([RELEASE_GOVERNANCE.md](RELEASE_GOVERNANCE.md#settings-rg5)) need Maintainer, with the `api` scope;
 - the set is approved and has not expired, and built again from today's evidence it still gives the same changes;
-- its connection is the primary GitLab connection, which the token belongs to (GitHub sets are not applied yet);
+- its connection is the primary GitLab connection, which the token belongs to (GitHub sets are applied from M25, [GITHUB_CHANGE_SETS.md](GITHUB_CHANGE_SETS.md));
 - no other set of the connection is applying or rolling back;
 - changes that cannot be fully undone are acknowledged. Removing a branch protection is one: rollback protects the branch again with the recorded role levels, but not per-user or per-group access or its other options.
 
