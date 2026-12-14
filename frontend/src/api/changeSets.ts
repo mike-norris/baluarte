@@ -48,7 +48,7 @@ export interface Change {
 }
 
 export type SkipCode =
-  "unsupported" | "unknown" | "excepted" | "conflicts_with_baseline" | "label_plans";
+  "unsupported" | "unknown" | "excepted" | "conflicts_with_baseline" | "label_plans" | "manual";
 
 export interface ChangeTarget {
   project: ProjectRef;
@@ -206,7 +206,7 @@ export interface ChangeSetRequest {
   settings?: Record<string, unknown>;
   /** Each project's own effective settings: remediates drift. */
   effective?: boolean;
-  /** Synchronize these tag keys to GitLab project topics, as key:value. */
+  /** Synchronize these tag keys to topics: key:value on GitLab, key-value on GitHub. */
   topics?: { keys: string[] };
   expires_in_hours: number;
 }

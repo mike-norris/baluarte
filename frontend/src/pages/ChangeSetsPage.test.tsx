@@ -407,7 +407,7 @@ describe("ChangeSetsPage", () => {
     expect(screen.getByRole("button", { name: /^Approve/ })).toBeInTheDocument();
   });
 
-  it("builds a change set that synchronizes tags to GitLab topics", async () => {
+  it("builds a change set that synchronizes tags to topics", async () => {
     const user = userEvent.setup();
     const [site] = changeSet.document.targets;
     if (!site) throw new Error("The fixture has a target");
@@ -444,7 +444,7 @@ describe("ChangeSetsPage", () => {
     renderPage();
 
     const panel = await openBuild(user);
-    await user.click(within(panel).getByRole("radio", { name: "Tags to GitLab topics" }));
+    await user.click(within(panel).getByRole("radio", { name: "Tags to topics" }));
     const next = within(panel).getByRole("button", { name: "Continue to where" });
     expect(next).toHaveAccessibleDescription("Choose at least one tag key.");
     await pick(user, "Tag keys to synchronize", "te", "team", panel);
@@ -464,7 +464,7 @@ describe("ChangeSetsPage", () => {
       topics: { keys: ["team", "tier"] },
       expires_in_hours: 72,
     });
-    expect(await screen.findByText(/Source: tags to GitLab topics \(team\)/)).toBeInTheDocument();
+    expect(await screen.findByText(/Source: tags to topics \(team\)/)).toBeInTheDocument();
     const table = screen.getByRole("table", { name: "Changes to platform/site" });
     expect(within(table).getByText("docs, team:web")).toBeInTheDocument();
   });

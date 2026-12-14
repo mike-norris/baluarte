@@ -1179,10 +1179,12 @@ export const helpTopics: readonly HelpTopic[] = [
           In <Link to="/governance/change-sets">Governance, Change sets</Link>, choose projects by
           group, path, tag (such as owner or business unit), template, drift or findings, and the
           values wanted (a template version, settings, each project&apos;s own templates to fix
-          drift, or chosen tag keys written to GitLab topics as key:value). Baluarte lists each
-          project&apos;s current value from evidence and the value after, and skips what it cannot
-          tell, what an approved exception allows, what a baseline would forbid and what the
-          provider lacks.
+          drift, or chosen tag keys written to topics: key:value on GitLab, key-value on GitHub).
+          Baluarte lists each project&apos;s current value from evidence and the value after, and
+          skips what it cannot tell, what an approved exception allows, what a baseline would forbid
+          and what the provider lacks. On GitHub, protection and approvals are changed only through
+          Baluarte&apos;s own ruleset, so a branch that classic protection or another ruleset covers
+          is left to people.
         </p>
         <p>
           Someone other than its creator approves a set; one that weakens protection or removes
