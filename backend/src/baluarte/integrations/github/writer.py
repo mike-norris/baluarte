@@ -21,6 +21,7 @@ from baluarte.integrations.gitlab.writer import WriteResult
 from baluarte.sandbox import refuse
 
 __all__ = [
+    "GITHUB_TEMPLATE_WRITES",
     "GITHUB_WRITES",
     "RESTRICTED",
     "RULESET_RULES",
@@ -33,6 +34,7 @@ __all__ = [
 logger = logging.getLogger(__name__)
 
 GITHUB_WRITES = "BALUARTE_GITHUB_WRITES"
+GITHUB_TEMPLATE_WRITES = "BALUARTE_GITHUB_TEMPLATE_WRITES"
 # The visibility levels a repository may be restricted to; internal exists on Enterprise Cloud.
 RESTRICTED = ("private", "internal")
 FULL_NAME = re.compile(r"^[A-Za-z0-9-]{1,39}/[A-Za-z0-9._-]{1,100}$")
@@ -41,6 +43,11 @@ FULL_NAME = re.compile(r"^[A-Za-z0-9-]{1,39}/[A-Za-z0-9._-]{1,100}$")
 def writes_enabled() -> bool:
     """Whether this deployment allows fixes on GitHub (``BALUARTE_GITHUB_WRITES``)."""
     return switch_on(GITHUB_WRITES)
+
+
+def template_writes_enabled() -> bool:
+    """Whether this deployment allows change sets on GitHub (docs/GITHUB_CHANGE_SETS.md)."""
+    return switch_on(GITHUB_TEMPLATE_WRITES)
 
 
 def ruleset_name(branch: str) -> str:

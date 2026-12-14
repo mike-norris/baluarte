@@ -1,7 +1,8 @@
 """Each repository's default-branch settings, as evidence for the branch and review rules.
 
 Read-only: classic protection (404 means none; a 403 asking for an upgrade means the plan offers
-none) and the ruleset rules that apply to the branch. A repository that could not be read is never
+none), the ruleset rules that apply to the branch, and the repository's rulesets by name, so
+Baluarte's own ruleset can be told from the others. A repository that could not be read is never
 treated as protected or unprotected.
 """
 
@@ -88,6 +89,26 @@ def _rule(entry: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def _rulesets(client: GitHubClient, full_name: str) -> list[dict[str, Any]] | None:
+    """The repository's rulesets, or None when they could not be listed."""
+    try:
+        return [
+            {
+                "id": entry.get("id"),
+                "name": entry.get("name"),
+                "source_type": entry.get("source_type"),
+                "enforcement": entry.get("enforcement"),
+            }
+            for page in client.paginate(f"/repos/{full_name}/rulesets")
+            for entry in page
+            if isinstance(entry, dict) and isinstance(entry.get("id"), int)
+        ]
+    except RateLimited:
+        raise
+    except GitLabError:
+        return None
+
+
 def read_branch(client: GitHubClient, row_id: int, full_name: str, branch: str) -> Observed:
     """One repository's default-branch observation. Rate limits are raised, not recorded."""
     ref = f"/repos/{full_name}/branches/{quote(branch, safe='/')}"
@@ -130,6 +151,7 @@ def read_branch(client: GitHubClient, row_id: int, full_name: str, branch: str) 
             "rules": [{"name": name} for name in names],
             "classic": classic,
             "ruleset_rules": rules,
+            "rulesets": _rulesets(client, full_name),
         },
     )
 

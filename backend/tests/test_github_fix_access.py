@@ -28,7 +28,12 @@ from baluarte.integrations.github.client import (
     GitHubClient,
     TokenAuth,
 )
-from baluarte.integrations.github.writer import GitHubWriter, ruleset_name, writes_enabled
+from baluarte.integrations.github.writer import (
+    GitHubWriter,
+    ruleset_name,
+    template_writes_enabled,
+    writes_enabled,
+)
 from baluarte.sandbox import SandboxRefused
 from baluarte.settings import ConfigurationError
 
@@ -173,6 +178,17 @@ def test_the_switch_is_off_by_default_strict_and_off_in_the_sandbox(
         writes_enabled()
 
 
+def test_the_change_set_switch_is_its_own(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("BALUARTE_GITHUB_WRITES", "true")
+    monkeypatch.delenv("BALUARTE_GITHUB_TEMPLATE_WRITES", raising=False)
+    assert writes_enabled() and not template_writes_enabled()
+    monkeypatch.setenv("BALUARTE_GITHUB_TEMPLATE_WRITES", "true")
+    monkeypatch.setenv("BALUARTE_GITHUB_WRITES", "false")
+    assert template_writes_enabled() and not writes_enabled()
+    monkeypatch.setenv("BALUARTE_SANDBOX", "true")
+    assert not template_writes_enabled()
+
+
 def _make_app(engine: Engine, connection_id: int, fix_probe: str | None) -> None:
     pem, _ = _key()
     with Session(engine) as db:
@@ -211,11 +227,12 @@ def test_connections_report_whether_fixes_are_allowed(
     _make_app(migrated_engine, write_id, "supported")
     http = client_as(migrated_engine, Role.ADMIN)
 
-    def fixes() -> dict[int, Any]:
+    def fixes(field: str = "fixes") -> dict[int, Any]:
         listed = http.get("/api/v1/connections").json()["connections"]
-        return {c["id"]: c["fixes"] for c in listed}
+        return {c["id"]: c[field] for c in listed}
 
     monkeypatch.delenv("BALUARTE_GITHUB_WRITES", raising=False)
+    monkeypatch.delenv("BALUARTE_GITHUB_TEMPLATE_WRITES", raising=False)
     off = fixes()
     assert off[token_id] == {
         "writes_enabled": False,
@@ -237,4 +254,13 @@ def test_connections_report_whether_fixes_are_allowed(
         False,
         False,
         True,
+    ]
+    assert not fixes("change_sets")[write_id]["allowed"]
+
+    monkeypatch.setenv("BALUARTE_GITHUB_TEMPLATE_WRITES", "true")
+    sets = fixes("change_sets")
+    assert [sets[token_id]["allowed"], sets[read_id]["allowed"], sets[write_id]] == [
+        False,
+        False,
+        {"writes_enabled": True, "app": True, "permission": "write", "allowed": True},
     ]

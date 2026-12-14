@@ -6,9 +6,9 @@ import { sendJson } from "./send";
 
 export type ConnectionSource = "deployment" | "settings_page" | "connections_page";
 
-/** Whether approved fixes can be applied to a GitHub connection (ADR-0027). */
+/** Whether approved fixes (ADR-0027) or change sets (ADR-0028) can be applied. */
 export interface GitHubFixes {
-  /** BALUARTE_GITHUB_WRITES. */
+  /** BALUARTE_GITHUB_WRITES for fixes, BALUARTE_GITHUB_TEMPLATE_WRITES for change sets. */
   writes_enabled: boolean;
   /** Only GitHub App connections are written to. */
   app: boolean;
@@ -41,6 +41,7 @@ export interface Connection {
   collections: Record<string, KindFreshness>;
   /** GitHub connections only. */
   fixes?: GitHubFixes | null;
+  change_sets?: GitHubFixes | null;
 }
 
 export interface NewConnection {

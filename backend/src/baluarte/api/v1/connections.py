@@ -51,9 +51,9 @@ ConnectionId = Annotated[int, Path(ge=1)]
 
 
 class GitHubFixes(BaseModel):
-    """Whether approved fixes can be applied to this GitHub connection (ADR-0027)."""
+    """Whether approved fixes (ADR-0027) or change sets (ADR-0028) can be applied."""
 
-    # BALUARTE_GITHUB_WRITES.
+    # BALUARTE_GITHUB_WRITES for fixes, BALUARTE_GITHUB_TEMPLATE_WRITES for change sets.
     writes_enabled: bool
     # Only GitHub App connections are written to, never token ones.
     app: bool
@@ -62,9 +62,8 @@ class GitHubFixes(BaseModel):
     allowed: bool
 
 
-def _fixes(row: GitLabInstance) -> GitHubFixes:
+def _write_access(row: GitLabInstance, enabled: bool) -> GitHubFixes:
     permission = fix_permission(row.capability_snapshot)
-    enabled = github_writer.writes_enabled()
     app = row.auth_kind == "app"
     return GitHubFixes(
         writes_enabled=enabled,
@@ -98,6 +97,7 @@ class ConnectionOut(BaseModel):
     collections: dict[str, KindFreshness]
     # GitHub connections only.
     fixes: GitHubFixes | None = None
+    change_sets: GitHubFixes | None = None
 
 
 class ConnectionList(BaseModel):
@@ -116,6 +116,7 @@ def _out(db: Session, row: GitLabInstance, primary: GitLabSettings | None) -> Co
         timeout, interval = row.timeout_seconds, row.sync_interval_minutes
         token = secret_stored(db, connections.token_name(row.id))
     health, kinds = connection_freshness(db, row.id, interval)
+    github = row.provider == "github"
     return ConnectionOut(
         id=row.id,
         provider=row.provider,
@@ -136,7 +137,8 @@ def _out(db: Session, row: GitLabInstance, primary: GitLabSettings | None) -> Co
         created_at=row.created_at,
         health=health,
         collections=kinds,
-        fixes=_fixes(row) if row.provider == "github" else None,
+        fixes=_write_access(row, github_writer.writes_enabled()) if github else None,
+        change_sets=_write_access(row, github_writer.template_writes_enabled()) if github else None,
     )
 
 

@@ -8,36 +8,57 @@ const permissionLabels: Record<GitHubFixes["permission"], string> = {
   unknown: "Not read yet; it is read at the next collection",
 };
 
+const kinds = {
+  fixes: {
+    title: "Fixes for findings",
+    intro:
+      "An approved remediation plan can make a repository private or protect its default branch.",
+    switchName: "BALUARTE_GITHUB_WRITES",
+    allow: "To allow fixes",
+  },
+  change_sets: {
+    title: "Change sets",
+    intro:
+      "An approved change set can put template settings in force on repositories: visibility, " +
+      "branch protection, approvals, security features and topics.",
+    switchName: "BALUARTE_GITHUB_TEMPLATE_WRITES",
+    allow: "To allow change sets",
+  },
+} as const;
+
 /**
- * Whether approved fixes for findings can be applied to a GitHub connection (M24, ADR-0027), and
- * how to allow them: the App's Administration permission raised on GitHub, then the switch.
+ * Whether approved fixes (ADR-0027) or change sets (ADR-0028) can be applied to a GitHub
+ * connection, and how to allow them: raise the App's Administration permission, then the switch.
  */
-export function FixesPanel({ fixes }: { fixes: GitHubFixes }) {
+export function FixesPanel({ kind, access }: { kind: keyof typeof kinds; access: GitHubFixes }) {
+  const text = kinds[kind];
   return (
-    <section aria-label="Fixes for findings" className="border rounded p-3 stack-2">
+    <section aria-label={text.title} className="border rounded p-3 stack-2">
       <div className="d-flex flex-wrap align-items-center gap-2">
-        <h3 className="fw-semibold mb-0">Fixes for findings</h3>
-        <Badge tone={fixes.allowed ? "success" : "secondary"}>
-          {fixes.allowed ? "Allowed" : "Not allowed"}
+        <h3 className="fw-semibold mb-0">{text.title}</h3>
+        <Badge tone={access.allowed ? "success" : "secondary"}>
+          {access.allowed ? "Allowed" : "Not allowed"}
         </Badge>
       </div>
       <p className="small text-secondary mb-0">
-        An approved remediation plan can make a repository private or protect its default branch.
-        Baluarte writes to GitHub only when all three of these hold.
+        {text.intro} Baluarte writes to GitHub only when all three of these hold.
       </p>
       <Values
         rows={[
-          ["Connected through", fixes.app ? "A GitHub App" : "A token: fixes need a GitHub App"],
-          ["App's Administration permission", fixes.app ? permissionLabels[fixes.permission] : "—"],
+          ["Connected through", access.app ? "A GitHub App" : "A token: writes need a GitHub App"],
           [
-            "BALUARTE_GITHUB_WRITES",
-            fixes.writes_enabled ? "On" : "Off: set by whoever runs this deployment",
+            "App's Administration permission",
+            access.app ? permissionLabels[access.permission] : "—",
+          ],
+          [
+            text.switchName,
+            access.writes_enabled ? "On" : "Off: set by whoever runs this deployment",
           ],
         ]}
       />
-      {fixes.app && fixes.permission !== "write" && (
+      {access.app && access.permission !== "write" && (
         <div className="small">
-          <p className="fw-medium mb-1">To allow fixes</p>
+          <p className="fw-medium mb-1">{text.allow}</p>
           <ol className="mb-0">
             <li>
               On GitHub, open the organization&apos;s settings, then Developer settings, GitHub Apps

@@ -355,6 +355,7 @@ describe("ConnectionsPage", () => {
       url: "https://github.com/beta",
       auth_kind: "app",
       fixes: { writes_enabled: true, app: true, permission: "write", allowed: true },
+      change_sets: { writes_enabled: false, app: true, permission: "write", allowed: false },
     });
     api(admin, {
       "GET /api/v1/connections": () => json({ connections: [readOnly, allowed] }),
@@ -374,6 +375,12 @@ describe("ConnectionsPage", () => {
     expect(ready.getByText("Allowed")).toBeInTheDocument();
     expect(ready.getByText("Read and write")).toBeInTheDocument();
     expect(ready.queryByText("To allow fixes")).not.toBeInTheDocument();
+
+    const sets = within(open.getByRole("region", { name: "Change sets" }));
+    expect(sets.getByText("Not allowed")).toBeInTheDocument();
+    expect(sets.getByText("BALUARTE_GITHUB_TEMPLATE_WRITES")).toBeInTheDocument();
+    expect(sets.getByText("Off: set by whoever runs this deployment")).toBeInTheDocument();
+    expect(blocked.queryByRole("region", { name: "Change sets" })).not.toBeInTheDocument();
   });
 
   it("sets up a GitHub webhook, shows its secret once and lists deliveries", async () => {

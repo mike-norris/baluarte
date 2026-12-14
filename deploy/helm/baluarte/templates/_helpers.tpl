@@ -369,6 +369,8 @@ docs/CONFIGURATION_TEMPLATES.md), and fixes on GitHub (docs/GITHUB_FIXES.md). */
   value: {{ ternary "true" "false" (eq (toString (dig "templateWrites" false .Values.gitlab)) "true") | quote }}
 - name: BALUARTE_GITHUB_WRITES
   value: {{ ternary "true" "false" (eq (toString (dig "writes" false (.Values.github | default dict))) "true") | quote }}
+- name: BALUARTE_GITHUB_TEMPLATE_WRITES
+  value: {{ ternary "true" "false" (eq (toString (dig "templateWrites" false (.Values.github | default dict))) "true") | quote }}
 {{- end }}
 
 {{/* Worker: the largest issue attachment captured as evidence (docs/ISSUE_REGISTER.md). */}}
