@@ -8,7 +8,7 @@ Roadmap M25. Decided in [ADR-0028](architecture/ADR-0028-github-change-sets.md).
 
 | Step | Delivers | Status |
 |---|---|---|
-| M25.1 | Write access and collection: `BALUARTE_GITHUB_TEMPLATE_WRITES`, a change set token purpose, repository topics and Baluarte's own ruleset collected as evidence, the connection page showing whether change sets are allowed, and each request below checked against the test organization | Planned |
+| M25.1 | Write access and collection: `BALUARTE_GITHUB_TEMPLATE_WRITES`, a change set token purpose, repository topics and Baluarte's own ruleset collected as evidence, the connection page showing whether change sets are allowed, and each request below checked against the test organization | Built |
 | M25.2 | Change sets built for GitHub: every setting GitHub supports becomes a change instead of an `unsupported` skip, with GitHub's skips, warnings and irreversible effects | Planned |
 | M25.3 | Change sets applied on GitHub: the worker writes, reads back, rolls back and verifies through collection, tested against the scripted GitHub | Planned |
 | M25.4 | Label plans on GitHub: plans per repository, `BALUARTE_GITHUB_LABEL_WRITES`, and the App's Issues permission raised to write when an administrator allows it | Planned |
@@ -19,8 +19,17 @@ Roadmap M25. Decided in [ADR-0028](architecture/ADR-0028-github-change-sets.md).
 - **The same App.** Change sets use the App Baluarte already uses, with repository `administration` write as for fixes ([GITHUB_FIXES.md](GITHUB_FIXES.md#write-access-m241)). A change set's token asks for `administration: write` and `metadata: read` for the one repository being changed. Collection tokens stay read only.
 - **Its own switch.** `BALUARTE_GITHUB_TEMPLATE_WRITES=true` allows GitHub change sets for the whole deployment (Helm `github.templateWrites`), separately from `BALUARTE_GITHUB_WRITES` (fixes) and from the GitLab switches. It is off by default and always off in the sandbox. The connection's panel shows *Change sets: allowed* or what is missing.
 - **Token connections** are never written to, as for fixes: their sets are refused with `github_app_required`.
-- **New evidence.** Discovery stores each repository's `topics`, which GitHub already returns with the repository. Collection reads the rulesets of each repository (`GET /repos/:owner/:repo/rulesets` and each Baluarte-named ruleset in full), so a set knows what Baluarte's ruleset holds before changing it.
+- **New evidence.** Discovery stores each repository's `topics`, which GitHub already returns with the repository. Collection lists the rulesets of each repository (`GET /repos/:owner/:repo/rulesets`) with the branch rules it already reads, so a set can tell Baluarte's ruleset from the others and knows what it holds before changing it.
 - **To verify** against the test organization before M25.2 relies on them, recorded as for M22: the permission each request below needs, the answers on GitHub Free for public and private repositories, and how `PUT .../rulesets/:id` and `DELETE` answer for a ruleset that someone else changed.
+
+### As built (M25.1)
+
+- `BALUARTE_GITHUB_TEMPLATE_WRITES` (`writer.template_writes_enabled`, Helm `github.templateWrites`, Compose in the API and worker environment), off by default and in the sandbox.
+- A change set's token is the fix token (`AppAuth.for_repository`): `administration: write` and `metadata: read` for one repository. Label plans add their own purpose in M25.4.
+- GitHub discovery stores each repository's `topics` in `gitlab_project.topics` and in the repository's evidence, as GitLab discovery does. No migration.
+- The default-branch observation gains `rulesets`: each ruleset of the repository with its `id`, `name`, `source_type` and `enforcement`, or `null` when GitHub would not list them. With `ruleset_rules`, which carry their `ruleset_id`, this shows what Baluarte's ruleset holds and whether another rule covers the branch.
+- `GET /api/v1/connections` returns `change_sets` beside `fixes` for GitHub connections, with the same fields and `writes_enabled` from the new switch. The Connections page shows a *Change sets* panel beside *Fixes for findings*.
+- The test organization was recorded again with the ruleset listing (`tests/recordings/github/organization.json`). The writes below are checked against throwaway repositories in M25.3, before any test relies on their answers.
 
 ## Settings on GitHub (M25.2)
 

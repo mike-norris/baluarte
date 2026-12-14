@@ -113,6 +113,32 @@ def test_the_recorded_organization_is_read_without_gaps(
         assert failed == []
 
 
+def test_topics_and_rulesets_are_evidence_for_github_change_sets(
+    migrated_engine: Engine, environment: None
+) -> None:
+    connection_id = _collect_all(migrated_engine, RecordedGitHub(RECORDING).transport, ORGANIZATION)
+    with Session(migrated_engine) as db:
+        projects = {
+            row.id: row
+            for row in db.scalars(
+                select(GitLabProject).where(GitLabProject.instance_id == connection_id)
+            )
+        }
+        assert {row.topics is not None for row in projects.values()} == {True}
+        rulesets = {
+            projects[row.project_id].path_with_namespace.removeprefix(f"{ORGANIZATION}/"): [
+                (ruleset["name"], ruleset["source_type"], ruleset["enforcement"])
+                for ruleset in row.payload["rulesets"] or []
+            ]
+            for row in db.scalars(select(Observation))
+            if isinstance(row.payload, dict) and "ruleset_rules" in row.payload
+        }
+    # The ruleset that protects beta-ruleset's default branch is listed by name, so Baluarte's
+    # own ruleset can be told from someone else's.
+    assert ("main needs review", "Repository", "active") in rulesets["beta-ruleset"]
+    assert rulesets["beta-classic"] == []
+
+
 def test_the_shared_baseline_on_the_recorded_organization(
     migrated_engine: Engine, environment: None
 ) -> None:

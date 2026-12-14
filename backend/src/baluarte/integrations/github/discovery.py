@@ -66,6 +66,7 @@ def _repo_row(instance_id: int, repo: dict[str, Any]) -> dict[str, Any]:
         raise InvalidResponse("GitHub returned a repository without an id, full_name or owner")
     visibility = repo.get("visibility")
     default_branch = repo.get("default_branch")
+    topics = repo.get("topics")
     return {
         "instance_id": instance_id,
         "gitlab_id": repo_id,
@@ -76,6 +77,9 @@ def _repo_row(instance_id: int, repo: dict[str, Any]) -> dict[str, Any]:
         "visibility": visibility if visibility in VISIBILITIES else None,
         "archived": repo.get("archived") is True,
         "default_branch": default_branch if isinstance(default_branch, str) else None,
+        "topics": (
+            sorted({t for t in topics if isinstance(t, str)}) if isinstance(topics, list) else None
+        ),
         "state": "active",
     }
 
@@ -97,6 +101,7 @@ def repositories(organization: str) -> ResourceKind:
             "visibility",
             "archived",
             "default_branch",
+            "topics",
         ),
         target="project_id",
         evidence_fields=(
@@ -108,6 +113,7 @@ def repositories(organization: str) -> ResourceKind:
             "visibility",
             "archived",
             "default_branch",
+            "topics",
         ),
         lookup_path="/repositories",
         list_source_name=REPOS_SOURCE,

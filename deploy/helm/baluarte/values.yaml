@@ -238,6 +238,9 @@ github:
   # applied to GitHub through the connection's App, once its Administration permission is Read
   # and write (docs/GITHUB_FIXES.md). Separate from gitlab.remediationWrites.
   writes: false
+  # Allow approved template change sets to be applied to GitHub through the same App
+  # (docs/GITHUB_CHANGE_SETS.md). Separate from writes and from gitlab.templateWrites.
+  templateWrites: false
 
 # Time tracking (docs/TIME_TRACKING.md). perPerson false hides time per person everywhere:
 # only totals are shown.

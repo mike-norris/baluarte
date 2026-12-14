@@ -7,6 +7,15 @@ the API or the database schema; the release notes say how to upgrade.
 
 ## [Unreleased]
 
+### Added
+
+- **Change sets on GitHub: write access** (M25.1): `BALUARTE_GITHUB_TEMPLATE_WRITES` (Helm
+  `github.templateWrites`), off by default, will allow approved change sets to be applied to
+  GitHub through the connection's App, separately from fixes. The Connections page shows a
+  *Change sets* panel beside *Fixes for findings*. GitHub collection now stores repository topics
+  and lists each repository's rulesets as evidence
+  ([GITHUB_CHANGE_SETS.md](docs/GITHUB_CHANGE_SETS.md)).
+
 ## [0.3.0]
 
 Milestones M21 to M24 ([roadmap](docs/ROADMAP.md#where-baluarte-stands)):

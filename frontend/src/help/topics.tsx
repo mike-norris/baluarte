@@ -2630,7 +2630,8 @@ export const helpTopics: readonly HelpTopic[] = [
             App, only after the App&apos;s Administration permission is raised to Read and write on
             GitHub and accepted by an organization owner, and only while the deployment sets{" "}
             <code>BALUARTE_GITHUB_WRITES=true</code>. Collection still asks GitHub for read-only
-            tokens.
+            tokens. <strong>Change sets</strong> shows the same for template change sets, which need{" "}
+            <code>BALUARTE_GITHUB_TEMPLATE_WRITES=true</code> instead.
           </li>
           <li>
             <strong>Pause</strong> stops scheduled collection; <strong>Remove</strong> also forgets

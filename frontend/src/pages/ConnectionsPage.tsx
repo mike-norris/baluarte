@@ -511,7 +511,10 @@ function ConnectionCard({
       {manage && connection.provider === "github" && (
         <WebhookPanel connectionId={connection.id} csrf={csrf} />
       )}
-      {manage && connection.fixes && <FixesPanel fixes={connection.fixes} />}
+      {manage && connection.fixes && <FixesPanel kind="fixes" access={connection.fixes} />}
+      {manage && connection.change_sets && (
+        <FixesPanel kind="change_sets" access={connection.change_sets} />
+      )}
       {manage && (
         <div className="d-flex flex-wrap gap-2">
           {connection.provider === "gitlab" && (
