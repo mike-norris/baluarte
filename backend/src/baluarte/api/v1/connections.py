@@ -31,7 +31,12 @@ from baluarte.connections import ConnectionConflict, ConnectionRefused
 from baluarte.db.models import GitLabInstance, WebhookDelivery, WebhookRelay
 from baluarte.integrations.github import app_setup, relay, webhooks
 from baluarte.integrations.github import writer as github_writer
-from baluarte.integrations.github.capabilities import FixPermission, fix_permission
+from baluarte.integrations.github.capabilities import (
+    FIX_PROBE,
+    LABEL_PROBE,
+    FixPermission,
+    fix_permission,
+)
 from baluarte.integrations.gitlab.client import GitLabClient, GitLabError
 from baluarte.integrations.gitlab.diagnostics import DiagnosticsReport, run_diagnostics
 from baluarte.integrations.gitlab.freshness import (
@@ -53,17 +58,18 @@ ConnectionId = Annotated[int, Path(ge=1)]
 class GitHubFixes(BaseModel):
     """Whether approved fixes (ADR-0027) or change sets (ADR-0028) can be applied."""
 
-    # BALUARTE_GITHUB_WRITES for fixes, BALUARTE_GITHUB_TEMPLATE_WRITES for change sets.
+    # BALUARTE_GITHUB_WRITES for fixes, BALUARTE_GITHUB_TEMPLATE_WRITES for change sets,
+    # BALUARTE_GITHUB_LABEL_WRITES for label plans.
     writes_enabled: bool
     # Only GitHub App connections are written to, never token ones.
     app: bool
-    # The App's Administration permission as the last collection read it.
+    # The App's Administration (Issues for label plans) permission as the last collection read it.
     permission: FixPermission
     allowed: bool
 
 
-def _write_access(row: GitLabInstance, enabled: bool) -> GitHubFixes:
-    permission = fix_permission(row.capability_snapshot)
+def _write_access(row: GitLabInstance, enabled: bool, probe: str = FIX_PROBE) -> GitHubFixes:
+    permission = fix_permission(row.capability_snapshot, probe)
     app = row.auth_kind == "app"
     return GitHubFixes(
         writes_enabled=enabled,
@@ -98,6 +104,7 @@ class ConnectionOut(BaseModel):
     # GitHub connections only.
     fixes: GitHubFixes | None = None
     change_sets: GitHubFixes | None = None
+    label_plans: GitHubFixes | None = None
 
 
 class ConnectionList(BaseModel):
@@ -139,6 +146,11 @@ def _out(db: Session, row: GitLabInstance, primary: GitLabSettings | None) -> Co
         collections=kinds,
         fixes=_write_access(row, github_writer.writes_enabled()) if github else None,
         change_sets=_write_access(row, github_writer.template_writes_enabled()) if github else None,
+        label_plans=(
+            _write_access(row, github_writer.label_writes_enabled(), LABEL_PROBE)
+            if github
+            else None
+        ),
     )
 
 

@@ -20,6 +20,8 @@ from baluarte.integrations.gitlab.client import Forbidden, GitLabError, NotFound
 CORE_PROBES = ("org.read", "repos.list", "repos.visibility", "repos.default_branch")
 # Whether fixes may write repository administration; never a core probe (ADR-0027).
 FIX_PROBE = "repos.administration_write"
+# Whether label plans may write repository labels (issues); never a core probe either.
+LABEL_PROBE = "repos.issues_write"
 FIX_ENDPOINT = "GET /app/installations/:id"
 
 
@@ -55,18 +57,18 @@ def _field(endpoint: str, sample: Any, name: str) -> Probe:
     return Probe(status="error", endpoint=endpoint, detail=f"response has no {name!r} field")
 
 
-def _fix_probe(client: GitHubClient) -> Probe:
-    """Whether the installation lets fixes write repository administration (ADR-0027)."""
+def _write_probe(client: GitHubClient, permission: str, name: str, applies: str) -> Probe:
+    """Whether the installation grants ``permission`` write, which ``applies`` need."""
     if client.acts_as_user:
-        detail = "Only GitHub App connections apply fixes"
+        detail = f"Only GitHub App connections apply {applies}"
         return Probe(status="skipped", endpoint=FIX_ENDPOINT, detail=detail)
-    level = (client.granted_permissions or {}).get("administration")
+    level = (client.granted_permissions or {}).get(permission)
     if level == "write":
         return Probe(status="supported", endpoint=FIX_ENDPOINT)
     return Probe(
         status="forbidden",
         endpoint=FIX_ENDPOINT,
-        detail=f"The App's Administration permission is {level or 'not granted'}, not write",
+        detail=f"The App's {name} permission is {level or 'not granted'}, not write",
     )
 
 
@@ -74,10 +76,10 @@ FixPermission = Literal["write", "read", "unknown"]
 _FIX_PERMISSION: dict[str, FixPermission] = {"supported": "write", "forbidden": "read"}
 
 
-def fix_permission(snapshot: dict[str, Any] | None) -> FixPermission:
-    """The Administration permission a stored capability snapshot shows for fixes."""
+def fix_permission(snapshot: dict[str, Any] | None, name: str = FIX_PROBE) -> FixPermission:
+    """The write permission a stored capability snapshot shows for the ``name`` probe."""
     probes = (snapshot or {}).get("probes")
-    probe = probes.get(FIX_PROBE) if isinstance(probes, dict) else None
+    probe = probes.get(name) if isinstance(probes, dict) else None
     status = probe.get("status") if isinstance(probe, dict) else None
     return _FIX_PERMISSION.get(status, "unknown") if isinstance(status, str) else "unknown"
 
@@ -150,7 +152,8 @@ def detect(
             )
         probes[key] = probe
 
-    probes[FIX_PROBE] = _fix_probe(client)
+    probes[FIX_PROBE] = _write_probe(client, "administration", "Administration", "fixes")
+    probes[LABEL_PROBE] = _write_probe(client, "issues", "Issues", "label plans")
 
     token_user: TokenUser | None = None
     if client.acts_as_user:  # an App installation acts as no user
@@ -177,4 +180,4 @@ def detect(
     )
 
 
-__all__ = ["API_URL", "CORE_PROBES", "FIX_PROBE", "detect"]
+__all__ = ["API_URL", "CORE_PROBES", "FIX_PROBE", "LABEL_PROBE", "detect"]

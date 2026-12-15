@@ -64,52 +64,59 @@ function verifiedText(step: LabelPlanStep): string {
   return step.verified ? "Read back: as intended" : "Read back: not as intended";
 }
 
-const stepColumns: readonly Column<LabelPlanStep>[] = [
-  {
-    key: "step",
-    header: "Step",
-    rowHeader: true,
-    render: (step) => <span className="fw-medium">{step.step}</span>,
-  },
-  {
-    key: "where",
-    header: "Where",
-    render: (step) => <Link to={ownerHref(step.owner)}>{ownerText(step.owner)}</Link>,
-  },
-  {
-    key: "change",
-    header: "Change",
-    render: (step) => `${actionLabels[step.action]} ${step.label}`,
-  },
-  {
-    key: "before",
-    header: "Before",
-    render: (step) => <Lines lines={valuesText(step.prior)} />,
-    priority: 2,
-  },
-  {
-    key: "after",
-    header: "After",
-    render: (step) => <Lines lines={valuesText(step.intended)} />,
-    priority: 2,
-  },
-  {
-    key: "result",
-    header: "Result",
-    render: (step) => (
-      <div>
-        <Badge tone={stepStatusTone[step.status]}>{stepStatusLabels[step.status]}</Badge>
-        {step.request_status !== null && (
-          <span className="d-block small text-secondary">
-            {`GitLab answered ${String(step.request_status)}`}
-          </span>
-        )}
-        {step.message && <span className="d-block small">{step.message}</span>}
-      </div>
-    ),
-  },
-  { key: "verified", header: "Verified", render: verifiedText, priority: 2 },
-];
+/** Where a plan is applied, as shown. */
+function providerName(plan: LabelPlan): string {
+  return plan.provider === "github" ? "GitHub" : "GitLab";
+}
+
+function stepColumns(provider: string): readonly Column<LabelPlanStep>[] {
+  return [
+    {
+      key: "step",
+      header: "Step",
+      rowHeader: true,
+      render: (step) => <span className="fw-medium">{step.step}</span>,
+    },
+    {
+      key: "where",
+      header: "Where",
+      render: (step) => <Link to={ownerHref(step.owner)}>{ownerText(step.owner)}</Link>,
+    },
+    {
+      key: "change",
+      header: "Change",
+      render: (step) => `${actionLabels[step.action]} ${step.label}`,
+    },
+    {
+      key: "before",
+      header: "Before",
+      render: (step) => <Lines lines={valuesText(step.prior)} />,
+      priority: 2,
+    },
+    {
+      key: "after",
+      header: "After",
+      render: (step) => <Lines lines={valuesText(step.intended)} />,
+      priority: 2,
+    },
+    {
+      key: "result",
+      header: "Result",
+      render: (step) => (
+        <div>
+          <Badge tone={stepStatusTone[step.status]}>{stepStatusLabels[step.status]}</Badge>
+          {step.request_status !== null && (
+            <span className="d-block small text-secondary">
+              {`${provider} answered ${String(step.request_status)}`}
+            </span>
+          )}
+          {step.message && <span className="d-block small">{step.message}</span>}
+        </div>
+      ),
+    },
+    { key: "verified", header: "Verified", render: verifiedText, priority: 2 },
+  ];
+}
 
 function Manual({ items }: { items: ManualItem[] }) {
   if (items.length === 0) return <p className="card-body mb-0">Nothing needs fixing by hand.</p>;
@@ -164,6 +171,7 @@ function Detail({
   // An action's response is shown until the next read of the plan arrives.
   const plan = changed && changed.base === initial ? changed.plan : initial;
   const applying = plan.state === "applying";
+  const provider = providerName(plan);
 
   useEffect(() => {
     if (changed || created) status.current?.focus();
@@ -302,7 +310,7 @@ function Detail({
             ) : (
               <ResponsiveTable
                 caption="Plan steps, in the order they are applied"
-                columns={stepColumns}
+                columns={stepColumns(provider)}
                 rows={plan.steps}
                 rowKey={(step) => step.step}
               />
@@ -326,6 +334,7 @@ function Detail({
         <PlanDecision
           plan={plan}
           user={user}
+          provider={provider}
           noun="plan"
           stepCount={plan.steps.length}
           applyBlocks={applyBlocks(plan.can_apply.reasons)}

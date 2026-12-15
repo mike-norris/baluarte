@@ -42,6 +42,7 @@ export interface Connection {
   /** GitHub connections only. */
   fixes?: GitHubFixes | null;
   change_sets?: GitHubFixes | null;
+  label_plans?: GitHubFixes | null;
 }
 
 export interface NewConnection {

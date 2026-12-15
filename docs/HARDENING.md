@@ -66,7 +66,8 @@ you, is in [COMPLIANCE.md](COMPLIANCE.md).
    (`BALUARTE_GITHUB_WRITES`) need the App's Administration permission raised to Read and write;
    raise it, and turn the switch on, only while you apply fixes from Baluarte
    ([GITHUB_FIXES.md](GITHUB_FIXES.md)). Change sets on GitHub (`BALUARTE_GITHUB_TEMPLATE_WRITES`)
-   use the same permission behind their own switch
+   use the same permission behind their own switch, and label plans on GitHub
+   (`BALUARTE_GITHUB_LABEL_WRITES`) need the App's Issues permission at Read and write
    ([GITHUB_CHANGE_SETS.md](GITHUB_CHANGE_SETS.md)).
 6. **Map roles to dedicated identity provider groups**, and keep the admin group small. Review its
    membership at least quarterly; the operating profile's `access-review` attestation records it.

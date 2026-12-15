@@ -9,13 +9,10 @@ import httpx
 import pytest
 from sqlalchemy import Engine, select
 from sqlalchemy.orm import Session
-from test_connections import client_as
 from test_connections import environment as environment  # the fixture
 from test_exceptions import user
 from test_github import add, collect, github, repo
 
-from baluarte.api.v1 import labels as labels_api
-from baluarte.auth.roles import Role
 from baluarte.db.models import CollectionRun, Evaluation, GitLabInstance, GitLabProject
 from baluarte.integrations.github.repositories import LABELS_SOURCE, SECURITY_SOURCE
 from baluarte.jobs.worker import Worker
@@ -232,18 +229,3 @@ def test_sources_and_providers() -> None:
         "Baluarte does not evaluate github.repository.security_features on GitLab projects."
     )
     assert set(PROVIDER_EVALUATORS["gitlab"]) == set(PROVIDER_EVALUATORS["github"])
-
-
-def test_label_plans_are_refused_on_github(
-    migrated_engine: Engine, environment: None, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    connection_id = int(add(migrated_engine).json()["id"])
-    with Session(migrated_engine) as db:
-        instance = db.get_one(GitLabInstance, connection_id)
-        db.expunge(instance)
-    # The request works on the GitHub connection (as in a workspace that holds only it).
-    monkeypatch.setattr(labels_api, "_instance", lambda _db: instance)
-    http = client_as(migrated_engine, Role.ADMIN)
-    refused = http.post("/api/v1/labels/plans", json={}, headers={"X-CSRF-Token": "csrf"})
-    assert refused.status_code == 409, refused.text
-    assert refused.json()["detail"]["code"] == "provider_not_supported"
