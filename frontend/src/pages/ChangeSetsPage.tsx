@@ -97,6 +97,12 @@ export const refusalLabels: Record<WriteRefusal, string> = {
   token_missing: "No template write token is stored (Settings).",
   not_primary: "Change sets are applied only to the primary GitLab connection.",
   busy: "Another change set of this connection is applying or rolling back.",
+  github_template_writes_disabled:
+    "Change sets on GitHub are off for this deployment (BALUARTE_GITHUB_TEMPLATE_WRITES).",
+  github_app_required:
+    "The connection uses a token; only GitHub App connections apply change sets.",
+  github_write_permission_missing:
+    "The GitHub App's Administration permission is not Read and write (Connections).",
 };
 
 const RUNNING: ChangeSetState[] = ["applying", "rolling_back"];

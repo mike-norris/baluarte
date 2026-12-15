@@ -44,7 +44,7 @@ def _status(error: GitLabError) -> str:
     return "failed"
 
 
-def _code_scanning(client: GitHubClient, full_name: str, branch: str) -> tuple[str | None, str]:
+def code_scanning(client: GitHubClient, full_name: str, branch: str) -> tuple[str | None, str]:
     """(status, how it was decided) for code scanning on the default branch."""
     try:
         analyses = client.get_json(
@@ -81,7 +81,7 @@ def read_security(client: GitHubClient, row_id: int, full_name: str, branch: str
         entry = reported.get(name) if isinstance(reported, dict) else None
         status = entry.get("status") if isinstance(entry, dict) else None
         features[name] = status if status in ("enabled", "disabled") else None
-    scanning, decided = _code_scanning(client, full_name, branch)
+    scanning, decided = code_scanning(client, full_name, branch)
     features["code_scanning"] = scanning
     return Observed(
         row_id,

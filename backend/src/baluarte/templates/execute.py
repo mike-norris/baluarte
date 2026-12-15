@@ -1,9 +1,11 @@
 """Applying approved template change sets (docs/CONFIGURATION_TEMPLATES.md#execution).
 
-Applying needs ``BALUARTE_TEMPLATE_WRITES``, a stored template write token, an approved, unexpired,
-non-stale set on the primary GitLab connection (the token belongs to it), no other set of that
-connection running, and acknowledged irreversible changes. Whoever applies, continues or rolls
-back is never an approver (separation of duties, enforced again by a trigger).
+On GitLab, applying needs ``BALUARTE_TEMPLATE_WRITES``, a stored template write token and the
+primary GitLab connection (the token belongs to it); on GitHub, ``BALUARTE_GITHUB_TEMPLATE_WRITES``
+and an App connection with Administration write (docs/GITHUB_CHANGE_SETS.md). Either way the set
+is approved, unexpired and not stale, no other set of the connection is running, and irreversible
+changes are acknowledged. Whoever applies, continues or rolls back is never an approver
+(separation of duties, enforced again by a trigger).
 
 Each change is read first and skipped as ``out_of_date`` when someone changed it since the set was
 built. A write is retried only while a read still shows the old value, so a write is never
@@ -15,8 +17,9 @@ disclosed before applying. Every write and outcome is audited.
 
 import logging
 import time
-from collections.abc import Callable, Sequence
-from dataclasses import dataclass, field
+from collections.abc import Callable, Iterator, Sequence
+from contextlib import AbstractContextManager, ExitStack, contextmanager
+from dataclasses import dataclass
 from typing import Any, Literal
 
 import httpx
@@ -25,13 +28,22 @@ from sqlalchemy.orm import Session
 
 from baluarte import audit
 from baluarte.configuration.crypto import SecretUnavailable, load_secret_box
-from baluarte.connections import ConnectionRefused, is_primary, settings_for
+from baluarte.connections import (
+    ConnectionRefused,
+    github_connection,
+    is_primary,
+    payload_for,
+    settings_for,
+)
 from baluarte.db.models import (
     GitLabInstance,
     TemplateChangeItem,
     TemplateChangeRun,
     TemplateChangeSet,
 )
+from baluarte.integrations.github import writer as github_writer
+from baluarte.integrations.github.capabilities import fix_permission
+from baluarte.integrations.github.client import AppAuth, GitHubClient
 from baluarte.integrations.gitlab.access import summarise_approvals
 from baluarte.integrations.gitlab.branches import matches
 from baluarte.integrations.gitlab.client import GitLabClient, GitLabError
@@ -41,7 +53,9 @@ from baluarte.jobs import queue
 from baluarte.jobs.queue import ClaimedJob
 from baluarte.policy.evaluation.access import COUNTED_RULE_TYPES, required_approvals
 from baluarte.settings import ConfigurationError, development_mode
+from baluarte.templates import github_execute
 from baluarte.templates.change_sets import current_state, stale_reason
+from baluarte.templates.execute_model import Live, Manual, Write
 from baluarte.templates.write_token import TEMPLATE_WRITES
 from baluarte.templates.write_token import TOKEN as WRITE_TOKEN
 from baluarte.workspaces import configured_settings
@@ -55,6 +69,10 @@ MAX_ATTEMPTS = 3
 MAX_WAIT_SECONDS = 60.0
 RETRYABLE = frozenset({429, 500, 502, 503, 504})
 
+PRIVATE_IRREVERSIBLE = (
+    "Making a public GitHub repository private removes its stars and watchers and detaches its "
+    "public forks; rolling back makes it public again but cannot restore them."
+)
 UNPROTECT_IRREVERSIBLE = (
     "Removing the protection drops its exact settings: rolling back protects the branch again "
     "with the recorded role levels, but not per-user or per-group access, force push or code "
@@ -90,6 +108,12 @@ REFUSALS = {
     "nothing_left": "Every target has already been included.",
     "approver": "Whoever approved a change set cannot apply, continue or roll it back; someone "
     "else with the permission must.",
+    "github_template_writes_disabled": "Change sets on GitHub are off for this deployment "
+    f"({github_writer.GITHUB_TEMPLATE_WRITES}).",
+    "github_app_required": "The connection uses a token; only GitHub App connections apply "
+    "change sets.",
+    "github_write_permission_missing": "The GitHub App's Administration permission is not Read "
+    "and write, or the last collection could not tell.",
 }
 
 
@@ -101,15 +125,6 @@ class ApplyRefused(Exception):
 
 
 # --- reading a setting ---------------------------------------------------------------------
-
-
-@dataclass(frozen=True)
-class Live:
-    """A setting as GitLab shows it now; ``problem`` when the change no longer applies."""
-
-    value: Any = None
-    detail: dict[str, Any] = field(default_factory=dict)
-    problem: str | None = None
 
 
 def _project(client: GitLabClient, gitlab_id: int) -> dict[str, Any]:
@@ -221,14 +236,6 @@ def read_live(client: GitLabClient, item: TemplateChangeItem) -> Live:
 # --- writing a setting ---------------------------------------------------------------------
 
 
-@dataclass(frozen=True)
-class Manual:
-    message: str
-
-
-Write = Callable[[], WriteResult]
-
-
 def forward(
     writer: TemplateWriter, item: TemplateChangeItem, live: Live
 ) -> tuple[Write | Manual, dict[str, Any]]:
@@ -336,8 +343,30 @@ def _failed(result: WriteResult) -> str:
     return f"{result.method} {result.path} failed: {reason}"
 
 
+@dataclass(frozen=True)
+class Site:
+    """One provider's way of reading, changing and undoing a change set item."""
+
+    read: Callable[[TemplateChangeItem], Live]
+    forward: Callable[[TemplateChangeItem, Live], tuple[Write | Manual, dict[str, Any]]]
+    backward: Callable[[TemplateChangeItem, Live], Write | Manual]
+    # Answers, besides rate limits and server errors, worth trying again.
+    retryable: Callable[[WriteResult], bool] = lambda _: False
+
+
+def _sent(send: Write, attempt: int, audit_write: AuditWrite) -> WriteResult:
+    """Send, audit each write, and give the first refused one, or the last."""
+    sent = send()
+    results = sent if isinstance(sent, list) else [sent]
+    if not results:
+        raise RuntimeError("no write was sent")
+    for result in results:
+        audit_write(result, attempt)
+    return next((result for result in results if not result.ok), results[-1])
+
+
 def write_verified(
-    client: GitLabClient,
+    site: Site,
     send: Write,
     item: TemplateChangeItem,
     wanted: Any,
@@ -345,13 +374,12 @@ def write_verified(
     audit_write: AuditWrite,
     sleep: Sleep,
 ) -> Outcome:
-    """Send a write, retrying only while GitLab still shows the old value, then verify."""
+    """Send a write, retrying only while the provider still shows the old value, then verify."""
     result: WriteResult | None = None
     for attempt in range(1, MAX_ATTEMPTS + 1):
-        result = send()
-        audit_write(result, attempt)
+        result = _sent(send, attempt, audit_write)
         try:
-            live = read_live(client, item)
+            live = site.read(item)
         except GitLabError as error:
             return Outcome(
                 "failed",
@@ -366,7 +394,7 @@ def write_verified(
                 else f"{_failed(result)}, but a read shows the wanted value."
             )
             return Outcome("applied", message, live.value, result.status, attempt)
-        retryable = result.status is None or result.status in RETRYABLE
+        retryable = result.status is None or result.status in RETRYABLE or site.retryable(result)
         if not retryable or live.problem is not None or live.value != old:
             break
         if attempt < MAX_ATTEMPTS:
@@ -380,22 +408,21 @@ def write_verified(
     )
     observed = None
     try:
-        observed = read_live(client, item).value
+        observed = site.read(item).value
     except GitLabError:
         pass
     return Outcome("failed", message, observed, result.status, attempt)
 
 
 def apply_item(
-    client: GitLabClient,
-    writer: TemplateWriter,
+    site: Site,
     item: TemplateChangeItem,
     audit_write: AuditWrite,
     sleep: Sleep,
     before_write: Callable[[dict[str, Any]], None],
 ) -> Outcome:
     try:
-        live = read_live(client, item)
+        live = site.read(item)
     except GitLabError as error:
         return Outcome("failed", f"{item.project_path} could not be read: {error}")
     if live.problem is not None:
@@ -405,38 +432,39 @@ def apply_item(
     if live.value != item.before:
         return Outcome(
             "out_of_date",
-            f"Changed since the set was built: GitLab now shows {live.value!r}, the set "
+            f"Changed since the set was built: it now shows {live.value!r}, the set "
             f"expected {item.before!r}. Nothing was written.",
             live.value,
         )
-    plan, previous = forward(writer, item, live)
+    plan, previous = site.forward(item, live)
     if isinstance(plan, Manual):
         return Outcome("manual", plan.message, live.value, previous=previous)
     before_write(previous)
     created: dict[str, Any] = {}
 
-    def send() -> WriteResult:
+    def send() -> WriteResult | list[WriteResult]:
         result = plan()
         if (
-            item.setting == "merge_requests.min_approvals"
+            isinstance(result, WriteResult)
+            and item.setting == "merge_requests.min_approvals"
             and result.ok
             and isinstance(result.body, dict)
             and isinstance(result.body.get("id"), int)
-            and not previous["rules"]
+            and previous.get("rules") == []
         ):
             created["created_rule_id"] = result.body["id"]
         return result
 
-    outcome = write_verified(client, send, item, item.after, item.before, audit_write, sleep)
+    outcome = write_verified(site, send, item, item.after, item.before, audit_write, sleep)
     outcome.previous = {**previous, **created}
     return outcome
 
 
-def resume_item(client: GitLabClient, item: TemplateChangeItem) -> Outcome | None:
+def resume_item(site: Site, item: TemplateChangeItem) -> Outcome | None:
     """A change left ``writing`` by a stopped run: applied if the write took effect, else None
     to run it again."""
     try:
-        live = read_live(client, item)
+        live = site.read(item)
     except GitLabError as error:
         return Outcome("failed", f"{item.project_path} could not be read: {error}")
     if live.problem is None and live.value == item.after:
@@ -486,22 +514,78 @@ def _finish_item(db: Session, item_id: int, outcome: Outcome) -> TemplateChangeI
     return item
 
 
-def credentials(db: Session, row: TemplateChangeSet) -> tuple[GitLabSettings, str] | str:
-    """The read settings and the write token, or why the set cannot be written now."""
+Opened = Callable[[], AbstractContextManager[Site]]
+
+
+@contextmanager
+def _gitlab_site(
+    settings: GitLabSettings, token: str, transport: httpx.BaseTransport | None
+) -> Iterator[Site]:
+    with (
+        GitLabClient(settings, transport=transport) as client,
+        TemplateWriter(settings, token, transport=transport) as writer,
+    ):
+        yield Site(
+            read=lambda item: read_live(client, item),
+            forward=lambda item, live: forward(writer, item, live),
+            backward=lambda item, live: backward(writer, item, live),
+        )
+
+
+@contextmanager
+def _github_site(
+    auth: AppAuth, timeout: float, transport: httpx.BaseTransport | None
+) -> Iterator[Site]:
+    """Reads use the collection token; each repository is written with a token for it alone."""
+    with ExitStack() as stack:
+        client = stack.enter_context(
+            GitHubClient(auth, timeout_seconds=timeout, transport=transport)
+        )
+        writers: dict[int, github_writer.GitHubTemplateWriter] = {}
+
+        def writer(item: TemplateChangeItem) -> github_writer.GitHubTemplateWriter:
+            repository = item.project_gitlab_id
+            if repository not in writers:
+                writers[repository] = stack.enter_context(
+                    github_writer.GitHubTemplateWriter(
+                        auth.for_repository(repository), timeout, transport
+                    )
+                )
+            return writers[repository]
+
+        yield Site(
+            read=lambda item: github_execute.read_live(client, item),
+            forward=lambda item, live: github_execute.forward(writer(item), item, live),
+            backward=lambda item, live: github_execute.backward(writer(item), item, live),
+            retryable=github_execute.retryable,
+        )
+
+
+def credentials(
+    db: Session, row: TemplateChangeSet, transport: httpx.BaseTransport | None = None
+) -> Opened | str:
+    """How to read and write the set's connection, or why the set cannot be written now."""
     try:
+        connection = db.get_one(GitLabInstance, row.instance_id)
+        box = load_secret_box()
+        if connection.provider == "github":
+            if not github_writer.template_writes_enabled():
+                return REFUSALS["github_template_writes_disabled"]
+            _, auth, timeout = github_connection(db, connection.id, box)
+            if not isinstance(auth, AppAuth):
+                return REFUSALS["github_app_required"]
+            return lambda: _github_site(auth, timeout, transport)
         if not WRITE_TOKEN.writes_enabled():
             return REFUSALS["writes_disabled"]
-        connection = db.get_one(GitLabInstance, row.instance_id)
-        if connection.provider != "gitlab" or not is_primary(connection, configured_settings()):
+        if not is_primary(connection, configured_settings()):
             return REFUSALS["not_primary"]
-        box = load_secret_box()
         token = WRITE_TOKEN.load(db, box)
         if token is None:
             return REFUSALS["token_missing"]
         settings = settings_for(db, None, box).settings
     except (ConfigurationError, ConnectionRefused, SecretUnavailable) as exc:
         return str(exc)
-    return settings, token
+    return lambda: _gitlab_site(settings, token, transport)
 
 
 def _audit_writer(
@@ -531,8 +615,13 @@ def _audit_writer(
 
 
 def _discover(db: Session, row: TemplateChangeSet, phase: str) -> None:
-    from baluarte.integrations.gitlab.jobs import DISCOVER_PROJECTS
+    """Collect the connection again, so drift and the evidence check follow from evidence."""
+    from baluarte.integrations.gitlab.jobs import DISCOVER_PROJECTS, GITHUB_COLLECT
 
+    if db.get_one(GitLabInstance, row.instance_id).provider == "github":
+        key = f"{GITHUB_COLLECT}:after-change-set:{row.id}:{phase}:{row.runs}"
+        queue.enqueue(db, GITHUB_COLLECT, key, payload_for(row.instance_id))
+        return
     queue.enqueue(
         db, DISCOVER_PROJECTS, f"{DISCOVER_PROJECTS}:after-change-set:{row.id}:{phase}:{row.runs}"
     )
@@ -565,17 +654,13 @@ def make_apply_change_set(
             row = _set(db, change_set_id)
             if row is None or row.state != "applying":
                 return
-            found = credentials(db, row)
+            found = credentials(db, row, transport)
             stage = row.stage_targets
             db.commit()
         if isinstance(found, str):
             _halt(engine, change_set_id, found)
             return
-        settings, token = found
-        with (
-            GitLabClient(settings, transport=transport) as client,
-            TemplateWriter(settings, token, transport=transport) as writer,
-        ):
+        with found() as site:
             while True:
                 with Session(engine) as db:
                     row = db.get(TemplateChangeSet, change_set_id, populate_existing=True)
@@ -594,7 +679,7 @@ def make_apply_change_set(
                     db.expunge_all()
                 if item is None:
                     break
-                outcome = resume_item(client, item) if item.status == "writing" else None
+                outcome = resume_item(site, item) if item.status == "writing" else None
                 if outcome is None:
 
                     def before_write(previous: dict[str, Any], item_id: int = item.id) -> None:
@@ -607,8 +692,7 @@ def make_apply_change_set(
                             db.commit()
 
                     outcome = apply_item(
-                        client,
-                        writer,
+                        site,
                         item,
                         _audit_writer(engine, change_set_id, item, "apply"),
                         sleep,
@@ -661,14 +745,13 @@ def make_apply_change_set(
 
 
 def rollback_item(
-    client: GitLabClient,
-    writer: TemplateWriter,
+    site: Site,
     item: TemplateChangeItem,
     audit_write: AuditWrite,
     sleep: Sleep,
 ) -> tuple[str, str]:
     try:
-        live = read_live(client, item)
+        live = site.read(item)
     except GitLabError as error:
         return "failed", f"{item.project_path} could not be read: {error}"
     before = (item.previous or {}).get("value", item.before)
@@ -679,12 +762,12 @@ def rollback_item(
     if live.value != item.after:
         return (
             "not_rolled_back",
-            f"Changed since it was applied: GitLab now shows {live.value!r}; left as it is.",
+            f"Changed since it was applied: it now shows {live.value!r}; left as it is.",
         )
-    plan = backward(writer, item, live)
+    plan = site.backward(item, live)
     if isinstance(plan, Manual):
         return "not_rolled_back", plan.message
-    outcome = write_verified(client, plan, item, before, item.after, audit_write, sleep)
+    outcome = write_verified(site, plan, item, before, item.after, audit_write, sleep)
     if outcome.status == "applied":
         return "rolled_back", "Put back and read back as before."
     return "failed", outcome.message
@@ -699,7 +782,7 @@ def make_rollback_change_set(
             row = _set(db, change_set_id)
             if row is None or row.state != "rolling_back":
                 return
-            found = credentials(db, row)
+            found = credentials(db, row, transport)
             items = list(
                 db.scalars(
                     select(TemplateChangeItem)
@@ -727,15 +810,10 @@ def make_rollback_change_set(
                     )
                     db.commit()
             return  # stays rolling_back; rolling back again restarts it
-        settings, token = found
-        with (
-            GitLabClient(settings, transport=transport) as client,
-            TemplateWriter(settings, token, transport=transport) as writer,
-        ):
+        with found() as site:
             for item in items:
                 status, message = rollback_item(
-                    client,
-                    writer,
+                    site,
                     item,
                     _audit_writer(engine, change_set_id, item, "rollback"),
                     sleep,
@@ -782,20 +860,32 @@ def make_rollback_change_set(
 # --- starting, continuing, cancelling, rolling back -----------------------------------------
 
 
+def _irreversible(provider: str, change: dict[str, Any]) -> str | None:
+    """Why a change cannot be fully undone, or None."""
+    if provider == "github":
+        if change["key"] == "visibility" and change["before"] == "public":
+            return PRIVATE_IRREVERSIBLE
+        return None
+    if change["key"] == "default_branch_protected" and change["after"] is False:
+        return UNPROTECT_IRREVERSIBLE
+    return None
+
+
+def _provider(row: TemplateChangeSet) -> str:
+    return str(row.document.get("connection", {}).get("provider", "gitlab"))
+
+
 def _items(db: Session, row: TemplateChangeSet) -> list[TemplateChangeItem]:
     found = []
     index = 0
     position = 0
+    provider = _provider(row)
     for target in row.document["targets"]:
         if not target["changes"]:
             continue
         for change in target["changes"]:
             key = change["key"]
-            irreversible = (
-                UNPROTECT_IRREVERSIBLE
-                if key == "default_branch_protected" and change["after"] is False
-                else None
-            )
+            irreversible = _irreversible(provider, change)
             found.append(
                 TemplateChangeItem(
                     workspace_id=row.workspace_id,
@@ -821,30 +911,39 @@ def changing_targets(row: TemplateChangeSet) -> int:
 
 
 def irreversible_changes(row: TemplateChangeSet) -> list[dict[str, str]]:
+    provider = _provider(row)
     return [
-        {
-            "project": target["project"]["path"],
-            "setting": change["key"],
-            "why": UNPROTECT_IRREVERSIBLE,
-        }
+        {"project": target["project"]["path"], "setting": change["key"], "why": why}
         for target in row.document["targets"]
         for change in target["changes"]
-        if change["key"] == "default_branch_protected" and change["after"] is False
+        if (why := _irreversible(provider, change)) is not None
     ]
+
+
+def _switch(enabled: Callable[[], bool]) -> bool:
+    try:
+        return enabled()
+    except ConfigurationError:
+        return False
 
 
 def write_refusals(db: Session, row: TemplateChangeSet) -> list[str]:
     reasons = []
-    try:
-        if not WRITE_TOKEN.writes_enabled():
-            reasons.append("writes_disabled")
-    except ConfigurationError:
-        reasons.append("writes_disabled")
-    if not WRITE_TOKEN.status(db).set:
-        reasons.append("token_missing")
     connection = db.get_one(GitLabInstance, row.instance_id)
-    if connection.provider != "gitlab" or not is_primary(connection, configured_settings()):
-        reasons.append("not_primary")
+    if connection.provider == "github":
+        if not _switch(github_writer.template_writes_enabled):
+            reasons.append("github_template_writes_disabled")
+        if connection.auth_kind != "app":
+            reasons.append("github_app_required")
+        elif fix_permission(connection.capability_snapshot) != "write":
+            reasons.append("github_write_permission_missing")
+    else:
+        if not _switch(WRITE_TOKEN.writes_enabled):
+            reasons.append("writes_disabled")
+        if not WRITE_TOKEN.status(db).set:
+            reasons.append("token_missing")
+        if not is_primary(connection, configured_settings()):
+            reasons.append("not_primary")
     busy = db.scalar(
         select(func.count())
         .select_from(TemplateChangeSet)
@@ -938,6 +1037,7 @@ def start(
         details={
             "change_set_id": row.id,
             "digest": row.digest,
+            "provider": _provider(row),
             "stage_targets": row.stage_targets,
             "targets": total,
             "irreversible": len(irreversible_changes(row)),
@@ -1065,6 +1165,7 @@ def start_rollback(
         resource_id=str(row.id),
         details={
             "change_set_id": row.id,
+            "provider": _provider(row),
             "restarted": restart,
             "run_id": run.id,
             "development_execution": run.development_execution,

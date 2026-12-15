@@ -374,7 +374,8 @@ class ChangeSetOut(ChangeSetSummary):
     # Changes that cannot be fully undone; applying needs them acknowledged.
     irreversible: list[Irreversible]
     # Why this deployment cannot write this set now (writes_disabled, token_missing,
-    # not_primary, busy); empty when it can.
+    # not_primary, busy; on GitHub github_template_writes_disabled, github_app_required,
+    # github_write_permission_missing); empty when it can.
     write_refusals: list[str]
     # Each applied change that was not rolled back, checked against evidence collected since.
     verification: list[VerificationOut]

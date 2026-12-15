@@ -109,7 +109,14 @@ export interface ChangeItem {
 }
 
 /** Why this deployment cannot write a set now. */
-export type WriteRefusal = "writes_disabled" | "token_missing" | "not_primary" | "busy";
+export type WriteRefusal =
+  | "writes_disabled"
+  | "token_missing"
+  | "not_primary"
+  | "busy"
+  | "github_template_writes_disabled"
+  | "github_app_required"
+  | "github_write_permission_missing";
 
 export interface ChangeSetSummary {
   id: number;

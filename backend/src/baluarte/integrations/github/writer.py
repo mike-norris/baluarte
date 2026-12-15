@@ -1,10 +1,12 @@
-"""The GitHub writer for fixes (ADR-0027, docs/GITHUB_FIXES.md).
+"""The GitHub writers for fixes (ADR-0027, docs/GITHUB_FIXES.md) and change sets (ADR-0028,
+docs/GITHUB_CHANGE_SETS.md).
 
-It sends only the two fix requests, each once: never retried, redirects not followed, and only the
-method, path and status logged. Its token is minted for one repository with repository
-administration write. Reads, including the check after a write, go through ``GitHubClient`` with a
-collection token. Values are fixed here rather than taken from the caller, so it can make a
-repository less visible but never more, and can only add a ruleset, never change or remove one.
+Each sends only its own requests, each once: redirects are not followed, and only the method, path
+and status are logged. Its token is minted for one repository with repository administration
+write. Reads, including the check after a write, go through ``GitHubClient`` with a collection
+token. The fix writer's values are fixed here, so it can make a repository less visible but never
+more, and can only add a ruleset. The change set writer changes only the settings change sets put
+in force, and rulesets only by the name Baluarte gives its own; the caller retries.
 """
 
 import logging
@@ -25,6 +27,7 @@ __all__ = [
     "GITHUB_WRITES",
     "RESTRICTED",
     "RULESET_RULES",
+    "GitHubTemplateWriter",
     "GitHubWriter",
     "WriteResult",
     "ruleset_body",
@@ -38,6 +41,7 @@ GITHUB_TEMPLATE_WRITES = "BALUARTE_GITHUB_TEMPLATE_WRITES"
 # The visibility levels a repository may be restricted to; internal exists on Enterprise Cloud.
 RESTRICTED = ("private", "internal")
 FULL_NAME = re.compile(r"^[A-Za-z0-9-]{1,39}/[A-Za-z0-9._-]{1,100}$")
+_RULESET_ID = re.compile(r"^[0-9]{1,18}$")
 
 
 def writes_enabled() -> bool:
@@ -90,7 +94,19 @@ def _full_name(full_name: str) -> str:
     return full_name
 
 
-class GitHubWriter:
+def _branch(branch: str) -> str:
+    if not branch or any(c in branch for c in "*?[]\\") or branch.startswith("refs/"):
+        raise ValueError("one branch by name, without wildcards")
+    return branch
+
+
+def _ruleset(ruleset_id: int) -> str:
+    if not _RULESET_ID.fullmatch(str(ruleset_id)):
+        raise ValueError("a ruleset ID is a positive number")
+    return str(ruleset_id)
+
+
+class _RepositoryWriter:
     def __init__(
         self,
         auth: AppAuth,
@@ -122,7 +138,7 @@ class GitHubWriter:
     def __exit__(self, *_: object) -> None:
         self.close()
 
-    def _send(self, method: str, path: str, body: dict[str, Any]) -> WriteResult:
+    def _send(self, method: str, path: str, body: dict[str, Any] | None = None) -> WriteResult:
         try:
             authorization = self._auth.header(self._http)
         except GitLabError as error:
@@ -141,7 +157,16 @@ class GitHubWriter:
         except ValueError:
             answer = None
         logger.info("github: %s %s -> %s", method, path, response.status_code)
-        return WriteResult(method, path, response.status_code, answer)
+        retry_after = None
+        try:
+            retry_after = float(response.headers.get("retry-after", ""))
+        except ValueError:
+            pass
+        return WriteResult(method, path, response.status_code, answer, retry_after=retry_after)
+
+
+class GitHubWriter(_RepositoryWriter):
+    """The two fix requests."""
 
     def restrict_visibility(self, full_name: str, visibility: str) -> WriteResult:
         if visibility not in RESTRICTED:
@@ -151,6 +176,58 @@ class GitHubWriter:
     def protect_branch(self, full_name: str, branch: str) -> WriteResult:
         """Add an active ruleset that keeps ``branch`` from deletion and force pushes and takes
         changes by pull request only, with no bypass."""
-        if not branch or any(c in branch for c in "*?[]\\") or branch.startswith("refs/"):
-            raise ValueError("one branch by name, without wildcards")
-        return self._send("POST", f"/repos/{_full_name(full_name)}/rulesets", ruleset_body(branch))
+        body = ruleset_body(_branch(branch))
+        return self._send("POST", f"/repos/{_full_name(full_name)}/rulesets", body)
+
+
+SECURITY = ("secret_scanning", "secret_scanning_push_protection")
+VISIBILITIES = ("private", "internal", "public")
+
+
+class GitHubTemplateWriter(_RepositoryWriter):
+    """The requests change sets send, each to one repository."""
+
+    def set_visibility(self, full_name: str, visibility: str) -> WriteResult:
+        if visibility not in VISIBILITIES:
+            raise ValueError("visibility is private, internal or public")
+        return self._send("PATCH", f"/repos/{_full_name(full_name)}", {"visibility": visibility})
+
+    def set_topics(self, full_name: str, topics: list[str]) -> WriteResult:
+        return self._send(
+            "PUT", f"/repos/{_full_name(full_name)}/topics", {"names": sorted(topics)}
+        )
+
+    def set_security(self, full_name: str, features: dict[str, bool]) -> WriteResult:
+        """Turn secret scanning or push protection on or off."""
+        if not features or set(features) - set(SECURITY):
+            raise ValueError(f"only {', '.join(SECURITY)}")
+        body = {name: {"status": "enabled" if on else "disabled"} for name, on in features.items()}
+        return self._send(
+            "PATCH", f"/repos/{_full_name(full_name)}", {"security_and_analysis": body}
+        )
+
+    def set_vulnerability_alerts(self, full_name: str, on: bool) -> WriteResult:
+        """Dependabot alerts, which Dependabot security updates need first."""
+        method = "PUT" if on else "DELETE"
+        return self._send(method, f"/repos/{_full_name(full_name)}/vulnerability-alerts")
+
+    def set_security_updates(self, full_name: str, on: bool) -> WriteResult:
+        method = "PUT" if on else "DELETE"
+        return self._send(method, f"/repos/{_full_name(full_name)}/automated-security-fixes")
+
+    def create_ruleset(
+        self, full_name: str, branch: str, rules: list[dict[str, Any]]
+    ) -> WriteResult:
+        body = {**ruleset_body(_branch(branch)), "rules": rules}
+        return self._send("POST", f"/repos/{_full_name(full_name)}/rulesets", body)
+
+    def update_ruleset(
+        self, full_name: str, ruleset_id: int, rules: list[dict[str, Any]]
+    ) -> WriteResult:
+        """Replace the rules of Baluarte's own ruleset; its name, target and bypass stay."""
+        path = f"/repos/{_full_name(full_name)}/rulesets/{_ruleset(ruleset_id)}"
+        return self._send("PUT", path, {"rules": rules})
+
+    def delete_ruleset(self, full_name: str, ruleset_id: int) -> WriteResult:
+        path = f"/repos/{_full_name(full_name)}/rulesets/{_ruleset(ruleset_id)}"
+        return self._send("DELETE", path)

@@ -1195,9 +1195,12 @@ export const helpTopics: readonly HelpTopic[] = [
         </p>
         <p>
           An approved set is applied in stages only when the deployment turns template writes on and
-          an admin stores a template write token in Settings. Each setting is read again first, a
-          value someone changed since is left alone, and each write is read back. A set can be
-          continued, cancelled and rolled back; changes that cannot be fully undone are named before
+          an admin stores a template write token in Settings. On GitHub it needs{" "}
+          <code>BALUARTE_GITHUB_TEMPLATE_WRITES=true</code> and the connection's App with
+          Administration write instead, and protection is changed only in Baluarte's own ruleset.
+          Each setting is read again first, a value someone changed since is left alone, and each
+          write is read back. A set can be continued, cancelled and rolled back; changes that cannot
+          be fully undone, such as making a public GitHub repository private, are named before
           applying.
         </p>
         <p>

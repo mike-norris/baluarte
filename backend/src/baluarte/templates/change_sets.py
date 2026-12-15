@@ -335,7 +335,8 @@ def _target(
     changes: list[dict[str, Any]] = []
     skipped: list[dict[str, str]] = []
     unchanged: list[str] = []
-    for key, after in wanted_values.items():
+    for key in _in_order(wanted_values, instance.provider):
+        after = wanted_values[key]
         support, note = SUPPORT[key][instance.provider]
         if key == "labels_consistent":
             skipped.append(
@@ -533,14 +534,24 @@ def totals(document: Mapping[str, Any]) -> Totals:
     )
 
 
+def _in_order(wanted: Mapping[str, Any], provider: str) -> list[str]:
+    """The keys in the order they are applied: as the schema lists them, except that on GitHub
+    visibility goes last, since a private repository on GitHub Free takes no branch rules."""
+    order = list(SUPPORT)
+    if provider == "github":
+        order.append(order.pop(order.index("visibility")))
+    return sorted(wanted, key=order.index)
+
+
 def fingerprint(document: Mapping[str, Any]) -> str:
-    """What approval relies on: targets, values and skips, without evidence times or wording."""
+    """What approval relies on: targets, values and skips, without evidence times, wording or
+    order (stored settings come back in another key order)."""
     shape = [
         [
             target["project"]["id"],
-            [[c["key"], c["before"], c["after"]] for c in target["changes"]],
-            [[s["key"], s["code"]] for s in target["skipped"]],
-            target["unchanged"],
+            sorted([c["key"], c["before"], c["after"]] for c in target["changes"]),
+            sorted([s["key"], s["code"]] for s in target["skipped"]),
+            sorted(target["unchanged"]),
         ]
         for target in document["targets"]
     ]
