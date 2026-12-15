@@ -19,6 +19,16 @@ the API or the database schema; the release notes say how to upgrade.
   changes are left to people (a new `manual` skip, *Left to people*) when classic protection or
   another ruleset covers the default branch; enabling code scanning is `manual`; tags are
   synchronized as `key-value` topics.
+- **Change sets applied on GitHub** (M25.3): with `BALUARTE_GITHUB_TEMPLATE_WRITES` on and the
+  App's Administration permission at *Read and write*, approved GitHub sets are applied and rolled
+  back like GitLab ones: visibility, topics, Baluarte's own ruleset for protection and approvals,
+  secret scanning, push protection and Dependabot security updates (turning on Dependabot alerts
+  first when needed). Making a public repository private must be acknowledged before applying.
+
+### Fixed
+
+- A change set whose settings the database returned in a different order could be refused as
+  stale at approval.
 
 ## [0.3.0]
 

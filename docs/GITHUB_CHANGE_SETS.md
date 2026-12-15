@@ -10,7 +10,7 @@ Roadmap M25. Decided in [ADR-0028](architecture/ADR-0028-github-change-sets.md).
 |---|---|---|
 | M25.1 | Write access and collection: `BALUARTE_GITHUB_TEMPLATE_WRITES`, a change set token purpose, repository topics and Baluarte's own ruleset collected as evidence, the connection page showing whether change sets are allowed, and each request below checked against the test organization | Built |
 | M25.2 | Change sets built for GitHub: every setting GitHub supports becomes a change instead of an `unsupported` skip, with GitHub's skips, warnings and irreversible effects | Built |
-| M25.3 | Change sets applied on GitHub: the worker writes, reads back, rolls back and verifies through collection, tested against the scripted GitHub | Planned |
+| M25.3 | Change sets applied on GitHub: the worker writes, reads back, rolls back and verifies through collection, tested against the scripted GitHub | Done |
 | M25.4 | Label plans on GitHub: plans per repository, `BALUARTE_GITHUB_LABEL_WRITES`, and the App's Issues permission raised to write when an administrator allows it | Planned |
 | M25.5 | Acceptance against the test organization; docs, help, Helm and Compose brought up to date | Planned |
 
@@ -71,9 +71,22 @@ Each change is then applied as on GitLab ([Execution](CONFIGURATION_TEMPLATES.md
 - read again with a collection token first: `skipped` when it already has the wanted value, `out_of_date` when it shows neither the value the set was built from nor the wanted one, and for protection, `manual` when another rule now covers the branch;
 - one write with a token for that repository alone, then read back: `applied` only when it shows the wanted value;
 - on a rate limit (honouring `Retry-After` and GitHub's secondary limits), a server error or no answer, read again and write again only while the old value remains, at most three attempts;
-- the plan-refused `403` asking to upgrade is `unsupported` with nothing written, and the other changes still run.
+- the plan-refused `403` asking to upgrade is `out_of_date` with nothing written, and the other changes still run.
 
 **Rolling back** writes each recorded previous value back while GitHub still shows the value written, in reverse order: the previous visibility, the previous topics, the previous ruleset (or deleting it when the set created it), and a security feature turned off again. A private repository made public by a rollback has the effects already disclosed. After every run `github.collect` is queued, so drift and the evidence check follow from new evidence. Writes, outcomes and runs are audited with the change set events, with the provider in their details.
+
+### As built (M25.3)
+
+- `baluarte.templates.github_execute` reads, writes and undoes each setting on GitHub; `baluarte.templates.execute` runs GitLab and GitHub sets through the same loop, so staging, pausing, cancelling, resuming a stopped write and the separation of duties are unchanged. `GitHubTemplateWriter` sends only the requests below, each to one repository, with a token minted for that repository with Administration write; reads use the collection token.
+- Checked against throwaway public repositories before relying on the answers:
+  - **Visibility** is `PATCH /repos/{owner}/{repo}`. The new value reads back at once, but a second change within about ten seconds is refused with `422` *A previous visibility change is still in progress*; that answer is retried like a server error. Making a public repository private removes its stars and watchers and detaches its forks, so it is disclosed and acknowledged before applying, as removing a protection is on GitLab.
+  - **Topics** are `PUT …/topics` with the whole list.
+  - **Protection and approvals** create, change or delete Baluarte's own ruleset, `Baluarte: protect <branch>`, found by name. A change replaces only the ruleset's `rules` (name, target and bypass stay) and keeps rules it does not manage. Classic protection or another ruleset covering the branch when the change is applied makes it `manual`. Rules that GitHub Free refuses on the repository make the change `out_of_date`.
+  - **Security features**: secret scanning and push protection through `security_and_analysis`; Dependabot security updates through `…/automated-security-fixes`, which GitHub refuses until Dependabot alerts are on, so alerts are turned on first when they are off. Rolling back turns off only what the set turned on, alerts included.
+- On GitHub, visibility is applied after the other settings of a repository, since a private repository on GitHub Free takes no branch rules.
+- Rebuilding a set to check it is not stale no longer depends on the order of its stored settings; before, a set with settings in a different order than the database returns them could read as stale at approval.
+- `apply_started` and `rollback_started` audit events carry the provider. Each run queues `github.collect` for the connection.
+- Tested against the scripted GitHub (`tests/test_github_change_set_apply.py`); the live run is M25.5.
 
 ## Label plans on GitHub (M25.4)
 
