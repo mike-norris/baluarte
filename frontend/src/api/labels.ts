@@ -161,14 +161,7 @@ export interface OwnerLabels extends AsOfAnswer {
 }
 
 export type LabelPlanState =
-  | "draft"
-  | "submitted"
-  | "approved"
-  | "rejected"
-  | "applying"
-  | "applied"
-  | "failed"
-  | "expired";
+  "draft" | "submitted" | "approved" | "rejected" | "applying" | "applied" | "failed" | "expired";
 
 export const labelPlanStates: readonly LabelPlanState[] = [
   "draft",
@@ -211,6 +204,9 @@ export interface ManualItem {
 export type ApplyBlock =
   | "label_writes_disabled"
   | "write_token_missing"
+  | "github_label_writes_disabled"
+  | "github_app_required"
+  | "github_issues_permission_missing"
   | "not_approved"
   | "expired"
   | "taxonomy_changed";
@@ -229,6 +225,8 @@ export interface LabelPlanSummary {
 }
 
 export interface LabelPlan extends Omit<LabelPlanSummary, "steps" | "manual"> {
+  /** Where the plan is applied; older responses leave it out (GitLab). */
+  provider?: "gitlab" | "github";
   steps: LabelPlanStep[];
   manual: ManualItem[];
   digest_valid: boolean;
@@ -276,6 +274,9 @@ export const labelRefusalReasons: Record<string, string> = {
   not_proposed: "it was already decided",
   label_writes_disabled: "label writes are turned off for this deployment",
   write_token_missing: "no label write token is set",
+  github_label_writes_disabled: "label plans on GitHub are turned off for this deployment",
+  github_app_required: "the connection uses a token; only GitHub App connections apply label plans",
+  github_issues_permission_missing: "the GitHub App's Issues permission is not Read and write",
   not_approved: "the plan is not approved",
   plan_expired: "the plan has expired",
   expired: "the plan has expired",
@@ -297,6 +298,12 @@ export const applyBlockText: Record<ApplyBlock, string> = {
   label_writes_disabled:
     "Label writes are turned off for this deployment (BALUARTE_LABEL_WRITES is not true).",
   write_token_missing: "No label write token is set. An administrator can add one in Settings.",
+  github_label_writes_disabled:
+    "Label plans on GitHub are turned off for this deployment (BALUARTE_GITHUB_LABEL_WRITES is not true).",
+  github_app_required:
+    "The connection uses a token; only GitHub App connections apply label plans.",
+  github_issues_permission_missing:
+    "The GitHub App's Issues permission is not Read and write. The Connections page shows how to raise it.",
   not_approved: "The plan must be approved before it can be applied.",
   expired: "The plan has expired. Create a new plan from a fresh read.",
   taxonomy_changed:
@@ -305,9 +312,7 @@ export const applyBlockText: Record<ApplyBlock, string> = {
 
 /** A sentence for each reason the plan can't be applied; unknown codes read as words. */
 export function applyBlocks(reasons: readonly string[]): string[] {
-  return reasons.map(
-    (code) => applyBlockText[code as ApplyBlock] ?? `${code.replace(/_/g, " ")}.`,
-  );
+  return reasons.map((code) => applyBlockText[code as ApplyBlock] ?? `${code.replace(/_/g, " ")}.`);
 }
 
 export function getTaxonomy(asOf: string | null, signal?: AbortSignal): Promise<TaxonomyView> {

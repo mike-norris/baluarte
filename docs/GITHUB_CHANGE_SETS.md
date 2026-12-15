@@ -11,7 +11,7 @@ Roadmap M25. Decided in [ADR-0028](architecture/ADR-0028-github-change-sets.md).
 | M25.1 | Write access and collection: `BALUARTE_GITHUB_TEMPLATE_WRITES`, a change set token purpose, repository topics and Baluarte's own ruleset collected as evidence, the connection page showing whether change sets are allowed, and each request below checked against the test organization | Built |
 | M25.2 | Change sets built for GitHub: every setting GitHub supports becomes a change instead of an `unsupported` skip, with GitHub's skips, warnings and irreversible effects | Built |
 | M25.3 | Change sets applied on GitHub: the worker writes, reads back, rolls back and verifies through collection, tested against the scripted GitHub | Done |
-| M25.4 | Label plans on GitHub: plans per repository, `BALUARTE_GITHUB_LABEL_WRITES`, and the App's Issues permission raised to write when an administrator allows it | Planned |
+| M25.4 | Label plans on GitHub: plans per repository, `BALUARTE_GITHUB_LABEL_WRITES`, and the App's Issues permission raised to write when an administrator allows it | Done |
 | M25.5 | Acceptance against the test organization; docs, help, Helm and Compose brought up to date | Planned |
 
 ## Write access (M25.1)
@@ -103,6 +103,15 @@ GitHub labels belong to each repository, so a GitHub label plan's owners are the
 - **Its own switch.** `BALUARTE_GITHUB_LABEL_WRITES=true` (Helm `github.labelWrites`), separate from the GitLab `BALUARTE_LABEL_WRITES`. Refusals: `github_label_writes_disabled`, `github_app_required`, `github_issues_permission_missing`.
 - **Applying** follows GitLab label plans: each label read first, one write, read back, and the plan stops at the first failure with the remaining steps `not_run`. A label collection is queued afterwards.
 - At most 500 repositories per plan, as for groups and projects.
+
+### As built (M25.4)
+
+- Creating a plan on a GitHub connection reads the labels of each repository in scope with the collection token and records them (`baluarte.integrations.github.repositories.record_labels`); the `409 provider_not_supported` refusal is gone. Steps name the GitHub requests: `POST /repos/{owner}/{repo}/labels`, and `PATCH …/labels/{name}` with the label's current name.
+- Applying reads and writes through the same step logic as GitLab (`Site` in `baluarte.labels.plans`). `GitHubLabelWriter` sends colours as six hex digits without `#` and always sends a description, so an empty one clears it. Each repository is written with a token narrowed to `issues: write` and `metadata: read` for that repository (`AppAuth.for_repository(…, writes="issues")`), refused before asking GitHub when the installation does not grant Issues write.
+- Collection records a second write probe, `repos.issues_write`, beside `repos.administration_write`. The Connections page shows a third panel, *Label plans*, with the App's Issues permission, the switch and how to raise the permission.
+- The plan's `provider` is returned, so a GitHub plan says *Apply in GitHub* and *GitHub answered*.
+- After a run, `github.collect` is queued for the connection instead of the GitLab label collection.
+- Tested against the scripted GitHub (`tests/test_github_label_plans.py`); the live run is M25.5.
 
 ## Acceptance (M25.5)
 

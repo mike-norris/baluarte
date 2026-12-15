@@ -1312,10 +1312,12 @@ export const helpTopics: readonly HelpTopic[] = [
         />
         <h2 className="h3">Fixing drift with a label plan</h2>
         <p>
-          A <Link to="/labels/plans">label plan</Link> lists the GitLab changes that would remove
-          the drift. Another person approves it with <strong>Approve this digest</strong>, then{" "}
-          <strong>Apply in GitLab</strong> makes the changes. Applying needs label writes switched
-          on in the deployment and a label write token in Settings; without them, follow the plan by
+          A <Link to="/labels/plans">label plan</Link> lists the changes that would remove the
+          drift. Another person approves it with <strong>Approve this digest</strong>, then{" "}
+          <strong>Apply in GitLab</strong> (or <strong>Apply in GitHub</strong>) makes the changes.
+          Applying needs label writes switched on in the deployment and a label write token in
+          Settings; on GitHub it needs <code>BALUARTE_GITHUB_LABEL_WRITES=true</code> and the
+          App&apos;s Issues permission at Read and write instead. Without them, follow the plan by
           hand. A plan not applied within 24 hours expires.
         </p>
       </>

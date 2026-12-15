@@ -171,13 +171,27 @@ def read_all_labels(
     provenance: Provenance | None = None,
 ) -> dict[str, int]:
     """Read and record each in-scope repository's labels; counts by status."""
+    repositories = [
+        (row_id, full_name)
+        for row_id, full_name, _, in_scope in targets(engine, connection.id)
+        if in_scope
+    ]
+    return record_labels(client, engine, connection.id, repositories, provenance)
+
+
+def record_labels(
+    client: GitHubClient,
+    engine: Engine,
+    connection_id: int,
+    repositories: Iterable[tuple[int, str]],
+    provenance: Provenance | None = None,
+) -> dict[str, int]:
+    """Read and record the labels of ``repositories`` (row ID, full name); counts by status."""
     counts: dict[str, int] = {}
-    for row_id, full_name, _, in_scope in targets(engine, connection.id):
-        if not in_scope:
-            continue
+    for row_id, full_name in repositories:
         observed = read_labels(client, row_id, full_name)
         with Session(engine) as db:
-            record(db, connection.id, "project_id", [observed], provenance)
+            record(db, connection_id, "project_id", [observed], provenance)
             db.commit()
         _count(counts, observed)
     return counts

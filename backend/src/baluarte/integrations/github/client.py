@@ -62,6 +62,19 @@ READ_PERMISSIONS = (
 )
 # What a fix's token asks for, for its one repository (docs/GITHUB_FIXES.md).
 FIX_PERMISSIONS = {"administration": "write", "metadata": "read"}
+LABEL_PERMISSIONS = {"issues": "write", "metadata": "read"}
+# What a repository-scoped token writes: its permissions, and the refusal when not granted.
+_WRITES = {
+    "administration": (
+        FIX_PERMISSIONS,
+        "The GitHub App's Administration permission is not Read and write, so it cannot apply "
+        "fixes",
+    ),
+    "issues": (
+        LABEL_PERMISSIONS,
+        "The GitHub App's Issues permission is not Read and write, so it cannot apply label plans",
+    ),
+}
 
 __all__ = [
     "API_URL",
@@ -110,9 +123,9 @@ class AppAuth:
     installation access token, cached until shortly before it expires.
 
     The token is narrowed to its purpose (ADR-0027). Without ``repository_id`` it reads only,
-    with the read permissions the installation grants. With one, it may write repository
-    administration on that repository and nothing else, and is refused before asking GitHub
-    when the installation does not grant Administration write.
+    with the read permissions the installation grants. With one, it may write ``writes``
+    (repository administration, or issues for labels) on that repository and nothing else, and
+    is refused before asking GitHub when the installation does not grant that write.
     """
 
     def __init__(
@@ -122,10 +135,14 @@ class AppAuth:
         private_key: str,
         clock: Callable[[], datetime] = lambda: datetime.now(UTC),
         repository_id: int | None = None,
+        writes: str = "administration",
     ) -> None:
+        if writes not in _WRITES:
+            raise ValueError(f"a token writes one of {', '.join(_WRITES)}")
         self.app_id = app_id
         self.installation_id = installation_id
         self.repository_id = repository_id
+        self.writes = writes
         self._key = private_key
         self._clock = clock
         self._token: str | None = None
@@ -133,10 +150,15 @@ class AppAuth:
         # What the installation grants, as GitHub last reported it when a token was minted.
         self.granted: dict[str, str] | None = None
 
-    def for_repository(self, repository_id: int) -> "AppAuth":
-        """The same installation, with tokens that write administration on one repository."""
+    def for_repository(self, repository_id: int, writes: str = "administration") -> "AppAuth":
+        """The same installation, with tokens that write ``writes`` on one repository."""
         return AppAuth(
-            self.app_id, self.installation_id, self._key, self._clock, repository_id=repository_id
+            self.app_id,
+            self.installation_id,
+            self._key,
+            self._clock,
+            repository_id=repository_id,
+            writes=writes,
         )
 
     def app_jwt(self) -> str:
@@ -177,12 +199,10 @@ class AppAuth:
             if not reads:
                 raise Forbidden("The installation grants none of the permissions Baluarte reads")
             return {"permissions": reads}
-        if self.granted.get("administration") != "write":
-            raise Forbidden(
-                "The GitHub App's Administration permission is not Read and write, so it cannot "
-                "apply fixes"
-            )
-        return {"permissions": FIX_PERMISSIONS, "repository_ids": [self.repository_id]}
+        permissions, refusal = _WRITES[self.writes]
+        if self.granted.get(self.writes) != "write":
+            raise Forbidden(refusal)
+        return {"permissions": permissions, "repository_ids": [self.repository_id]}
 
     def header(self, http: httpx.Client) -> str:
         now = self._clock()

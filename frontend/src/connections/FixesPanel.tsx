@@ -15,6 +15,7 @@ const kinds = {
       "An approved remediation plan can make a repository private or protect its default branch.",
     switchName: "BALUARTE_GITHUB_WRITES",
     allow: "To allow fixes",
+    permission: "Administration",
   },
   change_sets: {
     title: "Change sets",
@@ -23,12 +24,22 @@ const kinds = {
       "branch protection, approvals, security features and topics.",
     switchName: "BALUARTE_GITHUB_TEMPLATE_WRITES",
     allow: "To allow change sets",
+    permission: "Administration",
+  },
+  label_plans: {
+    title: "Label plans",
+    intro:
+      "An approved label plan can create labels on repositories and rename or recolour them in " +
+      "place; it never deletes one.",
+    switchName: "BALUARTE_GITHUB_LABEL_WRITES",
+    allow: "To allow label plans",
+    permission: "Issues",
   },
 } as const;
 
 /**
- * Whether approved fixes (ADR-0027) or change sets (ADR-0028) can be applied to a GitHub
- * connection, and how to allow them: raise the App's Administration permission, then the switch.
+ * Whether approved fixes (ADR-0027), change sets or label plans (ADR-0028) can be applied to a
+ * GitHub connection, and how to allow them: raise the App's permission, then the switch.
  */
 export function FixesPanel({ kind, access }: { kind: keyof typeof kinds; access: GitHubFixes }) {
   const text = kinds[kind];
@@ -47,7 +58,7 @@ export function FixesPanel({ kind, access }: { kind: keyof typeof kinds; access:
         rows={[
           ["Connected through", access.app ? "A GitHub App" : "A token: writes need a GitHub App"],
           [
-            "App's Administration permission",
+            `App's ${text.permission} permission`,
             access.app ? permissionLabels[access.permission] : "—",
           ],
           [
@@ -62,8 +73,8 @@ export function FixesPanel({ kind, access }: { kind: keyof typeof kinds; access:
           <ol className="mb-0">
             <li>
               On GitHub, open the organization&apos;s settings, then Developer settings, GitHub Apps
-              and this App. Under Permissions, set the repository permission Administration to Read
-              and write, and save.
+              and this App. Under Permissions, set the repository permission {text.permission} to
+              Read and write, and save.
             </li>
             <li>
               An organization owner accepts the new permission: organization settings, GitHub Apps,

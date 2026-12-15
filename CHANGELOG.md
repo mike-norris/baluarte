@@ -19,6 +19,10 @@ the API or the database schema; the release notes say how to upgrade.
   changes are left to people (a new `manual` skip, *Left to people*) when classic protection or
   another ruleset covers the default branch; enabling code scanning is `manual`; tags are
   synchronized as `key-value` topics.
+- **Label plans on GitHub** (M25.4): with `BALUARTE_GITHUB_LABEL_WRITES` on (Helm
+  `github.labelWrites`) and the App's Issues permission at *Read and write*, label plans create,
+  rename and recolour labels on each GitHub repository, as on GitLab; nothing is deleted. The
+  Connections page shows a *Label plans* panel.
 - **Change sets applied on GitHub** (M25.3): with `BALUARTE_GITHUB_TEMPLATE_WRITES` on and the
   App's Administration permission at *Read and write*, approved GitHub sets are applied and rolled
   back like GitLab ones: visibility, topics, Baluarte's own ruleset for protection and approvals,

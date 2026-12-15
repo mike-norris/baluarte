@@ -40,14 +40,18 @@ interface PlanDecisionProps<Plan extends DecidablePlan> {
   maxNote: number;
   send: (action: PlanAction, note: string) => Promise<Plan>;
   onChanged: (plan: Plan, action: PlanAction) => void;
+  /** Where the plan is applied, as shown: GitLab unless said otherwise. */
+  provider?: string;
 }
 
-const titles: Record<PlanAction, string> = {
-  submit: "Submit this plan for approval?",
-  approve: "Approve this plan?",
-  reject: "Reject this plan?",
-  apply: "Apply this plan in GitLab?",
-};
+function titleOf(action: PlanAction, provider: string): string {
+  return {
+    submit: "Submit this plan for approval?",
+    approve: "Approve this plan?",
+    reject: "Reject this plan?",
+    apply: `Apply this plan in ${provider}?`,
+  }[action];
+}
 
 const confirmLabels: Record<PlanAction, string> = {
   submit: "Confirm submission",
@@ -79,6 +83,7 @@ export function PlanDecision<Plan extends DecidablePlan>({
   maxNote,
   send,
   onChanged,
+  provider = "GitLab",
 }: PlanDecisionProps<Plan>) {
   const { refresh } = useAuth();
   const { chosen } = useAsOfState();
@@ -245,13 +250,13 @@ export function PlanDecision<Plan extends DecidablePlan>({
               }}
             >
               <IconPlayerPlay size={18} className="icon" aria-hidden="true" />
-              Apply in GitLab
+              {`Apply in ${provider}`}
             </button>
           ))}
       </DecisionBar>
       <Dialog
         open={open !== null}
-        title={open ? titles[open] : ""}
+        title={open ? titleOf(open, provider) : ""}
         onClose={() => {
           if (!sending) setOpen(null);
         }}

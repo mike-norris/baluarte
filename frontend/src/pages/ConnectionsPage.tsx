@@ -515,6 +515,9 @@ function ConnectionCard({
       {manage && connection.change_sets && (
         <FixesPanel kind="change_sets" access={connection.change_sets} />
       )}
+      {manage && connection.label_plans && (
+        <FixesPanel kind="label_plans" access={connection.label_plans} />
+      )}
       {manage && (
         <div className="d-flex flex-wrap gap-2">
           {connection.provider === "gitlab" && (

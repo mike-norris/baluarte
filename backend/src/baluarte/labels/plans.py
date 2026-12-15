@@ -6,17 +6,21 @@ everything else becomes a manual item with its reason.
 
 The creator never approves their own plan (enforced again by a trigger), and approval is bound to
 the digest reviewed. Applying needs ``BALUARTE_LABEL_WRITES=true``, a stored write token and the
-same taxonomy in force. Each write is sent once, never retried, after a read shows the label
-unchanged since planning, and is read back; the plan stops at the first refusal or mismatch.
+same taxonomy in force; on GitHub, where each repository is its own root, it needs
+``BALUARTE_GITHUB_LABEL_WRITES=true`` and the connection's App with Issues write instead. Each
+write is sent once, never retried, after a read shows the label unchanged since planning, and is
+read back; the plan stops at the first refusal or mismatch.
 """
 
 import hashlib
 import json
 import logging
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterator, Sequence
+from contextlib import AbstractContextManager, ExitStack, contextmanager
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from typing import Any, Literal
+from urllib.parse import quote
 
 import httpx
 from sqlalchemy import Engine, and_, case, func, select, update
@@ -24,7 +28,8 @@ from sqlalchemy.orm import Session
 
 from baluarte import audit
 from baluarte.audit import details_digest
-from baluarte.configuration.crypto import load_secret_box
+from baluarte.configuration.crypto import SecretUnavailable, load_secret_box
+from baluarte.connections import ConnectionRefused, github_connection, payload_for
 from baluarte.db.models import (
     LABEL_PLAN_HOURS,
     MAX_LABEL_PLAN_STEPS,
@@ -32,10 +37,14 @@ from baluarte.db.models import (
     LabelPlan,
     LabelTaxonomy,
 )
+from baluarte.integrations.github import writer as github_writer
+from baluarte.integrations.github.capabilities import LABEL_PROBE, fix_permission
+from baluarte.integrations.github.client import AppAuth, GitHubClient
+from baluarte.integrations.github.repositories import read_labels as read_github_labels
 from baluarte.integrations.gitlab.client import GitLabClient, GitLabError
 from baluarte.integrations.gitlab.label_writer import LabelWriter, WriteResult
 from baluarte.integrations.gitlab.labels import Owner, read_labels
-from baluarte.integrations.gitlab.settings import load_gitlab_settings
+from baluarte.integrations.gitlab.settings import GitLabSettings, load_gitlab_settings
 from baluarte.jobs import queue
 from baluarte.jobs.queue import ClaimedJob
 from baluarte.labels import write_token
@@ -137,8 +146,28 @@ class Built:
     manual: list[dict[str, Any]] = field(default_factory=list)
 
 
+def _request(provider: str, item: DriftItem, action: Action) -> dict[str, str]:
+    """The request a step sends, shown in the plan."""
+    if provider == "github":
+        labels = f"/repos/{item.owner.path}/labels"
+        if action == "create":
+            return {"method": "POST", "path": labels}
+        current = (item.observed or {}).get("name") or item.label or ""
+        return {"method": "PATCH", "path": f"{labels}/{quote(str(current), safe='')}"}
+    if action == "create":
+        return {"method": "POST", "path": f"/groups/{item.owner.gitlab_id}/labels"}
+    return {
+        "method": "PUT",
+        "path": f"/{item.owner.type}s/{item.owner.gitlab_id}/labels/{item.label_id}",
+    }
+
+
 def build(
-    instance_id: int, spec: TaxonomySpec, items: Sequence[DriftItem], groups: Sequence[str]
+    instance_id: int,
+    spec: TaxonomySpec,
+    items: Sequence[DriftItem],
+    groups: Sequence[str],
+    provider: str = "gitlab",
 ) -> Built:
     """The steps and manual items that address ``items`` within the plan's ``groups``."""
     wanted = {label.name: label for label in spec.labels}
@@ -164,13 +193,7 @@ def build(
     ) -> dict[str, Any]:
         owner = item.owner.as_dict()
         label = item.label or ""
-        if action == "create":
-            request = {"method": "POST", "path": f"/groups/{item.owner.gitlab_id}/labels"}
-        else:
-            request = {
-                "method": "PUT",
-                "path": f"/{item.owner.type}s/{item.owner.gitlab_id}/labels/{item.label_id}",
-            }
+        request = _request(provider, item, action)
         observation = item.observations[0]
         return {
             "owner": owner,
@@ -292,7 +315,7 @@ def create(
     Raises NothingToPlan when nothing in scope drifts, and ScopeTooLarge for too many steps.
     """
     expire_due(db)
-    built = build(instance.id, spec_of(taxonomy), items, groups)
+    built = build(instance.id, spec_of(taxonomy), items, groups, instance.provider)
     if not built.steps and not built.manual:
         raise NothingToPlan("Nothing in the plan's scope drifts from the taxonomy")
     if len(built.steps) > MAX_LABEL_PLAN_STEPS:
@@ -440,14 +463,19 @@ def decide(
 def apply_refusals(db: Session, row: LabelPlan) -> list[str]:
     """Why the plan cannot be applied now (codes); empty when it can."""
     reasons: list[str] = []
-    try:
-        enabled = write_token.writes_enabled()
-    except ConfigurationError:
-        enabled = False
-    if not enabled:
-        reasons.append("label_writes_disabled")
-    if not write_token.status(db).set:
-        reasons.append("write_token_missing")
+    instance = db.get_one(GitLabInstance, row.instance_id)
+    if instance.provider == "github":
+        if not _switch(github_writer.label_writes_enabled):
+            reasons.append("github_label_writes_disabled")
+        if instance.auth_kind != "app":
+            reasons.append("github_app_required")
+        elif fix_permission(instance.capability_snapshot, LABEL_PROBE) != "write":
+            reasons.append("github_issues_permission_missing")
+    else:
+        if not _switch(write_token.writes_enabled):
+            reasons.append("label_writes_disabled")
+        if not write_token.status(db).set:
+            reasons.append("write_token_missing")
     state = current_state(db, row)
     if state == "expired":
         reasons.append("expired")
@@ -460,8 +488,21 @@ def apply_refusals(db: Session, row: LabelPlan) -> list[str]:
     return reasons
 
 
+def _switch(enabled: Callable[[], bool]) -> bool:
+    try:
+        return enabled()
+    except ConfigurationError:
+        return False
+
+
 REFUSAL_MESSAGES = {
     "label_writes_disabled": "Label writes are off for this deployment (BALUARTE_LABEL_WRITES).",
+    "github_label_writes_disabled": "Label plans on GitHub are off for this deployment "
+    f"({github_writer.GITHUB_LABEL_WRITES}).",
+    "github_app_required": "The connection uses a token; only GitHub App connections apply "
+    "label plans.",
+    "github_issues_permission_missing": "The GitHub App's Issues permission is not Read and "
+    "write, or the last collection could not tell.",
     "write_token_missing": "No label write token is stored.",
     "expired": "The plan has expired.",
     "not_approved": "Only an approved plan can be applied.",
@@ -538,18 +579,75 @@ class StepOutcome:
     label_id: int | None = None
 
 
+@dataclass(frozen=True)
+class Site:
+    """One provider's way of reading an owner's labels and sending a step's write."""
+
+    read: Callable[[Owner], list[dict[str, Any]]]
+    # (step, the label as read now or None for a create) -> the write's result
+    write: Callable[[dict[str, Any], dict[str, Any] | None], WriteResult]
+    name: str = "GitLab"
+
+
+def _gitlab_site(client: GitLabClient, writer: LabelWriter) -> Site:
+    def write(step: dict[str, Any], _: dict[str, Any] | None) -> WriteResult:
+        owner, intended = step["owner"], step["intended"]
+        if step["action"] == "create":
+            return writer.create_group_label(
+                owner["gitlab_id"], intended["name"], intended["color"], intended.get("description")
+            )
+        return writer.update_label(
+            owner["type"],
+            owner["gitlab_id"],
+            int(step["label_id"]),
+            color=intended["color"],
+            new_name=intended["name"] if step["action"] == "rename" else None,
+            # An empty description clears one the taxonomy does not have.
+            description=intended.get("description") or "",
+        )
+
+    return Site(lambda owner: read_labels(client, owner), write)
+
+
+def _github_labels(client: GitHubClient, owner: Owner) -> list[dict[str, Any]]:
+    observed = read_github_labels(client, 0, owner.path)
+    if observed.payload is None:
+        raise GitLabError(observed.error or f"the labels of {owner.path} could not be read")
+    return list(observed.payload["labels"])
+
+
+def _github_site(
+    client: GitHubClient, writer_for: Callable[[int], github_writer.GitHubLabelWriter]
+) -> Site:
+    """Labels are read with the collection token and written with one for that repository."""
+
+    def write(step: dict[str, Any], current: dict[str, Any] | None) -> WriteResult:
+        owner, intended = step["owner"], step["intended"]
+        writer = writer_for(int(owner["gitlab_id"]))
+        if step["action"] == "create":
+            return writer.create_label(
+                owner["path"], intended["name"], intended["color"], intended.get("description")
+            )
+        return writer.update_label(
+            owner["path"],
+            str((current or {}).get("name")),
+            color=intended["color"],
+            new_name=intended["name"] if step["action"] == "rename" else None,
+            description=intended.get("description") or "",
+        )
+
+    return Site(lambda owner: _github_labels(client, owner), write, "GitHub")
+
+
 def apply_step(
-    client: GitLabClient,
-    writer: LabelWriter,
-    step: dict[str, Any],
-    audit_write: Callable[[WriteResult], None],
+    site: Site, step: dict[str, Any], audit_write: Callable[[WriteResult], None]
 ) -> StepOutcome:
     """Apply one step: read, skip or write once, then read back with the read token."""
     owner_ref = step["owner"]
     owner = Owner(owner_ref["type"], 0, owner_ref["gitlab_id"], owner_ref["path"])
     intended = step["intended"]
     try:
-        labels = read_labels(client, owner)
+        labels = site.read(owner)
     except GitLabError as error:
         return StepOutcome("failed", f"The labels of {owner.path} could not be read: {error}")
     current = _find(labels, step, step.get("label_id"))
@@ -568,9 +666,7 @@ def apply_step(
             return StepOutcome(
                 "failed", f"{owner.path} now defines a variant of {intended['name']!r}."
             )
-        result = writer.create_group_label(
-            owner.gitlab_id, intended["name"], intended["color"], intended.get("description")
-        )
+        result = site.write(step, None)
     else:
         prior = step["prior"] or {}
         if current is None or not _prior_holds(current, prior):
@@ -581,25 +677,17 @@ def apply_step(
             label.get("name") == intended["name"] for label in labels
         ):
             return StepOutcome("failed", f"{owner.path} now already defines {intended['name']!r}.")
-        result = writer.update_label(
-            owner.type,
-            owner.gitlab_id,
-            int(step["label_id"]),
-            color=intended["color"],
-            new_name=intended["name"] if step["action"] == "rename" else None,
-            # An empty description clears one the taxonomy does not have.
-            description=intended.get("description") or "",
-        )
+        result = site.write(step, current)
     audit_write(result)
     if not result.ok:
-        reason = result.error or f"GitLab answered {result.status}"
+        reason = result.error or f"{site.name} answered {result.status}"
         return StepOutcome(
             "failed", f"{result.method} {result.path} failed: {reason}.", result.status
         )
     body = result.body if isinstance(result.body, dict) else {}
     label_id = body.get("id") if type(body.get("id")) is int else step.get("label_id")
     try:
-        after = read_labels(client, owner)
+        after = site.read(owner)
     except GitLabError as error:
         return StepOutcome(
             "failed",
@@ -659,9 +747,75 @@ def _finish(db: Session, row: LabelPlan, failure: tuple[int, str] | None) -> Non
         ),
     )
     # Collect again so drift shows what changed; imported here, the jobs module imports this one.
-    from baluarte.integrations.gitlab.jobs import queue_labels
+    from baluarte.integrations.gitlab.jobs import GITHUB_COLLECT, queue_labels
 
-    queue_labels(db, f"after-plan:{row.id}")
+    if db.get_one(GitLabInstance, row.instance_id).provider == "github":
+        queue.enqueue(
+            db,
+            GITHUB_COLLECT,
+            f"{GITHUB_COLLECT}:after-label-plan:{row.id}",
+            payload_for(row.instance_id),
+        )
+    else:
+        queue_labels(db, f"after-plan:{row.id}")
+
+
+Opened = Callable[[], AbstractContextManager[Site]]
+
+
+@contextmanager
+def _gitlab_opened(
+    settings: GitLabSettings, token: str, transport: httpx.BaseTransport | None
+) -> Iterator[Site]:
+    with (
+        GitLabClient(settings, transport=transport) as client,
+        LabelWriter(settings, token, transport=transport) as writer,
+    ):
+        yield _gitlab_site(client, writer)
+
+
+@contextmanager
+def _github_opened(
+    auth: AppAuth, timeout: float, transport: httpx.BaseTransport | None
+) -> Iterator[Site]:
+    with ExitStack() as stack:
+        client = stack.enter_context(
+            GitHubClient(auth, timeout_seconds=timeout, transport=transport)
+        )
+        writers: dict[int, github_writer.GitHubLabelWriter] = {}
+
+        def writer_for(repository_id: int) -> github_writer.GitHubLabelWriter:
+            if repository_id not in writers:
+                writers[repository_id] = stack.enter_context(
+                    github_writer.GitHubLabelWriter(
+                        auth.for_repository(repository_id, writes="issues"), timeout, transport
+                    )
+                )
+            return writers[repository_id]
+
+        yield _github_site(client, writer_for)
+
+
+def _opened(db: Session, row: LabelPlan, transport: httpx.BaseTransport | None) -> Opened | str:
+    """How to read and write the plan's labels, or why they cannot be written now."""
+    try:
+        instance = db.get_one(GitLabInstance, row.instance_id)
+        if instance.provider == "github":
+            if not github_writer.label_writes_enabled():
+                return REFUSAL_MESSAGES["github_label_writes_disabled"]
+            _, auth, timeout = github_connection(db, instance.id, load_secret_box())
+            if not isinstance(auth, AppAuth):
+                return REFUSAL_MESSAGES["github_app_required"]
+            return lambda: _github_opened(auth, timeout, transport)
+        settings = load_gitlab_settings()
+        if not write_token.writes_enabled():
+            return REFUSAL_MESSAGES["label_writes_disabled"]
+        token = write_token.load(db, load_secret_box())
+    except (ConfigurationError, ConnectionRefused, SecretUnavailable) as exc:
+        return str(exc)
+    if settings is None or token is None:
+        return "GitLab or the label write token is no longer configured."
+    return lambda: _gitlab_opened(settings, token, transport)
 
 
 def make_apply_label_plan(
@@ -675,22 +829,11 @@ def make_apply_label_plan(
                 return
             steps = list(row.plan.get("steps", []))
             done = {e["step"] for e in row.progress if e.get("status") in ("applied", "skipped")}
-            problem: str | None = None
-            token: str | None = None
-            settings = None
-            try:
-                settings = load_gitlab_settings()
-                if not write_token.writes_enabled():
-                    problem = REFUSAL_MESSAGES["label_writes_disabled"]
-                token = write_token.load(db, load_secret_box())
-            except ConfigurationError as exc:
-                problem = str(exc)
-            if problem is None and (settings is None or token is None):
-                problem = "GitLab or the label write token is no longer configured."
+            opened = _opened(db, row, transport)
             if not digest_valid(row):
-                problem = "The stored plan no longer matches its digest."
-            if problem is not None or settings is None or token is None:
-                _finish(db, row, (steps[0]["step"] if steps else 0, problem or "not configured"))
+                opened = "The stored plan no longer matches its digest."
+            if isinstance(opened, str):
+                _finish(db, row, (steps[0]["step"] if steps else 0, opened))
                 db.commit()
                 return
             db.commit()
@@ -708,14 +851,11 @@ def make_apply_label_plan(
                 db.commit()
 
         failure: tuple[int, str] | None = None
-        with (
-            GitLabClient(settings, transport=transport) as client,
-            LabelWriter(settings, token, transport=transport) as writer,
-        ):
+        with opened() as site:
             for step in steps:
                 if step["step"] in done:
                     continue
-                outcome = apply_step(client, writer, step, audit_write)
+                outcome = apply_step(site, step, audit_write)
                 with Session(engine) as db:
                     row = locked(db, plan_id)
                     if row is None:

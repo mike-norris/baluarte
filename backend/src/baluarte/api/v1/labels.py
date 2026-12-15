@@ -14,9 +14,12 @@ from pydantic import BaseModel, Field
 from sqlalchemy import Engine, select
 from sqlalchemy.orm import Session
 
+from baluarte.api.v1.connections import github_transport
 from baluarte.api.v1.gitlab import gitlab_transport
 from baluarte.auth.dependencies import Principal, database, require
 from baluarte.auth.roles import Permission
+from baluarte.configuration.crypto import SecretUnavailable, load_secret_box
+from baluarte.connections import ConnectionRefused, github_connection
 from baluarte.db.models import (
     MAX_TAXONOMY_JUSTIFICATION,
     GitLabInstance,
@@ -24,6 +27,8 @@ from baluarte.db.models import (
     LabelTaxonomy,
 )
 from baluarte.evidence.as_of import RunRef, run_at, run_ref
+from baluarte.integrations.github.client import GitHubClient
+from baluarte.integrations.github.repositories import record_labels
 from baluarte.integrations.gitlab.client import GitLabClient
 from baluarte.integrations.gitlab.labels import Owner, collect
 from baluarte.integrations.gitlab.settings import GitLabSettings
@@ -34,6 +39,7 @@ from baluarte.labels.plans import NothingToPlan, PlanConflict, ScopeTooLarge
 from baluarte.policy.changes import Actor, ChangeConflict, NotAllowed, review_required
 from baluarte.policy.loader import PolicyInvalid
 from baluarte.policy.schema import GROUP_PATTERN
+from baluarte.settings import ConfigurationError
 from baluarte.users import display_names
 from baluarte.workspaces import current_connection, current_settings
 
@@ -646,6 +652,8 @@ class LabelPlanSummary(BaseModel):
 class LabelPlanOut(BaseModel):
     id: int
     state: PlanState
+    # The connection's provider, gitlab or github, where the plan is applied.
+    provider: str = "gitlab"
     scope: dict[str, list[str]]
     taxonomy: TaxonomyRef
     steps: list[StepOut]
@@ -736,6 +744,7 @@ def _plan_out(db: Session, plan_id: int) -> LabelPlanOut:
     return LabelPlanOut(
         id=row.id,
         state=state,
+        provider=db.get_one(GitLabInstance, row.instance_id).provider,
         scope=row.plan["scope"],
         taxonomy=_taxonomy_ref(row),
         steps=steps,
@@ -798,7 +807,8 @@ def _plan_owners(
     summary="Build a label plan from a fresh read of the labels in scope",
     description="Reads the labels of every group and project in `scope.groups` (all of the "
     "taxonomy's scope when empty) with the read-only token, then plans the creates, renames "
-    "and updates that remove drift on each hierarchy's top-level group. Everything else is "
+    "and updates that remove drift on each hierarchy's top-level group (on GitHub, on each "
+    "repository, read with the connection's collection token). Everything else is "
     "listed under `manual`. Nothing is deleted, now or when applied. 409 `scope_too_large` "
     f"above {plans.MAX_OWNERS} groups and projects, `nothing_to_plan` when nothing drifts, "
     "`no_taxonomy` when none is in force. Requires the `X-CSRF-Token` header. Audited.",
@@ -808,19 +818,13 @@ def create_plan(
     principal: Annotated[Principal, Depends(require(Permission.REMEDIATION_PLAN))],
     db: Database,
     transport: Annotated[httpx.BaseTransport | None, Depends(gitlab_transport)],
+    github: Annotated[httpx.BaseTransport | None, Depends(github_transport)],
 ) -> LabelPlanOut:
     settings = _settings(db)
     instance = _instance(db)
     if settings is None or instance is None:
         raise _refusal(
             status.HTTP_409_CONFLICT, "gitlab_not_configured", "GitLab is not configured"
-        )
-    if instance.provider != "gitlab":
-        raise _refusal(
-            status.HTTP_409_CONFLICT,
-            "provider_not_supported",
-            "Label plans apply to GitLab connections only; on GitHub, label drift is reported but "
-            "not yet remediated.",
         )
     current = taxonomies.in_force(db, instance.id)
     if current is None:
@@ -839,9 +843,23 @@ def create_plan(
             status.HTTP_409_CONFLICT, "nothing_to_plan", "No group or project is in scope"
         )
     engine = cast(Engine, db.get_bind())
-    db.commit()  # release the session's snapshot while GitLab is read
-    with GitLabClient(settings, transport=transport) as client:
-        collect(client, engine, instance.id, only=owners)
+    if instance.provider == "github":
+        try:
+            _, auth, timeout = github_connection(db, instance.id, load_secret_box())
+        except (ConnectionRefused, ConfigurationError, SecretUnavailable) as exc:
+            raise _refusal(status.HTTP_409_CONFLICT, "gitlab_not_configured", str(exc)) from None
+        db.commit()  # release the session's snapshot while GitHub is read
+        with GitHubClient(auth, timeout_seconds=timeout, transport=github) as client:
+            record_labels(
+                client,
+                engine,
+                instance.id,
+                [(o.row_id, o.path) for o in owners if o.type == "project"],
+            )
+    else:
+        db.commit()  # release the session's snapshot while GitLab is read
+        with GitLabClient(settings, transport=transport) as client:
+            collect(client, engine, instance.id, only=owners)
     labels = drift.observations(db, instance.id, only={(o.type, o.row_id) for o in owners})
     items = drift.compute(spec, narrowed, labels)
     try:
