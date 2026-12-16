@@ -12,7 +12,7 @@ from test_local_accounts import NEW_PASSWORD, Harness
 
 from baluarte.auth import local
 from baluarte.auth.dependencies import CSRF_HEADER
-from baluarte.auth.roles import Role
+from baluarte.auth.roles import Role, without_covered
 from baluarte.db.models import AppUser, AuditEvent, LocalAccount, Workspace
 from baluarte.workspaces import default_workspace_id
 
@@ -136,6 +136,31 @@ def test_new_roles_replace_the_old_and_end_the_accounts_sessions(admin: Admin) -
     admin.call("PATCH", f"/{user_id}", {"roles": {"acme": ["manager"], "default": ["auditor"]}})
     assert len(admin.audit()) == count
     other.client.close()
+
+
+def test_administrator_includes_every_role_but_finance(admin: Admin) -> None:
+    every = ["admin", "analyst", "auditor", "manager", "finance"]
+    created = admin.call(
+        "POST", "", {"username": "ada", "password": TEMPORARY, "roles": {"default": every}}
+    )
+    assert created.status_code == 201, created.text
+    assert created.json()["roles"] == {"default": ["admin", "finance"]}
+    assert admin.audit()[-1][2]["roles"] == {"default": ["admin", "finance"]}
+
+    changed = admin.call(
+        "PATCH", f"/{created.json()['user_id']}", {"roles": {"default": ["admin", "auditor"]}}
+    )
+    assert changed.json()["roles"] == {"default": ["admin"]}
+
+
+def test_only_administrator_covers_other_roles() -> None:
+    assert without_covered(Role) == [Role.ADMIN, Role.FINANCE]
+    assert without_covered([Role.ANALYST, Role.AUDITOR, Role.MANAGER, Role.FINANCE]) == [
+        Role.ANALYST,
+        Role.AUDITOR,
+        Role.FINANCE,
+        Role.MANAGER,
+    ]
 
 
 def test_a_reset_sets_a_temporary_password_and_unlocks(admin: Admin) -> None:

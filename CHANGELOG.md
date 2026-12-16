@@ -31,6 +31,9 @@ the API or the database schema; the release notes say how to upgrade.
 
 ### Fixed
 
+- **Accounts:** ticking *Administrator* now shows Analyst, Auditor and Manager as included and
+  locks them, since an administrator already holds everything they allow. Finance stays separate.
+  Saved roles drop the included ones, whichever client sends them.
 - A change set whose settings the database returned in a different order could be refused as
   stale at approval.
 

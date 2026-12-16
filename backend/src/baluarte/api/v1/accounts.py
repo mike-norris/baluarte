@@ -22,7 +22,7 @@ from baluarte.api.v1.auth import Settings
 from baluarte.auth import local, mfa
 from baluarte.auth.dependencies import Principal, database, require_deployment
 from baluarte.auth.passwords import MAX_LENGTH, password_problem
-from baluarte.auth.roles import Permission, Role
+from baluarte.auth.roles import Permission, Role, without_covered
 from baluarte.auth.sessions import end_sessions, utcnow
 from baluarte.auth.settings import AuthSettings
 from baluarte.configuration.effective import effective_github_signin
@@ -101,6 +101,10 @@ def provider_admins(settings: AuthSettings) -> bool:
     except ConfigurationError:
         return False
     return github is not None and github.ready and github.admin_teams
+
+
+def _simplified(roles: RoleMap) -> RoleMap:
+    return {slug: without_covered(held) for slug, held in roles.items() if held}
 
 
 def _workspace_ids(db: Session, roles: RoleMap) -> dict[int, list[Role]]:
@@ -195,14 +199,16 @@ def list_accounts(principal: Admin, db: Database, settings: Settings) -> Account
     status_code=status.HTTP_201_CREATED,
     summary="Create a local account",
     description="The password is temporary: the person chooses their own at their first "
-    "sign-in. 409 when the username is taken.",
+    "sign-in. Analyst, auditor and manager are dropped beside administrator, which includes "
+    "them. 409 when the username is taken.",
 )
 def create_account(body: AccountCreate, principal: Admin, db: Database) -> AccountOut:
     username = local.normalise(body.username)
     _password(body.password, username)
     if local.find(db, username) is not None:
         raise HTTPException(status.HTTP_409_CONFLICT, "That username is taken")
-    roles = _workspace_ids(db, body.roles)
+    requested = _simplified(body.roles)
+    roles = _workspace_ids(db, requested)
     account, user = local.create_account(
         db,
         username,
@@ -216,7 +222,7 @@ def create_account(body: AccountCreate, principal: Admin, db: Database) -> Accou
         principal,
         "created",
         user.id,
-        {"username": username, "roles": {slug: list(r) for slug, r in body.roles.items() if r}},
+        {"username": username, "roles": requested},
     )
     db.commit()
     return _out(db, account, user)
@@ -227,7 +233,8 @@ def create_account(body: AccountCreate, principal: Admin, db: Database) -> Accou
     response_model=AccountOut,
     summary="Change a local account's name, e-mail or roles",
     description="New roles replace the old in every workspace and end the account's other "
-    "sessions, so they apply at once.",
+    "sessions, so they apply at once. Analyst, auditor and manager are dropped beside "
+    "administrator, which includes them; finance is kept.",
 )
 def update_account(
     user_id: int, body: AccountUpdate, principal: Admin, db: Database, settings: Settings
@@ -243,9 +250,9 @@ def update_account(
         changed["email"] = body.email
     if body.roles is not None:
         before = _role_map(db, local.workspace_roles(db, user_id))
-        after = {slug: sorted(set(roles)) for slug, roles in body.roles.items() if roles}
+        after = _simplified(body.roles)
         if before != after:
-            local.set_roles(db, user_id, _workspace_ids(db, body.roles))
+            local.set_roles(db, user_id, _workspace_ids(db, after))
             _guard(db, settings)
             changed["roles"] = {"before": before, "after": after}
             changed["sessions_ended"] = end_sessions(db, user_id, keep=principal.session_id)
