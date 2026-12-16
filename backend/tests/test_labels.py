@@ -302,6 +302,22 @@ def test_the_database_keeps_decided_versions_as_they_are(
             db.commit()
 
 
+def test_each_connection_of_a_workspace_has_its_own_taxonomy(
+    engine: Engine, people: dict[str, int]
+) -> None:
+    """A GitLab and a GitHub connection in one workspace each number versions from 1."""
+    require_review(engine)
+    ana = Actor(people["ana"], f"user:{people['ana']}")
+    gitlab = instance_id(engine)
+    with Session(engine) as db:
+        github = instance_for(db, "https://api.github.com").id
+        db.commit()
+        for iid in (gitlab, github):
+            proposed = taxonomy.propose(db, iid, TAXONOMY, None, ana).row
+            assert (proposed.version, proposed.state) == (1, "proposed")
+        db.commit()
+
+
 def test_the_taxonomy_api_validates_proposes_and_refuses_own_approval(
     engine: Engine, server: LabelServer, people: dict[str, int]
 ) -> None:

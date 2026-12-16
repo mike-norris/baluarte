@@ -31,6 +31,9 @@ the API or the database schema; the release notes say how to upgrade.
 
 ### Fixed
 
+- **Label taxonomies:** a workspace with both a GitLab and a GitHub connection could not define
+  a taxonomy for the second one (500), because versions were unique per workspace. Migration
+  `0076` makes them unique per connection, as they are numbered.
 - **Accounts:** ticking *Administrator* now shows Analyst, Auditor and Manager as included and
   locks them, since an administrator already holds everything they allow. Finance stays separate.
   Saved roles drop the included ones, whichever client sends them.

@@ -2497,10 +2497,13 @@ class LabelTaxonomy(Base):
 
     __tablename__ = "label_taxonomy"
     __table_args__ = (
-        UniqueConstraint("workspace_id", "version", name="uq_label_taxonomy_version"),
+        UniqueConstraint(
+            "workspace_id", "instance_id", "version", name="uq_label_taxonomy_version"
+        ),
         Index(
             "uq_label_taxonomy_proposed",
             "workspace_id",
+            "instance_id",
             unique=True,
             postgresql_where=text("state = 'proposed'"),
         ),
