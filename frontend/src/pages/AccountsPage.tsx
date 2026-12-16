@@ -31,6 +31,8 @@ const ROLES: { role: WorkspaceRole; label: string }[] = [
   { role: "manager", label: "Manager" },
   { role: "finance", label: "Finance" },
 ];
+// Everything these roles allow, administrators already may. Finance is never included (ADR-0020).
+const INCLUDED_IN_ADMIN: readonly WorkspaceRole[] = ["analyst", "auditor", "manager"];
 const LABEL = Object.fromEntries(ROLES.map(({ role, label }) => [role, label])) as Record<
   WorkspaceRole,
   string
@@ -77,6 +79,9 @@ function RoleFields({
     const held = new Set(roles[slug] ?? []);
     if (on) held.add(role);
     else held.delete(role);
+    if (held.has("admin")) {
+      for (const included of INCLUDED_IN_ADMIN) held.delete(included);
+    }
     onChange({ ...roles, [slug]: ROLES.map((r) => r.role).filter((r) => held.has(r)) });
   }
   return (
@@ -87,24 +92,33 @@ function RoleFields({
             {workspaces.length > 1 ? `Roles in ${workspace.name}` : "Roles"}
           </legend>
           <div className="d-flex flex-wrap gap-3">
-            {ROLES.map(({ role, label }) => (
-              <label key={role} className="d-flex align-items-center gap-2">
-                <input
-                  type="checkbox"
-                  checked={(roles[workspace.slug] ?? []).includes(role)}
-                  onChange={(event) => {
-                    toggle(workspace.slug, role, event.target.checked);
-                  }}
-                />
-                {label}
-              </label>
-            ))}
+            {ROLES.map(({ role, label }) => {
+              const held = roles[workspace.slug] ?? [];
+              const included = held.includes("admin") && INCLUDED_IN_ADMIN.includes(role);
+              return (
+                <label
+                  key={role}
+                  className={`d-flex align-items-center gap-2${included ? " text-secondary" : ""}`}
+                  title={included ? "Included in Administrator" : undefined}
+                >
+                  <input
+                    type="checkbox"
+                    checked={included || held.includes(role)}
+                    disabled={included}
+                    onChange={(event) => {
+                      toggle(workspace.slug, role, event.target.checked);
+                    }}
+                  />
+                  {label}
+                </label>
+              );
+            })}
           </div>
         </fieldset>
       ))}
       <p className="small text-secondary">
-        Administrators of the default workspace manage settings and accounts. An account with no
-        role cannot sign in.
+        Administrators of the default workspace manage settings and accounts. Administrator includes
+        Analyst, Auditor and Manager, but not Finance. An account with no role cannot sign in.
       </p>
     </>
   );

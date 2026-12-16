@@ -178,6 +178,16 @@ def permissions_for(roles: Iterable[Role]) -> frozenset[Permission]:
     return granted
 
 
+def without_covered(roles: Iterable[Role]) -> list[Role]:
+    """Drop roles another held role includes: administrator covers all but finance."""
+    held = set(roles)
+    return sorted(
+        role
+        for role in held
+        if not any(ROLE_PERMISSIONS[role] < ROLE_PERMISSIONS[other] for other in held)
+    )
+
+
 def roles_from_claim(claim: object, group_roles: Mapping[Role, frozenset[str]]) -> frozenset[Role]:
     """Map a groups claim to roles. Anything other than a string or list of strings grants none."""
     if isinstance(claim, str):

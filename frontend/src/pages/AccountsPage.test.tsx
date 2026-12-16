@@ -99,6 +99,30 @@ describe("AccountsPage", () => {
     expect(within(bea).getByRole("button", { name: "Delete Bea (bea)" })).toBeInTheDocument();
   });
 
+  it("includes analyst, auditor and manager in administrator, never finance", async () => {
+    const user = userEvent.setup();
+    api([builtin]);
+    renderAt("/accounts");
+    await user.click(await screen.findByRole("button", { name: "Create an account" }));
+    const panel = screen.getByRole("dialog", { name: "Create a local account" });
+    const roles = within(panel).getByRole("group", { name: "Roles in Acme" });
+    const box = (name: string) => within(roles).getByRole("checkbox", { name });
+
+    await user.click(box("Auditor"));
+    await user.click(box("Administrator"));
+
+    for (const name of ["Analyst", "Auditor", "Manager"]) {
+      expect(box(name)).toBeChecked();
+      expect(box(name)).toBeDisabled();
+    }
+    expect(box("Finance")).toBeEnabled();
+    expect(box("Finance")).not.toBeChecked();
+
+    await user.click(box("Administrator"));
+    expect(box("Auditor")).toBeEnabled();
+    expect(box("Auditor")).not.toBeChecked();
+  });
+
   it("creates an account with roles per workspace", async () => {
     const user = userEvent.setup();
     const calls = api([builtin], {
