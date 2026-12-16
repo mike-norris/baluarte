@@ -352,6 +352,8 @@ class Site:
     backward: Callable[[TemplateChangeItem, Live], Write | Manual]
     # Answers, besides rate limits and server errors, worth trying again.
     retryable: Callable[[WriteResult], bool] = lambda _: False
+    # Seconds to wait before reading again when an accepted write does not read back yet.
+    settle: tuple[float, ...] = ()
 
 
 def _sent(send: Write, attempt: int, audit_write: AuditWrite) -> WriteResult:
@@ -363,6 +365,16 @@ def _sent(send: Write, attempt: int, audit_write: AuditWrite) -> WriteResult:
     for result in results:
         audit_write(result, attempt)
     return next((result for result in results if not result.ok), results[-1])
+
+
+def _settled(site: Site, item: TemplateChangeItem, wanted: Any, live: Live, sleep: Sleep) -> Live:
+    """Read again, without writing, until the wanted value shows or the waits run out."""
+    for wait in site.settle:
+        if live.problem is not None or live.value == wanted:
+            break
+        sleep(wait)
+        live = site.read(item)
+    return live
 
 
 def write_verified(
@@ -380,6 +392,8 @@ def write_verified(
         result = _sent(send, attempt, audit_write)
         try:
             live = site.read(item)
+            if result.ok:
+                live = _settled(site, item, wanted, live, sleep)
         except GitLabError as error:
             return Outcome(
                 "failed",
@@ -558,6 +572,7 @@ def _github_site(
             forward=lambda item, live: github_execute.forward(writer(item), item, live),
             backward=lambda item, live: github_execute.backward(writer(item), item, live),
             retryable=github_execute.retryable,
+            settle=github_execute.SETTLE,
         )
 
 

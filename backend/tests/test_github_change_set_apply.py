@@ -45,6 +45,8 @@ class Repository(GitHub):
         self.security = dict.fromkeys(FEATURES, False)
         self.alerts = False
         self.busy = 0  # visibility changes refused as still in progress
+        self.lag = 0  # reads after a security change that still report the settings before it
+        self.reported: dict[str, bool] | None = None
         self.minted_for: list[Any] = []
         web = "/repos/acme/web"
         self.fake.routes.update(
@@ -63,8 +65,12 @@ class Repository(GitHub):
         )
 
     def web(self) -> dict[str, Any]:
+        security = self.security
+        if self.lag and self.reported is not None:
+            self.lag -= 1
+            security = self.reported
         reported = {
-            name: {"status": "enabled" if on else "disabled"} for name, on in self.security.items()
+            name: {"status": "enabled" if on else "disabled"} for name, on in security.items()
         }
         return repo(
             2,
@@ -81,6 +87,8 @@ class Repository(GitHub):
                 self.busy -= 1
                 return httpx.Response(422, json={"message": BUSY})
             self.visibility = body["visibility"]
+        if "security_and_analysis" in body:
+            self.reported = dict(self.security)
         for name, value in body.get("security_and_analysis", {}).items():
             self.security[name] = value["status"] == "enabled"
         return httpx.Response(200, json=self.web())
@@ -96,6 +104,7 @@ class Repository(GitHub):
     def toggle_updates(self, on: bool) -> httpx.Response:
         if on and not self.alerts:
             return httpx.Response(422, json={"message": "Vulnerability alerts are disabled."})
+        self.reported = dict(self.security)
         self.security["dependabot_security_updates"] = on
         return httpx.Response(204)
 
@@ -294,6 +303,17 @@ def test_a_set_applies_each_github_setting_and_rolls_back(org: World) -> None:
     assert org.github.rulesets == []
     assert not any(org.github.security.values())
     assert org.github.alerts is False  # turned on by the set, so turned off again
+
+
+def test_security_settings_that_read_back_late_are_read_again(org: World) -> None:
+    body = approved(org, {"security_features": ["secret_scanning"]})
+    apply(org, body)
+    org.github.lag = 2  # GitHub answers the write, then shows the old settings twice
+
+    result = run(org, body["id"])
+
+    assert statuses(result) == {"security_features": "applied"}, result["items"]
+    assert org.github.sent().count(("PATCH", "")) == 1  # read again, never written again
 
 
 def test_a_branch_another_rule_covers_at_apply_time_is_left_to_people(org: World) -> None:

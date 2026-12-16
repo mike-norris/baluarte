@@ -31,6 +31,9 @@ the API or the database schema; the release notes say how to upgrade.
 
 ### Fixed
 
+- **Change sets on GitHub:** turning on security features was reported as failed although GitHub
+  had applied it, because GitHub briefly reports the old settings after accepting the change. An
+  accepted write that does not read back yet is now read again for up to 14 seconds.
 - **Label taxonomies:** a workspace with both a GitLab and a GitHub connection could not define
   a taxonomy for the second one (500), because versions were unique per workspace. Migration
   `0076` makes them unique per connection, as they are numbered.
