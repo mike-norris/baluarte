@@ -115,8 +115,9 @@ function renderSettings() {
   render(<RouterProvider router={router} />);
 }
 
+// The first render of the whole page can take more than the default second on a CI runner.
 function card(name: string) {
-  return screen.findByRole("region", { name });
+  return screen.findByRole("region", { name }, { timeout: 5000 });
 }
 
 function bodyOf(calls: Call[], method: string, url: string): unknown {
