@@ -207,6 +207,17 @@ def test_a_subgroup_scope_makes_the_subgroup_the_root() -> None:
     assert [tree.root.path for tree in hierarchies(narrow, INVENTORY)] == ["acme/team"]
 
 
+def test_on_github_a_scope_may_name_the_organization_or_single_repositories() -> None:
+    org = Group(7, 30, None, "org")
+    repos = [Project(8 + n, 300 + n, f"org/{name}", 30) for n, name in enumerate(("a", "b", "c"))]
+    flat = Inventory({30: org}, repos, flat=True)
+    named = spec(TAXONOMY.replace('groups: ["acme"]', 'groups: ["org/a", "org/c"]'))
+    whole = spec(TAXONOMY.replace('groups: ["acme"]', 'groups: ["org"]'))
+
+    assert [tree.root.path for tree in hierarchies(named, flat)] == ["org/a", "org/c"]
+    assert [tree.root.path for tree in hierarchies(whole, flat)] == ["org/a", "org/b", "org/c"]
+
+
 def test_taxonomy_documents_are_validated() -> None:
     with pytest.raises(PolicyInvalid) as error:
         parse_taxonomy(TAXONOMY.replace('"#ff0000"', '"red"').replace('["P1"]', '["bug"]'))
