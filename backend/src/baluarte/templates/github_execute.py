@@ -37,6 +37,10 @@ def retryable(result: WriteResult) -> bool:
     return result.status == 422 and _VISIBILITY_BUSY in str(message or "").lower()
 
 
+# GitHub can report the old security settings for a few seconds after accepting a change.
+SETTLE = (2.0, 4.0, 8.0)
+
+
 def _repository(client: GitHubClient, full_name: str) -> dict[str, Any]:
     body = client.get_json(f"/repos/{full_name}")
     if not isinstance(body, dict):
