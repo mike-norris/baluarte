@@ -174,16 +174,16 @@ def _ref(owner: Group | Project) -> OwnerRef:
 
 def hierarchies(spec: TaxonomySpec, inventory: Inventory) -> list[Hierarchy]:
     """The hierarchies in scope, by root path. A group whose parent is not recorded is a root."""
-    in_scope = {
-        gid: group for gid, group in inventory.groups.items() if covers(spec.scope, group.path)
-    }
-
     if inventory.flat:
         return [
             Hierarchy(project)
             for project in sorted(inventory.projects, key=lambda p: p.path)
-            if project.namespace_gitlab_id in in_scope
+            if covers(spec.scope, project.path)
         ]
+
+    in_scope = {
+        gid: group for gid, group in inventory.groups.items() if covers(spec.scope, group.path)
+    }
 
     def root_of(group: Group) -> Group:
         current = group
