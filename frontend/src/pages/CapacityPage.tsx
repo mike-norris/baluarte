@@ -16,6 +16,7 @@ import {
 import { useLoad } from "../api/useLoad";
 import { useAuth } from "../auth/context";
 import { ErrorMessage } from "../components/ErrorMessage";
+import { CapacityHeatMap } from "../portfolio/HeatMap";
 import { cardClass, Problems } from "../settings/parts";
 import { Badge } from "../ui/Badge";
 import { Loading } from "../ui/Loading";
@@ -496,6 +497,7 @@ export function CapacityPage() {
           className="form-control mt-1"
         />
       </label>
+      <CapacityHeatMap month={month} version={version} />
       <Month month={month} version={version} csrf={csrf} onChanged={changed} />
       <Teams version={version} csrf={csrf} onChanged={changed} />
     </div>

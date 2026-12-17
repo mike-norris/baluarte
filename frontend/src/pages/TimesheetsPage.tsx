@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useSearchParams } from "react-router";
 
 import {
+  decideTimesheet,
   duration,
   getMissingTime,
   getTimesheet,
@@ -14,7 +15,8 @@ import { useLoad } from "../api/useLoad";
 import { useAuth } from "../auth/context";
 import { ErrorMessage } from "../components/ErrorMessage";
 import { TimesheetPanel } from "../components/TimesheetPanel";
-import { cardClass } from "../settings/parts";
+import { plural } from "../plural";
+import { asApiError, cardClass } from "../settings/parts";
 import { formatTime } from "../time";
 import { Badge } from "../ui/Badge";
 import { Loading } from "../ui/Loading";
@@ -121,6 +123,99 @@ function MissingSection({ data }: { data: MissingTime }) {
   );
 }
 
+const ON_TIME_DAYS = 2;
+
+/** A first submission, sent within two days of its period's end: the routine case. */
+export function onTime(item: QueueItem): boolean {
+  if (item.version > 1 || item.corrects_id !== null || !item.submitted_at) return false;
+  const deadline = Date.parse(`${item.period_end}T00:00:00Z`) + (ON_TIME_DAYS + 1) * 86_400_000;
+  return Date.parse(item.submitted_at) < deadline;
+}
+
+/** One decision for the routine timesheets, confirmed first; the rest are reviewed one by one. */
+function ApproveOnTime({
+  items,
+  csrf,
+  onChanged,
+}: {
+  items: QueueItem[];
+  csrf: string;
+  onChanged: (text: string) => void;
+}) {
+  const routine = items.filter(onTime);
+  const [asking, setAsking] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [failure, setFailure] = useState<string | null>(null);
+  if (routine.length < 2) return null;
+  async function approveAll() {
+    setBusy(true);
+    setFailure(null);
+    let done = 0;
+    try {
+      for (const item of routine) {
+        await decideTimesheet(item.id, "approve", "", csrf);
+        done += 1;
+      }
+    } catch (error) {
+      setFailure(
+        `Approved ${String(done)} of ${String(routine.length)}; then: ${asApiError(error).message}`,
+      );
+    } finally {
+      setBusy(false);
+      setAsking(false);
+    }
+    if (done > 0) onChanged(`Approved ${plural(done, "timesheet")} submitted on time.`);
+  }
+  return (
+    <div className="d-flex flex-wrap align-items-center gap-2 mb-3">
+      {failure && (
+        <p role="alert" className="text-danger-emphasis w-100 mb-0">
+          {failure}
+        </p>
+      )}
+      {asking ? (
+        <>
+          <span>{`Approve ${plural(routine.length, "timesheet")} without opening each?`}</span>
+          <button
+            type="button"
+            className="btn btn-primary btn-sm"
+            disabled={busy}
+            onClick={() => void approveAll()}
+          >
+            {busy ? "Approving…" : `Approve ${String(routine.length)}`}
+          </button>
+          <button
+            type="button"
+            className="btn btn-sm"
+            disabled={busy}
+            onClick={() => {
+              setAsking(false);
+            }}
+          >
+            Cancel
+          </button>
+        </>
+      ) : (
+        <>
+          <button
+            type="button"
+            className="btn btn-sm"
+            onClick={() => {
+              setAsking(true);
+            }}
+          >
+            {`Approve all on time (${String(routine.length)})`}
+          </button>
+          <span className="text-secondary small">
+            First submissions sent within two days of the period's end. Corrections and late ones
+            are reviewed one by one.
+          </span>
+        </>
+      )}
+    </div>
+  );
+}
+
 /** Submitted timesheets waiting for the signed-in user's decision. */
 export function TimesheetsPage() {
   const { session } = useAuth();
@@ -166,36 +261,39 @@ export function TimesheetsPage() {
         ) : queue.data.length === 0 ? (
           <p className="text-secondary">No timesheets are waiting for you.</p>
         ) : (
-          <ul className="list-unstyled stack-2">
-            {queue.data.map((item) => (
-              <li key={item.id} className="rounded border p-3">
-                <div className="d-flex flex-wrap align-items-center gap-2">
-                  <strong>{item.person}</strong>
-                  <span className="text-secondary">
-                    {item.period_start} to {item.period_end}
-                    {item.version > 1 ? `, version ${String(item.version)}` : ""}
-                    {item.corrects_id ? ", a correction" : ""} · {duration(item.minutes ?? 0)} ·
-                    submitted {formatTime(item.submitted_at)}
-                  </span>
-                  <button
-                    type="button"
-                    className="btn btn-sm ms-auto"
-                    aria-expanded={open === item.id}
-                    onClick={() => {
-                      setOpen(open === item.id ? null : item.id);
-                    }}
-                  >
-                    {open === item.id ? "Close" : "Review"}
-                  </button>
-                </div>
-                {open === item.id && (
-                  <div className="pt-2">
-                    <Review item={item} csrf={csrf} version={version} onChanged={changed} />
+          <>
+            <ApproveOnTime items={queue.data} csrf={csrf} onChanged={changed} />
+            <ul className="list-unstyled stack-2">
+              {queue.data.map((item) => (
+                <li key={item.id} className="rounded border p-3">
+                  <div className="d-flex flex-wrap align-items-center gap-2">
+                    <strong>{item.person}</strong>
+                    <span className="text-secondary">
+                      {item.period_start} to {item.period_end}
+                      {item.version > 1 ? `, version ${String(item.version)}` : ""}
+                      {item.corrects_id ? ", a correction" : ""} · {duration(item.minutes ?? 0)} ·
+                      submitted {formatTime(item.submitted_at)}
+                    </span>
+                    <button
+                      type="button"
+                      className="btn btn-sm ms-auto"
+                      aria-expanded={open === item.id}
+                      onClick={() => {
+                        setOpen(open === item.id ? null : item.id);
+                      }}
+                    >
+                      {open === item.id ? "Close" : "Review"}
+                    </button>
                   </div>
-                )}
-              </li>
-            ))}
-          </ul>
+                  {open === item.id && (
+                    <div className="pt-2">
+                      <Review item={item} csrf={csrf} version={version} onChanged={changed} />
+                    </div>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </>
         )}
       </section>
       {missing.error ? (

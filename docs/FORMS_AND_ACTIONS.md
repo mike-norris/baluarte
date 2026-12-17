@@ -142,6 +142,7 @@ A person who has never read the help should see what is asked of them, choose fr
   3. **Review the projects:** the projects the set will touch, and how many. Saving the criteria for later is folded here. A selection matching no project cannot go on.
   4. **Submit:** title and rationale, with the approval window folded. The button reads "Submit for approval".
 - **When it is submitted,** the panel closes and the page names the set and how many changes it holds.
+- **Replaced in M26 (UX.5, [UX_REVIEW.md](UX_REVIEW.md)):** the four steps became one page with What to change, Where and Why. The projects the set touches are previewed by themselves a moment after the criteria change ("3 projects · Template version service@1"), so the review still comes before submitting, without the Continue and Preview clicks. One "Submit for approval" button says what is still missing, and Enter never submits while anything is.
 
 ## Words and acceptance (M21.5)
 
