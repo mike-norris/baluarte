@@ -41,6 +41,7 @@ import { observedSummary } from "../findings/observed";
 import { OwnerPanel } from "../findings/OwnerPanel";
 import { ProviderLink } from "../provider/ProviderLink";
 import { formatTime } from "../time";
+import { badgeClass } from "../ui/Badge";
 import { useDeviceClass } from "../ui/device";
 import { EmptyState } from "../ui/EmptyState";
 import { Loading } from "../ui/Loading";
@@ -130,6 +131,58 @@ function Summary({ finding }: { finding: FindingDetail }) {
         <Field term="First seen">{formatTime(finding.first_seen_at)}</Field>
         <Field term="Last seen">{formatTime(finding.last_seen_at)}</Field>
       </dl>
+    </section>
+  );
+}
+
+/** The headline, why it matters and what to do, before the detail (docs/UX_REVIEW.md). */
+function Story({ finding }: { finding: FindingDetail }) {
+  const evaluation = finding.latest_evaluation;
+  const device = useDeviceClass();
+  const summary = observedKnown(evaluation)
+    ? observedSummary(evaluation.rule_type, evaluation.observed)
+    : null;
+  const open = finding.state === "open";
+  const failing = open && finding.latest_outcome === "fail";
+  return (
+    <section aria-label="What this means" className="card mb-3">
+      <div className="card-body">
+        <p className="h3 mb-2">{summary ?? evaluation.reason}</p>
+        <ul aria-label="Why it matters" className="list-inline mb-3">
+          <li className="list-inline-item">
+            <SeverityBadge severity={finding.severity} />
+          </li>
+          {finding.due_on && open && (
+            <li className="list-inline-item text-secondary small">
+              {finding.overdue ? `Overdue since ${finding.due_on}` : `Fix by ${finding.due_on}`}
+            </li>
+          )}
+          {finding.controls?.map((control) => (
+            <li key={`${control.framework}:${control.id}`} className="list-inline-item">
+              <Link
+                to={controlPath(control.framework, control.id)}
+                className={badgeClass("secondary")}
+              >
+                {`${frameworkLabel(control.framework)} ${control.id}`}
+              </Link>
+            </li>
+          ))}
+        </ul>
+        <div className="d-flex flex-wrap align-items-center gap-3">
+          {failing && device !== "phone" && (
+            <PlanLink
+              label="Plan a dry-run fix for this finding"
+              href={`/remediation/new?${writePlanScope({ finding_ids: [finding.id] }).toString()}`}
+            />
+          )}
+          <ProviderLink path={finding.project.path} ruleType={evaluation.rule_type} fix={open} />
+        </div>
+        {open && (
+          <p className="text-secondary small mt-2 mb-0">
+            After a change there, the result here updates with the next collection.
+          </p>
+        )}
+      </div>
     </section>
   );
 }
@@ -414,7 +467,6 @@ function History({ findingId }: { findingId: number }) {
 export function FindingDetailPage() {
   const { findingId = "" } = useParams();
   const asOf = useAsOf();
-  const device = useDeviceClass();
   const id = Number(findingId);
   const valid = Number.isSafeInteger(id) && id > 0 && String(id) === findingId;
   const loaded = useLoad(`finding:${findingId}@${asOf ?? "now"}`, (signal) =>
@@ -460,22 +512,13 @@ export function FindingDetailPage() {
         }
       />
       {asOf ? <AsOfResult answer={finding} /> : <EvaluationNote />}
+      <Story finding={finding} />
       <div className="row row-cards">
         <div className="col-lg-4 order-lg-2">
           <Summary finding={finding} />
           <OwnerPanel finding={finding} />
           <ExceptionPanel finding={finding} />
           <div className="d-flex flex-column gap-1 mb-3">
-            <ProviderLink
-              path={finding.project.path}
-              ruleType={finding.latest_evaluation.rule_type}
-              fix={finding.state === "open"}
-            />
-            {finding.state === "open" && (
-              <p className="text-secondary small mb-1">
-                After a change there, the result here updates with the next collection.
-              </p>
-            )}
             <ExportLink
               label="Export evidence for this project and rule"
               href={evidenceHref({
@@ -484,14 +527,6 @@ export function FindingDetailPage() {
                 rule: finding.rule_id,
               })}
             />
-            {finding.state === "open" &&
-              finding.latest_outcome === "fail" &&
-              device !== "phone" && (
-                <PlanLink
-                  label="Plan a dry-run fix for this finding"
-                  href={`/remediation/new?${writePlanScope({ finding_ids: [finding.id] }).toString()}`}
-                />
-              )}
           </div>
         </div>
         <div className="col-lg-8 order-lg-1">

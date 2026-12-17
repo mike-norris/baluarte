@@ -187,6 +187,22 @@ describe("finding detail", () => {
     );
   });
 
+  it("leads with what is wrong, why it matters and where to fix it", async () => {
+    api(
+      findingDetail(5, evaluation(20), {
+        controls: [{ framework: "soc2", id: "CC6.1" }],
+      }),
+    );
+    renderAt();
+
+    const story = await screen.findByRole("region", { name: "What this means" });
+    const why = within(story).getByRole("list", { name: "Why it matters" });
+    expect(within(why).getByRole("link", { name: "SOC 2 CC6.1" })).toHaveAttribute(
+      "href",
+      "/controls/soc2/CC6.1",
+    );
+  });
+
   it("says when a finding counts toward no control", async () => {
     api(findingDetail(5, evaluation(20), { controls: [] }));
     renderAt();
