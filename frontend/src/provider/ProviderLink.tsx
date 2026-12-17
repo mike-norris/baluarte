@@ -2,6 +2,7 @@ import { IconExternalLink } from "@tabler/icons-react";
 
 import { useConnection } from "../components/WorkspaceSwitcher";
 import { fixLink, openLink } from "./links";
+import { Icon } from "../ui/Icon";
 
 /**
  * Where to finish the job on GitLab or GitHub: the settings page that fixes a failing rule, or
@@ -25,7 +26,7 @@ export function ProviderLink({
     openLink(provider, connection.url, path);
   return (
     <a href={link.href} target="_blank" rel="noopener noreferrer" className="d-inline-flex gap-1">
-      <IconExternalLink size={16} className="mt-1 flex-shrink-0" aria-hidden="true" />
+      <Icon icon={IconExternalLink} size="sm" className="mt-1 flex-shrink-0" />
       <span>
         {link.label}
         <span className="visually-hidden"> (opens in a new tab)</span>

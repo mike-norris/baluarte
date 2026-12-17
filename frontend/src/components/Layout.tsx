@@ -33,6 +33,7 @@ import { WaitingBadge } from "../waiting/WaitingBadge";
 import { WaitingProvider } from "../waiting/WaitingProvider";
 import { ShowMeHighlighter } from "../help/ShowMe";
 import { HeaderTimer } from "./HeaderTimer";
+import { Icon } from "../ui/Icon";
 
 function NavItems({ items, onNavigate }: { items: readonly NavItem[]; onNavigate?: () => void }) {
   const { pathname } = useLocation();
@@ -41,7 +42,7 @@ function NavItems({ items, onNavigate }: { items: readonly NavItem[]; onNavigate
     const pages = areaItems(area, items);
     const first = pages[0];
     if (!first) return null;
-    const Icon = areaIcons[area];
+    const glyph = areaIcons[area];
     return (
       <li key={area} className="nav-item">
         <Link
@@ -51,7 +52,7 @@ function NavItems({ items, onNavigate }: { items: readonly NavItem[]; onNavigate
           onClick={onNavigate}
         >
           <span className="nav-link-icon d-inline-block" aria-hidden="true">
-            <Icon size={20} className="icon" />
+            <Icon icon={glyph} size="md" />
           </span>
           <span className="nav-link-title">{area}</span>
           {pages.some((item) => item.path === WAITING_PATH) && <WaitingBadge path={WAITING_PATH} />}
@@ -81,11 +82,7 @@ function Sidebar({ items }: { items: readonly NavItem[] }) {
             setOpen((value) => !value);
           }}
         >
-          {open ? (
-            <IconX size={20} aria-hidden="true" />
-          ) : (
-            <IconMenu2 size={20} aria-hidden="true" />
-          )}
+          {open ? <Icon icon={IconX} size="md" /> : <Icon icon={IconMenu2} size="md" />}
         </button>
         <span className="navbar-brand navbar-brand-autodark">
           <BrandMark className="me-2" />
@@ -127,7 +124,6 @@ function BottomNav({ items }: { items: readonly NavItem[] }) {
       >
         <ul className="nav nav-fill w-100">
           {shown.map((item) => {
-            const Icon = item.icon;
             return (
               <li key={item.path} className="nav-item">
                 <NavLink
@@ -135,7 +131,7 @@ function BottomNav({ items }: { items: readonly NavItem[] }) {
                   end={item.path === "/"}
                   className="nav-link position-relative"
                 >
-                  <Icon size={22} aria-hidden="true" />
+                  <Icon icon={item.icon} size="lg" />
                   {item.label}
                   <WaitingBadge path={item.path} />
                 </NavLink>
@@ -152,7 +148,7 @@ function BottomNav({ items }: { items: readonly NavItem[] }) {
                 setMoreOpen(true);
               }}
             >
-              <IconDots size={22} aria-hidden="true" />
+              <Icon icon={IconDots} size="lg" />
               More
             </button>
           </li>
@@ -186,11 +182,10 @@ function BottomNav({ items }: { items: readonly NavItem[] }) {
                 {items
                   .filter((item) => !shown.includes(item))
                   .map((item) => {
-                    const Icon = item.icon;
                     return (
                       <li key={item.path} className="nav-item">
                         <NavLink to={item.path} className="nav-link gap-2" onClick={close}>
-                          <Icon size={20} aria-hidden="true" />
+                          <Icon icon={item.icon} size="md" />
                           {item.label}
                         </NavLink>
                       </li>
@@ -224,11 +219,7 @@ function ThemeToggle() {
         setTheme(next);
       }}
     >
-      {theme === "dark" ? (
-        <IconSun size={18} aria-hidden="true" />
-      ) : (
-        <IconMoon size={18} aria-hidden="true" />
-      )}
+      {theme === "dark" ? <Icon icon={IconSun} size="md" /> : <Icon icon={IconMoon} size="md" />}
     </button>
   );
 }

@@ -6,6 +6,7 @@ import { useAuth } from "../auth/context";
 import { displayName } from "../auth/session";
 import { useTheme } from "../ui/theme";
 import { useDropdown } from "../ui/useDropdown";
+import { Icon } from "../ui/Icon";
 
 function initials(name: string): string {
   const parts = name.split(/[\s@._-]+/).filter(Boolean);
@@ -91,20 +92,20 @@ export function AccountMenu() {
             }}
           >
             {theme === "dark" ? (
-              <IconSun size={18} className="icon dropdown-item-icon" aria-hidden="true" />
+              <Icon icon={IconSun} size="sm" className="dropdown-item-icon" />
             ) : (
-              <IconMoon size={18} className="icon dropdown-item-icon" aria-hidden="true" />
+              <Icon icon={IconMoon} size="sm" className="dropdown-item-icon" />
             )}
             {theme === "dark" ? "Use light theme" : "Use dark theme"}
           </button>
           {user.local_account === true && (
             <Link to="/change-password" className="dropdown-item" onClick={() => setOpen(false)}>
-              <IconKey size={18} className="icon dropdown-item-icon" aria-hidden="true" />
+              <Icon icon={IconKey} size="sm" className="dropdown-item-icon" />
               Change password
             </Link>
           )}
           <button type="button" className="dropdown-item" onClick={handleSignOut}>
-            <IconLogout size={18} className="icon dropdown-item-icon" aria-hidden="true" />
+            <Icon icon={IconLogout} size="sm" className="dropdown-item-icon" />
             Sign out
           </button>
           {failed && (

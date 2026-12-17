@@ -2,6 +2,7 @@ import { IconBrandGithub, IconBrandLinkedin, IconMail, IconMapPin } from "@table
 
 import { BrandMark, COMPANY } from "../components/BrandMark";
 import { PageHeader } from "../ui/PageHeader";
+import { Icon } from "../ui/Icon";
 
 export function AboutPage() {
   return (
@@ -36,24 +37,24 @@ export function AboutPage() {
               <p className="text-secondary">Baluarte is developed by {COMPANY}.</p>
               <ul className="list-unstyled mb-3">
                 <li className="mb-2">
-                  <IconMapPin size={18} className="me-2" aria-hidden="true" />
+                  <Icon icon={IconMapPin} size="sm" className="me-2" />
                   Acworth, GA
                 </li>
                 <li>
-                  <IconMail size={18} className="me-2" aria-hidden="true" />
+                  <Icon icon={IconMail} size="sm" className="me-2" />
                   <a href="mailto:openrangelabs@outlook.com">openrangelabs@outlook.com</a>
                 </li>
               </ul>
               <h3 className="h4">Mike Norris</h3>
               <ul className="list-unstyled mb-0">
                 <li className="mb-2">
-                  <IconBrandGithub size={18} className="me-2" aria-hidden="true" />
+                  <Icon icon={IconBrandGithub} size="sm" className="me-2" />
                   <a href="https://github.com/mike-norris" target="_blank" rel="noreferrer">
                     GitHub
                   </a>
                 </li>
                 <li>
-                  <IconBrandLinkedin size={18} className="me-2" aria-hidden="true" />
+                  <Icon icon={IconBrandLinkedin} size="sm" className="me-2" />
                   <a
                     href="https://www.linkedin.com/in/mikednorris"
                     target="_blank"

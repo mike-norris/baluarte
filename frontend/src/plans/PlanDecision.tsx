@@ -12,6 +12,7 @@ import { DecisionBar } from "../ui/DecisionBar";
 import { Dialog } from "../ui/Dialog";
 import { useDeviceClass } from "../ui/device";
 import { plural } from "../plural";
+import { Icon } from "../ui/Icon";
 
 export type PlanAction = "submit" | "approve" | "reject" | "apply";
 
@@ -206,7 +207,7 @@ export function PlanDecision<Plan extends DecidablePlan>({
               start("submit");
             }}
           >
-            <IconSend size={18} className="icon" aria-hidden="true" />
+            <Icon icon={IconSend} size="md" inButton />
             Submit for approval
           </button>
         )}
@@ -220,7 +221,7 @@ export function PlanDecision<Plan extends DecidablePlan>({
                 start("reject");
               }}
             >
-              <IconX size={18} className="icon" aria-hidden="true" />
+              <Icon icon={IconX} size="md" inButton />
               Reject
             </button>
             <button
@@ -231,7 +232,7 @@ export function PlanDecision<Plan extends DecidablePlan>({
                 start("approve");
               }}
             >
-              <IconCheck size={18} className="icon" aria-hidden="true" />
+              <Icon icon={IconCheck} size="md" inButton />
               Approve this digest
             </button>
           </>
@@ -249,7 +250,7 @@ export function PlanDecision<Plan extends DecidablePlan>({
                 start("apply");
               }}
             >
-              <IconPlayerPlay size={18} className="icon" aria-hidden="true" />
+              <Icon icon={IconPlayerPlay} size="md" inButton />
               {`Apply in ${provider}`}
             </button>
           ))}

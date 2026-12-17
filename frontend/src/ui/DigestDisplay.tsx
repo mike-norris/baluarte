@@ -1,5 +1,6 @@
 import { IconCheck, IconCopy } from "@tabler/icons-react";
 import { useState } from "react";
+import { Icon } from "./Icon";
 
 interface DigestDisplayProps {
   value: string;
@@ -35,11 +36,7 @@ export function DigestDisplay({ value, label = "Digest" }: DigestDisplayProps) {
           aria-label={copied ? `${label} copied` : `Copy ${label.toLowerCase()}`}
           onClick={copy}
         >
-          {copied ? (
-            <IconCheck size={16} aria-hidden="true" />
-          ) : (
-            <IconCopy size={16} aria-hidden="true" />
-          )}
+          {copied ? <Icon icon={IconCheck} size="sm" /> : <Icon icon={IconCopy} size="sm" />}
         </button>
       </div>
       <code className="d-block text-break bg-transparent p-0" title={value}>

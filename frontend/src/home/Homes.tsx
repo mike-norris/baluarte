@@ -1,9 +1,4 @@
-import {
-  IconCircleCheck,
-  IconCircleDashed,
-  IconExternalLink,
-  type Icon,
-} from "@tabler/icons-react";
+import { IconCircleCheck, IconCircleDashed, IconExternalLink } from "@tabler/icons-react";
 import type { ReactNode } from "react";
 import { Link } from "react-router";
 
@@ -35,6 +30,7 @@ import { Loading } from "../ui/Loading";
 import { WaitingCard } from "../waiting/WaitingCard";
 import { Rhythm } from "./Habits";
 import { rankFindings, weekStart } from "./views";
+import { Icon } from "../ui/Icon";
 
 /** A card with a heading, its content and one next step. */
 function HomeCard({
@@ -423,13 +419,12 @@ function stepState(done: boolean | undefined): string {
 }
 
 function Step({ done, children }: { done: boolean | undefined; children: ReactNode }) {
-  const Glyph: Icon = done ? IconCircleCheck : IconCircleDashed;
   return (
     <li className="d-flex align-items-center gap-2 mb-1">
-      <Glyph
-        size={18}
+      <Icon
+        icon={done ? IconCircleCheck : IconCircleDashed}
         className={done ? "text-green" : "text-secondary"}
-        aria-label={stepState(done)}
+        label={stepState(done)}
       />
       <span className={done ? "text-secondary" : undefined}>{children}</span>
     </li>
@@ -505,7 +500,7 @@ export function SystemHealth() {
                   className="ms-auto small"
                   aria-label={`Open ${connectionName(connection)} (opens in a new tab)`}
                 >
-                  <IconExternalLink size={14} aria-hidden="true" />
+                  <Icon icon={IconExternalLink} size="xs" />
                 </a>
               </li>
             ))}

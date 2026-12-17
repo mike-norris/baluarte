@@ -2,6 +2,7 @@ import { IconEyeExclamation } from "@tabler/icons-react";
 
 import type { Population } from "../api/gitlab";
 import { useFreshness } from "./context";
+import { Icon } from "../ui/Icon";
 
 /** What the inventory, and so every result, can cover: what the GitLab token's user can see. */
 export function PopulationNote({ population }: { population?: Population | null | undefined }) {
@@ -15,11 +16,7 @@ export function PopulationNote({ population }: { population?: Population | null 
       className="d-flex align-items-start gap-2 text-secondary small mb-3"
     >
       {limited && (
-        <IconEyeExclamation
-          size={16}
-          className="flex-shrink-0 mt-1 text-warning"
-          aria-hidden="true"
-        />
+        <Icon icon={IconEyeExclamation} size="sm" className="flex-shrink-0 mt-1 text-warning" />
       )}
       <span>{shown.statement}</span>
     </p>

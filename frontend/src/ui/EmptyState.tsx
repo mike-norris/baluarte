@@ -1,9 +1,10 @@
-import type { Icon } from "@tabler/icons-react";
+import type { Icon as TablerIcon } from "@tabler/icons-react";
 import type { ReactNode } from "react";
+import { Icon } from "./Icon";
 
 interface EmptyStateProps {
   title: string;
-  icon?: Icon;
+  icon?: TablerIcon;
   children?: ReactNode;
   action?: ReactNode;
 }
@@ -14,7 +15,7 @@ export function EmptyState({ title, icon: Glyph, children, action }: EmptyStateP
     <div className="empty py-4">
       {Glyph && (
         <div className="empty-icon" aria-hidden="true">
-          <Glyph size={40} />
+          <Icon icon={Glyph} size="xl" />
         </div>
       )}
       <p className="empty-title">{title}</p>

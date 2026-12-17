@@ -2,6 +2,7 @@ import { IconHistory } from "@tabler/icons-react";
 
 import { useAsOfState } from "./context";
 import { asOfText } from "./format";
+import { Icon } from "../ui/Icon";
 
 /** Shown on every page while a past date is chosen, with the way back to current data. */
 export function AsOfBanner() {
@@ -14,7 +15,7 @@ export function AsOfBanner() {
       className="app-asof-banner alert alert-warning rounded-0 border-start-0 border-end-0 mb-0 py-2"
     >
       <div className="container-xl d-flex flex-wrap align-items-center gap-3">
-        <IconHistory size={18} className="alert-icon" aria-hidden="true" />
+        <Icon icon={IconHistory} size="sm" className="alert-icon" />
         <p className="mb-0 flex-grow-1">
           <strong>{`Viewing as of ${asOfText(chosen)}.`}</strong>{" "}
           {asOf

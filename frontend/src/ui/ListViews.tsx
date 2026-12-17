@@ -2,6 +2,7 @@ import { IconX } from "@tabler/icons-react";
 import { Link } from "react-router";
 
 import { Badge, badgeClass } from "./Badge";
+import { Icon } from "./Icon";
 
 /** A saved view of a list: a name, the query it stands for, and how many rows it holds. */
 export interface ListView {
@@ -75,7 +76,7 @@ export function FilterChips({ chips }: { chips: readonly FilterChip[] }) {
               className="text-reset d-inline-flex"
               aria-label={`Remove filter ${chip.label}`}
             >
-              <IconX size={14} aria-hidden="true" />
+              <Icon icon={IconX} size="xs" />
             </Link>
           </span>
         </li>

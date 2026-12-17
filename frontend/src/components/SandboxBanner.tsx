@@ -2,6 +2,7 @@ import { IconBox } from "@tabler/icons-react";
 import { useEffect, useState } from "react";
 
 import { type Environment, loadEnvironment } from "../api/sandbox";
+import { Icon } from "../ui/Icon";
 
 const TITLE_PREFIX = "[Sandbox] ";
 
@@ -40,7 +41,7 @@ export function SandboxRibbon() {
     "notifications are switched off, and every export says it comes from the sandbox.";
   return (
     <span role="status" className="badge bg-orange text-orange-fg gap-1" title={text}>
-      <IconBox size={14} aria-hidden="true" />
+      <Icon icon={IconBox} size="xs" />
       Sandbox
       <span className="visually-hidden">{`. ${text}`}</span>
     </span>

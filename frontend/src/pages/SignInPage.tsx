@@ -9,6 +9,7 @@ import { useAuth } from "../auth/context";
 import { localPath, signInHref } from "../auth/session";
 import { useEnvironment } from "../components/SandboxBanner";
 import { chooseView, homeViews, viewsFor } from "../home/views";
+import { Icon } from "../ui/Icon";
 
 /** The home these roles land on after sign-in. */
 function landing(roles: readonly string[]): string {
@@ -93,9 +94,7 @@ export function SignInPage() {
               href={signInHref(returnTo, via)}
               className={`btn w-100 ${methods.local || index > 0 ? "mt-2" : "btn-primary mt-3"}`}
             >
-              {via === "github" && (
-                <IconBrandGithub size={18} className="me-2" aria-hidden="true" />
-              )}
+              {via === "github" && <Icon icon={IconBrandGithub} size="sm" className="me-2" />}
               {label}
             </a>
           ))}

@@ -5,6 +5,7 @@ import { Link, useLocation } from "react-router";
 import { Offcanvas } from "../ui/Offcanvas";
 import { CloseHelp } from "./ShowMe";
 import { helpTopicFor } from "./topics";
+import { Icon } from "../ui/Icon";
 
 /** The header's help button: this page's topic in a side panel, or the guide's front page. */
 export function HelpButton() {
@@ -17,7 +18,7 @@ export function HelpButton() {
   if (!topic) {
     return (
       <Link to="/help" className="btn btn-ghost-secondary btn-icon" aria-label="Help" title="Help">
-        <IconHelp size={18} aria-hidden="true" />
+        <Icon icon={IconHelp} size="md" />
       </Link>
     );
   }
@@ -33,7 +34,7 @@ export function HelpButton() {
           setOpen(true);
         }}
       >
-        <IconHelp size={18} aria-hidden="true" />
+        <Icon icon={IconHelp} size="md" />
       </button>
       <Offcanvas open={open} title={`Help: ${topic.title}`} wide onClose={close}>
         <p className="text-secondary">{topic.summary}</p>

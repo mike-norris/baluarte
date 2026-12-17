@@ -13,6 +13,7 @@ import { acknowledge, listAcknowledgements, type Acknowledgement } from "../api/
 import type { CurrentUser } from "../auth/session";
 import { visibleMessages, type AttentionMessage, type Tone } from "./messages";
 import { useAttentionMessages } from "./sources";
+import { Icon } from "../ui/Icon";
 
 /** How long each message shows before the next. */
 export const ROTATE_MS = 10_000;
@@ -25,10 +26,13 @@ const TONES: Record<Tone, string> = {
 };
 
 function ToneIcon({ message }: { message: AttentionMessage }) {
-  const props = { size: 16, className: "flex-shrink-0", "aria-hidden": true } as const;
-  if (message.key === "development_mode") return <IconFlask {...props} />;
-  if (message.tone === "info") return <IconInfoCircle {...props} />;
-  return <IconAlertTriangle {...props} />;
+  const glyph =
+    message.key === "development_mode"
+      ? IconFlask
+      : message.tone === "info"
+        ? IconInfoCircle
+        : IconAlertTriangle;
+  return <Icon icon={glyph} className="flex-shrink-0" />;
 }
 
 function prefersReducedMotion(): boolean {
@@ -149,7 +153,7 @@ export function AttentionStrip({ user }: { user: CurrentUser }) {
                 step(-1);
               }}
             >
-              <IconChevronLeft size={16} aria-hidden="true" />
+              <Icon icon={IconChevronLeft} size="sm" />
             </button>
             <span className="text-nowrap">{`${String(position + 1)} of ${String(count)}`}</span>
             <button
@@ -160,7 +164,7 @@ export function AttentionStrip({ user }: { user: CurrentUser }) {
                 step(1);
               }}
             >
-              <IconChevronRight size={16} aria-hidden="true" />
+              <Icon icon={IconChevronRight} size="sm" />
             </button>
           </div>
         )}
@@ -171,7 +175,7 @@ export function AttentionStrip({ user }: { user: CurrentUser }) {
           title="Hide for 2 days"
           onClick={hide}
         >
-          <IconEyeOff size={16} aria-hidden="true" />
+          <Icon icon={IconEyeOff} size="sm" />
         </button>
       </div>
     </section>

@@ -1,4 +1,3 @@
-import { IconCircleCheck, IconCircleX, IconHelpCircle } from "@tabler/icons-react";
 import type { FormEvent } from "react";
 import { Link, useSearchParams } from "react-router";
 import { ProjectIdsField } from "../inventory/fields";
@@ -43,6 +42,7 @@ import { ListFooter } from "../ui/ListFooter";
 import { Loading } from "../ui/Loading";
 import { PageHeader } from "../ui/PageHeader";
 import { ResponsiveTable, type Column } from "../ui/ResponsiveTable";
+import { STATUS_ICONS } from "../ui/icons";
 
 const outcomeTone: Record<ChangeOutcome, Tone> = {
   pass: "success",
@@ -50,7 +50,11 @@ const outcomeTone: Record<ChangeOutcome, Tone> = {
   unknown: "secondary",
 };
 
-const outcomeIcon = { pass: IconCircleCheck, fail: IconCircleX, unknown: IconHelpCircle } as const;
+const outcomeIcon = {
+  pass: STATUS_ICONS.success,
+  fail: STATUS_ICONS.fail,
+  unknown: STATUS_ICONS.unknown,
+} as const;
 
 function text(form: FormData, name: string): string {
   const value = form.get(name);
