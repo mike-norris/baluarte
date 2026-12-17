@@ -306,10 +306,7 @@
     margin-top: 0;
   }
 
-  /*
-   * Links that are a row's or list's target grow their tap area to 44px without moving the
-   * rows around them. Links inside running sentences are left as they are.
-   */
+  /* Row and list target links grow to 44px without moving the rows; links in sentences don't. */
   :is(td, th, dd) a:not(.btn, .badge, .nav-link, .dropdown-item),
   li:not(.nav-item) > a:only-child:not(.btn, .badge, .nav-link, .dropdown-item),
   :is(.d-flex, .flex-column) > a:not(.btn, .badge, .nav-link, .dropdown-item),
@@ -355,9 +352,5 @@
     flex-shrink: 0;
     width: 1.25rem;
     height: 1.25rem;
-  }
-
-  .app-account-toggle {
-    min-width: 44px;
   }
 }

@@ -50,7 +50,7 @@ export function AccountMenu() {
         onClick={() => {
           setOpen((value) => !value);
         }}
-        className="btn btn-ghost-secondary app-account-toggle d-flex align-items-center justify-content-center gap-2 px-1"
+        className="btn btn-ghost-secondary d-flex align-items-center justify-content-center gap-2 px-1"
       >
         <span
           className="avatar avatar-sm bg-primary-subtle text-primary-emphasis"

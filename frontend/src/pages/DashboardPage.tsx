@@ -22,6 +22,7 @@ import { outcomeLabels, outcomeMeaning, severityLabels } from "../findings/forma
 import { useFreshness } from "../freshness/context";
 import { PopulationNote } from "../freshness/PopulationNote";
 import { needsAttention, statusLabel } from "../freshness/status";
+import { plural } from "../plural";
 import { APPLY_VIEW } from "../policies/format";
 import { passSeries, weekDelta } from "../posture/trend";
 import { findingsPlanLink } from "../remediation/format";
@@ -33,7 +34,6 @@ import { Loading } from "../ui/Loading";
 import { PageHeader } from "../ui/PageHeader";
 import { Sparkline } from "../ui/Sparkline";
 import { WaitingCard } from "../waiting/WaitingCard";
-import { plural } from "../plural";
 
 function evaluationHeadline(report: EvaluationFreshness): string {
   const hours = Math.round(report.stale_after_minutes / 60);

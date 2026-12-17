@@ -1,3 +1,4 @@
+import { IconChevronDown, IconChevronRight } from "@tabler/icons-react";
 import { useId, useMemo, useState, type FormEvent } from "react";
 import { Link } from "react-router";
 
@@ -21,7 +22,6 @@ import { useDeviceClass } from "../ui/device";
 import { useProvider } from "../components/WorkspaceSwitcher";
 import { ACTION_ICONS } from "../ui/icons";
 import { Icon } from "../ui/Icon";
-import { IconChevronDown, IconChevronRight } from "@tabler/icons-react";
 
 const EXPAND_ALL_UP_TO = 50;
 
