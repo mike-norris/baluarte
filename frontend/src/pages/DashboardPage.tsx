@@ -22,11 +22,15 @@ import { useFreshness } from "../freshness/context";
 import { PopulationNote } from "../freshness/PopulationNote";
 import { needsAttention, statusLabel } from "../freshness/status";
 import { APPLY_VIEW } from "../policies/format";
+import { passSeries, weekDelta } from "../posture/trend";
+import { findingsPlanLink } from "../remediation/format";
+import { PlanLink } from "../remediation/PlanLink";
 import { formatTime } from "../time";
 import { DataAge } from "../ui/DataAge";
 import { KpiCard } from "../ui/KpiCard";
 import { Loading } from "../ui/Loading";
 import { PageHeader } from "../ui/PageHeader";
+import { Sparkline } from "../ui/Sparkline";
 import { WaitingCard } from "../waiting/WaitingCard";
 
 function evaluationHeadline(report: EvaluationFreshness): string {
@@ -314,18 +318,47 @@ function OpenFindings({ items, truncated }: { items: Finding[]; truncated: boole
           ))}
         </tbody>
       </table>
+      <SharedFailure rules={rules} />
     </>
+  );
+}
+
+const SHARED_FAILURE_MIN = 3;
+
+/** When one rule fails in several projects, one fix plan can cover them all. */
+function SharedFailure({
+  rules,
+}: {
+  rules: readonly { policy: string; rule: string; count: number }[];
+}) {
+  let widest: (typeof rules)[number] | null = null;
+  for (const entry of rules) {
+    if (entry.count >= SHARED_FAILURE_MIN && entry.count > (widest?.count ?? 0)) widest = entry;
+  }
+  const link = widest ? findingsPlanLink({ policy: widest.policy, rule: widest.rule }) : null;
+  if (!widest || !link) return null;
+  return (
+    <div className="card-body border-top">
+      <p className="mb-1">
+        {`${String(widest.count)} projects fail ${widest.rule} in ${widest.policy}; one fix plan can cover them all.`}
+      </p>
+      <PlanLink label="Plan one fix for all of them" {...link} />
+    </div>
   );
 }
 
 /** Headline figures; each says what it counts, and unknown never reads as passing. */
 function Figures({
   run,
+  history,
   findings,
 }: {
   run: EvaluationRun | null | undefined;
+  history: readonly EvaluationRun[];
   findings: { items: Finding[]; truncated: boolean } | undefined;
 }) {
+  const series = passSeries(history);
+  const delta = weekDelta(history);
   const counts = run?.counts.outcomes ?? {};
   const total = outcomes.reduce((sum, outcome) => sum + (counts[outcome] ?? 0), 0);
   const passed = counts.pass ?? 0;
@@ -342,6 +375,17 @@ function Figures({
           value={run && total > 0 ? percent(passed, total) : "—"}
           footnote={
             run && total > 0 ? `${String(passed)} of ${String(total)} results` : "No results yet"
+          }
+          trend={
+            series.length > 1 && (
+              <>
+                <Sparkline
+                  values={series}
+                  label={`Share passed in the last ${String(series.length)} evaluations`}
+                />
+                {delta && <span className="text-secondary">{delta}</span>}
+              </>
+            )
           }
         />
       </div>
@@ -400,7 +444,7 @@ export function DashboardPage() {
       ) : (
         <EvaluationStatus />
       )}
-      <Figures run={runs.data?.run} findings={findings.data} />
+      <Figures run={runs.data?.run} history={runs.data?.history ?? []} findings={findings.data} />
       <div className="row row-cards">
         <div className="col-xl-7">
           <section aria-labelledby="rule-results" className="card">

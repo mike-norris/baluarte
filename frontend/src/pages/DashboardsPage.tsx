@@ -168,6 +168,14 @@ function Tiles({ dashboard, onDrill }: { dashboard: Dashboard; onDrill: (drill: 
   );
 }
 
+/** Periods one click away, each ending this week. */
+const PRESETS = [
+  { weeks: 4, label: "4 weeks" },
+  { weeks: 12, label: "12 weeks" },
+  { weeks: 26, label: "26 weeks" },
+  { weeks: 52, label: "1 year" },
+] as const;
+
 export function DashboardsPage() {
   const [name, setName] = useState<DashboardName>("delivery");
   const [since, setSince] = useState(weeksAgo(11));
@@ -179,6 +187,7 @@ export function DashboardsPage() {
     readDashboard(name, query, signal),
   );
   const data = found.data;
+  const today = isoDay(new Date());
 
   return (
     <div className="stack-3">
@@ -249,6 +258,27 @@ export function DashboardsPage() {
             ))}
           </select>
         </label>
+        <div className="btn-group" role="group" aria-label="Period">
+          {PRESETS.map((preset) => {
+            const start = weeksAgo(preset.weeks - 1);
+            const chosen = since === start && until === today;
+            return (
+              <button
+                key={preset.weeks}
+                type="button"
+                className={`btn ${chosen ? "btn-primary" : ""}`}
+                aria-pressed={chosen}
+                onClick={() => {
+                  setSince(start);
+                  setUntil(today);
+                  setDrill(null);
+                }}
+              >
+                {preset.label}
+              </button>
+            );
+          })}
+        </div>
       </form>
       {found.error ? (
         <ErrorMessage error={found.error} retry={found.retry} />

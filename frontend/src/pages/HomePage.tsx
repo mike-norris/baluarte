@@ -1,6 +1,7 @@
 import { Link, useSearchParams } from "react-router";
 
 import { useAuth } from "../auth/context";
+import { SinceLastVisit } from "../home/Habits";
 import {
   AuditReadiness,
   FixQueue,
@@ -69,6 +70,7 @@ export function HomePage() {
           </ul>
         </nav>
       )}
+      {user?.permissions.includes("findings:read") && <SinceLastVisit />}
       <Body />
     </section>
   );
