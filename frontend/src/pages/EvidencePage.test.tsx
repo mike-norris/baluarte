@@ -127,6 +127,17 @@ describe("evidence export page", () => {
     expect(calls.some((call) => call.url === "/api/v1/evidence/exports")).toBe(false);
   });
 
+  it("fills in the form from a common need", async () => {
+    const user = userEvent.setup();
+    api({ [EXPORT]: () => exported() });
+    renderAt("/evidence");
+
+    const needs = await screen.findByRole("navigation", { name: "What do you need to show?" });
+    await user.click(within(needs).getByRole("link", { name: "Exceptions in force" }));
+
+    expect(await screen.findByLabelText("Finding state")).toHaveValue("excepted");
+  });
+
   it("exports everything with only all=true, ignoring the disabled scope fields", async () => {
     const user = userEvent.setup();
     const calls = api({ [EXPORT]: () => exported() });
