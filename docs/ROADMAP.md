@@ -266,6 +266,18 @@ Decided 2026-12-13 ([ADR-0028](architecture/ADR-0028-github-change-sets.md)); fi
 
 Acceptance: on the test organization, a sensitive change set approved by two people and applied by a third puts settings in force across repositories with one `manual` change, the next collection verifies them, a rollback restores them and deletes only Baluarte's ruleset, a label plan removes label drift, and without a switch, a permission or an App connection nothing is sent to GitHub; nothing is written to GitLab.
 
+### M26 — Role homes and a simpler UI
+
+Decided 2026-12-16 ([ADR-0029](architecture/ADR-0029-role-homes-and-areas.md)); six steps (UX.1 to UX.6), with the walk-through, decisions and steps in [UX_REVIEW.md](UX_REVIEW.md).
+
+- A home for each role; today's dashboard becomes Posture.
+- Seven areas: Home, Fix, Change, Audit, Plan, Team and Admin, with tabs inside each.
+- One attention strip that rotates every 10 seconds, with previous, next and acknowledge for 2 days.
+- No dead ends: every failing or missing state links to Baluarte's own action or to the provider page where the change is made.
+- Trends on every summary number, what changed since the last visit, and weekly routines per role.
+
+Acceptance: each sandbox persona's top tasks take fewer clicks and less time than in v0.3.0, measured the same way before and after, and no page shows a failing, missing or stale state without a next step.
+
 ## Each milestone also
 
 - Tests the behaviour that matters for its area, including isolation, authorization, partial failures and provider capability gaps.
