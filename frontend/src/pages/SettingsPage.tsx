@@ -455,7 +455,11 @@ function SettingsContent({ csrf }: { csrf: string }) {
 
   return (
     <>
-      <nav aria-label="Settings groups" className="d-flex flex-wrap gap-2 mb-3">
+      <nav
+        data-help="settings-groups"
+        aria-label="Settings groups"
+        className="d-flex flex-wrap gap-2 mb-3"
+      >
         {GROUPS.map(([id, title]) => (
           <a key={id} href={`#${id}`} className="btn btn-sm">
             {title}

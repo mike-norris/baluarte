@@ -31,6 +31,7 @@ import { Shortcuts } from "./Shortcuts";
 import { WAITING_PATH } from "../waiting/path";
 import { WaitingBadge } from "../waiting/WaitingBadge";
 import { WaitingProvider } from "../waiting/WaitingProvider";
+import { ShowMeHighlighter } from "../help/ShowMe";
 import { HeaderTimer } from "./HeaderTimer";
 
 function NavItems({ items, onNavigate }: { items: readonly NavItem[]; onNavigate?: () => void }) {
@@ -289,6 +290,7 @@ function Shell() {
               <main id="main" tabIndex={-1} className="page-body">
                 <div className="container-xl">
                   {user && <AreaTabs items={items} />}
+                  <ShowMeHighlighter />
                   <Outlet />
                 </div>
               </main>

@@ -325,7 +325,11 @@ function Progress({ download, cancel }: { download: Download; cancel: () => void
 function Needs() {
   const [today] = useState(() => new Date().toISOString().slice(0, 10));
   return (
-    <nav aria-label="What do you need to show?" className="card card-body mb-3">
+    <nav
+      data-help="evidence-needs"
+      aria-label="What do you need to show?"
+      className="card card-body mb-3"
+    >
       <h2 className="h3">What do you need to show?</h2>
       <ul className="list-unstyled d-grid gap-2 cols-sm-2 mb-0">
         {exportNeeds(today).map((need) => (

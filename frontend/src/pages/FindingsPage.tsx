@@ -459,7 +459,11 @@ export function FindingsPage() {
         <div className="card-body border-bottom py-2">
           <div className="d-flex flex-wrap align-items-center gap-2">
             <FilterChips chips={findingChips(filters, asOf)} />
-            <nav aria-label="Show findings as" className="btn-group btn-group-sm ms-auto">
+            <nav
+              data-help="findings-group"
+              aria-label="Show findings as"
+              className="btn-group btn-group-sm ms-auto"
+            >
               <Link
                 to={groupHref(false)}
                 className={`btn ${grouped ? "" : "btn-primary"}`}
@@ -476,7 +480,7 @@ export function FindingsPage() {
               </Link>
             </nav>
           </div>
-          <details className="mt-1" open={openFilters}>
+          <details className="mt-1" open={openFilters} data-help="findings-filters">
             <summary className="text-secondary small">More filters</summary>
             <Filters filters={filters} />
           </details>

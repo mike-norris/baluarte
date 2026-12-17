@@ -752,6 +752,7 @@ export function InventoryPage() {
               })}
               <li className="nav-item">
                 <Link
+                  data-help="inventory-scope"
                   to="?tab=scope"
                   aria-current={scope ? "page" : undefined}
                   className={`nav-link ${scope ? "active" : ""}`}

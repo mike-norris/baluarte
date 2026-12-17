@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { Link } from "react-router";
 
 import { DashboardDefinition, ReportDefinition } from "./Definitions";
+import { ShowMe } from "./ShowMe";
 
 /** Where a topic sits in the guide's table of contents: the sidebar's product areas (M19.5). */
 export type HelpGroup =
@@ -848,7 +849,11 @@ export const helpTopics: readonly HelpTopic[] = [
         <p>
           <Link to="/inventory">Inventory</Link> lists every group and project the GitLab token can
           see, with when each was last read and any error reading it. Open one to see its details,
-          its findings and the baselines that apply to it.
+          its findings and the baselines that apply to it. Exclusions are listed on the{" "}
+          <ShowMe to="/inventory" target="inventory-scope">
+            Scope tab
+          </ShowMe>
+          .
         </p>
         <ul>
           <li>
@@ -905,6 +910,17 @@ export const helpTopics: readonly HelpTopic[] = [
           <Link to="/findings">Findings</Link> can be filtered by state, result, severity, baseline,
           rule, project, owner and deadline. Open one to see the expected and observed values, where
           the value came from, every result over time, and the evidence behind it.
+        </p>
+        <p>
+          The filters are under{" "}
+          <ShowMe to="/findings" target="findings-filters">
+            More filters
+          </ShowMe>
+          . To fix one rule everywhere, list findings{" "}
+          <ShowMe to="/findings" target="findings-group">
+            By rule
+          </ShowMe>{" "}
+          and plan one fix for all of its projects.
         </p>
         <h2 className="h3">Owners and deadlines</h2>
         <p>
@@ -1631,6 +1647,12 @@ export const helpTopics: readonly HelpTopic[] = [
           SHA-256 digest, and every result names the observation it judged. Evidence is kept for the
           retention period your operating profile sets, 365 days or more for SOC 2, ISO 27001 and
           NIST 800-53.
+        </p>
+        <p>
+          To start an export from a common request, such as last quarter for SOC 2, use{" "}
+          <ShowMe to="/evidence" target="evidence-needs">
+            What do you need to show?
+          </ShowMe>
         </p>
         <Table
           head={["Output", "Use it for", "Who"]}
@@ -2675,7 +2697,12 @@ export const helpTopics: readonly HelpTopic[] = [
     body: (
       <>
         <p>
-          <Link to="/settings">Settings</Link> is for administrators, on a larger screen.
+          <Link to="/settings">Settings</Link> is for administrators, on a larger screen. It is
+          grouped by task;{" "}
+          <ShowMe to="/settings" target="settings-groups">
+            jump to a group
+          </ShowMe>{" "}
+          from the top.
         </p>
         <Table
           head={["Section", "What it holds"]}

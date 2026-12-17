@@ -73,6 +73,20 @@ describe("help", () => {
     ).toBeInTheDocument();
   });
 
+  it("points at the control a Show me link names, closing the panel", async () => {
+    const user = userEvent.setup();
+    renderAt("/findings");
+
+    await user.click(await screen.findByRole("button", { name: "Help: Findings" }));
+    const panel = screen.getByRole("dialog", { name: "Help: Findings" });
+    await user.click(within(panel).getByRole("link", { name: "By rule" }));
+
+    expect(screen.queryByRole("dialog", { name: "Help: Findings" })).not.toBeInTheDocument();
+    await vi.waitFor(() => {
+      expect(document.querySelector('[data-help="findings-group"]')).toHaveClass("help-highlight");
+    });
+  });
+
   it("opens the topic for the current page in a side panel", async () => {
     const user = userEvent.setup();
     renderAt("/findings");
