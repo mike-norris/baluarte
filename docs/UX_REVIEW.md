@@ -257,9 +257,10 @@ summary (deltas, since-last-visit, readiness).
 | UX.4 | Sparkline and week-on-week change on Posture's pass rate; one fix plan offered when a rule fails in three or more projects; since your last visit on Home; each home's weekly routine; Metrics period presets; readiness meter per framework on Controls |
 | UX.5 | Sandbox cards name the landing home; Inbox grouped by when tasks are due; Exceptions expiring in 30 days; capacity heat map; Portfolio timeline; My time grid; the change set on one page with a live project preview; *Approve all on time* for routine timesheets |
 
-Deferred: the weekly email digest (it needs a backend job and a notification event), the floating
-timer in the header, Help as a side panel with "Show me" links, and label drift as a before/after
-strip. None blocks the acceptance below.
+| UX.7 | Posture rule results as one bar with a key; *Reassess* straight from an expiring exception; identical evaluations folded in a finding's history; `j`/`k` through list rows; connection health as one sentence with details folded; DORA bands on Metrics; report templates; Settings grouped by task; each control's weakest link and next step; Findings by rule with one fix for all; baseline rules grouped by what they protect; Inventory collection badge, row exclude/include and a Scope tab; Portfolio *Add* in a side panel; month-close checklist; Issue register issues first with rules as sentences; Labels taxonomy and plans as tabs with a before/after label strip; Timesheets team grid; "What do you need to show?" on Evidence; Manager trend tiles; a running timer in the header; page help in a side panel |
+
+Deferred: the weekly email digest (it needs a backend job and a notification event) and "Show me"
+links in help that highlight the control on the page. Neither blocks the acceptance below.
 
 ## Acceptance (UX.6)
 
