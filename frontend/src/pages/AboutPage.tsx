@@ -3,6 +3,7 @@ import { IconBrandGithub, IconBrandLinkedin, IconMail, IconMapPin } from "@table
 import { BrandMark, COMPANY } from "../components/BrandMark";
 import { PageHeader } from "../ui/PageHeader";
 import { Icon } from "../ui/Icon";
+import { ExternalLink } from "../ui/ExternalLink";
 
 export function AboutPage() {
   return (
@@ -24,9 +25,9 @@ export function AboutPage() {
                 portfolio planning, time tracking and labor cost reporting on GitLab and GitHub.
                 Licensed under the Mozilla Public License 2.0.
               </p>
-              <a href="https://github.com/mike-norris/baluarte" target="_blank" rel="noreferrer">
+              <ExternalLink href="https://github.com/mike-norris/baluarte">
                 Source code
-              </a>
+              </ExternalLink>
             </div>
           </div>
         </div>
@@ -49,19 +50,13 @@ export function AboutPage() {
               <ul className="list-unstyled mb-0">
                 <li className="mb-2">
                   <Icon icon={IconBrandGithub} size="sm" className="me-2" />
-                  <a href="https://github.com/mike-norris" target="_blank" rel="noreferrer">
-                    GitHub
-                  </a>
+                  <ExternalLink href="https://github.com/mike-norris">GitHub</ExternalLink>
                 </li>
                 <li>
                   <Icon icon={IconBrandLinkedin} size="sm" className="me-2" />
-                  <a
-                    href="https://www.linkedin.com/in/mikednorris"
-                    target="_blank"
-                    rel="noreferrer"
-                  >
+                  <ExternalLink href="https://www.linkedin.com/in/mikednorris">
                     LinkedIn
-                  </a>
+                  </ExternalLink>
                 </li>
               </ul>
             </div>

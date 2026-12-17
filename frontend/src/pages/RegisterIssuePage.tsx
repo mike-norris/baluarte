@@ -25,6 +25,7 @@ import { ExportButton } from "./RegisterExport";
 import { stateLabel } from "../ui/stateLabel";
 import { providerLabels } from "../api/connections";
 import { useProvider } from "../components/WorkspaceSwitcher";
+import { ExternalLink } from "../ui/ExternalLink";
 
 const SOURCE_LABELS: Record<string, string> = {
   issue: "Issue",
@@ -227,10 +228,10 @@ function EvidenceSections({ capture }: { capture: Capture }) {
                   <tr key={`${String(mr.project_id)}-${String(mr.iid)}`}>
                     <td>
                       {mr.web_url ? (
-                        <a href={mr.web_url} target="_blank" rel="noreferrer">
+                        <ExternalLink href={mr.web_url}>
                           {words.mark}
                           {mr.iid} {mr.title}
-                        </a>
+                        </ExternalLink>
                       ) : (
                         `${words.mark}${String(mr.iid)} ${mr.title ?? ""}`
                       )}
@@ -350,9 +351,9 @@ export function RegisterIssuePage() {
         {issue?.web_url && (
           <>
             {" · "}
-            <a href={issue.web_url} target="_blank" rel="noreferrer">
+            <ExternalLink href={issue.web_url}>
               {`Open in ${providerLabels[provider] ?? "GitLab"}`}
-            </a>
+            </ExternalLink>
           </>
         )}
       </p>
