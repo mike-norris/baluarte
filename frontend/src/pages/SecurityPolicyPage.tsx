@@ -10,7 +10,7 @@ import { useLoad } from "../api/useLoad";
 import { ErrorMessage } from "../components/ErrorMessage";
 import { SECURITY_POLICIES_VIEW } from "../policies/format";
 import { summarizePolicy, typeLabels } from "../security-policies/format";
-import { GovernanceHeader } from "../policies/GovernanceTabs";
+import { GovernanceHeader } from "../policies/GovernanceHeader";
 import {
   DiscoveryNotice,
   EnabledCell,

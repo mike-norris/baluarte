@@ -8,17 +8,21 @@ import {
   IconFileAlert,
   IconFileExport,
   IconGitMerge,
+  IconGitPullRequest,
   IconHelp,
   IconHistoryToggle,
+  IconHome,
   IconInbox,
   IconLayoutDashboard,
   IconListDetails,
   IconPaperclip,
+  IconRocket,
   IconScale,
   IconBuildingCommunity,
   IconPlugConnected,
   IconSettings,
   IconShieldHalf,
+  IconShieldLock,
   IconSitemap,
   IconTag,
   IconTags,
@@ -42,19 +46,8 @@ import {
   type Icon,
 } from "@tabler/icons-react";
 
-/** Sidebar groups: one per product area. */
-export type NavGroup =
-  | "Overview"
-  | "Connections and inventory"
-  | "Templates and bulk changes"
-  | "Policies and findings"
-  | "Compliance and evidence"
-  | "Portfolios"
-  | "Time and approvals"
-  | "Finance and closing"
-  | "Reports"
-  | "Administration"
-  | "Help";
+/** The seven areas of the sidebar, by job (docs/UX_REVIEW.md), and Help. */
+export type NavGroup = "Home" | "Fix" | "Change" | "Audit" | "Plan" | "Team" | "Admin" | "Help";
 
 export interface NavItem {
   path: string;
@@ -73,20 +66,40 @@ export interface NavItem {
   phoneBar?: true;
 }
 
-/** Sidebar groups, in order. */
+/** Areas, in sidebar order. */
 export const navGroups: readonly NavGroup[] = [
-  "Overview",
-  "Connections and inventory",
-  "Templates and bulk changes",
-  "Policies and findings",
-  "Compliance and evidence",
-  "Portfolios",
-  "Time and approvals",
-  "Finance and closing",
-  "Reports",
-  "Administration",
+  "Home",
+  "Fix",
+  "Change",
+  "Audit",
+  "Plan",
+  "Team",
+  "Admin",
   "Help",
 ];
+
+/** Each area's sidebar entry. */
+export const areaIcons: Record<NavGroup, Icon> = {
+  Home: IconHome,
+  Fix: IconTool,
+  Change: IconStack2,
+  Audit: IconClipboardCheck,
+  Plan: IconHierarchy2,
+  Team: IconUsersGroup,
+  Admin: IconSettings,
+  Help: IconHelp,
+};
+
+/** The area a location belongs to, or null outside every area. */
+export function areaOf(pathname: string, items: readonly NavItem[] = navItems): NavGroup | null {
+  const path = activeNavPath(pathname, items);
+  return items.find((item) => item.path === path)?.group ?? null;
+}
+
+/** The pages of an area among ``items``, in tab order. */
+export function areaItems(area: NavGroup, items: readonly NavItem[]): NavItem[] {
+  return items.filter((item) => item.group === area);
+}
 
 /** The page heading for a navigation item. */
 export function navTitle(item: NavItem): string {
@@ -113,13 +126,13 @@ export function visibleNavItems(permissions: readonly string[]): NavItem[] {
   return navItems.filter((item) => !item.permission || permissions.includes(item.permission));
 }
 
-/** Navigation items in sidebar order. Sections each map to a v0.1 milestone in docs/ROADMAP.md. */
+/** Navigation items, by area; within an area, in the order of its tabs. */
 export const navItems: readonly NavItem[] = [
   {
     path: "/",
     label: "Posture",
     description: "Compliance posture across groups and projects.",
-    group: "Overview",
+    group: "Home",
     icon: IconLayoutDashboard,
     phoneBar: true,
   },
@@ -127,7 +140,7 @@ export const navItems: readonly NavItem[] = [
     path: "/reviews",
     label: "Inbox",
     description: "Every decision and task waiting for you, across all areas.",
-    group: "Overview",
+    group: "Home",
     icon: IconInbox,
     phoneBar: true,
   },
@@ -136,46 +149,81 @@ export const navItems: readonly NavItem[] = [
     label: "Manager",
     description:
       "Posture, change review, label drift and time rolled up by group or tag, with trends.",
-    group: "Overview",
+    group: "Home",
     icon: IconChartHistogram,
     permission: "manager:read",
     phoneBar: true,
   },
   {
-    path: "/connections",
-    label: "Connections",
-    description: "The GitLab deployments Baluarte collects from, with each one's health.",
-    group: "Connections and inventory",
-    icon: IconPlugConnected,
-    permission: "settings:manage",
+    path: "/findings",
+    label: "Findings",
+    description: "Rule outcomes with expected and observed values.",
+    group: "Fix",
+    icon: IconAlertTriangle,
+    phoneBar: true,
   },
   {
-    path: "/inventory",
-    label: "Inventory",
-    description: "GitLab groups, subgroups and projects with collection freshness.",
-    group: "Connections and inventory",
+    path: "/exceptions",
+    label: "Exceptions",
+    description: "Time-limited, approved waivers of known failures.",
+    group: "Fix",
+    icon: IconShieldHalf,
+  },
+  {
+    path: "/remediation",
+    label: "Fixes",
+    description: "Reviewed plans to fix failing findings, applied to GitLab only once approved.",
+    group: "Fix",
+    icon: IconTool,
+  },
+  {
+    path: "/changes",
+    label: "Merged changes",
+    description:
+      "Merged merge requests and direct pushes, with their review and pipeline evidence.",
+    group: "Fix",
+    icon: IconGitMerge,
+  },
+  {
+    path: "/governance",
+    label: "Baselines",
+    description: "Baselines Baluarte checks, and GitLab security policies GitLab enforces.",
+    group: "Change",
+    icon: IconScale,
+  },
+  {
+    path: "/governance/where-baselines-apply",
+    label: "Where baselines apply",
+    description:
+      "Which baseline applies to each group and project; closer settings replace broader ones.",
+    group: "Change",
     icon: IconSitemap,
+    section: false,
+  },
+  {
+    path: "/governance/gitlab-security-policies",
+    label: "GitLab security policies",
+    description: "Security policies GitLab enforces, read from their policy projects.",
+    group: "Change",
+    icon: IconShieldLock,
+    section: false,
   },
   {
     path: "/governance/templates",
     label: "Templates",
-    title: "Governance",
     description:
       "Configuration templates, drift from them and reviewed change sets that apply them in bulk.",
-    group: "Templates and bulk changes",
+    group: "Change",
     icon: IconTemplate,
-    // A Governance view, routed with the others.
     section: false,
   },
   {
     path: "/governance/change-sets",
     label: "Change sets",
-    title: "Governance",
     description:
       "Reviewed bulk changes to GitLab settings: planned, approved, applied and rolled back.",
-    group: "Templates and bulk changes",
+    group: "Change",
     icon: IconStack2,
-    // A Governance view, routed with the others.
     section: false,
   },
   {
@@ -184,89 +232,76 @@ export const navItems: readonly NavItem[] = [
     title: "Labels",
     description:
       "One label taxonomy for every group, where groups and projects drift from it, and reviewed fixes.",
-    group: "Templates and bulk changes",
+    group: "Change",
     icon: IconTag,
   },
   {
     path: "/labels/plans",
     label: "Label plans",
     description: "Reviewed plans that bring GitLab labels in line with the taxonomy.",
-    group: "Templates and bulk changes",
+    group: "Change",
     icon: IconTags,
     section: false,
   },
   {
-    path: "/remediation",
-    label: "Fixes",
-    description: "Reviewed plans to fix failing findings, applied to GitLab only once approved.",
-    group: "Templates and bulk changes",
-    icon: IconTool,
+    path: "/governance/release-practices",
+    label: "Release practices",
+    description: "How releases should be made, and which projects follow each practice.",
+    group: "Change",
+    icon: IconChecklist,
+    section: false,
   },
   {
-    path: "/governance",
-    label: "Baselines",
-    title: "Governance",
-    description: "Baselines Baluarte checks, and GitLab security policies GitLab enforces.",
-    group: "Policies and findings",
-    icon: IconScale,
+    path: "/governance/releases",
+    label: "Releases",
+    description: "Production releases, with who started, approved and deployed each.",
+    group: "Change",
+    icon: IconRocket,
+    section: false,
   },
   {
-    path: "/findings",
-    label: "Findings",
-    description: "Rule outcomes with expected and observed values.",
-    group: "Policies and findings",
-    icon: IconAlertTriangle,
-    phoneBar: true,
-  },
-  {
-    path: "/changes",
-    label: "Merged changes",
+    path: "/governance/changes",
+    label: "Baseline changes",
     description:
-      "Merged merge requests and direct pushes, with their review and pipeline evidence.",
-    group: "Policies and findings",
-    icon: IconGitMerge,
+      "Baseline, scope and control mapping changes, with who proposed and approved each.",
+    group: "Change",
+    icon: IconGitPullRequest,
+    section: false,
   },
   {
     path: "/controls",
     label: "Controls",
     description: "SOC 2, ISO 27001 and NIST 800-53 controls the baseline rules support.",
-    group: "Policies and findings",
+    group: "Audit",
     icon: IconChecklist,
-  },
-  {
-    path: "/exceptions",
-    label: "Exceptions",
-    description: "Time-limited, approved waivers of known failures.",
-    group: "Policies and findings",
-    icon: IconShieldHalf,
   },
   {
     path: "/register",
     label: "Issue register",
     description:
       "Auditable issues: selection rules, inclusions and exclusions, and why each is listed.",
-    group: "Compliance and evidence",
+    group: "Audit",
     icon: IconListDetails,
   },
   {
     path: "/evidence-items",
     label: "Evidence items",
     description: "Files and links people add for controls, reviewed by someone else.",
-    group: "Compliance and evidence",
+    group: "Audit",
     icon: IconPaperclip,
   },
   {
     path: "/assessments",
     label: "Assessments",
     description: "People's conclusions about controls, citing evidence, approved by a reviewer.",
-    group: "Compliance and evidence",
+    group: "Audit",
     icon: IconClipboardCheck,
   },
   {
     path: "/evidence-gaps",
     label: "Evidence gaps",
     description: "Controls with missing, stale, inaccessible or incomplete evidence for a period.",
-    group: "Compliance and evidence",
+    group: "Audit",
     icon: IconFileAlert,
   },
   {
@@ -274,121 +309,39 @@ export const navItems: readonly NavItem[] = [
     label: "Evidence exports",
     title: "Evidence",
     description: "Observation history and scoped evidence exports.",
-    group: "Compliance and evidence",
+    group: "Audit",
     icon: IconFileExport,
   },
   {
     path: "/audit-log",
     label: "Audit log",
     description: "Who did what in Baluarte, with each event's digest check.",
-    group: "Compliance and evidence",
+    group: "Audit",
     icon: IconHistoryToggle,
     permission: "audit_log:read",
-  },
-  {
-    path: "/compliance",
-    label: "Baluarte's own security",
-    description: "How Baluarte itself meets SOC 2, ISO 27001 and NIST 800-53 controls.",
-    group: "Compliance and evidence",
-    icon: IconCertificate,
-    permission: "compliance:read",
   },
   {
     path: "/portfolio",
     label: "Portfolio",
     description:
       "Portfolios, programs, initiatives and milestones, linked to the work in GitLab and GitHub.",
-    group: "Portfolios",
+    group: "Plan",
     icon: IconHierarchy2,
     permission: "portfolio:read",
-  },
-  {
-    path: "/capacity",
-    label: "Capacity",
-    description: "Teams, monthly capacity and allocations to initiatives, beside approved time.",
-    group: "Portfolios",
-    icon: IconUsersGroup,
-    permission: "portfolio:manage",
   },
   {
     path: "/portfolio-costs",
     label: "Portfolio costs",
     description: "Approved time and cost per initiative, budgets and estimates, as aggregates.",
-    group: "Portfolios",
+    group: "Plan",
     icon: IconCoins,
     permission: "portfolio:costs",
-  },
-  {
-    path: "/my-time",
-    label: "My time",
-    description:
-      "Record your work and leave, by entry or with a timer, against your expected hours.",
-    group: "Time and approvals",
-    icon: IconClock,
-  },
-  {
-    path: "/timesheets",
-    label: "Timesheets",
-    description:
-      "Timesheets waiting for your decision, as an approver, a backup or an administrator.",
-    group: "Time and approvals",
-    icon: IconClipboardCheck,
-  },
-  {
-    path: "/time/issue-plans",
-    label: "Issue time plans",
-    title: "Closed issue time",
-    description: "Reviewed plans that label closed issues missing time and set their estimates.",
-    group: "Time and approvals",
-    icon: IconClockCheck,
-    section: false,
-  },
-  {
-    path: "/costs",
-    label: "Labor cost",
-    description: "Approved time priced at each person's rate, split into CapEx and OpEx.",
-    group: "Finance and closing",
-    icon: IconCash,
-    permission: "costs:read",
-  },
-  {
-    path: "/classifications",
-    label: "CapEx/OpEx",
-    description:
-      "Whether approved time is CapEx or OpEx: proposals, finance decisions and policies.",
-    group: "Finance and closing",
-    icon: IconReceipt,
-    permission: "classifications:propose",
-  },
-  {
-    path: "/rates",
-    label: "Rates",
-    description: "Hourly rates per person, the reporting currency and exchange rates.",
-    group: "Finance and closing",
-    icon: IconCoin,
-    permission: "rates:read",
-  },
-  {
-    path: "/reconciliation",
-    label: "Reconciliation",
-    description: "A month's labor cost by person and by project and epic, which agree.",
-    group: "Finance and closing",
-    icon: IconReportMoney,
-    permission: "costs:read",
-  },
-  {
-    path: "/closing",
-    label: "Closing",
-    description: "Close each month's labor cost; later changes are posted as adjustments.",
-    group: "Finance and closing",
-    icon: IconCalendarCheck,
-    permission: "costs:read",
   },
   {
     path: "/reports",
     label: "Reports",
     description: "Hours and cost by any dimension, each figure drilling down to its lines.",
-    group: "Reports",
+    group: "Plan",
     icon: IconChartBar,
     permission: "time:read",
   },
@@ -397,14 +350,103 @@ export const navItems: readonly NavItem[] = [
     label: "Metrics",
     description:
       "Delivery (DORA where data exists) and security over time, by project, team or initiative.",
-    group: "Reports",
+    group: "Plan",
     icon: IconGauge,
+  },
+  {
+    path: "/my-time",
+    label: "My time",
+    description:
+      "Record your work and leave, by entry or with a timer, against your expected hours.",
+    group: "Team",
+    icon: IconClock,
+  },
+  {
+    path: "/timesheets",
+    label: "Timesheets",
+    description:
+      "Timesheets waiting for your decision, as an approver, a backup or an administrator.",
+    group: "Team",
+    icon: IconClipboardCheck,
+  },
+  {
+    path: "/time/issue-plans",
+    label: "Issue time plans",
+    title: "Closed issue time",
+    description: "Reviewed plans that label closed issues missing time and set their estimates.",
+    group: "Team",
+    icon: IconClockCheck,
+    section: false,
+  },
+  {
+    path: "/capacity",
+    label: "Capacity",
+    description: "Teams, monthly capacity and allocations to initiatives, beside approved time.",
+    group: "Team",
+    icon: IconUsersGroup,
+    permission: "portfolio:manage",
+  },
+  {
+    path: "/classifications",
+    label: "CapEx/OpEx",
+    description:
+      "Whether approved time is CapEx or OpEx: proposals, finance decisions and policies.",
+    group: "Team",
+    icon: IconReceipt,
+    permission: "classifications:propose",
+  },
+  {
+    path: "/costs",
+    label: "Labor cost",
+    description: "Approved time priced at each person's rate, split into CapEx and OpEx.",
+    group: "Team",
+    icon: IconCash,
+    permission: "costs:read",
+  },
+  {
+    path: "/rates",
+    label: "Rates",
+    description: "Hourly rates per person, the reporting currency and exchange rates.",
+    group: "Team",
+    icon: IconCoin,
+    permission: "rates:read",
+  },
+  {
+    path: "/reconciliation",
+    label: "Reconciliation",
+    description: "A month's labor cost by person and by project and epic, which agree.",
+    group: "Team",
+    icon: IconReportMoney,
+    permission: "costs:read",
+  },
+  {
+    path: "/closing",
+    label: "Closing",
+    description: "Close each month's labor cost; later changes are posted as adjustments.",
+    group: "Team",
+    icon: IconCalendarCheck,
+    permission: "costs:read",
+  },
+  {
+    path: "/connections",
+    label: "Connections",
+    description: "The GitLab deployments Baluarte collects from, with each one's health.",
+    group: "Admin",
+    icon: IconPlugConnected,
+    permission: "settings:manage",
+  },
+  {
+    path: "/inventory",
+    label: "Inventory",
+    description: "GitLab groups, subgroups and projects with collection freshness.",
+    group: "Admin",
+    icon: IconSitemap,
   },
   {
     path: "/workspaces",
     label: "Workspaces",
     description: "Separate organizations' connections and data, and who works in each.",
-    group: "Administration",
+    group: "Admin",
     icon: IconBuildingCommunity,
     permission: "settings:manage",
   },
@@ -412,7 +454,7 @@ export const navItems: readonly NavItem[] = [
     path: "/accounts",
     label: "Accounts",
     description: "Local accounts: create them, give them roles, reset, disable or delete them.",
-    group: "Administration",
+    group: "Admin",
     icon: IconUserShield,
     permission: "users:manage",
   },
@@ -420,7 +462,7 @@ export const navItems: readonly NavItem[] = [
     path: "/people",
     label: "People",
     description: "Whose time is recorded, their provider usernames, and who approves their time.",
-    group: "Administration",
+    group: "Admin",
     icon: IconUsers,
     permission: "settings:manage",
   },
@@ -428,7 +470,7 @@ export const navItems: readonly NavItem[] = [
     path: "/calendars",
     label: "Calendars",
     description: "The timesheet period, work schedules, holidays and leave types.",
-    group: "Administration",
+    group: "Admin",
     icon: IconCalendar,
     permission: "settings:manage",
   },
@@ -436,9 +478,17 @@ export const navItems: readonly NavItem[] = [
     path: "/settings",
     label: "Settings",
     description: "Identity provider, GitLab connection and system information.",
-    group: "Administration",
+    group: "Admin",
     icon: IconSettings,
     permission: "settings:manage",
+  },
+  {
+    path: "/compliance",
+    label: "Baluarte's own security",
+    description: "How Baluarte itself meets SOC 2, ISO 27001 and NIST 800-53 controls.",
+    group: "Admin",
+    icon: IconCertificate,
+    permission: "compliance:read",
   },
   {
     path: "/help",

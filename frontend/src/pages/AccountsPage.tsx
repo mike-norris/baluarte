@@ -682,7 +682,6 @@ export function AccountsPage() {
   return (
     <section aria-labelledby="page-title">
       <PageHeader
-        pretitle="Administration"
         title="Accounts"
         subtitle="Local accounts: usernames and passwords kept by Baluarte, and their roles."
       />

@@ -1,31 +1,11 @@
 import type { ReactNode } from "react";
-import { Link, NavLink, useLocation } from "react-router";
+import { Link, useLocation } from "react-router";
 
 import { listPolicyChanges } from "../api/policies";
 import { useLoad } from "../api/useLoad";
-import {
-  APPLY_VIEW,
-  CHANGE_SETS_VIEW,
-  CHANGES_VIEW,
-  GOVERNANCE,
-  RELEASE_PRACTICES_VIEW,
-  RELEASES_VIEW,
-  SECURITY_POLICIES_VIEW,
-  TEMPLATES_VIEW,
-} from "./format";
-import { navItems, activeNavPath } from "../navigation";
+import { APPLY_VIEW, CHANGES_VIEW, GOVERNANCE } from "./format";
+import { activeNavPath, navItems, navTitle } from "../navigation";
 import { PageHeader } from "../ui/PageHeader";
-
-const tabs = [
-  { to: GOVERNANCE, label: "Baselines" },
-  { to: APPLY_VIEW, label: "Where baselines apply" },
-  { to: SECURITY_POLICIES_VIEW, label: "GitLab security policies" },
-  { to: TEMPLATES_VIEW, label: "Templates" },
-  { to: CHANGE_SETS_VIEW, label: "Change sets" },
-  { to: RELEASE_PRACTICES_VIEW, label: "Release practices" },
-  { to: RELEASES_VIEW, label: "Releases" },
-  { to: CHANGES_VIEW, label: "Changes" },
-] as const;
 
 /**
  * Whether baseline changes need a second person, and how many wait for one. Shown on every
@@ -63,31 +43,18 @@ export function ReviewStatus() {
   );
 }
 
-/** The Governance heading, its tabs and an optional action, shared by the three views. */
+/** Views whose changes the baseline review rule governs. */
+const REVIEWED_VIEWS: readonly string[] = [GOVERNANCE, APPLY_VIEW, CHANGES_VIEW];
+
+/** A Governance view's heading, with the review status on baseline views. */
 export function GovernanceHeader({ intro, action }: { intro: ReactNode; action?: ReactNode }) {
-  // Templates and change sets belong to their own product area; the other views to policies.
   const { pathname } = useLocation();
   const current = activeNavPath(pathname);
-  const area = navItems.find((item) => item.path === current)?.group ?? "Policies and findings";
+  const item = navItems.find((entry) => entry.path === current);
   return (
     <>
-      <PageHeader pretitle={area} title="Governance" subtitle={intro} actions={action} />
-      <ReviewStatus />
-      <nav aria-label="Governance views" className="mb-3">
-        <ul className="nav nav-tabs flex-nowrap overflow-auto">
-          {tabs.map((tab) => (
-            <li key={tab.to} className="nav-item">
-              <NavLink
-                to={tab.to}
-                end={tab.to === GOVERNANCE || tab.to === APPLY_VIEW}
-                className="nav-link text-nowrap"
-              >
-                {tab.label}
-              </NavLink>
-            </li>
-          ))}
-        </ul>
-      </nav>
+      <PageHeader title={item ? navTitle(item) : "Governance"} subtitle={intro} actions={action} />
+      {current && REVIEWED_VIEWS.includes(current) && <ReviewStatus />}
     </>
   );
 }

@@ -37,7 +37,6 @@ function Header({ title }: { title: string }) {
     <div>
       <div>
         <PageHeader
-          pretitle="Manager"
           title={title}
           subtitle="Baluarte's own tags, grouping projects by team or cost centre; they never change GitLab."
         />

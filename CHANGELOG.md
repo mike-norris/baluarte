@@ -40,6 +40,13 @@ the API or the database schema; the release notes say how to upgrade.
 
 ### Changed
 
+- **Seven areas instead of 46 menu items** (M26, UX.2): the sidebar lists Home, Fix, Change,
+  Audit, Plan, Team and Admin, plus Help. Each area opens at its first page, and its pages are
+  tabs at the top of every page in it; you see only the areas and tabs your role can use. The
+  Governance views (baselines, where they apply, GitLab security policies, templates, change
+  sets, release practices, releases and baseline changes) are tabs of **Change**, each with its
+  own heading, instead of a second tab row under one "Governance" heading. The caption above
+  each page's title names its area.
 - **Clearer names** (M26, UX.1): Dashboard is now **Posture**, Waiting for you **Inbox**,
   Remediation plans **Fixes**, Code changes **Merged changes**, Classifications **CapEx/OpEx**,
   Dashboards **Metrics**, and Baluarte compliance **Baluarte's own security**, in the menu, page

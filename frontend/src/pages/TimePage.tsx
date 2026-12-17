@@ -472,7 +472,6 @@ export function TimePage() {
       <div>
         <div>
           <PageHeader
-            pretitle="Manager"
             title="Time"
             subtitle="Time logged and estimated on GitLab issues and merge requests."
           />

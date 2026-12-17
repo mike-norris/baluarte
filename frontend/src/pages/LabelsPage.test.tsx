@@ -76,7 +76,7 @@ describe("labels page", () => {
       "/labels/taxonomy/new",
     );
     expect(
-      within(screen.getByRole("main")).getByRole("link", { name: "Label plans" }),
+      within(screen.getByRole("main")).getAllByRole("link", { name: "Label plans" })[1],
     ).toHaveAttribute("href", "/labels/plans");
     expect(screen.getByRole("link", { name: "Label consistency findings" })).toHaveAttribute(
       "href",
@@ -121,9 +121,10 @@ describe("labels page", () => {
     );
     // Without the baseline writing permission there is nothing to propose or plan.
     expect(screen.queryByRole("link", { name: /Propose a change/ })).not.toBeInTheDocument();
+    // Only the Change area's tab remains.
     expect(
-      within(screen.getByRole("main")).queryByRole("link", { name: "Label plans" }),
-    ).not.toBeInTheDocument();
+      within(screen.getByRole("main")).getAllByRole("link", { name: "Label plans" }),
+    ).toHaveLength(1);
   });
 
   it("filters drift through the URL and loads more pages after the last item", async () => {

@@ -5,7 +5,7 @@ import { downloadAuditRelease, listReleases, type Release } from "../api/release
 import { errorReasons } from "../api/send";
 import { useLoad } from "../api/useLoad";
 import { ErrorMessage } from "../components/ErrorMessage";
-import { GovernanceHeader } from "../policies/GovernanceTabs";
+import { GovernanceHeader } from "../policies/GovernanceHeader";
 import { useCanExport } from "./RegisterExport";
 import { asApiError, Problems } from "../settings/parts";
 import { formatTime } from "../time";

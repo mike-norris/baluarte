@@ -287,7 +287,6 @@ export function ChangesPage() {
   return (
     <section aria-labelledby="page-title">
       <PageHeader
-        pretitle="Policies and findings"
         title="Merged changes"
         subtitle="Changes to default branches, with their approvals, pipelines and deployments."
       />

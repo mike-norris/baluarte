@@ -63,7 +63,6 @@ export function GitHubAppReturnPage() {
   return (
     <div className="stack-3">
       <PageHeader
-        pretitle="Connections and inventory"
         title="GitHub App"
         subtitle="Creating and installing the App Baluarte reads GitHub with."
       />

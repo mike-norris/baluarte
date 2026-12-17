@@ -38,7 +38,7 @@ function Header({ title, intro }: { title: string; intro: string }) {
   return (
     <div>
       <div>
-        <PageHeader pretitle="Overview" title={title} subtitle={<>{intro}</>} />
+        <PageHeader title={title} subtitle={<>{intro}</>} />
       </div>
       <ManagerTabs />
     </div>

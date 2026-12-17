@@ -21,7 +21,7 @@ import {
 } from "../api/releasePractices";
 import { useLoad } from "../api/useLoad";
 import { ErrorMessage } from "../components/ErrorMessage";
-import { GovernanceHeader } from "../policies/GovernanceTabs";
+import { GovernanceHeader } from "../policies/GovernanceHeader";
 import { TargetPicker, type Picked } from "../policies/TargetPicker";
 import { failureText, placeText, useCsrf } from "../templates/format";
 import { EmptyState } from "../ui/EmptyState";

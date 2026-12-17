@@ -204,7 +204,7 @@ describe("governance: baselines", () => {
       "href",
       "/findings?state=open&policy=starter-baseline",
     );
-    expect(screen.getByRole("navigation", { name: "Governance views" })).toBeInTheDocument();
+    expect(screen.getByRole("navigation", { name: "Change pages" })).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Create a baseline" })).not.toBeInTheDocument();
   });
 

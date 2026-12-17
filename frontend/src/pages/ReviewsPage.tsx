@@ -244,7 +244,6 @@ export function ReviewsPage() {
   return (
     <section aria-labelledby="page-title">
       <PageHeader
-        pretitle="Overview"
         title="Inbox"
         subtitle="Decisions and tasks waiting for you, across every area."
       />

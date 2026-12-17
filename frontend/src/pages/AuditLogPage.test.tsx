@@ -113,17 +113,17 @@ describe("audit log", () => {
 
   it("is not in the navigation for analysts", async () => {
     api(analyst);
-    renderAt("/");
+    renderAt("/controls");
 
-    const nav = await screen.findByRole("navigation", { name: "Primary" });
-    expect(within(nav).queryByRole("link", { name: "Audit log" })).not.toBeInTheDocument();
+    const tabs = await screen.findByRole("navigation", { name: "Audit pages" });
+    expect(within(tabs).queryByRole("link", { name: "Audit log" })).not.toBeInTheDocument();
   });
 
   it("is in the navigation for auditors", async () => {
     api(auditor);
-    renderAt("/");
+    renderAt("/controls");
 
-    const nav = await screen.findByRole("navigation", { name: "Primary" });
+    const nav = await screen.findByRole("navigation", { name: "Audit pages" });
     expect(within(nav).getByRole("link", { name: "Audit log" })).toHaveAttribute(
       "href",
       "/audit-log",

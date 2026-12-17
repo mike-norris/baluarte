@@ -248,7 +248,7 @@ export function RegisterPage() {
 
   return (
     <div className="stack-3">
-      <PageHeader pretitle="Compliance and evidence" title="Issue register" subtitle={SUBTITLE} />
+      <PageHeader title="Issue register" subtitle={SUBTITLE} />
       <SectionTabs label="Issue register" tabs={TABS} />
       {message && (
         <Notice tone="success" role="status">
@@ -760,7 +760,7 @@ export function RegisterRulesPage() {
 
   return (
     <div className="stack-3">
-      <PageHeader pretitle="Compliance and evidence" title="Issue register" subtitle={SUBTITLE} />
+      <PageHeader title="Issue register" subtitle={SUBTITLE} />
       <SectionTabs label="Issue register" tabs={TABS} />
       {message && (
         <Notice tone="success" role="status">

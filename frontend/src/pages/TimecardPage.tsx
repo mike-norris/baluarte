@@ -551,7 +551,6 @@ export function TimecardPage() {
       <div>
         <div>
           <PageHeader
-            pretitle="Manager"
             title="Timecard"
             subtitle="Each time log of the period, with its issue's milestone, iteration and epics."
           />

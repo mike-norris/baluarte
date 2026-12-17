@@ -630,7 +630,6 @@ export function ConnectionsPage() {
   return (
     <div className="stack-3">
       <PageHeader
-        pretitle="Connections and inventory"
         title="Connections"
         subtitle="The GitLab deployments and GitHub organizations Baluarte reads, and their health."
       />

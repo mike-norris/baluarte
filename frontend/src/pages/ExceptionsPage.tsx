@@ -235,7 +235,6 @@ export function ExceptionsPage() {
   return (
     <section aria-labelledby="page-title">
       <PageHeader
-        pretitle="Policies and findings"
         title="Exceptions"
         subtitle="Time-limited waivers of one rule for one project, approved by someone else."
       />

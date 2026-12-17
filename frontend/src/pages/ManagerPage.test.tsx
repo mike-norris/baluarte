@@ -37,8 +37,8 @@ afterEach(() => {
 describe("manager navigation", () => {
   it("shows Manager only to users who may read it", async () => {
     api(analyst);
-    renderAt("/inventory");
-    const nav = await screen.findByRole("navigation", { name: "Primary" });
+    renderAt("/reviews");
+    const nav = await screen.findByRole("navigation", { name: "Home pages" });
     expect(within(nav).queryByRole("link", { name: "Manager" })).not.toBeInTheDocument();
   });
 
@@ -48,7 +48,7 @@ describe("manager navigation", () => {
   ])("gives %s the manager sections", async (_name, user, tabs) => {
     api(user, { [OVERVIEW]: () => json(overview([])) });
     renderAt("/manager");
-    const nav = await screen.findByRole("navigation", { name: "Primary" });
+    const nav = await screen.findByRole("navigation", { name: "Home pages" });
     expect(within(nav).getByRole("link", { name: "Manager" })).toBeInTheDocument();
     const sections = await screen.findByRole("navigation", {
       name: "Manager space",

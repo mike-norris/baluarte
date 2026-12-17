@@ -194,7 +194,6 @@ export function ControlsPage() {
   return (
     <section aria-labelledby="page-title">
       <PageHeader
-        pretitle="Policies and findings"
         title="Controls"
         subtitle="Which rules count toward each control. Not a certification: your auditor decides."
       />

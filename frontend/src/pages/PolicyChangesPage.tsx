@@ -26,7 +26,7 @@ import {
   changeText,
   personText,
 } from "../policies/format";
-import { GovernanceHeader } from "../policies/GovernanceTabs";
+import { GovernanceHeader } from "../policies/GovernanceHeader";
 import { formatTime } from "../time";
 import type { SavedState } from "./BaselineEditorPage";
 

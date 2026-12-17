@@ -355,11 +355,7 @@ export function FindingsPage() {
 
   return (
     <section aria-labelledby="page-title">
-      <PageHeader
-        pretitle="Policies and findings"
-        title="Findings"
-        subtitle="Rules a project failed, followed until they pass."
-      />
+      <PageHeader title="Findings" subtitle="Rules a project failed, followed until they pass." />
       <EvaluationNote />
       <div className="d-flex flex-column gap-1 mb-3">
         <ExportLink label="Export evidence for this view" {...findingsExportLink(filters)} />

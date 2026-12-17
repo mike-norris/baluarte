@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 
 import { LookupPanel } from "../policies/EffectivePanel";
-import { GovernanceHeader } from "../policies/GovernanceTabs";
+import { GovernanceHeader } from "../policies/GovernanceHeader";
 import { InheritanceTree } from "../policies/InheritanceTree";
 
 export function WhereBaselinesApplyPage() {

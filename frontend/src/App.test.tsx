@@ -22,17 +22,29 @@ describe("navigation", () => {
     vi.unstubAllGlobals();
   });
 
-  it("lists every section the user may see in the primary nav", async () => {
+  it("lists the areas the user may see in the primary nav", async () => {
     renderAt("/");
 
     const nav = await screen.findByRole("navigation", { name: "Primary" });
-    const links = within(nav).getAllByRole("link");
-    expect(links.map((link) => link.textContent)).toEqual(
-      navItems.filter((item) => !item.permission).map((item) => item.label),
-    );
+    expect(
+      within(nav)
+        .getAllByRole("link")
+        .map((link) => link.textContent),
+    ).toEqual(["Home", "Fix", "Change", "Audit", "Plan", "Team", "Admin", "Help"]);
   });
 
-  it("shows Manager, Settings, Compliance and the Audit log only to users with their permissions", async () => {
+  it("shows pages behind permissions only to users who have them", async () => {
+    renderAt("/my-time");
+
+    const tabs = await screen.findByRole("navigation", { name: "Team pages" });
+    expect(
+      within(tabs)
+        .getAllByRole("link")
+        .map((link) => link.textContent),
+    ).toEqual(["My time", "Timesheets", "Issue time plans"]);
+  });
+
+  it("gives each area its pages as tabs, in order, for users with every permission", async () => {
     vi.unstubAllGlobals();
     signedIn({
       ...analyst,
@@ -56,35 +68,44 @@ describe("navigation", () => {
       ],
     });
 
-    renderAt("/governance");
+    renderAt("/settings");
 
-    const nav = await screen.findByRole("navigation", { name: "Primary" });
+    const tabs = await screen.findByRole("navigation", { name: "Admin pages" });
     expect(
-      within(nav)
+      within(tabs)
         .getAllByRole("link")
         .map((link) => link.textContent),
-    ).toEqual(navItems.map((item) => item.label));
+    ).toEqual(navItems.filter((item) => item.group === "Admin").map((item) => item.label));
   });
 
-  it("marks only the current section with aria-current", async () => {
-    renderAt("/inventory");
+  it("marks the current area and the current tab with aria-current", async () => {
+    renderAt("/exceptions");
 
     const nav = await screen.findByRole("navigation", { name: "Primary" });
-    expect(within(nav).getByRole("link", { name: "Inventory" })).toHaveAttribute(
+    expect(within(nav).getByRole("link", { name: "Fix" })).toHaveAttribute("aria-current", "page");
+    expect(within(nav).getByRole("link", { name: "Home" })).not.toHaveAttribute("aria-current");
+    const tabs = await screen.findByRole("navigation", { name: "Fix pages" });
+    expect(within(tabs).getByRole("link", { name: "Exceptions" })).toHaveAttribute(
       "aria-current",
       "page",
     );
-    expect(within(nav).getByRole("link", { name: "Posture" })).not.toHaveAttribute("aria-current");
+    expect(within(tabs).getByRole("link", { name: "Findings" })).not.toHaveAttribute(
+      "aria-current",
+    );
   });
 
-  it("navigates between sections", async () => {
+  it("opens an area at its first page, then moves between its tabs", async () => {
     const user = userEvent.setup();
     const router = renderAt("/");
 
-    await user.click(await screen.findByRole("link", { name: "Findings" }));
-
+    const nav = await screen.findByRole("navigation", { name: "Primary" });
+    await user.click(within(nav).getByRole("link", { name: "Fix" }));
     expect(router.state.location.pathname).toBe("/findings");
     expect(await screen.findByRole("heading", { level: 1, name: "Findings" })).toBeInTheDocument();
+
+    const tabs = screen.getByRole("navigation", { name: "Fix pages" });
+    await user.click(within(tabs).getByRole("link", { name: "Exceptions" }));
+    expect(router.state.location.pathname).toBe("/exceptions");
   });
 
   it.each(navItems)("renders a page heading for $label", async (item) => {

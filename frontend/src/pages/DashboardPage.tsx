@@ -383,7 +383,6 @@ export function DashboardPage() {
   return (
     <section aria-labelledby="page-title">
       <PageHeader
-        pretitle="Overview"
         title="Posture"
         subtitle="Compliance posture across groups and projects."
         actions={
