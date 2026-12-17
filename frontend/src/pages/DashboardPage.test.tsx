@@ -60,7 +60,7 @@ function api(routes: Record<string, () => Response | Promise<Response>>) {
 }
 
 function renderDashboard() {
-  const router = createMemoryRouter(routes, { initialEntries: ["/"] });
+  const router = createMemoryRouter(routes, { initialEntries: ["/posture"] });
   render(<RouterProvider router={router} />);
   return router;
 }

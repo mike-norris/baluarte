@@ -82,7 +82,7 @@ describe("sandbox", () => {
     const post = calls.find((call) => call.url === "/api/v1/auth/sandbox/sign-in");
     expect(post?.init?.headers).toMatchObject({ "X-Baluarte-Sandbox": "1" });
     expect(post?.init?.body).toBe(JSON.stringify({ persona: "fran" }));
-    expect(await screen.findByRole("heading", { level: 1, name: "Posture" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { level: 1, name: "Home" })).toBeInTheDocument();
     // The test, not only the wait above, needs room on a busy CI runner.
   }, 15_000);
 

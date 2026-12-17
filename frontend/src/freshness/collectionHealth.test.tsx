@@ -70,7 +70,7 @@ describe("collection health in the attention strip", () => {
 
   it("says since when collection has failed and when it last succeeded", async () => {
     api(freshness({ alert: failing }), admin);
-    renderAt("/");
+    renderAt("/posture");
 
     await screen.findByText(/GitLab collection has failed 4 times in a row since/);
     const alert = screen.getByRole("region", { name: "Needs your attention" });
@@ -102,7 +102,7 @@ describe("collection health in the attention strip", () => {
         alert: { ...failing, reason: "overdue", consecutive_failures: 0, failing_since: null },
       }),
     );
-    renderAt("/");
+    renderAt("/posture");
 
     expect(await screen.findByText("GitLab collection is overdue.")).toBeInTheDocument();
     expect(screen.getByText(/Check that the Baluarte worker is running/)).toBeInTheDocument();
@@ -110,7 +110,7 @@ describe("collection health in the attention strip", () => {
 
   it("is not shown while collection is healthy", async () => {
     api(freshness({ alert: null, population: member }));
-    renderAt("/");
+    renderAt("/posture");
 
     expect(await screen.findByLabelText("Inventory coverage")).toBeInTheDocument();
     expect(screen.queryByText(/GitLab collection has failed/)).not.toBeInTheDocument();
@@ -124,9 +124,9 @@ describe("inventory population", () => {
   });
 
   it.each([
-    ["/", member],
+    ["/posture", member],
     ["/inventory", member],
-    ["/", instanceAdmin],
+    ["/posture", instanceAdmin],
     ["/inventory", instanceAdmin],
   ])("states the population on %s", async (path, population) => {
     api(freshness({ population }));

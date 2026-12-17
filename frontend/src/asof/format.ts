@@ -26,7 +26,7 @@ const LOCAL = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/;
 
 /** Paths whose pages show data as of a past date; every other page shows current data. */
 const AWARE: readonly RegExp[] = [
-  /^\/$/,
+  /^\/posture\/?$/,
   /^\/findings(\/[^/]+)?\/?$/,
   /^\/controls(\/[^/]+\/[^/]+)?\/?$/,
   /^\/inventory\/projects\/[^/]+\/?$/,

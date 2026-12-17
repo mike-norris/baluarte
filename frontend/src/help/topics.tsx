@@ -165,15 +165,24 @@ export const helpTopics: readonly HelpTopic[] = [
         <h2 className="h3">Finding your way around</h2>
         <ul>
           <li>
-            The sidebar groups the pages: <strong>Overview</strong> for daily work,{" "}
-            <strong>Observe</strong> for what GitLab looks like, <strong>Act</strong> for fixes and
-            waivers, <strong>Govern</strong> for the rules, <strong>Evidence</strong> for audits and{" "}
-            <strong>Admin</strong> for settings. You see only the pages your role allows.
+            <strong>Home</strong> opens on what your role looks at first: <em>My week</em> for your
+            own time, <em>Team pulse</em> for managers, <em>Fix queue</em> for security,{" "}
+            <em>Audit readiness</em> for auditors, <em>Month close</em> for finance and{" "}
+            <em>System health</em> for administrators. With several roles you get several, and Home
+            remembers the one you chose last.
+          </li>
+          <li>
+            The sidebar holds seven areas: <strong>Home</strong>, <strong>Fix</strong> (findings,
+            exceptions, fixes), <strong>Change</strong> (baselines, templates, change sets, labels,
+            releases), <strong>Audit</strong> (controls, evidence, assessments, the audit log),{" "}
+            <strong>Plan</strong> (portfolio, reports, metrics), <strong>Team</strong> (time,
+            timesheets, capacity, cost) and <strong>Admin</strong>. Each area&apos;s pages are tabs
+            at the top. You see only the areas and pages your role allows.
           </li>
           <li>
             The search box at the top jumps to a project, a finding number or a page. Press{" "}
-            <kbd>/</kbd> to focus it, <kbd>g</kbd> then <kbd>d</kbd>, <kbd>r</kbd> or <kbd>f</kbd>{" "}
-            to open Posture, the Inbox or Findings, and <kbd>?</kbd> to list the
+            <kbd>/</kbd> to focus it, <kbd>g</kbd> then <kbd>h</kbd>, <kbd>d</kbd>, <kbd>r</kbd> or{" "}
+            <kbd>f</kbd> to open Home, Posture, the Inbox or Findings, and <kbd>?</kbd> to list the
             shortcuts.
           </li>
           <li>
@@ -200,8 +209,8 @@ export const helpTopics: readonly HelpTopic[] = [
         <p>
           The sandbox is a separate deployment of Baluarte filled with fictional data: Tidewater
           Ledger, a made-up payments company with a GitLab instance and a GitHub organization.
-          Nobody in it is real, and it is not connected to any provider. A <strong>Sandbox</strong> mark
-          in the header of every page and <strong>[Sandbox]</strong> in the title say so.
+          Nobody in it is real, and it is not connected to any provider. A <strong>Sandbox</strong>{" "}
+          mark in the header of every page and <strong>[Sandbox]</strong> in the title say so.
         </p>
         <h2 className="h3">Who to sign in as</h2>
         <p>Choose a person on the sign-in page; no password is needed.</p>
@@ -380,8 +389,8 @@ export const helpTopics: readonly HelpTopic[] = [
         </p>
         <p>
           <code>admin</code> is shared and its username is well known, so it is not a good account
-          for daily work. While it can sign in, administrators see a message in the attention strip and the compliance
-          profile shows the control{" "}
+          for daily work. While it can sign in, administrators see a message in the attention strip
+          and the compliance profile shows the control{" "}
           <strong>The built-in administrator is disabled or deleted</strong>
           as not met. Give each administrator their own account, through single sign-on or a local
           account, then disable or delete <code>admin</code>.
@@ -389,10 +398,10 @@ export const helpTopics: readonly HelpTopic[] = [
         <h2 className="h3">Managing local accounts</h2>
         <p>
           Administrators of the default workspace manage local accounts under{" "}
-          <strong>Admin → Accounts</strong>: create one with a temporary password, give it
-          roles in each workspace, reset its password, disable it for a while or delete it. The
-          person chooses their own password at their next sign-in. Changing roles, a reset,
-          disabling and deleting all sign the person out, so the change applies at once.
+          <strong>Admin → Accounts</strong>: create one with a temporary password, give it roles in
+          each workspace, reset its password, disable it for a while or delete it. The person
+          chooses their own password at their next sign-in. Changing roles, a reset, disabling and
+          deleting all sign the person out, so the change applies at once.
         </p>
         <ul>
           <li>Nobody can disable, delete or reset the password of their own account.</li>
@@ -647,20 +656,20 @@ export const helpTopics: readonly HelpTopic[] = [
     title: "Dashboard and waiting for you",
     summary: "Your daily view of posture, and everything waiting for you.",
     group: "Start here",
-    paths: ["/reviews"],
+    paths: ["/reviews", "/posture"],
     body: (
       <>
         <h2 className="h3">Posture</h2>
         <p>
-          <Link to="/">Posture</Link> shows the latest evaluation: whether it ran, how many
+          <Link to="/posture">Posture</Link> shows the latest evaluation: whether it ran, how many
           rule results pass, fail or are unknown, and open findings by severity. Each number links
           to the list behind it.
         </p>
         <h2 className="h3">Inbox</h2>
         <p>
-          The <Link to="/reviews">Inbox</Link> lists every decision and task waiting for you,
-          from every area. The count beside it in the menu, and in the browser tab, says how many;
-          it turns red, with a message in the attention strip under the header, while anything is
+          The <Link to="/reviews">Inbox</Link> lists every decision and task waiting for you, from
+          every area. The count beside it in the menu, and in the browser tab, says how many; it
+          turns red, with a message in the attention strip under the header, while anything is
           overdue.
         </p>
         <ul>
@@ -905,9 +914,9 @@ export const helpTopics: readonly HelpTopic[] = [
         </p>
         <p>
           A finding still open after its deadline is <strong>overdue</strong>. Overdue findings are
-          marked in the list, counted on Posture and in the manager space, and, when
-          notifications are on, sent once a day to the chosen channels and to each owner by email. A
-          reopened finding gets a new deadline.
+          marked in the list, counted on Posture and in the manager space, and, when notifications
+          are on, sent once a day to the chosen channels and to each owner by email. A reopened
+          finding gets a new deadline.
         </p>
         <h2 className="h3">Dealing with a finding</h2>
         <Table
@@ -1131,8 +1140,8 @@ export const helpTopics: readonly HelpTopic[] = [
         <h2 className="h3">Where templates apply</h2>
         <Steps>
           <li>
-            In <Link to="/governance/templates">Change, Templates</Link>, assign a version to
-            the whole connection, a group or a project. Each holds one template.
+            In <Link to="/governance/templates">Change, Templates</Link>, assign a version to the
+            whole connection, a group or a project. Each holds one template.
           </li>
           <li>
             For each setting, the nearest assignment that sets it decides: the project&apos;s own,
@@ -2094,10 +2103,10 @@ export const helpTopics: readonly HelpTopic[] = [
     body: (
       <>
         <p>
-          <Link to="/dashboards">Metrics</Link> show two views over whole weeks, Monday to
-          Sunday, for up to a year. Group them by project, by team (the projects its members logged
-          time on in the window) or by initiative (through plan links). Groups are listed by name.
-          No figure names or ranks a person.
+          <Link to="/dashboards">Metrics</Link> show two views over whole weeks, Monday to Sunday,
+          for up to a year. Group them by project, by team (the projects its members logged time on
+          in the window) or by initiative (through plan links). Groups are listed by name. No figure
+          names or ranks a person.
         </p>
         <ul>
           <li>
@@ -2477,10 +2486,11 @@ export const helpTopics: readonly HelpTopic[] = [
     body: (
       <>
         <p>
-          <Link to="/classifications">CapEx/OpEx</Link> classifications say how approved time is treated in the
-          accounts. Administrators, managers and finance propose; only finance approves, citing the
-          capitalization policy version it decided under, and nobody decides their own proposal. No
-          work is assumed to qualify: time with no approved classification is pending, never CapEx.
+          <Link to="/classifications">CapEx/OpEx</Link> classifications say how approved time is
+          treated in the accounts. Administrators, managers and finance propose; only finance
+          approves, citing the capitalization policy version it decided under, and nobody decides
+          their own proposal. No work is assumed to qualify: time with no approved classification is
+          pending, never CapEx.
         </p>
         <ul>
           <li>

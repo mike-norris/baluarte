@@ -9,6 +9,16 @@ the API or the database schema; the release notes say how to upgrade.
 
 ### Added
 
+- **A home for each role** (M26, UX.2): signing in opens **Home**, built around the question
+  each job asks first. *My week* (everyone) shows time logged against the schedule and any running
+  timer, next to what is waiting; *Team pulse* (managers) shows timesheets to approve and who has
+  not submitted; *Fix queue* (analysts) ranks open findings, overdue first, then by severity and
+  deadline; *Audit readiness* (auditors) shows, per framework in the compliance profile, the share
+  of controls with no evidence gaps last quarter; *Month close* (finance) shows the next month to
+  close and changes since the last close; *System health* (administrators) shows a setup
+  checklist until it is done, each connection's health with a link to the provider, and the last
+  good backup. People with several roles switch between their homes; Home remembers the last one.
+  Posture moves to `/posture` (`g d`); `g h` opens Home.
 - **Attention strip** (M26, UX.1): one strip under the header replaces the stacked banners for
   overdue items, failing collection, Baluarte's own compliance, the built-in admin account and
   development mode. It shows one message at a time, most urgent first, and moves on every 10

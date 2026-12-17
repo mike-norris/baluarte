@@ -62,7 +62,7 @@ describe("as-of values", () => {
   });
 
   it("knows which pages can show the past", () => {
-    for (const path of ["/", "/findings", "/findings/5", "/controls", "/controls/soc2/CC8.1"]) {
+    for (const path of ["/posture", "/findings", "/findings/5", "/controls", "/controls/soc2/CC8.1"]) {
       expect(asOfAware(path)).toBe(true);
     }
     expect(asOfAware("/inventory/projects/105")).toBe(true);
@@ -247,7 +247,7 @@ describe("past-date view", () => {
       [`GET /api/v1/findings?state=open&limit=200&as_of=${Q}`]: () =>
         json({ items: [finding(5)], next_after_id: null, ...past }),
     });
-    renderAt(`/?as_of=${AS_OF}`);
+    renderAt(`/posture?as_of=${AS_OF}`);
 
     expect(await screen.findByText(/from evaluation run 4/)).toBeInTheDocument();
     expect(await screen.findByText("1 open findings.")).toBeInTheDocument();
