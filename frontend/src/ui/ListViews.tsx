@@ -73,7 +73,7 @@ export function FilterChips({ chips }: { chips: readonly FilterChip[] }) {
             {chip.label}
             <Link
               to={chip.without}
-              className="text-reset d-inline-flex"
+              className="hit-target text-reset d-inline-flex"
               aria-label={`Remove filter ${chip.label}`}
             >
               <Icon icon={IconX} size="xs" />

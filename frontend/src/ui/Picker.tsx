@@ -174,7 +174,7 @@ export function Picker({
               {!disabled && (
                 <button
                   type="button"
-                  className="btn-close btn-close-sm p-0 border-0 bg-transparent d-inline-flex"
+                  className="hit-target p-0 border-0 bg-transparent text-reset d-inline-flex"
                   aria-label={`Remove ${option.label}`}
                   onClick={() => {
                     remove(option.value);
