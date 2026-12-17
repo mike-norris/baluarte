@@ -9,6 +9,8 @@ the API or the database schema; the release notes say how to upgrade.
 
 ### Added
 
+- **Readiness meters** (M26, UX.6): Controls shows, per framework, how many of the controls rules
+  can check are met. Not a certification: your auditor decides.
 - **Signature views** (M26, UX.5):
   - Capacity opens with a heat map of people across the next six months, planned hours as a
     share of capacity, over-allocation in red.

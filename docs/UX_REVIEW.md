@@ -246,3 +246,42 @@ Also:
 
 Each step is shippable on its own and keeps the API unchanged except where a page needs a new
 summary (deltas, since-last-visit, readiness).
+
+## As built
+
+| Step | Delivered |
+|---|---|
+| UX.1 | Attention strip (10 s rotation, previous/next, acknowledge for 2 days), data-age badges, clearer names with old addresses redirected, the four bugs above fixed |
+| UX.2 | Seven areas with tabs inside each; Home at `/` with six role homes (My week, Team pulse, Fix queue, Audit readiness, Month close, System health); Posture at `/posture`; actions in the jump box, focused with ⌘K |
+| UX.3 | "Fix in GitLab ↗" / "Fix in GitHub ↗" on findings and inventory; *Add evidence* and *Start assessment* on every evidence gap; saved views with counts and filter chips on Findings; the finding story card |
+| UX.4 | Sparkline and week-on-week change on Posture's pass rate; one fix plan offered when a rule fails in three or more projects; since your last visit on Home; each home's weekly routine; Metrics period presets; readiness meter per framework on Controls |
+| UX.5 | Sandbox cards name the landing home; Inbox grouped by when tasks are due; Exceptions expiring in 30 days; capacity heat map; Portfolio timeline; My time grid; the change set on one page with a live project preview; *Approve all on time* for routine timesheets |
+
+Deferred: the weekly email digest (it needs a backend job and a notification event), the floating
+timer in the header, Help as a side panel with "Show me" links, and label drift as a before/after
+strip. None blocks the acceptance below.
+
+## Acceptance (UX.6)
+
+Each persona's top tasks, counted in interactions (a click, a choice from a list or a field
+filled) from the page that opens after sign-in to the answer or the finished action. The v0.3.0
+numbers are counted from that release's pages (42 sidebar pages, the dashboard as the front
+door); the new numbers were walked on the sandbox. Time was not measured: the counts are the
+like-for-like measure.
+
+| Persona | Task | v0.3.0 | Now | How |
+|---|---|---|---|---|
+| Analyst | What do I fix next? Open it | 4 | 1 | Fix queue is the home and ranks overdue, then severity |
+| Analyst | Make the fix where the setting lives | 7 | 2 | Finding → *Fix in GitLab ↗* |
+| Analyst | One rule failing in many projects | 6 | 2 | Posture offers *Plan one fix for all of them* |
+| Manager | Approve last week's three routine timesheets | 7 | 3 | Timesheets → *Approve all on time* → confirm |
+| Everyone | Record a five-day week on one work item | 21 | 9 | My time grid: category, work item, five cells, Record |
+| Auditor | Could we pass an audit today? | 4 | 0 | Audit readiness is the home; Controls shows a meter |
+| Auditor | Close an evidence gap | 6 | 3 | Gap row → *Add evidence* (prefilled) → save |
+| Finance | Can we close the month? | 2 | 0 | Month close is the home |
+| Admin | Build a change set for one group | 12 | 8 | One page: template, group, title, reason, Submit |
+| Admin | Is Baluarte healthy? | 5 | 0 | System health is the home |
+
+Every failing, missing or stale state checked on the sandbox has a next step: a Baluarte action
+or a provider link.
+
