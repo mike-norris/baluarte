@@ -8,6 +8,13 @@ import { getSandbox, signInAs, type SandboxInfo } from "../api/sandbox";
 import { useAuth } from "../auth/context";
 import { localPath, signInHref } from "../auth/session";
 import { useEnvironment } from "../components/SandboxBanner";
+import { chooseView, homeViews, viewsFor } from "../home/views";
+
+/** The home these roles land on after sign-in. */
+function landing(roles: readonly string[]): string {
+  const view = chooseView(viewsFor(roles), null, null);
+  return homeViews.find((entry) => entry.id === view)?.label ?? "Home";
+}
 
 /** Messages for the error codes the API's sign-in callback redirects with. */
 export const signInErrors: Record<string, string> = {
@@ -230,7 +237,10 @@ function SandboxSignIn() {
                 <div className="card-body d-flex flex-column">
                   <h2 className="card-title h3 mb-1">{persona.name}</h2>
                   <p className="text-secondary mb-2">{persona.title}</p>
-                  <p className="mb-3 flex-grow-1">{persona.description}</p>
+                  <p className="mb-2 flex-grow-1">{persona.description}</p>
+                  <p className="text-secondary small mb-3">
+                    {`You'll land on: ${landing(persona.roles)}`}
+                  </p>
                   <button
                     type="button"
                     className="btn btn-primary"

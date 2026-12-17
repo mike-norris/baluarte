@@ -547,79 +547,81 @@ export function ReportsPage() {
       ) : (
         <>
           <form
-            className={`${cardClass} d-flex flex-row flex-wrap align-items-end gap-2`}
+            className={cardClass}
             onSubmit={(event) => {
               event.preventDefault();
             }}
           >
-            <label className="fw-medium">
-              Report
-              <select
-                value={definition.key}
-                onChange={(event) => {
-                  setChosen(event.currentTarget.value);
-                  setFirst("");
-                  setSecond("");
-                  setDrill(null);
-                }}
-                className="form-select mt-1"
-              >
-                {available.map((r) => (
-                  <option key={r.key} value={r.key}>
-                    {r.title}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="fw-medium">
-              From
-              <input
-                type="month"
-                required
-                value={since}
-                onChange={(event) => {
-                  setSince(event.currentTarget.value);
-                  setDrill(null);
-                }}
-                className="form-control mt-1"
-              />
-            </label>
-            <label className="fw-medium">
-              To
-              <input
-                type="month"
-                required
-                value={until}
-                onChange={(event) => {
-                  setUntil(event.currentTarget.value);
-                  setDrill(null);
-                }}
-                className="form-control mt-1"
-              />
-            </label>
-            {[
-              { label: "Group by", value: first, set: setFirst },
-              { label: "Then by", value: second, set: setSecond },
-            ].map((control) => (
-              <label key={control.label} className="fw-medium">
-                {control.label}
+            <div className="d-flex flex-wrap align-items-end gap-2">
+              <label className="fw-medium">
+                Report
                 <select
-                  value={control.value}
+                  value={definition.key}
                   onChange={(event) => {
-                    control.set(event.currentTarget.value);
+                    setChosen(event.currentTarget.value);
+                    setFirst("");
+                    setSecond("");
                     setDrill(null);
                   }}
                   className="form-select mt-1"
                 >
-                  <option value="">Nothing</option>
-                  {definition.dimensions.map((d) => (
-                    <option key={d.key} value={d.key} title={d.description}>
-                      {d.label}
+                  {available.map((r) => (
+                    <option key={r.key} value={r.key}>
+                      {r.title}
                     </option>
                   ))}
                 </select>
               </label>
-            ))}
+              <label className="fw-medium">
+                From
+                <input
+                  type="month"
+                  required
+                  value={since}
+                  onChange={(event) => {
+                    setSince(event.currentTarget.value);
+                    setDrill(null);
+                  }}
+                  className="form-control mt-1"
+                />
+              </label>
+              <label className="fw-medium">
+                To
+                <input
+                  type="month"
+                  required
+                  value={until}
+                  onChange={(event) => {
+                    setUntil(event.currentTarget.value);
+                    setDrill(null);
+                  }}
+                  className="form-control mt-1"
+                />
+              </label>
+              {[
+                { label: "Group by", value: first, set: setFirst },
+                { label: "Then by", value: second, set: setSecond },
+              ].map((control) => (
+                <label key={control.label} className="fw-medium">
+                  {control.label}
+                  <select
+                    value={control.value}
+                    onChange={(event) => {
+                      control.set(event.currentTarget.value);
+                      setDrill(null);
+                    }}
+                    className="form-select mt-1"
+                  >
+                    <option value="">Nothing</option>
+                    {definition.dimensions.map((d) => (
+                      <option key={d.key} value={d.key} title={d.description}>
+                        {d.label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              ))}
+            </div>
           </form>
           {definition.presets.length > 0 && (
             <div className="d-flex flex-wrap align-items-center gap-2">

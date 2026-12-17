@@ -147,7 +147,8 @@ describe("waiting for you", () => {
     ]);
     renderAt("/reviews");
 
-    const tasks = await screen.findByRole("table", { name: "Your tasks" });
+    const tasks = await screen.findByRole("table", { name: "Your tasks: Overdue" });
+    const later = screen.getByRole("table", { name: "Your tasks: Later" });
     expect(screen.getByText("1 decision and 2 tasks, 1 overdue.")).toBeInTheDocument();
     const submit = within(tasks).getByRole("link", {
       name: "Submit: Submit your timesheet for Nov 16 to Nov 22",
@@ -156,7 +157,7 @@ describe("waiting for you", () => {
     expect(submit).toHaveClass("btn-danger");
     expect(within(tasks).getByText("Overdue since 2026-11-24")).toBeInTheDocument();
     expect(
-      within(tasks).getByRole("link", { name: "gitlab.branch.default_protected on acme/api" }),
+      within(later).getByRole("link", { name: "gitlab.branch.default_protected on acme/api" }),
     ).toHaveAttribute("href", "/findings/12");
     expect(
       within(screen.getByRole("table", { name: "Decisions waiting for you" })).getByRole("link", {
