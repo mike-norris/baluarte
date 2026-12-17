@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { activeNavPath, areaItems, areaOf, navGroups, navItems } from "./navigation";
+import { activeNavPath, areaClusters, areaItems, areaOf, navGroups, navItems } from "./navigation";
 
 describe("navigation by area", () => {
   it("puts every item in one of the product areas, each area holding something", () => {
@@ -53,5 +53,17 @@ describe("navigation by area", () => {
     expect(areaOf("/my-time")).toBe("Team");
     expect(areaOf("/settings")).toBe("Admin");
     expect(areaOf("/nowhere")).toBeNull();
+  });
+
+  it("groups the Change area's tabs under headings, Baseline changes beside Baselines", () => {
+    const clusters = areaClusters(areaItems("Change", navItems));
+    expect(clusters.map((c) => c.heading)).toEqual([
+      "Baselines",
+      "Templates",
+      "Labels",
+      "Releases",
+    ]);
+    expect(clusters[0]?.tabs.map((t) => t.label)).toContain("Baseline changes");
+    expect(areaClusters(areaItems("Fix", navItems)).map((c) => c.heading)).toEqual([null]);
   });
 });

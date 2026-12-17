@@ -64,6 +64,8 @@ export interface NavItem {
   section?: false;
   /** Shown in the phone's bottom bar. */
   phoneBar?: true;
+  /** The heading this page's tab sits under, in an area with many tabs. */
+  cluster?: string;
 }
 
 /** Areas, in sidebar order. */
@@ -99,6 +101,21 @@ export function areaOf(pathname: string, items: readonly NavItem[] = navItems): 
 /** The pages of an area among ``items``, in tab order. */
 export function areaItems(area: NavGroup, items: readonly NavItem[]): NavItem[] {
   return items.filter((item) => item.group === area);
+}
+
+/** An area's tabs under their headings, in order of each heading's first page; one unnamed
+ * cluster when the area has no headings. */
+export function areaClusters(
+  tabs: readonly NavItem[],
+): { heading: string | null; tabs: NavItem[] }[] {
+  const clusters: { heading: string | null; tabs: NavItem[] }[] = [];
+  for (const tab of tabs) {
+    const heading = tab.cluster ?? null;
+    const cluster = clusters.find((c) => c.heading === heading);
+    if (cluster) cluster.tabs.push(tab);
+    else clusters.push({ heading, tabs: [tab] });
+  }
+  return clusters;
 }
 
 /** The page heading for a navigation item. */
@@ -196,6 +213,7 @@ export const navItems: readonly NavItem[] = [
     label: "Baselines",
     description: "Baselines Baluarte checks, and GitLab security policies GitLab enforces.",
     group: "Change",
+    cluster: "Baselines",
     icon: IconScale,
   },
   {
@@ -204,6 +222,7 @@ export const navItems: readonly NavItem[] = [
     description:
       "Which baseline applies to each group and project; closer settings replace broader ones.",
     group: "Change",
+    cluster: "Baselines",
     icon: IconSitemap,
     section: false,
   },
@@ -212,6 +231,7 @@ export const navItems: readonly NavItem[] = [
     label: "GitLab security policies",
     description: "Security policies GitLab enforces, read from their policy projects.",
     group: "Change",
+    cluster: "Baselines",
     icon: IconShieldLock,
     section: false,
   },
@@ -221,6 +241,7 @@ export const navItems: readonly NavItem[] = [
     description:
       "Configuration templates, drift from them and reviewed change sets that apply them in bulk.",
     group: "Change",
+    cluster: "Templates",
     icon: IconTemplate,
     section: false,
   },
@@ -230,6 +251,7 @@ export const navItems: readonly NavItem[] = [
     description:
       "Reviewed bulk changes to GitLab settings: planned, approved, applied and rolled back.",
     group: "Change",
+    cluster: "Templates",
     icon: IconStack2,
     section: false,
   },
@@ -240,6 +262,7 @@ export const navItems: readonly NavItem[] = [
     description:
       "One label taxonomy for every group, where groups and projects drift from it, and reviewed fixes.",
     group: "Change",
+    cluster: "Labels",
     icon: IconTag,
   },
   {
@@ -247,6 +270,7 @@ export const navItems: readonly NavItem[] = [
     label: "Label plans",
     description: "Reviewed plans that bring GitLab labels in line with the taxonomy.",
     group: "Change",
+    cluster: "Labels",
     icon: IconTags,
     section: false,
   },
@@ -255,6 +279,7 @@ export const navItems: readonly NavItem[] = [
     label: "Release practices",
     description: "How releases should be made, and which projects follow each practice.",
     group: "Change",
+    cluster: "Releases",
     icon: IconChecklist,
     section: false,
   },
@@ -263,6 +288,7 @@ export const navItems: readonly NavItem[] = [
     label: "Releases",
     description: "Production releases, with who started, approved and deployed each.",
     group: "Change",
+    cluster: "Releases",
     icon: IconRocket,
     section: false,
   },
@@ -272,6 +298,7 @@ export const navItems: readonly NavItem[] = [
     description:
       "Baseline, scope and control mapping changes, with who proposed and approved each.",
     group: "Change",
+    cluster: "Baselines",
     icon: IconGitPullRequest,
     section: false,
   },
