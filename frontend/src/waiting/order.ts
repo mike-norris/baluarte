@@ -21,6 +21,7 @@ function remembered(): string[] {
 /** The task after the one at `here` (path and query), or null to go back to the Inbox. */
 export function nextTask(here: string): string | null {
   const order = remembered();
-  const at = order.findIndex((href) => href === here || href.split("?")[0] === here.split("?")[0]);
+  const path = here.split("?")[0];
+  const at = order.findIndex((href) => href.split("?")[0] === path);
   return at === -1 ? (order[0] ?? null) : (order[at + 1] ?? null);
 }

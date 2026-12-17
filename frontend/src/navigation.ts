@@ -103,8 +103,7 @@ export function areaItems(area: NavGroup, items: readonly NavItem[]): NavItem[] 
   return items.filter((item) => item.group === area);
 }
 
-/** An area's tabs under their headings, in order of each heading's first page; one unnamed
- * cluster when the area has no headings. */
+/** An area's tabs grouped by heading, in order of each heading's first tab. */
 export function areaClusters(
   tabs: readonly NavItem[],
 ): { heading: string | null; tabs: NavItem[] }[] {

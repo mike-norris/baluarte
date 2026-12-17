@@ -398,13 +398,16 @@ def _week_lines(base: str | None, digest: Digest) -> list[Line]:
     now, before = pass_share(digest.results), pass_share(digest.week_ago_results)
     if now is not None and before is not None:
         change = round((now - before) * 100, 1)
-        trend = (
-            "no change"
-            if change == 0
-            else f"{'up' if change > 0 else 'down'} {abs(change):g} points"
-        )
+        if change > 0:
+            trend = f"up {change:g} points"
+        elif change < 0:
+            trend = f"down {-change:g} points"
+        else:
+            trend = "no change"
         lines.append(
-            Line(f"rules passing: {now * 100:.0f}%, {trend} from a week ago", link(base, "/posture"))
+            Line(
+                f"rules passing: {now * 100:.0f}%, {trend} from a week ago", link(base, "/posture")
+            )
         )
     elif now is not None:
         lines.append(Line(f"rules passing: {now * 100:.0f}%; no evaluation a week ago to compare"))

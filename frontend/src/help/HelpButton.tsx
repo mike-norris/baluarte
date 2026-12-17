@@ -35,25 +35,12 @@ export function HelpButton() {
       >
         <IconHelp size={18} aria-hidden="true" />
       </button>
-      <Offcanvas
-        open={open}
-        title={`Help: ${topic.title}`}
-        wide
-        onClose={() => {
-          setOpen(false);
-        }}
-      >
+      <Offcanvas open={open} title={`Help: ${topic.title}`} wide onClose={close}>
         <p className="text-secondary">{topic.summary}</p>
         <CloseHelp.Provider value={close}>
           <div className="help-topic">{topic.body}</div>
         </CloseHelp.Provider>
-        <Link
-          to={`/help/${topic.slug}`}
-          className="btn mt-3"
-          onClick={() => {
-            setOpen(false);
-          }}
-        >
+        <Link to={`/help/${topic.slug}`} className="btn mt-3" onClick={close}>
           Open in the guide
         </Link>
       </Offcanvas>

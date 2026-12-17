@@ -107,8 +107,7 @@ const pages: Partial<Record<string, ReactNode>> = {
   "/help": page(() => import("./pages/HelpPage"), "HelpPage"),
 };
 
-/** Other addresses for a page, each redirecting to where it is: names typed from the menu and
- * the addresses pages had before they were renamed. */
+/** Redirects from menu names people type and from pages' old addresses. */
 export const NAME_ADDRESSES: Record<string, string> = {
   "/waiting": "/inbox",
   "/templates": TEMPLATES_VIEW,
