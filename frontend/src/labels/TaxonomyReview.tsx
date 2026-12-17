@@ -10,6 +10,8 @@ import { lineDiff } from "../policies/diff";
 import { canWritePolicies, personText } from "../policies/format";
 import { plural } from "../plural";
 import { formatTime } from "../time";
+import { ACTION_ICONS } from "../ui/icons";
+import { Icon } from "../ui/Icon";
 
 function versionText(version: TaxonomyVersion): string {
   const count = version.spec?.labels.length;
@@ -139,6 +141,7 @@ function PendingVersion({
             onClick={() => void decide("approve")}
             className="btn btn-primary"
           >
+            <Icon icon={ACTION_ICONS.approve} size="md" inButton />
             {sending === "approve" ? "Approving…" : "Approve"}
           </button>
           <button
@@ -147,6 +150,7 @@ function PendingVersion({
             onClick={() => void decide("reject")}
             className="btn"
           >
+            <Icon icon={ACTION_ICONS.reject} size="md" inButton />
             {sending === "reject" ? "Rejecting…" : "Reject"}
           </button>
         </div>

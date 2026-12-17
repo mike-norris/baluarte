@@ -35,6 +35,8 @@ import { EmptyState } from "../ui/EmptyState";
 import { Loading } from "../ui/Loading";
 import { Notice } from "../ui/Notice";
 import { PageHeader } from "../ui/PageHeader";
+import { ACTION_ICONS } from "../ui/icons";
+import { Icon } from "../ui/Icon";
 
 const KINDS: { kind: string; label: string }[] = [
   { kind: "capabilities", label: "Capabilities" },
@@ -169,6 +171,7 @@ function NewConnectionForm({ onAdded }: { onAdded: (message: string) => void }) 
         Hosts that resolve to loopback, link-local or cloud metadata addresses are always refused.
       </p>
       <button type="submit" disabled={saving} className="btn btn-primary">
+        <Icon icon={ACTION_ICONS.add} size="md" inButton />
         {saving ? "Adding…" : "Add connection"}
       </button>
     </form>
@@ -605,6 +608,7 @@ function ConnectionCard({
               disabled={busy}
               onClick={() => setConfirmRemove(true)}
             >
+              <Icon icon={ACTION_ICONS.remove} size="md" inButton />
               Remove
             </button>
           )}

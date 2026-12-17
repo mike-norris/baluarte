@@ -26,6 +26,8 @@ import { GroupField, ProjectIdsField } from "../inventory/fields";
 import { PageHeader } from "../ui/PageHeader";
 import { useDeviceClass } from "../ui/device";
 import { EmptyState } from "../ui/EmptyState";
+import { ACTION_ICONS } from "../ui/icons";
+import { Icon } from "../ui/Icon";
 
 export const EXPORT_PERMISSION = "evidence:export";
 
@@ -237,6 +239,7 @@ function ExportFormFields({
         </div>
       </fieldset>
       <button type="submit" disabled={busy} className="btn btn-primary">
+        <Icon icon={ACTION_ICONS.export} size="md" inButton />
         Export
       </button>
     </form>

@@ -6,6 +6,8 @@ import { useLoad } from "../api/useLoad";
 import { useAuth } from "../auth/context";
 import { ErrorMessage } from "../components/ErrorMessage";
 import { asApiError, cardClass, Problems } from "./parts";
+import { ACTION_ICONS } from "../ui/icons";
+import { Icon } from "../ui/Icon";
 
 interface Fields {
   lookback_days: string;
@@ -172,6 +174,7 @@ function TimeForm({
         </p>
       </div>
       <button type="submit" disabled={saving} className="btn btn-primary">
+        <Icon icon={ACTION_ICONS.save} size="md" inButton />
         {saving ? "Saving…" : "Save time tracking settings"}
       </button>
     </form>

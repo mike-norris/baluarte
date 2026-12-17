@@ -15,6 +15,8 @@ import { ErrorMessage } from "../components/ErrorMessage";
 import { COVERAGE_VIEW, securityPolicyHref, typeLabels } from "../security-policies/format";
 import { EnabledCell, SecurityPoliciesHeader } from "../security-policies/parts";
 import { plural } from "../plural";
+import { ACTION_ICONS } from "../ui/icons";
+import { Icon } from "../ui/Icon";
 
 const cell = "align-top";
 
@@ -125,6 +127,7 @@ function Filters({ filters }: { filters: PolicyFilters }) {
         Include policies no longer found in GitLab
       </label>
       <button type="submit" className="btn btn-primary">
+        <Icon icon={ACTION_ICONS.filter} size="md" inButton />
         Apply filters
       </button>
     </form>

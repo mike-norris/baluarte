@@ -23,6 +23,8 @@ import {
   secretLabel,
   Values,
 } from "./parts";
+import { ACTION_ICONS } from "../ui/icons";
+import { Icon } from "../ui/Icon";
 
 const CALLBACK_PATH = "/api/v1/auth/github/callback";
 const ROLES = [
@@ -355,6 +357,7 @@ function GitHubSignInForm({
 
       <div className="d-flex gap-2">
         <button type="submit" disabled={saving} className="btn btn-primary">
+          <Icon icon={ACTION_ICONS.save} size="md" inButton />
           {saving ? "Saving…" : "Save GitHub sign-in"}
         </button>
         <button type="button" onClick={onCancel} className="btn">

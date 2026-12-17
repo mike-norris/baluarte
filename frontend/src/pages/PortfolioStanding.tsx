@@ -28,6 +28,8 @@ import { Badge, type Tone } from "../ui/Badge";
 import { Loading } from "../ui/Loading";
 import { usePlanChange } from "./usePlanChange";
 import { stateLabel } from "../ui/stateLabel";
+import { ACTION_ICONS } from "../ui/icons";
+import { Icon } from "../ui/Icon";
 
 const STATUS_TONES: Record<Status, Tone> = {
   on_track: "success",
@@ -288,6 +290,7 @@ function Dependencies({ id, version, canManage, csrf, onChanged }: Omit<Props, "
           </label>
           <div className="col-sm-2">
             <button type="submit" className="btn" disabled={busy || !on}>
+              <Icon icon={ACTION_ICONS.add} size="md" inButton />
               Add
             </button>
           </div>
@@ -390,6 +393,7 @@ function Risks({ id, version, canManage, csrf, onChanged }: Omit<Props, "level">
                     className="form-control form-control-sm"
                   />
                   <button type="submit" className="btn btn-sm" disabled={busy}>
+                    <Icon icon={ACTION_ICONS.save} size="sm" inButton />
                     Save
                   </button>
                 </form>
@@ -456,6 +460,7 @@ function Risks({ id, version, canManage, csrf, onChanged }: Omit<Props, "level">
           </label>
           <div className="col-sm-2">
             <button type="submit" className="btn" disabled={busy || !title.trim()}>
+              <Icon icon={ACTION_ICONS.add} size="md" inButton />
               Add
             </button>
           </div>
@@ -558,6 +563,7 @@ function Assumptions({ id, version, canManage, csrf, onChanged }: Omit<Props, "l
           </label>
           <div className="col-sm-2">
             <button type="submit" className="btn" disabled={busy || !statement.trim()}>
+              <Icon icon={ACTION_ICONS.add} size="md" inButton />
               Add
             </button>
           </div>

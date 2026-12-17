@@ -27,6 +27,8 @@ import { formatTime } from "../time";
 import { Badge, type Tone } from "../ui/Badge";
 import { ResponsiveTable, type Column } from "../ui/ResponsiveTable";
 import { asApiError, cardClass, errorClass, Problems, secretLabel, Values } from "./parts";
+import { ACTION_ICONS } from "../ui/icons";
+import { Icon } from "../ui/Icon";
 
 export const CHANNEL_LABEL: Record<Channel, string> = {
   email: "Email",
@@ -705,6 +707,7 @@ function NotificationsForm({
       </fieldset>
       <div className="d-flex flex-wrap gap-2">
         <button type="submit" disabled={busy !== null} className="btn btn-primary">
+          <Icon icon={ACTION_ICONS.save} size="md" inButton />
           {busy === "save" ? "Saving…" : "Save notifications"}
         </button>
         <button type="button" onClick={onCancel} className="btn">
@@ -898,6 +901,7 @@ export function NotificationsCard({ csrf }: { csrf: string }) {
             }}
             className="btn btn-primary"
           >
+            <Icon icon={ACTION_ICONS.edit} size="md" inButton />
             Edit notifications
           </button>
         </div>

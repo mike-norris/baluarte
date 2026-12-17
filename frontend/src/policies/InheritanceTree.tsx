@@ -19,6 +19,8 @@ import { baselineHref, canWritePolicies, editorHref, proposedMessage, wholeName 
 import { buildTree, matches, type Effect, type GroupNode } from "./inheritance";
 import { useDeviceClass } from "../ui/device";
 import { useProvider } from "../components/WorkspaceSwitcher";
+import { ACTION_ICONS } from "../ui/icons";
+import { Icon } from "../ui/Icon";
 
 const EXPAND_ALL_UP_TO = 50;
 
@@ -309,6 +311,7 @@ function Row({
                   onClick={() => void remove(effect)}
                   className="btn btn-danger"
                 >
+                  <Icon icon={ACTION_ICONS.remove} size="md" inButton />
                   Remove
                 </button>
                 <button

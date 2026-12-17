@@ -49,6 +49,8 @@ import { PageHeader } from "../ui/PageHeader";
 import { useDeviceClass } from "../ui/device";
 import { EmptyState } from "../ui/EmptyState";
 import { plural } from "../plural";
+import { ACTION_ICONS } from "../ui/icons";
+import { Icon } from "../ui/Icon";
 
 const errorClass = "alert alert-danger text-body";
 const okClass = "alert alert-success text-body";
@@ -325,6 +327,7 @@ function Editor({
           }}
           className="btn"
         >
+          <Icon icon={ACTION_ICONS.edit} size="md" inButton />
           Edit as YAML (advanced)
         </button>
       </div>
@@ -384,6 +387,7 @@ function Editor({
             disabled={disabled}
             className="btn btn-primary"
           >
+            <Icon icon={ACTION_ICONS.save} size="md" inButton />
             {busy === "save" ? "Saving…" : "Save new version"}
           </button>
         ) : (
@@ -394,6 +398,7 @@ function Editor({
               disabled={disabled}
               className="btn btn-primary"
             >
+              <Icon icon={ACTION_ICONS.save} size="md" inButton />
               {busy === "apply" ? "Saving and applying…" : "Save and apply"}
             </button>
             <button
@@ -402,6 +407,7 @@ function Editor({
               disabled={disabled}
               className="btn"
             >
+              <Icon icon={ACTION_ICONS.save} size="md" inButton />
               {busy === "save" ? "Saving…" : "Save without applying"}
             </button>
           </>

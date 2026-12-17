@@ -34,6 +34,8 @@ import { Badge } from "../ui/Badge";
 import { Loading } from "../ui/Loading";
 import { PageHeader } from "../ui/PageHeader";
 import { stateLabel } from "../ui/stateLabel";
+import { ACTION_ICONS } from "../ui/icons";
+import { Icon } from "../ui/Icon";
 
 /** Runs a change, collecting its error as problems; resolves true when it succeeded. */
 function useChange(): {
@@ -221,6 +223,7 @@ function Decide({
             />
           </label>
           <button type="submit" className="btn btn-primary" disabled={busy || !versionId}>
+            <Icon icon={ACTION_ICONS.approve} size="md" inButton />
             Approve
           </button>
           <button
@@ -754,6 +757,7 @@ function PoliciesSection({ csrf, version, canKeep, onChanged }: Section) {
               />
             </label>
             <button type="submit" className="btn" disabled={busy || !body.trim() || !from}>
+              <Icon icon={ACTION_ICONS.add} size="md" inButton />
               {existing ? "Add version" : "Add policy"}
             </button>
           </form>

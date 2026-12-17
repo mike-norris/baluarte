@@ -44,6 +44,8 @@ import { formatTime } from "../time";
 import { PageHeader } from "../ui/PageHeader";
 import { SectionTabs } from "../ui/SectionTabs";
 import { useDeviceClass } from "../ui/device";
+import { ACTION_ICONS } from "../ui/icons";
+import { Icon } from "../ui/Icon";
 
 const cell = "align-top";
 
@@ -312,6 +314,7 @@ function Filters({ filters }: { filters: DriftFilters }) {
         allowNew="A label outside the taxonomy"
       />
       <button type="submit" className="btn btn-primary">
+        <Icon icon={ACTION_ICONS.filter} size="md" inButton />
         Apply filters
       </button>
       {hasDriftFilters(filters) && (

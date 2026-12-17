@@ -12,6 +12,8 @@ import { useAuth } from "../auth/context";
 import { secondaryClass } from "../components/styles";
 import { frameworkLabels } from "../controls/format";
 import { DEFAULT_SAMPLE, validatePackage, type PackageForm } from "./package";
+import { ACTION_ICONS } from "../ui/icons";
+import { Icon } from "../ui/Icon";
 
 type Run =
   | { status: "idle" }
@@ -350,6 +352,7 @@ export function PackageForm({
           </div>
         )}
         <button type="submit" disabled={run.status === "running"} className="btn btn-primary">
+          <Icon icon={ACTION_ICONS.create} size="md" inButton />
           Create package
         </button>
       </form>

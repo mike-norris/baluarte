@@ -17,6 +17,8 @@ import { formatTime } from "../time";
 import { Badge } from "../ui/Badge";
 import { Loading } from "../ui/Loading";
 import { ErrorMessage } from "./ErrorMessage";
+import { ACTION_ICONS } from "../ui/icons";
+import { Icon } from "../ui/Icon";
 
 const actionLabels = {
   submitted: "Submitted",
@@ -221,6 +223,7 @@ export function TimesheetPanel({
               )
             }
           >
+            <Icon icon={ACTION_ICONS.submit} size="md" inButton />
             Submit timesheet
           </button>
         </div>
@@ -266,6 +269,7 @@ export function TimesheetPanel({
                   )
                 }
               >
+                <Icon icon={ACTION_ICONS.approve} size="md" inButton />
                 Approve
               </button>
               <button
@@ -279,6 +283,7 @@ export function TimesheetPanel({
                   )
                 }
               >
+                <Icon icon={ACTION_ICONS.reject} size="md" inButton />
                 Reject
               </button>
               {view.can_decide_as === "administrator" && (

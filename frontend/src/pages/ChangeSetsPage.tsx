@@ -55,6 +55,8 @@ import { Loading } from "../ui/Loading";
 import { Notice } from "../ui/Notice";
 import { ResponsiveTable, type Column } from "../ui/ResponsiveTable";
 import { stateLabel } from "../ui/stateLabel";
+import { ACTION_ICONS } from "../ui/icons";
+import { Icon } from "../ui/Icon";
 
 const stateTones: Record<ChangeSetState, Tone> = {
   proposed: "info",
@@ -648,6 +650,7 @@ function BuildForm({
               disabled={busy || empty || !saveName.trim()}
               onClick={save}
             >
+              <Icon icon={ACTION_ICONS.save} size="md" inButton />
               Save selection
             </button>
           </div>
@@ -849,6 +852,7 @@ function Decisions({ set, onChanged }: { set: ChangeSet; onChanged: (text: strin
               disabled={!note.trim()}
               onClick={() => void act("reject")}
             >
+              <Icon icon={ACTION_ICONS.reject} size="md" inButton />
               Reject (with a note)
             </button>
           </div>
@@ -857,6 +861,7 @@ function Decisions({ set, onChanged }: { set: ChangeSet; onChanged: (text: strin
       {canPlan && own && (
         <div>
           <button type="button" className="btn" onClick={() => void act("withdraw")}>
+            <Icon icon={ACTION_ICONS.withdraw} size="md" inButton />
             Withdraw
           </button>
         </div>
@@ -1428,6 +1433,7 @@ export function ChangeSetsPage() {
                 setBuilding(true);
               }}
             >
+              <Icon icon={ACTION_ICONS.new} size="md" inButton />
               New change set
             </button>
           )

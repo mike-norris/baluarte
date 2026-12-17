@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import { ApiError } from "../api/client";
+import { ACTION_ICONS } from "../ui/icons";
+import { Icon } from "../ui/Icon";
 
 export const errorClass = "alert alert-danger text-body";
 export const noteClass = "alert alert-warning text-body";
@@ -83,6 +85,7 @@ export function CopyValue({ label, value }: { label: string; value: string }) {
           {value}
         </code>
         <button type="button" onClick={copy} className="btn">
+          <Icon icon={ACTION_ICONS.copy} size="md" inButton />
           Copy<span className="visually-hidden"> {label.toLowerCase()}</span>
         </button>
         <span aria-live="polite" className="small text-secondary">

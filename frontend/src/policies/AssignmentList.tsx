@@ -15,6 +15,8 @@ import {
   wholeName,
 } from "./format";
 import { useProvider } from "../components/WorkspaceSwitcher";
+import { ACTION_ICONS } from "../ui/icons";
+import { Icon } from "../ui/Icon";
 
 const cell = "align-top";
 const dangerClass = "btn btn-danger btn-sm";
@@ -169,6 +171,7 @@ export function AppliedToList({
                           aria-label={`Remove from ${where}`}
                           className="btn"
                         >
+                          <Icon icon={ACTION_ICONS.remove} size="md" inButton />
                           Remove from here
                         </button>
                       )}

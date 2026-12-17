@@ -38,6 +38,8 @@ import { PageHeader } from "../ui/PageHeader";
 import { useDeviceClass } from "../ui/device";
 import { SeverityBadge } from "../findings/badges";
 import { groupByPurpose, ruleTypes } from "../policies/protects";
+import { ACTION_ICONS } from "../ui/icons";
+import { Icon } from "../ui/Icon";
 
 const emptyCounts = {
   pass: 0,
@@ -391,6 +393,7 @@ export function BaselinePage() {
                 Apply…
               </button>
               <Link to={editorHref({ name, version: selected })} className="btn">
+                <Icon icon={ACTION_ICONS.edit} size="md" inButton />
                 Edit
               </Link>
             </>

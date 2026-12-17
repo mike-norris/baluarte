@@ -8,6 +8,8 @@ import { useAuth } from "../auth/context";
 import { ErrorMessage } from "../components/ErrorMessage";
 import { MANAGER_TAGS } from "../manager/format";
 import { asApiError, Problems } from "../settings/parts";
+import { ACTION_ICONS } from "../ui/icons";
+import { Icon } from "../ui/Icon";
 
 export interface TagIntent {
   targets: TagTarget[];
@@ -106,6 +108,7 @@ export function TagForm({
           onClick={() => void run("assign")}
           className="btn btn-primary"
         >
+          <Icon icon={ACTION_ICONS.add} size="md" inButton />
           Add tag
         </button>
         <button
@@ -114,6 +117,7 @@ export function TagForm({
           onClick={() => void run("unassign")}
           className="btn"
         >
+          <Icon icon={ACTION_ICONS.remove} size="md" inButton />
           Remove tag
         </button>
         <button type="button" onClick={onCancel} className="btn">

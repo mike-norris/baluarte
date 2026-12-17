@@ -23,6 +23,8 @@ import { EmptyState } from "../ui/EmptyState";
 import { Loading } from "../ui/Loading";
 import { PageHeader } from "../ui/PageHeader";
 import { ResponsiveTable, type Column } from "../ui/ResponsiveTable";
+import { ACTION_ICONS } from "../ui/icons";
+import { Icon } from "../ui/Icon";
 
 const stateTone: Record<PlanState, Tone> = {
   draft: "secondary",
@@ -113,6 +115,7 @@ function Filters({ state }: { state: PlanState | undefined }) {
         </select>
       </label>
       <button type="submit" className="btn">
+        <Icon icon={ACTION_ICONS.filter} size="md" inButton />
         Apply filter
       </button>
       {state && (
@@ -206,6 +209,7 @@ export function RemediationPage() {
           canPlan && (
             <CapabilityGate capability="write">
               <Link to="/fixes/new" className="btn btn-primary">
+                <Icon icon={ACTION_ICONS.create} size="md" inButton />
                 Create a dry-run plan
               </Link>
             </CapabilityGate>

@@ -41,6 +41,8 @@ import {
 import { PageHeader } from "../ui/PageHeader";
 import { useDeviceClass } from "../ui/device";
 import { EmptyState } from "../ui/EmptyState";
+import { ACTION_ICONS } from "../ui/icons";
+import { Icon } from "../ui/Icon";
 
 function Loading({ what }: { what: string }) {
   return (
@@ -153,6 +155,7 @@ function GitLabCard({ csrf, secretKey }: { csrf: string; secretKey: boolean | nu
                 }}
                 className="btn btn-primary"
               >
+                <Icon icon={ACTION_ICONS.edit} size="md" inButton />
                 Edit connection
               </button>
               {!confirming && (
@@ -282,6 +285,7 @@ function OidcCard({ csrf, secretKey }: { csrf: string; secretKey: boolean | null
               }}
               className="btn btn-primary"
             >
+              <Icon icon={ACTION_ICONS.edit} size="md" inButton />
               Edit identity provider
             </button>
           )}

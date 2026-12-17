@@ -29,6 +29,8 @@ import {
 import { GovernanceHeader } from "../policies/GovernanceHeader";
 import { formatTime } from "../time";
 import type { SavedState } from "./BaselineEditorPage";
+import { ACTION_ICONS } from "../ui/icons";
+import { Icon } from "../ui/Icon";
 
 const cell = "align-top";
 const MAX_NOTE = 2000;
@@ -189,6 +191,7 @@ function PendingChange({
             aria-describedby={own ? `${id}-own` : undefined}
             className="btn btn-primary"
           >
+            <Icon icon={ACTION_ICONS.approve} size="md" inButton />
             {sending === "approve" ? "Approving…" : "Approve"}
           </button>
           <button
@@ -198,6 +201,7 @@ function PendingChange({
             aria-describedby={own ? `${id}-own` : undefined}
             className="btn"
           >
+            <Icon icon={ACTION_ICONS.reject} size="md" inButton />
             {sending === "reject" ? "Rejecting…" : "Reject"}
           </button>
           {own && (

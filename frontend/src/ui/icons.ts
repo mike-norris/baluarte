@@ -55,6 +55,7 @@ export const ACTION_ICONS = {
   edit: IconPencil,
   add: IconPlus,
   new: IconPlus,
+  create: IconPlus,
   copy: IconCopy,
   submit: IconSend,
   send: IconSend,

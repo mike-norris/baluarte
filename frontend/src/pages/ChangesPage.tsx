@@ -43,6 +43,8 @@ import { Loading } from "../ui/Loading";
 import { PageHeader } from "../ui/PageHeader";
 import { ResponsiveTable, type Column } from "../ui/ResponsiveTable";
 import { STATUS_ICONS } from "../ui/icons";
+import { ACTION_ICONS } from "../ui/icons";
+import { Icon } from "../ui/Icon";
 
 const outcomeTone: Record<ChangeOutcome, Tone> = {
   pass: "success",
@@ -140,6 +142,7 @@ function Filters({ filters }: { filters: ChangeFilters }) {
       </label>
       <div className="col-12 btn-list">
         <button type="submit" className="btn">
+          <Icon icon={ACTION_ICONS.filter} size="md" inButton />
           Apply filters
         </button>
         {hasChangeFilters(filters) && (

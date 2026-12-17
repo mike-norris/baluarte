@@ -27,6 +27,8 @@ import { SectionTabs } from "../ui/SectionTabs";
 import { REGISTER_TABS } from "./registerTabs";
 import { ExportButton, useCanExport } from "./RegisterExport";
 import { MappingCard, PeriodSelect } from "./RegisterMappings";
+import { ACTION_ICONS } from "../ui/icons";
+import { Icon } from "../ui/Icon";
 
 function useUser() {
   const { session } = useAuth();
@@ -303,6 +305,7 @@ function Periods({ periods, onChanged }: { periods: AuditPeriod[]; onChanged: ()
           </label>
           <div className="col-sm-1">
             <button type="submit" className="btn btn-primary" disabled={busy}>
+              <Icon icon={ACTION_ICONS.add} size="md" inButton />
               Add
             </button>
           </div>

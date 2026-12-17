@@ -21,6 +21,8 @@ import { formatTime } from "../time";
 import { Badge, type Tone } from "../ui/Badge";
 import { Notice } from "../ui/Notice";
 import { stateLabel } from "../ui/stateLabel";
+import { ACTION_ICONS } from "../ui/icons";
+import { Icon } from "../ui/Icon";
 
 const statusTones: Record<WebhookDelivery["status"], Tone> = {
   queued: "info",
@@ -351,6 +353,7 @@ function RelaySection({
               disabled={busy}
               onClick={() => onSave(relay.url, true)}
             >
+              <Icon icon={ACTION_ICONS.new} size="md" inButton />
               New pull token
             </button>
             <button type="button" className="btn" disabled={busy} onClick={onRemove}>

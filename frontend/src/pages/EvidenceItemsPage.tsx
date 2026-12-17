@@ -29,6 +29,8 @@ import { EmptyState } from "../ui/EmptyState";
 import { Loading } from "../ui/Loading";
 import { Notice } from "../ui/Notice";
 import { PageHeader } from "../ui/PageHeader";
+import { ACTION_ICONS } from "../ui/icons";
+import { Icon } from "../ui/Icon";
 
 const stateTones: Record<EvidenceState, Tone> = {
   draft: "secondary",
@@ -258,6 +260,7 @@ function AddForm({ onAdded }: { onAdded: (item: EvidenceItem) => void }) {
           className="btn btn-primary"
           disabled={busy || title.trim().length < 3 || (kind === "reference" && !url.trim())}
         >
+          <Icon icon={ACTION_ICONS.add} size="md" inButton />
           Add as draft
         </button>
       </div>
@@ -381,6 +384,7 @@ function ItemDetail({
                 void run(() => evidenceAction(item.id, "submit", csrf), "Submitted for review.")
               }
             >
+              <Icon icon={ACTION_ICONS.submit} size="md" inButton />
               Submit for review
             </button>
             <button
@@ -393,6 +397,7 @@ function ItemDetail({
                 }, "Deleted the draft.")
               }
             >
+              <Icon icon={ACTION_ICONS.delete} size="md" inButton />
               Delete draft
             </button>
           </>
@@ -442,6 +447,7 @@ function ItemDetail({
                 void run(() => evidenceAction(item.id, "reject", csrf, note), "Rejected.")
               }
             >
+              <Icon icon={ACTION_ICONS.reject} size="md" inButton />
               Reject
             </button>
           </div>
