@@ -64,6 +64,9 @@ the API or the database schema; the release notes say how to upgrade.
 
 ### Changed
 
+- **Findings open on the list** (M26, UX.3): saved views across the top (Open, Mine, Overdue,
+  Excepted, All) show today's counts and make a regular review one click; each active filter is
+  a chip whose × removes just that filter; the full filter form sits behind *More filters*.
 - **Seven areas instead of 46 menu items** (M26, UX.2): the sidebar lists Home, Fix, Change,
   Audit, Plan, Team and Admin, plus Help. Each area opens at its first page, and its pages are
   tabs at the top of every page in it; you see only the areas and tabs your role can use. The

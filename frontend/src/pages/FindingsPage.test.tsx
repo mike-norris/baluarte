@@ -231,18 +231,41 @@ describe("findings list", () => {
     ).toBeInTheDocument();
   });
 
+  it("shows saved views with counts and each filter as a removable chip", async () => {
+    api({
+      [OPEN]: () => page([finding(1), finding(2)]),
+      "GET /api/v1/findings?state=open&severity=high&limit=50": () => page([finding(1)]),
+      "GET /api/v1/findings*": () => page([]),
+    });
+    renderAt("/findings?state=open&severity=high");
+
+    const views = await screen.findByRole("navigation", { name: "Finding views" });
+    expect(await within(views).findByRole("link", { name: /^Open:\s*2$/ })).toHaveAttribute(
+      "href",
+      "/findings?state=open",
+    );
+    expect(within(views).queryByRole("link", { current: "page" })).not.toBeInTheDocument();
+    const chips = screen.getByRole("list", { name: "Active filters" });
+    expect(
+      within(chips).getByRole("link", { name: "Remove filter Severity: High" }),
+    ).toHaveAttribute("href", "/findings?state=open");
+    expect(within(chips).getByRole("link", { name: "Remove filter State: Open" })).toHaveAttribute(
+      "href",
+      "/findings?severity=high",
+    );
+  });
+
   it("offers a retry when the API fails", async () => {
     const user = userEvent.setup();
-    let attempts = 0;
+    // The All view's count asks the same question, so the API fails until the retry.
+    let failing = true;
     api({
-      [ALL]: () => {
-        attempts += 1;
-        return attempts === 1 ? json({ detail: "boom" }, 500) : page([finding(1)]);
-      },
+      [ALL]: () => (failing ? json({ detail: "boom" }, 500) : page([finding(1)])),
     });
     renderAt("/findings");
 
     expect(await screen.findByText("The API returned an error (500).")).toBeInTheDocument();
+    failing = false;
     await user.click(screen.getByRole("button", { name: "Try again" }));
     expect(await screen.findByRole("rowheader", { name: "platform/p1" })).toBeInTheDocument();
   });
