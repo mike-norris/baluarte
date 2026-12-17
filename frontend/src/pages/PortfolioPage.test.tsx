@@ -164,7 +164,11 @@ describe("PortfolioPage", () => {
 
     const tree = await screen.findByRole("region", { name: "Plan" });
     expect(within(tree).getByText("Payments")).toBeInTheDocument();
-    expect(screen.getByRole("region", { name: "Add to the plan" })).toBeInTheDocument();
+    // Adding opens a side panel from the header, so the tree leads the page.
+    await userEvent.click(screen.getByRole("button", { name: "Add to the plan" }));
+    const adding = await screen.findByRole("dialog", { name: "Add to the plan" });
+    expect(within(adding).getByRole("button", { name: "Add" })).toBeDisabled();
+    await userEvent.keyboard("{Escape}");
     await userEvent.click(within(tree).getByRole("button", { name: /Checkout rewrite/ }));
     const panel = await screen.findByRole("region", { name: "Initiative: Checkout rewrite" });
     expect(within(panel).getByText("Web store")).toBeInTheDocument();
