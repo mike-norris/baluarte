@@ -202,6 +202,18 @@ describe("manager overview", () => {
     );
   });
 
+  it("leads with the focus's recent trend, linking to the detail", async () => {
+    api(manager, { [OVERVIEW]: () => json(overview([])), [TRENDS]: () => json(trends()) });
+    renderAt("/manager");
+
+    const strip = await screen.findByRole("region", { name: "Recent trend" });
+    expect(within(strip).getByText("Open findings").nextElementSibling).toHaveTextContent("6");
+    expect(within(strip).getByRole("link", { name: "Weekly detail on Trends" })).toHaveAttribute(
+      "href",
+      "/manager/trends",
+    );
+  });
+
   it("explains an empty roll-up", async () => {
     api(manager, { [OVERVIEW]: () => json(overview([])) });
     renderAt("/manager");
