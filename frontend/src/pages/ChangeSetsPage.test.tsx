@@ -152,8 +152,8 @@ async function openBuild(user: ReturnType<typeof userEvent.setup>) {
   return screen.getByRole("dialog", { name: "New change set" });
 }
 
-function renderPage() {
-  const router = createMemoryRouter(routes, { initialEntries: ["/governance/change-sets"] });
+function renderPage(path = "/governance/change-sets") {
+  const router = createMemoryRouter(routes, { initialEntries: [path] });
   render(<RouterProvider router={router} />);
 }
 
@@ -479,6 +479,13 @@ describe("ChangeSetsPage", () => {
     expect(await screen.findByText(/Source: tags to topics \(team\)/)).toBeInTheDocument();
     const table = screen.getByRole("table", { name: "Changes to platform/site" });
     expect(within(table).getByText("docs, team:web")).toBeInTheDocument();
+  });
+
+  it("opens the new change set panel straight from ?new=1", async () => {
+    api(planner);
+    renderPage("/governance/change-sets?new=1");
+
+    expect(await screen.findByRole("dialog", { name: "New change set" })).toBeInTheDocument();
   });
 
   it("hides building from those who cannot plan", async () => {

@@ -27,7 +27,7 @@ function ignored(event: KeyboardEvent): boolean {
 }
 
 /**
- * Keyboard shortcuts for keyboard users on larger screens: `/` focuses the jump search,
+ * Keyboard shortcuts for keyboard users on larger screens: `/` or ⌘K focuses the jump search,
  * `g d`, `g r` and `g f` open pages, and `?` lists them. Off while focus is in a form field.
  */
 export function Shortcuts({ paths }: { paths: ReadonlySet<string> }) {
@@ -41,6 +41,15 @@ export function Shortcuts({ paths }: { paths: ReadonlySet<string> }) {
       pendingG.current = null;
     };
     const onKey = (event: KeyboardEvent) => {
+      // ⌘K or Ctrl+K works from anywhere, even while typing in a field.
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
+        const input = document.getElementById(JUMP_SEARCH_ID);
+        if (input && !event.defaultPrevented) {
+          event.preventDefault();
+          input.focus();
+        }
+        return;
+      }
       if (ignored(event)) return;
       if (pendingG.current !== null) {
         const target = goTo[event.key];
@@ -82,9 +91,9 @@ export function Shortcuts({ paths }: { paths: ReadonlySet<string> }) {
       <p className="text-secondary">Shortcuts are off while you type in a field.</p>
       <dl className="d-grid cols-dl row-gap-2 mb-0">
         <dt>
-          <kbd>/</kbd>
+          <kbd>⌘K</kbd>, <kbd>Ctrl</kbd>+<kbd>K</kbd> or <kbd>/</kbd>
         </dt>
-        <dd className="mb-0">Jump to a project, record or page</dd>
+        <dd className="mb-0">Jump to a project, record or page, or start an action</dd>
         {Object.entries(goTo)
           .filter(([, target]) => paths.has(target.path))
           .map(([key, target]) => (
