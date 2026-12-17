@@ -1,8 +1,8 @@
 import { IconBrandGithub, IconBrandGitlab, IconExternalLink } from "@tabler/icons-react";
 
 import { useConnection } from "../components/WorkspaceSwitcher";
-import { fixLink, openLink } from "./links";
 import { Icon } from "../ui/Icon";
+import { fixLink, openLink } from "./links";
 
 /**
  * Where to finish the job on GitLab or GitHub: the settings page that fixes a failing rule, or

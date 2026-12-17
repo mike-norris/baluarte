@@ -18,6 +18,7 @@ import {
   type NavItem,
 } from "../navigation";
 import { useDeviceClass } from "../ui/device";
+import { Icon } from "../ui/Icon";
 import { useTheme } from "../ui/theme";
 import { ThemeProvider } from "../ui/ThemeProvider";
 import { AccountMenu } from "./AccountMenu";
@@ -33,7 +34,6 @@ import { WaitingBadge } from "../waiting/WaitingBadge";
 import { WaitingProvider } from "../waiting/WaitingProvider";
 import { ShowMeHighlighter } from "../help/ShowMe";
 import { HeaderTimer } from "./HeaderTimer";
-import { Icon } from "../ui/Icon";
 
 function NavItems({ items, onNavigate }: { items: readonly NavItem[]; onNavigate?: () => void }) {
   const { pathname } = useLocation();
@@ -123,21 +123,19 @@ function BottomNav({ items }: { items: readonly NavItem[] }) {
         className="app-bottom-nav navbar fixed-bottom border-top bg-body p-0"
       >
         <ul className="nav nav-fill w-100">
-          {shown.map((item) => {
-            return (
-              <li key={item.path} className="nav-item">
-                <NavLink
-                  to={item.path}
-                  end={item.path === "/"}
-                  className="nav-link position-relative"
-                >
-                  <Icon icon={item.icon} size="lg" />
-                  {item.label}
-                  <WaitingBadge path={item.path} />
-                </NavLink>
-              </li>
-            );
-          })}
+          {shown.map((item) => (
+            <li key={item.path} className="nav-item">
+              <NavLink
+                to={item.path}
+                end={item.path === "/"}
+                className="nav-link position-relative"
+              >
+                <Icon icon={item.icon} size="lg" />
+                {item.label}
+                <WaitingBadge path={item.path} />
+              </NavLink>
+            </li>
+          ))}
           <li className="nav-item">
             <button
               type="button"
@@ -181,16 +179,14 @@ function BottomNav({ items }: { items: readonly NavItem[] }) {
               <ul className="nav flex-column">
                 {items
                   .filter((item) => !shown.includes(item))
-                  .map((item) => {
-                    return (
-                      <li key={item.path} className="nav-item">
-                        <NavLink to={item.path} className="nav-link gap-2" onClick={close}>
-                          <Icon icon={item.icon} size="md" />
-                          {item.label}
-                        </NavLink>
-                      </li>
-                    );
-                  })}
+                  .map((item) => (
+                    <li key={item.path} className="nav-item">
+                      <NavLink to={item.path} className="nav-link gap-2" onClick={close}>
+                        <Icon icon={item.icon} size="md" />
+                        {item.label}
+                      </NavLink>
+                    </li>
+                  ))}
               </ul>
             </div>
           </div>

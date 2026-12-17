@@ -11,9 +11,9 @@ import { Link } from "react-router";
 
 import { acknowledge, listAcknowledgements, type Acknowledgement } from "../api/attention";
 import type { CurrentUser } from "../auth/session";
+import { Icon } from "../ui/Icon";
 import { visibleMessages, type AttentionMessage, type Tone } from "./messages";
 import { useAttentionMessages } from "./sources";
-import { Icon } from "../ui/Icon";
 
 /** How long each message shows before the next. */
 export const ROTATE_MS = 10_000;
@@ -26,12 +26,9 @@ const TONES: Record<Tone, string> = {
 };
 
 function ToneIcon({ message }: { message: AttentionMessage }) {
-  const glyph =
-    message.key === "development_mode"
-      ? IconFlask
-      : message.tone === "info"
-        ? IconInfoCircle
-        : IconAlertTriangle;
+  let glyph = IconAlertTriangle;
+  if (message.key === "development_mode") glyph = IconFlask;
+  else if (message.tone === "info") glyph = IconInfoCircle;
   return <Icon icon={glyph} className="flex-shrink-0" />;
 }
 

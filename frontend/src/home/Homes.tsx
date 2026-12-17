@@ -25,12 +25,12 @@ import { severityLabels } from "../findings/format";
 import { freshnessColor, freshnessLabels } from "../freshness/status";
 import { lastQuarter } from "../pages/EvidenceGapsPage";
 import { formatAge } from "../time";
+import { Icon } from "../ui/Icon";
 import { KpiCard } from "../ui/KpiCard";
 import { Loading } from "../ui/Loading";
 import { WaitingCard } from "../waiting/WaitingCard";
 import { Rhythm } from "./Habits";
 import { rankFindings, weekStart } from "./views";
-import { Icon } from "../ui/Icon";
 
 /** A card with a heading, its content and one next step. */
 function HomeCard({

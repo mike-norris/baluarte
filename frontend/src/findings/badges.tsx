@@ -7,9 +7,9 @@ import {
 
 import type { FindingState, Outcome } from "../api/evaluations";
 import { Badge, type Tone } from "../ui/Badge";
-import { findingStateLabels, outcomeLabels, outcomeMeaning, severityLabels } from "./format";
 import { Icon } from "../ui/Icon";
 import { STATUS_ICONS } from "../ui/icons";
+import { findingStateLabels, outcomeLabels, outcomeMeaning, severityLabels } from "./format";
 
 const outcomeTone: Record<Outcome, Tone> = {
   pass: "success",

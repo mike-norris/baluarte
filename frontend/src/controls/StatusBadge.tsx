@@ -1,9 +1,9 @@
-import { type Icon } from "@tabler/icons-react";
+import type { Icon } from "@tabler/icons-react";
 
 import type { ControlStatus } from "../api/controls";
 import { Badge, type Tone } from "../ui/Badge";
-import { statusLabels, statusMeaning } from "./format";
 import { STATUS_ICONS } from "../ui/icons";
+import { statusLabels, statusMeaning } from "./format";
 
 const tone: Record<ControlStatus, Tone> = {
   met: "success",
