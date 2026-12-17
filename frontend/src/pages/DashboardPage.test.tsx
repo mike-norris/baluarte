@@ -175,6 +175,39 @@ describe("dashboard", () => {
     ).toBeInTheDocument();
   });
 
+  it("shows where the pass rate is heading and offers one fix for a rule failing widely", async () => {
+    vi.unstubAllGlobals();
+    mockApi({
+      [ME]: () => json({ ...analyst, permissions: [...analyst.permissions, "remediation:plan"] }),
+      [FRESHNESS]: () => json(freshness()),
+      [EVALUATION_FRESHNESS]: () => json(evaluationFreshness()),
+      [RUNS]: () =>
+        runs([
+          evaluationRun(9, {
+            finished_at: "2026-12-15T10:00:00Z",
+            counts: { outcomes: { pass: 8, fail: 2 } },
+          }),
+          evaluationRun(8, {
+            finished_at: "2026-12-07T10:00:00Z",
+            counts: { outcomes: { pass: 6, fail: 4 } },
+          }),
+        ]),
+      [OPEN]: () => findings([finding(1), finding(2), finding(3)]),
+    });
+    renderDashboard();
+
+    expect(
+      await screen.findByRole("img", { name: "Share passed in the last 2 evaluations" }),
+    ).toBeInTheDocument();
+    expect(screen.getByText("▲ 20 points vs a week ago")).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "3 projects fail project-visibility in corporate-default; one fix plan can cover them all.",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Plan one fix for all of them/ })).toBeInTheDocument();
+  });
+
   it("groups open findings by severity and rule, with links the Findings page can read", async () => {
     api({
       [OPEN]: () =>

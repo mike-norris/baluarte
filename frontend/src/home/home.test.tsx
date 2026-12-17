@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { routes } from "../routes";
 import { analyst, json, mockApi } from "../test/api";
+import { LAST_VISIT_KEY } from "./Habits";
 import { HOME_VIEW_KEY, chooseView, rankFindings, viewsFor, weekStart } from "./views";
 
 function finding(id: number, severity: string, extra: object = {}) {
@@ -93,6 +94,34 @@ describe("home page", () => {
       "aria-current",
       "page",
     );
+  });
+
+  it("says what changed since the last visit, and records this one", async () => {
+    localStorage.setItem(LAST_VISIT_KEY, "2026-12-01T00:00:00Z");
+    vi.unstubAllGlobals();
+    mockApi({
+      "GET /api/v1/auth/me": () => json({ ...analyst, roles: ["analyst"] }),
+      "GET /api/v1/findings?state=open&limit=50": () =>
+        json({
+          items: [
+            finding(7, "low", { first_seen_at: "2026-12-02T00:00:00Z" }),
+            finding(8, "high", { first_seen_at: "2026-11-02T00:00:00Z" }),
+          ],
+          next_after_id: null,
+        }),
+      "GET /api/v1/findings?state=resolved&limit=50": () =>
+        json({
+          items: [finding(3, "low", { resolved_at: "2026-12-03T00:00:00Z" })],
+          next_after_id: null,
+        }),
+    });
+    const router = createMemoryRouter(routes, { initialEntries: ["/"] });
+    render(<RouterProvider router={router} />);
+
+    const since = await screen.findByRole("region", { name: "Since your last visit" });
+    expect(within(since).getByRole("link", { name: "1 new finding" })).toBeInTheDocument();
+    expect(within(since).getByRole("link", { name: "1 fixed" })).toBeInTheDocument();
+    expect(localStorage.getItem(LAST_VISIT_KEY)).not.toBe("2026-12-01T00:00:00Z");
   });
 
   it("remembers the home chosen last", async () => {

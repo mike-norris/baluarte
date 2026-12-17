@@ -33,6 +33,7 @@ import { formatAge } from "../time";
 import { KpiCard } from "../ui/KpiCard";
 import { Loading } from "../ui/Loading";
 import { WaitingCard } from "../waiting/WaitingCard";
+import { Rhythm } from "./Habits";
 import { rankFindings, weekStart } from "./views";
 
 /** A card with a heading, its content and one next step. */
@@ -96,6 +97,9 @@ export function MyWeek() {
   const state = data?.current?.state ?? null;
   return (
     <>
+      <Rhythm done={data ? state === "submitted" || state === "approved" : undefined}>
+        Submit your week by Friday
+      </Rhythm>
       <HomeCard
         title={`Week of ${monday}`}
         action={
@@ -158,6 +162,9 @@ export function TeamPulse() {
   );
   return (
     <>
+      <Rhythm done={queue.data ? queue.data.length === 0 : undefined}>
+        Approve last week's timesheets by Monday
+      </Rhythm>
       <Tiles>
         <Tile
           label="Timesheets to approve"
@@ -216,8 +223,14 @@ export function FixQueue() {
   );
   const items = open.data?.items ?? [];
   const ranked = rankFindings(items);
+  const unowned = useLoad("home:findings:unowned", (signal) =>
+    listFindings({ state: "open", owner: "none" }, null, signal),
+  );
   return (
     <>
+      <Rhythm done={unowned.data ? unowned.data.items.length === 0 : undefined}>
+        Give every open finding an owner
+      </Rhythm>
       <Tiles>
         <Tile
           label="Open findings"
@@ -356,8 +369,15 @@ export function MonthClose() {
   const periods = useLoad("home:periods", (signal) => getPeriods(signal));
   const data = periods.data;
   const last = data?.closes.find((close) => close.reopened_at === null) ?? null;
+  const now = new Date();
+  const previousMonth = new Date(now.getFullYear(), now.getMonth() - 1, 15)
+    .toISOString()
+    .slice(0, 7);
   return (
     <>
+      <Rhythm done={data ? last?.month === previousMonth : undefined}>
+        {`Close ${previousMonth}`}
+      </Rhythm>
       <Tiles>
         <Tile label="Next month to close" value={data?.next_month ?? unknown} href="/closing" />
         <Tile
