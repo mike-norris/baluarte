@@ -32,6 +32,7 @@ Record a decision here when it changes or establishes a foundational choice: run
 | [ADR-0026](ADR-0026-local-and-github-sign-in.md) | Local accounts and GitHub sign-in alongside OpenID Connect; a built-in administrator replaces the setup code | Accepted |
 | [ADR-0027](ADR-0027-github-fixes.md) | Fixes for findings on GitHub: the existing App gains repository administration write, tokens narrowed per job, its own switch, a ruleset for protection | Accepted |
 | [ADR-0028](ADR-0028-github-change-sets.md) | Change sets and label plans on GitHub: every setting GitHub supports, only Baluarte's own ruleset, their own switches, the same App | Accepted |
+| [ADR-0029](ADR-0029-role-homes-and-areas.md) | Role homes, seven areas (Home, Fix, Change, Audit, Plan, Team, Admin), a rotating attention strip and no dead ends | Accepted |
 
 ## Template
 
