@@ -1,4 +1,4 @@
-import type { FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import { Link, useSearchParams } from "react-router";
 import { ProjectIdsField } from "../inventory/fields";
 
@@ -19,6 +19,7 @@ import {
   requesterName,
   writeExceptionFilters,
 } from "../exceptions/format";
+import { plural } from "../plural";
 import { formatTime } from "../time";
 import { Badge, type Tone } from "../ui/Badge";
 import { EmptyState } from "../ui/EmptyState";
@@ -228,6 +229,44 @@ function Listing({ filters }: { filters: ExceptionFilters }) {
   );
 }
 
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** Approved exceptions ending within 30 days, soonest first, each one click from renewal. */
+function ExpiryTimeline() {
+  const approved = useLoad("exceptions:expiring", (signal) =>
+    listExceptions({ state: "approved" }, null, signal),
+  );
+  const [now] = useState(() => Date.now());
+  if (!approved.data) return null;
+  function endsWithin(exception: PolicyException, days: number): boolean {
+    return Date.parse(exception.expires_at) - now <= days * DAY_MS;
+  }
+  const soon = approved.data.items
+    .filter((exception) => endsWithin(exception, 30))
+    .sort((a, b) => a.expires_at.localeCompare(b.expires_at));
+  if (soon.length === 0) return null;
+  const thisWeek = soon.filter((exception) => endsWithin(exception, 7)).length;
+  return (
+    <section aria-label="Expiring soon" className="card card-body mb-3">
+      <p className="mb-2">
+        {`${plural(soon.length, "exception")} ${soon.length === 1 ? "expires" : "expire"} in the next 30 days`}
+        {thisWeek > 0 ? `, ${String(thisWeek)} this week.` : "."}
+        {" When one ends, its findings count as failing again."}
+      </p>
+      <ul className="list-unstyled mb-0">
+        {soon.slice(0, 5).map((exception) => (
+          <li key={exception.id}>
+            <Link to={`/exceptions/${String(exception.id)}`}>
+              {`${exception.rule_id} on ${exception.project.path}`}
+            </Link>
+            <span className="text-secondary">{` · ends ${formatTime(exception.expires_at)} · renew from its page`}</span>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 export function ExceptionsPage() {
   const [params] = useSearchParams();
   const filters = readExceptionFilters(params);
@@ -238,6 +277,7 @@ export function ExceptionsPage() {
         title="Exceptions"
         subtitle="Time-limited waivers of one rule for one project, approved by someone else."
       />
+      <ExpiryTimeline />
       <div className="card">
         <Filters filters={filters} />
         <Listing filters={filters} />

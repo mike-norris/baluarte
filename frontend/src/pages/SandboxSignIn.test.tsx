@@ -75,6 +75,8 @@ describe("sandbox", () => {
     expect(document.title).toBe("[Sandbox] Baluarte");
     const people = await screen.findByRole("list", { name: "Sandbox people" });
     expect(within(people).getAllByRole("listitem")).toHaveLength(2);
+    expect(within(people).getByText("You'll land on: Month close")).toBeInTheDocument();
+    expect(within(people).getByText("You'll land on: Fix queue")).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Sign in" })).not.toBeInTheDocument();
 
     await userEvent.click(screen.getByRole("button", { name: "Sign in as Fran Okafor" }));

@@ -119,6 +119,28 @@ const taskColumns: readonly Column<Task>[] = [
   },
 ];
 
+type When = "Overdue" | "This week" | "Later" | "No deadline";
+
+/** Tasks grouped by when they are due, soonest group first, empty groups left out. */
+export function byWhen(tasks: readonly Task[], today = new Date()): [When, Task[]][] {
+  const week = new Date(today);
+  week.setDate(week.getDate() + 7);
+  const inWeek = week.toISOString().slice(0, 10);
+  const groups: Record<When, Task[]> = {
+    Overdue: [],
+    "This week": [],
+    Later: [],
+    "No deadline": [],
+  };
+  for (const task of tasks) {
+    if (task.overdue) groups.Overdue.push(task);
+    else if (!task.due_on) groups["No deadline"].push(task);
+    else if (task.due_on <= inWeek) groups["This week"].push(task);
+    else groups.Later.push(task);
+  }
+  return (Object.entries(groups) as [When, Task[]][]).filter(([, group]) => group.length > 0);
+}
+
 function summary(decisions: number, tasks: number, overdue: number): string {
   const parts = [];
   if (decisions > 0) parts.push(plural(decisions, "decision"));
@@ -167,16 +189,19 @@ function WaitingView({ userId }: { userId: number }) {
             .join(", ")}. Open them from their own pages to see the rest.`}
         </Notice>
       )}
-      {tasks.length > 0 && (
-        <div className="card">
+      {byWhen(tasks).map(([when, group]) => (
+        <div key={when} className="card">
+          <div className="card-header">
+            <h2 className="card-title">{`${when} (${String(group.length)})`}</h2>
+          </div>
           <ResponsiveTable
-            caption="Your tasks"
+            caption={`Your tasks: ${when}`}
             columns={taskColumns}
-            rows={tasks}
+            rows={group}
             rowKey={(task) => `${task.kind}-${String(task.id)}-${String(task.period_start)}`}
           />
         </div>
-      )}
+      ))}
       {decisions.length > 0 && (
         <div className="card">
           <ResponsiveTable
