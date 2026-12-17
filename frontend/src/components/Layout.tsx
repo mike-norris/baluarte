@@ -31,6 +31,7 @@ import { Shortcuts } from "./Shortcuts";
 import { WAITING_PATH } from "../waiting/path";
 import { WaitingBadge } from "../waiting/WaitingBadge";
 import { WaitingProvider } from "../waiting/WaitingProvider";
+import { HeaderTimer } from "./HeaderTimer";
 
 function NavItems({ items, onNavigate }: { items: readonly NavItem[]; onNavigate?: () => void }) {
   const { pathname } = useLocation();
@@ -274,6 +275,7 @@ function Shell() {
                   <div className="navbar-nav flex-row align-items-center gap-2 ms-auto">
                     {sandbox && <SandboxRibbon />}
                     {user && !phone && <WorkspaceSwitcher />}
+                    {user && !phone && <HeaderTimer />}
                     {user && <AsOfPicker />}
                     <FreshnessIndicator />
                     {user && !phone && <HelpButton />}
