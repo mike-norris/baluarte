@@ -123,7 +123,18 @@ function Table({
 /** The row checkbox, or nothing for users who cannot change the monitoring scope. */
 type SelectCell = ((id: number, path: string) => ReactNode) | null;
 
-function ProjectRows({ projects, select }: { projects: Project[]; select: SelectCell }) {
+/** The row's own exclude or include button, or nothing for users who cannot change the scope. */
+type ActionCell = ((id: number) => ReactNode) | null;
+
+function ProjectRows({
+  projects,
+  select,
+  action,
+}: {
+  projects: Project[];
+  select: SelectCell;
+  action: ActionCell;
+}) {
   return projects.map((project) => (
     <tr key={project.id}>
       {select?.(project.id, project.path_with_namespace)}
@@ -159,11 +170,20 @@ function ProjectRows({ projects, select }: { projects: Project[]; select: Select
         {formatTime(project.last_seen_at)}
       </td>
       <ErrorCell error={project.last_error} at={project.last_error_at} />
+      {action && <td data-label="Action">{action(project.id)}</td>}
     </tr>
   ));
 }
 
-function GroupRows({ groups, select }: { groups: Group[]; select: SelectCell }) {
+function GroupRows({
+  groups,
+  select,
+  action,
+}: {
+  groups: Group[];
+  select: SelectCell;
+  action: ActionCell;
+}) {
   return groups.map((group) => (
     <tr key={group.id}>
       {select?.(group.id, group.full_path)}
@@ -182,6 +202,7 @@ function GroupRows({ groups, select }: { groups: Group[]; select: SelectCell }) 
         {formatTime(group.last_seen_at)}
       </td>
       <ErrorCell error={group.last_error} at={group.last_error_at} />
+      {action && <td data-label="Action">{action(group.id)}</td>}
     </tr>
   ));
 }
@@ -439,7 +460,7 @@ function Listing<T>({
   view: InventoryView;
   filters: InventoryFilters;
   load: (after: number | null, signal?: AbortSignal) => Promise<Page<T>>;
-  render: (items: T[], select: SelectCell) => ReactNode;
+  render: (items: T[], select: SelectCell, action: ActionCell) => ReactNode;
   facts: (item: T) => RowFacts;
   headers: string[];
   canWrite: boolean;
@@ -525,6 +546,48 @@ function Listing<T>({
         </td>
       )
     : null;
+  const action: ActionCell =
+    canWrite && device !== "phone"
+      ? (id) => {
+          const item = paged.items.map(facts).find((row) => row.id === id);
+          if (!item) return null;
+          if (item.monitoring?.excluded !== true) {
+            return (
+              <button
+                type="button"
+                className="btn btn-sm"
+                aria-label={`Exclude ${item.path} from monitoring`}
+                onClick={() => {
+                  setIntent({
+                    mode: "exclude",
+                    targets: [{ type, gitlab_id: item.gitlabId }],
+                    labels: [item.path],
+                  });
+                }}
+              >
+                Exclude
+              </button>
+            );
+          }
+          if (!includableHere(item.monitoring, type, item.path)) return null;
+          return (
+            <button
+              type="button"
+              className="btn btn-sm"
+              aria-label={`Include ${item.path} again`}
+              onClick={() => {
+                setIntent({
+                  mode: "include",
+                  ids: [item.monitoring?.exclusion_id ?? 0],
+                  labels: [item.path],
+                });
+              }}
+            >
+              Include again
+            </button>
+          );
+        }
+      : null;
   const leading = selectable ? (
     <th scope="col" className="w-1">
       <input
@@ -592,10 +655,10 @@ function Listing<T>({
       )}
       <Table
         caption={view === "projects" ? "GitLab projects" : "GitLab groups"}
-        headers={headers}
+        headers={action ? [...headers, "Action"] : headers}
         leading={leading}
       >
-        {render(paged.items, select)}
+        {render(paged.items, select, action)}
       </Table>
       <ListFooter
         noun={noun}
@@ -704,7 +767,9 @@ export function InventoryPage() {
             view="projects"
             filters={filters}
             load={(after, signal) => listProjects(filters, after, signal)}
-            render={(items, select) => <ProjectRows projects={items} select={select} />}
+            render={(items, select, action) => (
+              <ProjectRows projects={items} select={select} action={action} />
+            )}
             facts={projectFacts}
             canWrite={canWrite}
             canTag={canTag}
@@ -724,7 +789,9 @@ export function InventoryPage() {
             view="groups"
             filters={filters}
             load={(after, signal) => listGroups(filters, after, signal)}
-            render={(items, select) => <GroupRows groups={items} select={select} />}
+            render={(items, select, action) => (
+              <GroupRows groups={items} select={select} action={action} />
+            )}
             facts={groupFacts}
             canWrite={canWrite}
             canTag={canTag}

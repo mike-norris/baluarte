@@ -410,6 +410,18 @@ describe("inventory: monitoring scope", () => {
     ).toBeInTheDocument();
   });
 
+  it("excludes one project from its own row", async () => {
+    const user = userEvent.setup();
+    api({ [PROJECTS]: () => json(page(monitored)) });
+    renderAt("/inventory");
+
+    await user.click(
+      await screen.findByRole("button", { name: "Exclude acme/api from monitoring" }),
+    );
+    const form = screen.getByRole("form", { name: "Exclude from monitoring" });
+    expect(within(form).getByRole("list", { name: "Selected" })).toHaveTextContent(/^acme\/api$/);
+  });
+
   it("selects projects, announces the count and excludes them with a justification", async () => {
     const user = userEvent.setup();
     let excluded = false;
