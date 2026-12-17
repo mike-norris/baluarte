@@ -263,8 +263,7 @@ describe("ChangeSetsPage", () => {
     await user.click(
       within(panel).getByRole("radio", { name: "Each project's templates (fix drift)" }),
     );
-    await user.click(within(panel).getByRole("button", { name: "Continue to where" }));
-    const where = within(panel).getByRole("form", { name: "Where" });
+    const where = within(panel).getByRole("region", { name: "Where" });
     await pick(user, "Tags", "pay", "team=payments", where);
     // The rarer criteria are folded until asked for.
     await user.click(within(where).getByRole("button", { name: "More options" }));
@@ -273,9 +272,8 @@ describe("ChangeSetsPage", () => {
     expect(
       within(where).getByRole("button", { name: "Fewer options (2 set)" }),
     ).toBeInTheDocument();
-    await user.click(within(where).getByRole("button", { name: "Preview the projects" }));
-
-    await within(panel).findByRole("region", { name: "Selected projects" });
+    // The projects are previewed as the criteria change, without a button.
+    await within(panel).findByText(/^1 project ·/);
     expect(bodyOf(calls, PREVIEW)).toEqual({
       tags: ["team=payments"],
       template: "service",
@@ -283,7 +281,7 @@ describe("ChangeSetsPage", () => {
     });
   });
 
-  it("previews a selection and submits a change set from a template version, step by step", async () => {
+  it("builds a change set from a template version on one page, previewing its projects", async () => {
     const user = userEvent.setup();
     const calls = api(planner, {
       [PREVIEW]: () =>
@@ -300,32 +298,26 @@ describe("ChangeSetsPage", () => {
     renderPage();
 
     const panel = await openBuild(user);
-    expect(within(panel).getByRole("listitem", { current: "step" })).toHaveTextContent(
-      "What to change",
-    );
-    // 1. What to change: the button says what is missing.
-    const next = within(panel).getByRole("button", { name: "Continue to where" });
-    expect(next).toHaveAccessibleDescription("Choose a template version.");
+    // The one button says what is missing first.
+    const submit = within(panel).getByRole("button", { name: "Submit for approval" });
+    expect(submit).toHaveAccessibleDescription("Choose a template version.");
     await pick(user, "Template version", "serv", "service@1", panel);
-    await user.click(next);
+    expect(submit).toHaveAccessibleDescription(
+      "Choose at least one group, project, tag or other criterion.",
+    );
 
-    // 2. Where, with the choice so far summarized.
-    expect(within(panel).getByText("Template version service@1")).toBeInTheDocument();
-    const where = within(panel).getByRole("form", { name: "Where" });
+    const where = within(panel).getByRole("region", { name: "Where" });
     await pick(user, "Groups", "platform", "platform", where);
     await user.click(within(where).getByRole("button", { name: "More options" }));
     await user.click(within(where).getByRole("checkbox", { name: "Differs" }));
-    await user.click(within(where).getByRole("button", { name: "Preview the projects" }));
 
-    // 3. Review the projects it touches.
-    const region = await within(panel).findByRole("region", { name: "Selected projects" });
-    expect(within(region).getByText("2 projects selected")).toBeInTheDocument();
+    // The impact is in view before anything is submitted.
+    const region = within(panel).getByRole("region", { name: "Selected projects" });
+    expect(
+      await within(region).findByText("2 projects · Template version service@1"),
+    ).toBeInTheDocument();
+    expect(within(region).getByText("platform/api")).toBeInTheDocument();
     expect(bodyOf(calls, PREVIEW)).toEqual({ groups: ["platform"], drift: ["drift"] });
-    await user.click(within(panel).getByRole("button", { name: "Continue to submit" }));
-
-    // 4. Submit for approval, with a title and reason.
-    expect(within(panel).getByText("groups platform; drift: differs")).toBeInTheDocument();
-    const submit = within(panel).getByRole("button", { name: "Submit for approval" });
     expect(submit).toHaveAccessibleDescription("Give the change set a title.");
     await user.type(within(panel).getByLabelText("Title"), "Tighten platform");
     await user.type(within(panel).getByLabelText("Why this change is wanted"), WHY);
@@ -385,11 +377,10 @@ describe("ChangeSetsPage", () => {
     await user.click(
       within(panel).getByRole("radio", { name: "Each project's templates (fix drift)" }),
     );
-    await user.click(within(panel).getByRole("button", { name: "Continue to where" }));
-    await user.click(within(panel).getByRole("button", { name: "More options" }));
-    await user.click(within(panel).getByRole("checkbox", { name: "Differs" }));
-    await user.click(within(panel).getByRole("button", { name: "Preview the projects" }));
-    await user.click(await within(panel).findByRole("button", { name: "Continue to submit" }));
+    const where = within(panel).getByRole("region", { name: "Where" });
+    await user.click(within(where).getByRole("button", { name: "More options" }));
+    await user.click(within(where).getByRole("checkbox", { name: "Differs" }));
+    await within(panel).findByText(/^1 project ·/);
     await user.type(within(panel).getByLabelText("Title"), "Fix drift");
     await user.type(within(panel).getByLabelText("Why this change is wanted"), WHY);
     await user.click(within(panel).getByRole("button", { name: "Submit for approval" }));
@@ -457,14 +448,13 @@ describe("ChangeSetsPage", () => {
 
     const panel = await openBuild(user);
     await user.click(within(panel).getByRole("radio", { name: "Tags to topics" }));
-    const next = within(panel).getByRole("button", { name: "Continue to where" });
-    expect(next).toHaveAccessibleDescription("Choose at least one tag key.");
+    expect(
+      within(panel).getByRole("button", { name: "Submit for approval" }),
+    ).toHaveAccessibleDescription("Choose at least one tag key.");
     await pick(user, "Tag keys to synchronize", "te", "team", panel);
     await pick(user, "Tag keys to synchronize", "ti", "tier", panel);
-    await user.click(next);
     await pick(user, "Groups", "platform", "platform", panel);
-    await user.click(within(panel).getByRole("button", { name: "Preview the projects" }));
-    await user.click(await within(panel).findByRole("button", { name: "Continue to submit" }));
+    await within(panel).findByText("1 project · Tags to topics: team, tier");
     await user.type(within(panel).getByLabelText("Title"), "Team topics");
     await user.type(within(panel).getByLabelText("Why this change is wanted"), WHY);
     await user.click(within(panel).getByRole("button", { name: "Submit for approval" }));

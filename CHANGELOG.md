@@ -9,6 +9,16 @@ the API or the database schema; the release notes say how to upgrade.
 
 ### Added
 
+- **Signature views** (M26, UX.5):
+  - Capacity opens with a heat map of people across the next six months, planned hours as a
+    share of capacity, over-allocation in red.
+  - Portfolio leads with a timeline: dated items as bars coloured by state; a bar opens its item.
+  - My time has a grid: choose the work once, type a time under each working day, record them
+    together.
+  - A change set is built on one page. The projects it touches are previewed as the criteria
+    change ("3 projects · Template version service@1"), and one button says what is missing.
+  - Timesheets can approve all routine timesheets at once (first submissions sent within two days
+    of the period's end), after one confirmation.
 - **Quicker views** (M26, UX.5):
   - Sandbox persona cards say which home each person lands on.
   - The Inbox groups your tasks into Overdue, This week, Later and No deadline.

@@ -24,6 +24,7 @@ import { useLoad } from "../api/useLoad";
 import { useAuth } from "../auth/context";
 import { ErrorMessage } from "../components/ErrorMessage";
 import { TimesheetPanel } from "../components/TimesheetPanel";
+import { plural } from "../plural";
 import { asApiError, cardClass, Problems } from "../settings/parts";
 import { Badge } from "../ui/Badge";
 import { Loading } from "../ui/Loading";
@@ -361,6 +362,119 @@ function AddEntry({
   );
 }
 
+/** One line of work typed across the period's working days, recorded together. */
+function WeekGrid({
+  csrf,
+  days,
+  categories,
+  onChanged,
+}: {
+  csrf: string;
+  days: readonly string[];
+  categories: WorkCategory[];
+  onChanged: (message: string) => void;
+}) {
+  const work = categories.filter((item) => !item.is_leave);
+  const { problems, busy, run } = useChange();
+  const [category, setCategory] = useState(work[0]?.key ?? "");
+  const [reference, setReference] = useState("");
+  const [cells, setCells] = useState<Record<string, string>>({});
+  const filled = days.filter((day) => (cells[day] ?? "").trim() !== "");
+  const invalid = filled.filter((day) => durationProblem(cells[day] ?? "") !== null);
+  const total = filled.reduce((sum, day) => sum + (parseDuration(cells[day] ?? "") ?? 0), 0);
+  if (work.length === 0 || days.length === 0) return null;
+  return (
+    <form
+      aria-labelledby="grid-title"
+      className="rounded border p-3 mb-3"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (filled.length === 0 || invalid.length > 0) return;
+        void run(async () => {
+          for (const day of filled) {
+            await createRecord(
+              {
+                work_date: day,
+                minutes: parseDuration(cells[day] ?? "") ?? 0,
+                category,
+                leave_type: null,
+                reference: reference.trim() || null,
+                description: null,
+              },
+              csrf,
+            );
+            // Saved days leave the grid at once, so a retry after a refusal never repeats them.
+            setCells((current) =>
+              Object.fromEntries(Object.entries(current).filter(([d]) => d !== day)),
+            );
+          }
+        }).then((ok) => {
+          if (ok) {
+            onChanged(`${duration(total)} recorded over ${plural(filled.length, "day")}.`);
+          }
+        });
+      }}
+    >
+      <h3 id="grid-title" className="h4">
+        Fill in the period
+      </h3>
+      <Problems messages={problems} />
+      <div className="d-flex flex-wrap align-items-end gap-2 mb-2">
+        <CategorySelect categories={work} value={category} onChange={setCategory} />
+        <WorkItemField value={reference} onChange={setReference} />
+      </div>
+      <div className="d-flex flex-wrap gap-2 mb-2">
+        {days.map((day) => (
+          <label key={day} className="small fw-medium">
+            {weekday(day)}
+            <input
+              value={cells[day] ?? ""}
+              placeholder="0h"
+              aria-label={`Time on ${day}`}
+              aria-invalid={invalid.includes(day)}
+              onChange={(event) => {
+                const value = event.currentTarget.value;
+                setCells((current) => ({ ...current, [day]: value }));
+              }}
+              className="form-control form-control-sm mt-1"
+              style={{ width: "4.5rem" }}
+            />
+          </label>
+        ))}
+      </div>
+      <SubmitButton busy={busy} reason={gridReason(filled, invalid)}>
+        {filled.length > 0 && invalid.length === 0 ? `Record ${duration(total)}` : "Record"}
+      </SubmitButton>
+    </form>
+  );
+}
+
+function gridReason(filled: readonly string[], invalid: readonly string[]): string | null {
+  if (filled.length === 0) return "Type a time under at least one day.";
+  if (invalid.length > 0) {
+    return `Write each time with its unit, such as 1h 30m (check ${invalid.join(", ")}).`;
+  }
+  return null;
+}
+
+/** Days the schedule expects work on; without a schedule, the period's weekdays. */
+export function workingDays(days: readonly { day: string; expected_minutes: number }[]): string[] {
+  const scheduled = days.filter((day) => day.expected_minutes > 0);
+  const chosen = scheduled.length > 0 ? scheduled : days.filter((day) => isWeekday(day.day));
+  return chosen.map((day) => day.day);
+}
+
+function isWeekday(day: string): boolean {
+  const weekday = new Date(`${day}T00:00:00Z`).getUTCDay();
+  return weekday !== 0 && weekday !== 6;
+}
+
+/** "Mon 14": short enough for a column, with the day for the date. */
+function weekday(day: string): string {
+  const date = new Date(`${day}T00:00:00Z`);
+  return `${date.toLocaleDateString("en", { weekday: "short", timeZone: "UTC" })} ${String(date.getUTCDate())}`;
+}
+
 function Period({
   csrf,
   version,
@@ -432,6 +546,12 @@ function Period({
           <TimesheetPanel view={sheet.data} csrf={csrf} review={false} onChanged={onChanged} />
         </div>
       ) : null}
+      <WeekGrid
+        csrf={csrf}
+        days={workingDays(expected.data.days)}
+        categories={categories}
+        onChanged={onChanged}
+      />
       <Problems messages={problems} />
       <ul className="list-unstyled stack-2">
         {expected.data.days.map((day) => {

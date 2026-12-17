@@ -8,6 +8,7 @@ import type { CurrentUser } from "../auth/session";
 import { routes } from "../routes";
 import { analyst, json, mockApi } from "../test/api";
 import { EVALUATION_FRESHNESS, evaluationFreshness, freshness } from "../test/freshness";
+import { workingDays } from "./MyTimePage";
 
 const me: CurrentUser = analyst;
 const boss = { actor: "user:1", user_id: 1, display_name: "Ada Lovelace" };
@@ -84,6 +85,17 @@ describe("parseDuration", () => {
     expect(parseDuration("1w")).toBe(2400);
     expect(parseDuration("soon")).toBeNull();
     expect(parseDuration("1h 2h")).toBeNull();
+  });
+
+  it("offers the scheduled days in the grid, or weekdays without a schedule", () => {
+    const week = ["2026-11-30", "2026-12-01", "2026-12-05", "2026-12-06"];
+    expect(
+      workingDays(week.map((day, i) => ({ day, expected_minutes: i === 1 ? 480 : 0 }))),
+    ).toEqual(["2026-12-01"]);
+    expect(workingDays(week.map((day) => ({ day, expected_minutes: 0 })))).toEqual([
+      "2026-11-30",
+      "2026-12-01",
+    ]);
   });
 
   it("refuses a bare number, which could be minutes or hours", () => {
@@ -192,6 +204,14 @@ describe("MyTimePage", () => {
     await user.click(screen.getByRole("button", { name: "Add" }));
     expect(created).toMatchObject({ minutes: 45, category: "meeting", reference: null });
     expect(await screen.findByText(/45 min recorded on/)).toBeInTheDocument();
+
+    await user.type(await screen.findByLabelText("Time on 2026-11-30"), "2");
+    expect(screen.getByLabelText("Time on 2026-11-30")).toHaveAttribute("aria-invalid", "true");
+    await user.type(screen.getByLabelText("Time on 2026-11-30"), "h");
+    await user.click(screen.getByRole("button", { name: "Record 2 h" }));
+    expect(created).toMatchObject({ work_date: "2026-11-30", minutes: 120 });
+    expect(await screen.findByText("2 h recorded over 1 day.")).toBeInTheDocument();
+    expect(screen.queryByLabelText("Time on 2026-12-01")).not.toBeInTheDocument();
 
     await user.click(await screen.findByRole("button", { name: "Start timer" }));
     expect(started).toEqual({ category: "development", reference: null, description: null });
