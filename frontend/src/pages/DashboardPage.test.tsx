@@ -273,9 +273,8 @@ describe("dashboard", () => {
     expect(
       await screen.findByRole("heading", { name: "Evaluation status: Failed" }),
     ).toBeInTheDocument();
-    const section = screen.getByRole("region", {
-      name: "Evaluation status: Failed",
-    });
+    const section = screen.getByRole("group", { name: "Evaluation status: Failed" });
+    expect(section).toHaveAttribute("open");
     expect(within(section).getByRole("alert")).toHaveTextContent(
       "The latest policy evaluation failed. Results below may be out of date.",
     );

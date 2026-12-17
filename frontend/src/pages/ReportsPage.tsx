@@ -547,7 +547,7 @@ export function ReportsPage() {
       ) : (
         <>
           <form
-            className={`${cardClass} d-flex flex-wrap align-items-end gap-2`}
+            className={`${cardClass} d-flex flex-row flex-wrap align-items-end gap-2`}
             onSubmit={(event) => {
               event.preventDefault();
             }}

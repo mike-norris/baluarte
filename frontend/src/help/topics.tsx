@@ -173,7 +173,7 @@ export const helpTopics: readonly HelpTopic[] = [
           <li>
             The search box at the top jumps to a project, a finding number or a page. Press{" "}
             <kbd>/</kbd> to focus it, <kbd>g</kbd> then <kbd>d</kbd>, <kbd>r</kbd> or <kbd>f</kbd>{" "}
-            to open the Dashboard, Waiting for you or Findings, and <kbd>?</kbd> to list the
+            to open Posture, the Inbox or Findings, and <kbd>?</kbd> to list the
             shortcuts.
           </li>
           <li>
@@ -633,7 +633,7 @@ export const helpTopics: readonly HelpTopic[] = [
           When review is required, whoever proposes a change cannot approve it. That covers baseline
           and mapping changes, monitoring exclusions, exceptions, label taxonomies and every plan
           that would change GitLab. Items waiting for a decision are under{" "}
-          <Link to="/reviews">Waiting for you</Link>.
+          <Link to="/reviews">Inbox</Link>.
         </p>
         <p>
           The page or button for an action you are not allowed is hidden, and the server refuses it
@@ -650,15 +650,15 @@ export const helpTopics: readonly HelpTopic[] = [
     paths: ["/reviews"],
     body: (
       <>
-        <h2 className="h3">Dashboard</h2>
+        <h2 className="h3">Posture</h2>
         <p>
-          The <Link to="/">Dashboard</Link> shows the latest evaluation: whether it ran, how many
+          <Link to="/">Posture</Link> shows the latest evaluation: whether it ran, how many
           rule results pass, fail or are unknown, and open findings by severity. Each number links
           to the list behind it.
         </p>
-        <h2 className="h3">Waiting for you</h2>
+        <h2 className="h3">Inbox</h2>
         <p>
-          <Link to="/reviews">Waiting for you</Link> lists every decision and task waiting for you,
+          The <Link to="/reviews">Inbox</Link> lists every decision and task waiting for you,
           from every area. The count beside it in the menu, and in the browser tab, says how many;
           it turns red, with a message in the attention strip under the header, while anything is
           overdue.
@@ -811,7 +811,7 @@ export const helpTopics: readonly HelpTopic[] = [
         <ul>
           <li>
             Only what the token can see. A token that is not a GitLab administrator sees only its
-            user&apos;s groups and projects; the Dashboard and every export say which population was
+            user&apos;s groups and projects; Posture and every export say which population was
             covered.
           </li>
           <li>
@@ -905,7 +905,7 @@ export const helpTopics: readonly HelpTopic[] = [
         </p>
         <p>
           A finding still open after its deadline is <strong>overdue</strong>. Overdue findings are
-          marked in the list, counted on the Dashboard and in the manager space, and, when
+          marked in the list, counted on Posture and in the manager space, and, when
           notifications are on, sent once a day to the chosen channels and to each owner by email. A
           reopened finding gets a new deadline.
         </p>
@@ -947,7 +947,7 @@ export const helpTopics: readonly HelpTopic[] = [
   },
   {
     slug: "changes",
-    title: "Code changes",
+    title: "Merged changes",
     summary: "Merged merge requests, direct pushes and deployments, with their review evidence.",
     group: "Policies and findings",
     paths: ["/changes"],
@@ -1073,7 +1073,7 @@ export const helpTopics: readonly HelpTopic[] = [
               "Changes reviewed, pipeline passed, deployments reviewed",
               <>
                 Every change in the window was reviewed and passed its pipeline (
-                <See topic="changes">Code changes</See>).
+                <See topic="changes">Merged changes</See>).
               </>,
             ],
             [
@@ -1326,7 +1326,7 @@ export const helpTopics: readonly HelpTopic[] = [
   },
   {
     slug: "remediation",
-    title: "Remediation plans",
+    title: "Fixes",
     summary: "Planning, approving and applying fixes for failing findings.",
     group: "Templates and bulk changes",
     paths: ["/remediation"],
@@ -1429,7 +1429,7 @@ export const helpTopics: readonly HelpTopic[] = [
           <li>Give a justification and an expiry, at most a year away.</li>
           <li>
             An administrator other than you approves or rejects it; it waits for them under{" "}
-            <Link to="/reviews">Waiting for you</Link>.
+            <Link to="/reviews">Inbox</Link>.
           </li>
         </Steps>
         <ul>
@@ -1785,7 +1785,7 @@ export const helpTopics: readonly HelpTopic[] = [
           platform. The shipped copy is the independent record if the database is restored or
           tampered with.
         </p>
-        <h2 className="h3">Baluarte compliance</h2>
+        <h2 className="h3">Baluarte's own security</h2>
         <p>
           Baluarte keeps audit evidence, so it is itself in scope for an audit. The{" "}
           <strong>operating profile</strong> says which frameworks Baluarte is run to, and{" "}
@@ -2086,7 +2086,7 @@ export const helpTopics: readonly HelpTopic[] = [
   },
   {
     slug: "dashboards",
-    title: "Dashboards",
+    title: "Metrics",
     summary:
       "Delivery and security over whole weeks, by project, team or initiative; never by person.",
     group: "Reports",
@@ -2094,7 +2094,7 @@ export const helpTopics: readonly HelpTopic[] = [
     body: (
       <>
         <p>
-          <Link to="/dashboards">Dashboards</Link> show two views over whole weeks, Monday to
+          <Link to="/dashboards">Metrics</Link> show two views over whole weeks, Monday to
           Sunday, for up to a year. Group them by project, by team (the projects its members logged
           time on in the window) or by initiative (through plan links). Groups are listed by name.
           No figure names or ranks a person.
@@ -2269,7 +2269,7 @@ export const helpTopics: readonly HelpTopic[] = [
     body: (
       <>
         <p>
-          Each figure of the delivery dashboard on <Link to="/dashboards">Dashboards</Link>, as
+          Each figure of the delivery dashboard on <Link to="/dashboards">Metrics</Link>, as
           Baluarte calculates it. A metric whose source data does not exist is shown as unavailable,
           with the reason.
         </p>
@@ -2469,7 +2469,7 @@ export const helpTopics: readonly HelpTopic[] = [
   },
   {
     slug: "classifications",
-    title: "Classifications",
+    title: "CapEx/OpEx",
     summary:
       "Whether approved time is capital (CapEx) or operating (OpEx) expense, proposed by engineering and approved by finance.",
     group: "Finance and closing",
@@ -2477,7 +2477,7 @@ export const helpTopics: readonly HelpTopic[] = [
     body: (
       <>
         <p>
-          <Link to="/classifications">Classifications</Link> say how approved time is treated in the
+          <Link to="/classifications">CapEx/OpEx</Link> classifications say how approved time is treated in the
           accounts. Administrators, managers and finance propose; only finance approves, citing the
           capitalization policy version it decided under, and nobody decides their own proposal. No
           work is assumed to qualify: time with no approved classification is pending, never CapEx.

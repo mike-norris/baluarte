@@ -106,6 +106,28 @@ const pages: Partial<Record<string, ReactNode>> = {
   "/help": page(() => import("./pages/HelpPage"), "HelpPage"),
 };
 
+/** Addresses spelled like the menu names, for people who type them, and where each page is. */
+export const NAME_ADDRESSES: Record<string, string> = {
+  "/posture": "/",
+  "/inbox": "/reviews",
+  "/waiting": "/reviews",
+  "/templates": TEMPLATES_VIEW,
+  "/change-sets": CHANGE_SETS_VIEW,
+  "/baselines": GOVERNANCE,
+  "/fixes": "/remediation",
+  "/merged-changes": "/changes",
+  "/capex-opex": "/classifications",
+  "/metrics": "/dashboards",
+  "/label-plans": "/labels/plans",
+  "/own-security": "/compliance",
+};
+
+/** A redirect that keeps the query string, so filters in a typed or shared address survive. */
+function KeepQuery({ to }: { to: string }) {
+  const { search, hash } = useLocation();
+  return <Navigate to={`${to}${search}${hash}`} replace />;
+}
+
 export const routes: RouteObject[] = [
   {
     element: (
@@ -278,6 +300,10 @@ export const routes: RouteObject[] = [
             path: `${GOVERNANCE}/baselines/:name`,
             element: page(() => import("./pages/BaselinePage"), "BaselinePage"),
           },
+          ...Object.entries(NAME_ADDRESSES).map(([path, to]): RouteObject => ({
+            path,
+            element: <KeepQuery to={to} />,
+          })),
           { path: "/policies", element: <Navigate to={GOVERNANCE} replace /> },
           { path: "/policies/:name", element: <OldBaselineLink /> },
           { path: "/policy-versions/new", element: <OldEditorLink /> },

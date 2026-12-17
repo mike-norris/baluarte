@@ -18,7 +18,8 @@ export function useModal<Heading extends HTMLElement>(open: boolean, onClose: ()
     document.body.classList.add("modal-open");
     heading.current?.focus();
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") close();
+      // A list or menu inside the panel closes first and marks the key as used.
+      if (event.key === "Escape" && !event.defaultPrevented) close();
     };
     document.addEventListener("keydown", onKey);
     return () => {

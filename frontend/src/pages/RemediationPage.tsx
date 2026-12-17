@@ -161,7 +161,7 @@ function Listing({ state }: { state: PlanState | undefined }) {
   return (
     <>
       <ResponsiveTable
-        caption="Remediation plans"
+        caption="Fix plans"
         columns={columns(user)}
         rows={paged.items}
         rowKey={(plan) => plan.id}
@@ -201,7 +201,7 @@ export function RemediationPage() {
     <section aria-labelledby="page-title">
       <PageHeader
         pretitle="Templates and bulk changes"
-        title="Remediation"
+        title="Fixes"
         subtitle="Plans of the GitLab or GitHub changes that would fix failing findings, approved by someone else."
         actions={
           canPlan && (

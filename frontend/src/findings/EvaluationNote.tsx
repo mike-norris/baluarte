@@ -1,10 +1,11 @@
 import { useFreshness } from "../freshness/context";
-import { freshnessColor, needsAttention, statusLabel } from "../freshness/status";
+import { needsAttention, statusLabel } from "../freshness/status";
 import { formatTime } from "../time";
+import { DataAge } from "../ui/DataAge";
 
 /**
  * Whether policy evaluation is current, so results are never read as current compliance when it
- * is not. The header badge announces changes; this note is static text.
+ * is not. The header badge announces changes; this line is static text.
  */
 export function EvaluationNote() {
   const freshness = useFreshness();
@@ -12,8 +13,13 @@ export function EvaluationNote() {
   if (!signal) return null;
   const report = freshness?.evaluation;
   return (
-    <div className={`alert alert-${freshnessColor[signal.status]} text-body`}>
-      <p className="fw-medium mb-1">{`Policy evaluation: ${statusLabel("evaluation", signal.status)}`}</p>
+    <DataAge
+      id="evaluation-note"
+      title={`Policy evaluation: ${statusLabel("evaluation", signal.status)}`}
+      status={signal.status}
+      verb="evaluated"
+      at={signal.lastSuccessAt}
+    >
       <p className="mb-0">{`Last successful evaluation: ${formatTime(signal.lastSuccessAt)}.`}</p>
       {needsAttention(signal.status) && (
         <p className="mb-0 mt-1">
@@ -25,6 +31,6 @@ export function EvaluationNote() {
           GitLab data was collected after the last evaluation started; results may lag it.
         </p>
       )}
-    </div>
+    </DataAge>
   );
 }

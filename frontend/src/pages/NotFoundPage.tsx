@@ -13,7 +13,7 @@ export function NotFoundPage() {
         icon={IconMapOff}
         action={
           <Link to="/" className="btn btn-primary">
-            Return to the dashboard
+            Return to Posture
           </Link>
         }
       />

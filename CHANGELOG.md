@@ -38,8 +38,29 @@ the API or the database schema; the release notes say how to upgrade.
   secret scanning, push protection and Dependabot security updates (turning on Dependabot alerts
   first when needed). Making a public repository private must be acknowledged before applying.
 
+### Changed
+
+- **Clearer names** (M26, UX.1): Dashboard is now **Posture**, Waiting for you **Inbox**,
+  Remediation plans **Fixes**, Code changes **Merged changes**, Classifications **CapEx/OpEx**,
+  Dashboards **Metrics**, and Baluarte compliance **Baluarte's own security**, in the menu, page
+  headings, shortcuts and help. Addresses spelled like the names (`/posture`, `/inbox`,
+  `/templates`, `/change-sets`, `/baselines`, `/fixes`, `/merged-changes`, `/capex-opex`,
+  `/metrics`, `/label-plans`, `/own-security`, and `/waiting`) open the page, keeping any query.
+- **Quieter freshness** (M26, UX.1): collection and evaluation status on Posture, Inventory,
+  Findings and each finding is one line with a coloured dot and how long ago the data was
+  collected or evaluated ("evaluated 13 days ago"), with the explanation behind *Details*; it
+  opens by itself only when collection or evaluation failed. The inventory coverage caveat is a
+  quiet line instead of a warning box.
+
 ### Fixed
 
+- **Settings** no longer says "GitLab is not connected" while connections exist; when the old
+  single GitLab setting is empty, it points to the Connections page.
+- **Reports and Metrics:** the filters sat in a column at the right edge of an empty card; they
+  now run along the top.
+- **Escape in a picker** inside a drawer, such as *New change set*, closes only the list of
+  suggestions, not the whole drawer and what was typed.
+- **Account menu:** after signing out, it no longer stays open for the next person to sign in.
 - **Change sets in development mode:** the requester can approve their own set from the page, as
   the API already allowed in development mode.
 - **Change sets on GitHub:** turning on security features was reported as failed although GitHub

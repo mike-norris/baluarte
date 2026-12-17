@@ -843,7 +843,7 @@ export function ClassificationsPage() {
   return (
     <div className="stack-3">
       <PageHeader
-        title="Classifications"
+        title="CapEx/OpEx"
         subtitle="Whether approved time is CapEx or OpEx: engineering proposes, finance approves."
       />
       <p role="status" className="text-success-emphasis">

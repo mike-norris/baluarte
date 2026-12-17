@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from "react";
+import { Link } from "react-router";
 
 import {
   disconnectGitLab,
@@ -133,7 +134,8 @@ function GitLabCard({ csrf, secretKey }: { csrf: string; secretKey: boolean | nu
             />
           ) : (
             <p className="text-secondary">
-              GitLab is not connected, so nothing is collected or evaluated.
+              GitLab and GitHub connections are added and managed on the{" "}
+              <Link to="/connections">Connections</Link> page.
             </p>
           )}
           {failure && (
@@ -141,7 +143,7 @@ function GitLabCard({ csrf, secretKey }: { csrf: string; secretKey: boolean | nu
               {failure}
             </p>
           )}
-          {!deployment && (
+          {!deployment && config && (
             <div className="d-flex flex-wrap gap-2">
               <button
                 type="button"
@@ -151,9 +153,9 @@ function GitLabCard({ csrf, secretKey }: { csrf: string; secretKey: boolean | nu
                 }}
                 className="btn btn-primary"
               >
-                {config ? "Edit connection" : "Connect GitLab"}
+                Edit connection
               </button>
-              {config && !confirming && (
+              {!confirming && (
                 <button
                   type="button"
                   onClick={() => {
