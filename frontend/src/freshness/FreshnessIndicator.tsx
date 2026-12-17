@@ -49,7 +49,7 @@ export function FreshnessIndicator() {
       <Link
         to={detailsPage[worstSignal.source]}
         aria-label={label}
-        className={`status status-${freshnessColor[overall]} status-lite text-decoration-none`}
+        className={`status status-${freshnessColor[overall]} status-lite text-decoration-none hit-target`}
       >
         <span className="status-dot" aria-hidden="true" />
         <span className="d-none d-md-inline">{label}</span>

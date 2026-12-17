@@ -89,7 +89,7 @@ export function Inline({ text }: { text: string }) {
       parts.push(
         <code
           key={key}
-          className="badge bg-secondary-subtle text-secondary-emphasis border border-secondary-subtle"
+          className="badge bg-secondary-subtle text-secondary-emphasis border border-secondary-subtle text-wrap text-break"
         >
           {match[1]}
         </code>,

@@ -21,6 +21,7 @@ import { useDeviceClass } from "../ui/device";
 import { useProvider } from "../components/WorkspaceSwitcher";
 import { ACTION_ICONS } from "../ui/icons";
 import { Icon } from "../ui/Icon";
+import { IconChevronDown, IconChevronRight } from "@tabler/icons-react";
 
 const EXPAND_ALL_UP_TO = 50;
 
@@ -210,9 +211,9 @@ function Row({
               }}
               aria-expanded={expanded}
               aria-label={`Subgroups of ${node.group.full_path}`}
-              className="w-5 text-secondary"
+              className="btn btn-ghost-secondary btn-icon btn-sm"
             >
-              {expanded ? "▾" : "▸"}
+              <Icon icon={expanded ? IconChevronDown : IconChevronRight} />
             </button>
           ) : (
             <span className="w-5" aria-hidden="true" />

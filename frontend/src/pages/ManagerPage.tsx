@@ -200,7 +200,7 @@ function TrendStrip({ focus }: { focus: Focus }) {
           </div>
         ))}
       </div>
-      <Link to={`${MANAGER_TRENDS}?${writeFocus(focus, params).toString()}`} className="small">
+      <Link to={`${MANAGER_TRENDS}?${writeFocus(focus, params).toString()}`} className="small tap">
         Weekly detail on Trends
       </Link>
     </section>

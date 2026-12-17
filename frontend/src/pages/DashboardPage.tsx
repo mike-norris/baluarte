@@ -33,6 +33,7 @@ import { Loading } from "../ui/Loading";
 import { PageHeader } from "../ui/PageHeader";
 import { Sparkline } from "../ui/Sparkline";
 import { WaitingCard } from "../waiting/WaitingCard";
+import { plural } from "../plural";
 
 function evaluationHeadline(report: EvaluationFreshness): string {
   const hours = Math.round(report.stale_after_minutes / 60);
@@ -336,7 +337,7 @@ function OpenFindings({ items, truncated }: { items: Finding[]; truncated: boole
                 <Link
                   to={findingsHref({ state: "open", policy, rule })}
 
-                  aria-label={`${prefix}${String(count)} open findings for ${policy} ${rule}`}
+                  aria-label={`${prefix}${plural(count, "open finding")} for ${policy} ${rule}`}
                 >
                   {`${prefix}${String(count)}`}
                 </Link>

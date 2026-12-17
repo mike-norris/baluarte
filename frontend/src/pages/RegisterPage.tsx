@@ -391,33 +391,36 @@ export function RegisterPage() {
                           {canExport && (
                             <td>
                               {!issue.excluded && (
-                                <input
-                                  type="checkbox"
-                                  className="form-check-input"
-                                  aria-label={`Export ${name}`}
-                                  checked={chosen.some(
-                                    (c) => c.project_id === issue.project_id && c.iid === issue.iid,
-                                  )}
-                                  onChange={(event) => {
-                                    const { checked } = event.target;
-                                    setChosen((current) =>
-                                      checked
-                                        ? [
-                                            ...current,
-                                            {
-                                              project_id: issue.project_id,
-                                              iid: issue.iid,
-                                              name,
-                                            },
-                                          ]
-                                        : current.filter(
-                                            (c) =>
-                                              c.project_id !== issue.project_id ||
-                                              c.iid !== issue.iid,
-                                          ),
-                                    );
-                                  }}
-                                />
+                                <label className="tap-check">
+                                  <input
+                                    type="checkbox"
+                                    className="form-check-input"
+                                    aria-label={`Export ${name}`}
+                                    checked={chosen.some(
+                                      (c) =>
+                                        c.project_id === issue.project_id && c.iid === issue.iid,
+                                    )}
+                                    onChange={(event) => {
+                                      const { checked } = event.target;
+                                      setChosen((current) =>
+                                        checked
+                                          ? [
+                                              ...current,
+                                              {
+                                                project_id: issue.project_id,
+                                                iid: issue.iid,
+                                                name,
+                                              },
+                                            ]
+                                          : current.filter(
+                                              (c) =>
+                                                c.project_id !== issue.project_id ||
+                                                c.iid !== issue.iid,
+                                            ),
+                                      );
+                                    }}
+                                  />
+                                </label>
                               )}
                             </td>
                           )}
