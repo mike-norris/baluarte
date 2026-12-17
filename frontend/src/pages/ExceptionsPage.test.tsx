@@ -266,6 +266,29 @@ describe("exceptions list", () => {
     vi.unstubAllGlobals();
   });
 
+  it("says which approved exceptions end soon, soonest first", async () => {
+    const inDays = (days: number) => new Date(Date.now() + days * 86_400_000).toISOString();
+    api(requester, {
+      "GET /api/v1/exceptions?state=approved&limit=50": () =>
+        page([
+          exception(1, { state: "approved", expires_at: inDays(20) }),
+          exception(2, { state: "approved", expires_at: inDays(3), rule_id: "two-factor" }),
+          exception(3, { state: "approved", expires_at: inDays(90) }),
+        ]),
+      "GET /api/v1/exceptions?limit=50": () => page([]),
+    });
+    renderAt("/exceptions");
+
+    const soon = await screen.findByRole("region", { name: "Expiring soon" });
+    expect(soon).toHaveTextContent("2 exceptions expire in the next 30 days, 1 this week.");
+    const links = within(soon).getAllByRole("link");
+    expect(links.map((link) => link.textContent)).toEqual([
+      "two-factor on platform/api",
+      "project-visibility on platform/api",
+    ]);
+    expect(links[0]).toHaveAttribute("href", "/exceptions/2");
+  });
+
   it("lists exceptions, pages, and keeps filters in the URL", async () => {
     const user = userEvent.setup();
     api(requester, {

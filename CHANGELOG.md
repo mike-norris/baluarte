@@ -9,6 +9,10 @@ the API or the database schema; the release notes say how to upgrade.
 
 ### Added
 
+- **Quicker views** (M26, UX.5):
+  - Sandbox persona cards say which home each person lands on.
+  - The Inbox groups your tasks into Overdue, This week, Later and No deadline.
+  - Exceptions opens with the approved exceptions ending in the next 30 days, soonest first.
 - **Trends and habits** (M26, UX.4):
   - Posture's pass rate has a sparkline of recent evaluations and the change against a week ago
     ("▲ 2.5 points vs a week ago").
@@ -100,6 +104,7 @@ the API or the database schema; the release notes say how to upgrade.
 
 ### Fixed
 
+- Reports and Metrics filters sit in a row across their card instead of against its right edge.
 - **Settings** no longer says "GitLab is not connected" while connections exist; when the old
   single GitLab setting is empty, it points to the Connections page.
 - **Reports and Metrics:** the filters sat in a column at the right edge of an empty card; they

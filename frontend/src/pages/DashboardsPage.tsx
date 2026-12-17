@@ -212,72 +212,74 @@ export function DashboardsPage() {
         ))}
       </div>
       <form
-        className={`${cardClass} d-flex flex-row flex-wrap align-items-end gap-2`}
+        className={cardClass}
         onSubmit={(event) => {
           event.preventDefault();
         }}
       >
-        <label className="fw-medium">
-          From
-          <input
-            type="date"
-            value={since}
-            onChange={(event) => {
-              setSince(event.currentTarget.value);
-              setDrill(null);
-            }}
-            className="form-control mt-1"
-          />
-        </label>
-        <label className="fw-medium">
-          To
-          <input
-            type="date"
-            value={until}
-            onChange={(event) => {
-              setUntil(event.currentTarget.value);
-              setDrill(null);
-            }}
-            className="form-control mt-1"
-          />
-        </label>
-        <label className="fw-medium">
-          Group by
-          <select
-            value={groupBy}
-            onChange={(event) => {
-              setGroupBy(event.currentTarget.value as DashboardGrouping);
-              setDrill(null);
-            }}
-            className="form-select mt-1"
-          >
-            {GROUPINGS.map((option) => (
-              <option key={option.key} value={option.key}>
-                {option.label}
-              </option>
-            ))}
-          </select>
-        </label>
-        <div className="btn-group" role="group" aria-label="Period">
-          {PRESETS.map((preset) => {
-            const start = weeksAgo(preset.weeks - 1);
-            const chosen = since === start && until === today;
-            return (
-              <button
-                key={preset.weeks}
-                type="button"
-                className={`btn ${chosen ? "btn-primary" : ""}`}
-                aria-pressed={chosen}
-                onClick={() => {
-                  setSince(start);
-                  setUntil(today);
-                  setDrill(null);
-                }}
-              >
-                {preset.label}
-              </button>
-            );
-          })}
+        <div className="d-flex flex-wrap align-items-end gap-2">
+          <label className="fw-medium">
+            From
+            <input
+              type="date"
+              value={since}
+              onChange={(event) => {
+                setSince(event.currentTarget.value);
+                setDrill(null);
+              }}
+              className="form-control mt-1"
+            />
+          </label>
+          <label className="fw-medium">
+            To
+            <input
+              type="date"
+              value={until}
+              onChange={(event) => {
+                setUntil(event.currentTarget.value);
+                setDrill(null);
+              }}
+              className="form-control mt-1"
+            />
+          </label>
+          <label className="fw-medium">
+            Group by
+            <select
+              value={groupBy}
+              onChange={(event) => {
+                setGroupBy(event.currentTarget.value as DashboardGrouping);
+                setDrill(null);
+              }}
+              className="form-select mt-1"
+            >
+              {GROUPINGS.map((option) => (
+                <option key={option.key} value={option.key}>
+                  {option.label}
+                </option>
+              ))}
+            </select>
+          </label>
+          <div className="btn-group" role="group" aria-label="Period">
+            {PRESETS.map((preset) => {
+              const start = weeksAgo(preset.weeks - 1);
+              const chosen = since === start && until === today;
+              return (
+                <button
+                  key={preset.weeks}
+                  type="button"
+                  className={`btn ${chosen ? "btn-primary" : ""}`}
+                  aria-pressed={chosen}
+                  onClick={() => {
+                    setSince(start);
+                    setUntil(today);
+                    setDrill(null);
+                  }}
+                >
+                  {preset.label}
+                </button>
+              );
+            })}
+          </div>
         </div>
       </form>
       {found.error ? (
