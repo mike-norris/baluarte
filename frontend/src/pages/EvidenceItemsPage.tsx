@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from "react";
+import { useSearchParams } from "react-router";
 import { ControlField } from "../controls/ControlField";
 
 import { frameworkIds, type FrameworkId } from "../api/controls";
@@ -72,14 +73,20 @@ function controlText(item: EvidenceItem): string {
 /** Add an evidence item as a draft: a file (uploaded next) or a reference. */
 function AddForm({ onAdded }: { onAdded: (item: EvidenceItem) => void }) {
   const { csrf } = usePermissions();
+  // An evidence gap links here with the control it is missing evidence for.
+  const [params] = useSearchParams();
+  const askedFramework = params.get("framework");
+  const askedControl = params.get("control");
   const [kind, setKind] = useState<EvidenceKind>("file");
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [url, setUrl] = useState("");
   const [validUntil, setValidUntil] = useState("");
   const [restricted, setRestricted] = useState(false);
-  const [framework, setFramework] = useState<string>("soc2");
-  const [controls, setControls] = useState<ControlInput[]>([]);
+  const [framework, setFramework] = useState<string>(askedFramework ?? "soc2");
+  const [controls, setControls] = useState<ControlInput[]>(
+    askedFramework && askedControl ? [{ framework: askedFramework, control_id: askedControl }] : [],
+  );
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 

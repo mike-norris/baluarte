@@ -33,6 +33,11 @@ function useChoice() {
   return { user, mine, current, connection };
 }
 
+/** The connection in use, with its address; undefined until the connections have loaded. */
+export function useConnection(): ConnectionChoice | undefined {
+  return useChoice().connection;
+}
+
 /** The provider of the connection in use; GitLab until the connections have loaded. */
 export function useProvider(): Provider {
   const provider = useChoice().connection?.provider ?? "gitlab";

@@ -23,6 +23,8 @@ import { PageHeader } from "../ui/PageHeader";
 import { IssueControls } from "./RegisterMappings";
 import { ExportButton } from "./RegisterExport";
 import { stateLabel } from "../ui/stateLabel";
+import { providerLabels } from "../api/connections";
+import { useProvider } from "../components/WorkspaceSwitcher";
 
 const SOURCE_LABELS: Record<string, string> = {
   issue: "Issue",
@@ -334,6 +336,7 @@ export function RegisterIssuePage() {
     getIssueEvidence(projectId, iid, signal),
   );
   const issue = detail.data?.issue ?? null;
+  const provider = useProvider();
   const name = detail.data ? `${detail.data.project}#${String(iid)}` : `#${String(iid)}`;
 
   return (
@@ -348,7 +351,7 @@ export function RegisterIssuePage() {
           <>
             {" · "}
             <a href={issue.web_url} target="_blank" rel="noreferrer">
-              Open in GitLab
+              {`Open in ${providerLabels[provider] ?? "GitLab"}`}
             </a>
           </>
         )}
