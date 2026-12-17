@@ -292,6 +292,9 @@ describe("RegisterRulesPage", () => {
 
     const card = await screen.findByRole("region", { name: "Security issues" });
     expect(within(card).getByText("Labels: any of security")).toBeInTheDocument();
+    expect(
+      within(card).getByText(/^Issues .*labelled security .*are recorded as/),
+    ).toBeInTheDocument();
     const form = screen.getByRole("form", { name: "New selection rule" });
     await userEvent.type(within(form).getByLabelText("Name"), "Incidents");
     await userEvent.selectOptions(within(form).getByLabelText("Category"), "remediation");
