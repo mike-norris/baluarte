@@ -515,9 +515,9 @@ export function AuditShippingCard({ csrf }: { csrf: string }) {
 
   return (
     <section id="audit-shipping" aria-labelledby="audit-shipping-heading" className={cardClass}>
-      <h2 id="audit-shipping-heading" className="card-title">
+      <h3 id="audit-shipping-heading" className="card-title">
         Audit log shipping
-      </h2>
+      </h3>
       <p className="text-secondary">
         Sends every audit event to a log store outside Baluarte, so a copy exists that
         Baluarte&apos;s own administrators and database cannot change. Delivery resumes where it

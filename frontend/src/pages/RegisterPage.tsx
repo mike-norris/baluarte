@@ -256,58 +256,61 @@ export function RegisterPage() {
         </Notice>
       )}
       <Problems messages={problems} />
-      <form
-        aria-label="Filter the register"
-        className="card card-body d-grid gap-3 cols-sm-2 cols-lg-4"
-        onSubmit={(event) => {
-          event.preventDefault();
-          setOffset(0);
-          setFilters(filtersFrom(new FormData(event.currentTarget)));
-        }}
-      >
-        <label className="fw-medium">
-          Category
-          <select name="category" className="form-select mt-1" defaultValue="">
-            <option value="">Any</option>
-            {categories.map((value) => (
-              <option key={value} value={value}>
-                {categoryLabels[value]}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="fw-medium">
-          State
-          <select name="state" className="form-select mt-1" defaultValue="">
-            <option value="">Any</option>
-            <option value="opened">Open</option>
-            <option value="closed">Closed</option>
-          </select>
-        </label>
-        <label className="fw-medium">
-          Open between
-          <input type="date" name="period_start" className="form-control mt-1" />
-        </label>
-        <label className="fw-medium">
-          and
-          <input type="date" name="period_end" className="form-control mt-1" />
-        </label>
-        <PickerField name="label" label="Label" search={searchRegisterLabels} />
-        <PickerField name="assignee" label="Assignee" search={searchRegisterAssignees} />
-        <label className="fw-medium">
-          Title contains
-          <input name="q" className="form-control mt-1" />
-        </label>
-        <div className="d-flex flex-column justify-content-end gap-2">
-          <label className="form-check mb-0">
-            <input type="checkbox" name="include_excluded" className="form-check-input" />
-            <span className="form-check-label">Show excluded issues</span>
+      <details open={Object.keys(filters).length > 0}>
+        <summary className="fw-medium">Filter the register</summary>
+        <form
+          aria-label="Filter the register"
+          className="card card-body d-grid gap-3 cols-sm-2 cols-lg-4 mt-2"
+          onSubmit={(event) => {
+            event.preventDefault();
+            setOffset(0);
+            setFilters(filtersFrom(new FormData(event.currentTarget)));
+          }}
+        >
+          <label className="fw-medium">
+            Category
+            <select name="category" className="form-select mt-1" defaultValue="">
+              <option value="">Any</option>
+              {categories.map((value) => (
+                <option key={value} value={value}>
+                  {categoryLabels[value]}
+                </option>
+              ))}
+            </select>
           </label>
-          <button type="submit" className="btn btn-primary">
-            Apply filters
-          </button>
-        </div>
-      </form>
+          <label className="fw-medium">
+            State
+            <select name="state" className="form-select mt-1" defaultValue="">
+              <option value="">Any</option>
+              <option value="opened">Open</option>
+              <option value="closed">Closed</option>
+            </select>
+          </label>
+          <label className="fw-medium">
+            Open between
+            <input type="date" name="period_start" className="form-control mt-1" />
+          </label>
+          <label className="fw-medium">
+            and
+            <input type="date" name="period_end" className="form-control mt-1" />
+          </label>
+          <PickerField name="label" label="Label" search={searchRegisterLabels} />
+          <PickerField name="assignee" label="Assignee" search={searchRegisterAssignees} />
+          <label className="fw-medium">
+            Title contains
+            <input name="q" className="form-control mt-1" />
+          </label>
+          <div className="d-flex flex-column justify-content-end gap-2">
+            <label className="form-check mb-0">
+              <input type="checkbox" name="include_excluded" className="form-check-input" />
+              <span className="form-check-label">Show excluded issues</span>
+            </label>
+            <button type="submit" className="btn btn-primary">
+              Apply filters
+            </button>
+          </div>
+        </form>
+      </details>
       {loaded.loading && <Loading label="Loading the register…" />}
       {loaded.error && <ErrorMessage error={loaded.error} retry={loaded.retry} />}
       {page && (
@@ -634,7 +637,8 @@ function RuleCard({
         )}
       </div>
       <Problems messages={problems} />
-      <ul className="mb-0">
+      <p className="mb-0">{ruleSentence(rule)}</p>
+      <ul className="mb-0 small text-secondary">
         {criteria.map((line) => (
           <li key={String(line)}>{line}</li>
         ))}
@@ -746,6 +750,22 @@ function NewRuleForm({ onCreated }: { onCreated: (message: string) => void }) {
       </button>
     </form>
   );
+}
+
+/** A rule as one sentence: which issues it records, and as what. */
+export function ruleSentence(
+  rule: Pick<Rule, "labels" | "projects" | "issue_types" | "category">,
+): string {
+  const types = rule.issue_types.map((t) => issueTypeLabels[t].toLowerCase());
+  return [
+    "Issues",
+    types.length > 0 && `of type ${types.join(" or ")}`,
+    rule.labels.length > 0 && `labelled ${rule.labels.join(" or ")}`,
+    rule.projects.length > 0 && `in ${rule.projects.join(" or ")}`,
+    `are recorded as ${categoryLabels[rule.category].toLowerCase()}.`,
+  ]
+    .filter(Boolean)
+    .join(" ");
 }
 
 export function RegisterRulesPage() {

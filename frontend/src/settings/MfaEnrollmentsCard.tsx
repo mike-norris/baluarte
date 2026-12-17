@@ -43,9 +43,9 @@ export function MfaEnrollmentsCard({ csrf }: { csrf: string }) {
 
   return (
     <section aria-labelledby="mfa-enrollments-heading" className={cardClass}>
-      <h2 id="mfa-enrollments-heading" className="card-title">
+      <h3 id="mfa-enrollments-heading" className="card-title">
         Authenticator apps
-      </h2>
+      </h3>
       <p className="text-secondary">
         Reset one when its phone and recovery codes are lost: the authenticator and recovery codes
         are removed, the person&apos;s sessions end, and they set up a new one at their next

@@ -209,9 +209,9 @@ export function GitHubSignInCard({
 
   return (
     <section aria-labelledby={`${id}-heading`} className={cardClass}>
-      <h2 id={`${id}-heading`} className="card-title">
+      <h3 id={`${id}-heading`} className="card-title">
         GitHub sign-in
-      </h2>
+      </h3>
       {saved && (
         <p role="status" className="alert alert-success text-body">
           {saved}

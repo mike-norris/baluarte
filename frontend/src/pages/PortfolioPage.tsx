@@ -31,6 +31,7 @@ import { Timeline } from "../portfolio/Timeline";
 import { cardClass, Problems } from "../settings/parts";
 import { Badge, type Tone } from "../ui/Badge";
 import { Loading } from "../ui/Loading";
+import { Offcanvas } from "../ui/Offcanvas";
 import { PageHeader } from "../ui/PageHeader";
 import { Standing } from "./PortfolioStanding";
 import { usePlanChange } from "./usePlanChange";
@@ -106,13 +107,10 @@ function NewItem({
   const parentLevel = PARENT[level];
   const parents = parentLevel ? items.filter((i) => i.level === parentLevel) : [];
   return (
-    <section aria-labelledby="new-title" className={cardClass}>
-      <h2 id="new-title" className="card-title">
-        Add to the plan
-      </h2>
+    <div className="stack-2">
       <Problems messages={problems} />
       <form
-        className="row g-2 align-items-end"
+        className="stack-2"
         onSubmit={(event) => {
           event.preventDefault();
           void run(async () => {
@@ -132,7 +130,7 @@ function NewItem({
           });
         }}
       >
-        <label className="col-sm-2 fw-medium">
+        <label className="d-block fw-medium">
           Level
           <select
             value={level}
@@ -150,7 +148,7 @@ function NewItem({
           </select>
         </label>
         {parentLevel && (
-          <label className="col-sm-3 fw-medium">
+          <label className="d-block fw-medium">
             {LEVELS[parentLevel]}
             <select
               required
@@ -169,7 +167,7 @@ function NewItem({
             </select>
           </label>
         )}
-        <label className="col-sm-3 fw-medium">
+        <label className="d-block fw-medium">
           Name
           <input
             required
@@ -181,7 +179,7 @@ function NewItem({
             className="form-control mt-1"
           />
         </label>
-        <label className="col-sm-2 fw-medium">
+        <label className="d-block fw-medium">
           Priority
           <select
             value={priority}
@@ -197,7 +195,7 @@ function NewItem({
             ))}
           </select>
         </label>
-        <label className="col-sm-2 fw-medium">
+        <label className="d-block fw-medium">
           Start
           <input
             type="date"
@@ -208,7 +206,7 @@ function NewItem({
             className="form-control mt-1"
           />
         </label>
-        <label className="col-sm-2 fw-medium">
+        <label className="d-block fw-medium">
           Target
           <input
             type="date"
@@ -219,13 +217,13 @@ function NewItem({
             className="form-control mt-1"
           />
         </label>
-        <div className="col-sm-2">
+        <div>
           <button type="submit" className="btn btn-primary" disabled={busy || !name.trim()}>
             Add
           </button>
         </div>
       </form>
-    </section>
+    </div>
   );
 }
 
@@ -356,7 +354,7 @@ function Work({
               required
             />
           </div>
-          <label className="col-sm-3 fw-medium">
+          <label className="d-block fw-medium">
             From
             <input
               type="date"
@@ -484,7 +482,7 @@ function Detail({
             });
           }}
         >
-          <label className="col-sm-3 fw-medium">
+          <label className="d-block fw-medium">
             New state
             <select
               value={state}
@@ -501,7 +499,7 @@ function Detail({
               ))}
             </select>
           </label>
-          <label className="col-sm-3 fw-medium">
+          <label className="d-block fw-medium">
             New target
             <input
               type="date"
@@ -512,7 +510,7 @@ function Detail({
               className="form-control mt-1"
             />
           </label>
-          <label className="col-sm-4 fw-medium">
+          <label className="d-block fw-medium">
             Reason
             <input
               maxLength={2000}
@@ -617,6 +615,7 @@ export function PortfolioPage() {
     session.status === "signed_in" && session.user.permissions.includes("portfolio:manage");
   const [version, setVersion] = useState(0);
   const [selected, setSelected] = useState<number | null>(null);
+  const [adding, setAdding] = useState(false);
   const found = useLoad(`plan-items#${String(version)}`, (signal) => listItems(signal));
 
   return (
@@ -624,6 +623,19 @@ export function PortfolioPage() {
       <PageHeader
         title="Portfolio"
         subtitle="Portfolios, programs, initiatives and milestones; the work stays in GitLab and GitHub."
+        actions={
+          canManage && (
+            <button
+              type="button"
+              className="btn btn-primary"
+              onClick={() => {
+                setAdding(true);
+              }}
+            >
+              Add to the plan
+            </button>
+          )
+        }
       />
       {found.error ? (
         <ErrorMessage error={found.error} retry={found.retry} />
@@ -658,16 +670,23 @@ export function PortfolioPage() {
               }}
             />
           )}
-          {canManage && (
+          <Offcanvas
+            open={adding}
+            title="Add to the plan"
+            onClose={() => {
+              setAdding(false);
+            }}
+          >
             <NewItem
               items={found.data}
               csrf={csrf}
               onCreated={(id) => {
+                setAdding(false);
                 setSelected(id);
                 setVersion((v) => v + 1);
               }}
             />
-          )}
+          </Offcanvas>
         </>
       )}
     </div>

@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { RouterProvider, createMemoryRouter } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -240,7 +240,11 @@ describe("TimesheetsPage", () => {
     const router = createMemoryRouter(routes, { initialEntries: ["/timesheets"] });
     render(<RouterProvider router={router} />);
 
-    expect(await screen.findByText("Missing")).toBeInTheDocument();
+    // The team grid shows every period at a glance, missing ones included.
+    const grid = await screen.findByRole("table", { name: "Team by period" });
+    expect(within(grid).getByRole("columnheader", { name: "From 2026-11-16" })).toBeInTheDocument();
+    expect(within(grid).getByText("Missing")).toBeInTheDocument();
+    expect(within(grid).getByText("Approved")).toBeInTheDocument();
     expect(screen.getByText("2026-11-16 to 2026-11-22")).toBeInTheDocument();
     // A period submitted and meeting its schedule is not listed.
     expect(screen.queryByText("2026-11-09 to 2026-11-15")).not.toBeInTheDocument();

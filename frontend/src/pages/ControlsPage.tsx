@@ -16,10 +16,11 @@ import { AsOfResult } from "../asof/AsOfResult";
 import { ErrorMessage } from "../components/ErrorMessage";
 import { frameworkLabels, ruleTypeLabel, statusLabels } from "../controls/format";
 import { StatusBadge } from "../controls/StatusBadge";
-import { CHANGES_VIEW } from "../policies/format";
+import { APPLY_VIEW, CHANGES_VIEW } from "../policies/format";
 import { Badge } from "../ui/Badge";
 import { EmptyState } from "../ui/EmptyState";
 import { Loading } from "../ui/Loading";
+import { plural } from "../plural";
 import { PageHeader } from "../ui/PageHeader";
 import { ResponsiveTable, type Column } from "../ui/ResponsiveTable";
 
@@ -71,6 +72,46 @@ function PendingNotice() {
       {`${String(waiting)} mapping ${waiting === 1 ? "change is" : "changes are"} waiting for review. `}
       <Link to={CHANGES_VIEW}>Review changes</Link>
     </p>
+  );
+}
+
+/** The weakest link for a control's status, and where it is put right; null when nothing is owed. */
+export function nextStep(control: Control): { gap: string; label: string; to: string } | null {
+  const evidence = `/evidence-items?${new URLSearchParams({
+    framework: control.framework,
+    control: control.id,
+  }).toString()}`;
+  const detail = controlPath(control.framework, control.id);
+  switch (control.status) {
+    case "not_met":
+      return {
+        gap: plural(control.counts.fail, "failing result"),
+        label: "See the failing rules",
+        to: detail,
+      };
+    case "review_overdue":
+      return { gap: "Its review is overdue", label: "Review it", to: detail };
+    case "unknown":
+      return { gap: "Results could not be decided", label: "Check collection", to: "/connections" };
+    case "no_results":
+      return { gap: "No baseline checks its rules", label: "Apply a baseline", to: APPLY_VIEW };
+    case "not_covered":
+      return { gap: "No rule covers it", label: "Add evidence", to: evidence };
+    case "manual":
+      return { gap: "Met outside GitLab", label: "Keep its evidence", to: evidence };
+    default:
+      return null;
+  }
+}
+
+function NextStep({ control }: { control: Control }) {
+  const step = nextStep(control);
+  if (!step) return <span className="text-secondary">Nothing owed</span>;
+  return (
+    <span>
+      <span className="d-block small text-secondary">{step.gap}</span>
+      <Link to={step.to}>{step.label}</Link>
+    </span>
   );
 }
 
@@ -159,6 +200,11 @@ export function ControlsPage() {
       header: "Results",
       render: (control) => <Results control={control} />,
       priority: 2,
+    },
+    {
+      key: "next",
+      header: "Next step",
+      render: (control) => <NextStep control={control} />,
     },
   ];
 

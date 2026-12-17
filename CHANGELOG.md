@@ -9,6 +9,31 @@ the API or the database schema; the release notes say how to upgrade.
 
 ### Added
 
+- **Page by page** (M26, UX.7):
+  - Posture shows rule results as one bar with a key; each outcome's meaning is folded beneath.
+  - An exception ending soon has **Reassess**, which opens its reassessment directly.
+  - A finding's history folds runs of identical evaluations into one row.
+  - `j` and `k` move through the rows of a list; `Enter` opens the focused row.
+  - Connections lead with one health sentence; the technical rows are under **Details**.
+  - Metrics bands the four delivery measures against DORA's elite, high, medium and low.
+  - Reports start from templates ("Hours by initiative this quarter") that fill in the form.
+  - Settings is grouped by task (sign-in, connections, governance, people, alerts, system).
+  - Each control says what is holding it back and links to the next step.
+  - Findings can be listed **By rule**, each rule with one fix plan for all its projects.
+  - A baseline's rules are grouped by what they protect ("Who can merge", "Who can see").
+  - Inventory shows collection as a badge, excludes or includes a project from its own row, and
+    keeps monitoring scope on its own **Scope** tab.
+  - Portfolio adds items from a button that opens a side panel.
+  - Closing has a checklist for the month: ended, every hour priced, every cost classified.
+  - The issue register leads with issues; each selection rule reads as one sentence.
+  - Labels and label plans are tabs of one section; drift shows the label as it is and as it
+    should be.
+  - Timesheets shows your team by period: missing, short, submitted and approved at a glance.
+  - Evidence starts from "What do you need to show?" (failing now, last quarter for SOC 2,
+    exceptions in force, everything as CSV).
+  - Manager opens with the recent trend of open findings, rules passing and changes reviewed.
+  - A running timer stays in the header on every page.
+  - The header's help opens the page's topic in a side panel.
 - **Readiness meters** (M26, UX.6): Controls shows, per framework, how many of the controls rules
   can check are met. Not a certification: your auditor decides.
 - **Signature views** (M26, UX.5):

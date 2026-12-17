@@ -8,6 +8,7 @@ import { routes } from "../routes";
 import { analyst, json, mockApi } from "../test/api";
 import { evaluation, findingDetail, observation } from "../test/findings";
 import { EVALUATION_FRESHNESS, evaluationFreshness, freshness } from "../test/freshness";
+import { sameRuns } from "./FindingDetailPage";
 
 const ME = "GET /api/v1/auth/me";
 const FRESHNESS = "GET /api/v1/gitlab/freshness";
@@ -49,6 +50,22 @@ async function comparison() {
     within(section).getByText(term, { selector: "dt" }).nextElementSibling;
   return { section, expected: value("Expected"), observed: value("Observed") };
 }
+
+describe("finding history", () => {
+  it("folds consecutive evaluations that say the same thing", () => {
+    const runs = sameRuns([
+      evaluation(4, { outcome: "fail" }),
+      evaluation(3, { outcome: "fail" }),
+      evaluation(2, { outcome: "pass" }),
+      evaluation(1, { outcome: "fail" }),
+    ]);
+    expect(runs.map((run) => [run.evaluation.id, run.oldest.id, run.count])).toEqual([
+      [4, 3, 2],
+      [2, 2, 1],
+      [1, 1, 1],
+    ]);
+  });
+});
 
 describe("finding detail", () => {
   afterEach(() => {

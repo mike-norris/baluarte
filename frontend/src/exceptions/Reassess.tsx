@@ -30,12 +30,15 @@ export function canReassess(exception: PolicyException, user: CurrentUser): bool
 export function ReassessCard({
   exception,
   user,
+  startOpen = false,
 }: {
   exception: PolicyException;
   user: CurrentUser;
+  /** Open the form straight away, as when arriving from an expiry reminder. */
+  startOpen?: boolean;
 }) {
   const { refresh } = useAuth();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(startOpen);
   const [problems, setProblems] = useState<string[]>([]);
   const [sending, setSending] = useState(false);
   const [created, setCreated] = useState<PolicyException | null>(null);

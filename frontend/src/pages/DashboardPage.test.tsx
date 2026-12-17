@@ -79,16 +79,14 @@ describe("dashboard", () => {
     api({ [RUNS]: () => runs([counted]) });
     renderDashboard();
 
-    const table = await screen.findByRole("table", {
-      name: "Rule results by outcome",
-    });
-    const row = (name: string) => within(table).getByRole("rowheader", { name }).closest("tr");
-    expect(row("Pass")).toHaveTextContent("3");
-    expect(row("Fail")).toHaveTextContent("2");
-    expect(row("Unknown")).toHaveTextContent("4");
-    expect(row("Unknown")).toHaveTextContent("Not counted as passing.");
-    expect(row("Unsupported")).toHaveTextContent("1");
-    expect(row("Excepted")).toHaveTextContent("0");
+    const key = await screen.findByRole("list", { name: "Rule results by outcome" });
+    const items = within(key)
+      .getAllByRole("listitem")
+      .map((item) => item.textContent);
+    expect(items).toEqual(["Pass: 3", "Fail: 2", "Unknown: 4", "Unsupported: 1", "Excepted: 0"]);
+    expect(screen.getByText("What each outcome means").closest("details")).toHaveTextContent(
+      "Unknown: Could not be decided: data missing, stale, unreadable or incomplete. Not counted as passing.",
+    );
     // 3 of 10, not 3 of 5: unknown and unsupported stay in the denominator.
     expect(screen.getByText(/3 of 10 rule results passed \(30%\)/)).toBeInTheDocument();
     expect(
@@ -104,10 +102,8 @@ describe("dashboard", () => {
     });
     renderDashboard();
 
-    const table = await screen.findByRole("table", { name: "Rule results by outcome" });
-    const excepted = within(table).getByRole("rowheader", { name: "Excepted" }).closest("tr");
-    expect(excepted).toHaveTextContent("3");
-    expect(excepted).toHaveTextContent("Not counted as passing.");
+    const key = await screen.findByRole("list", { name: "Rule results by outcome" });
+    expect(within(key).getByText("Excepted: 3")).toBeInTheDocument();
     expect(screen.getByText(/1 of 4 rule results passed \(25%\)/)).toBeInTheDocument();
   });
 
@@ -165,9 +161,7 @@ describe("dashboard", () => {
     expect(
       await screen.findByText(/No evaluation has completed successfully yet/),
     ).toBeInTheDocument();
-    expect(
-      screen.queryByRole("table", { name: "Rule results by outcome" }),
-    ).not.toBeInTheDocument();
+    expect(screen.queryByRole("list", { name: "Rule results by outcome" })).not.toBeInTheDocument();
     expect(
       await screen.findByRole("heading", {
         name: "Evaluation status: Never evaluated",
@@ -344,7 +338,7 @@ describe("dashboard", () => {
     await user.click(screen.getByRole("button", { name: "Try again" }));
 
     expect(
-      await screen.findByRole("table", { name: "Rule results by outcome" }),
+      await screen.findByRole("list", { name: "Rule results by outcome" }),
     ).toBeInTheDocument();
   });
 

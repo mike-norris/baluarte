@@ -3,6 +3,7 @@ import { Link } from "react-router";
 import type { DriftItem } from "../api/labels";
 import { formatTime } from "../time";
 import { driftKindLabels, driftKindMeaning, ownerHref, ownerText, valuesText } from "./format";
+import { LabelStrip } from "./LabelStrip";
 import { Swatch } from "./Swatch";
 
 const cell = "align-top";
@@ -66,7 +67,12 @@ function DriftRow({ item }: { item: DriftItem }) {
       <td className={cell}>
         <span title={driftKindMeaning[item.kind]}>{driftKindLabels[item.kind]}</span>
       </td>
-      <td className={cell}>{item.label ?? "All labels"}</td>
+      <td className={cell}>
+        {item.label ?? "All labels"}
+        <span className="d-block">
+          <LabelStrip item={item} />
+        </span>
+      </td>
       <td className={cell}>
         <ObservedCell item={item} />
       </td>

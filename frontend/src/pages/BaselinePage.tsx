@@ -37,6 +37,7 @@ import type { SavedState } from "./BaselineEditorPage";
 import { PageHeader } from "../ui/PageHeader";
 import { useDeviceClass } from "../ui/device";
 import { SeverityBadge } from "../findings/badges";
+import { groupByPurpose, ruleTypes } from "../policies/protects";
 
 const emptyCounts = {
   pass: 0,
@@ -102,30 +103,37 @@ function VersionDetail({
       {rules.length === 0 ? (
         <p className="text-secondary">The rules are shown in the YAML below.</p>
       ) : (
-        <ul>
-          {rules.map((rule) => (
-            <li key={rule.id} className="d-flex flex-wrap align-items-start gap-3 py-2">
-              <SeverityBadge severity={rule.severity} />
-              <span className="flex-grow-1">
-                <span className="fw-medium">{rule.sentence}</span>
-                {rule.detail && <span className="d-block text-secondary">{rule.detail}</span>}
-                {ruleCounts.get(rule.id) && (
-                  <span className="d-block" aria-label={`Results for ${rule.id}`}>
-                    <ResultLine
-                      counts={ruleCounts.get(rule.id) ?? emptyCounts}
-                      failingHref={filteredFindingsHref({
-                        state: "open",
-                        policy: name,
-                        rule: rule.id,
-                      })}
-                    />
-                  </span>
-                )}
-              </span>
-              <code className="font-monospace small text-secondary">{rule.id}</code>
-            </li>
+        <div className="stack-3">
+          {groupByPurpose(rules, ruleTypes(policy.document)).map(([purpose, group]) => (
+            <section key={purpose} aria-label={purpose}>
+              <h3 className="h4 mb-1">{purpose}</h3>
+              <ul className="mb-0">
+                {group.map((rule) => (
+                  <li key={rule.id} className="d-flex flex-wrap align-items-start gap-3 py-2">
+                    <SeverityBadge severity={rule.severity} />
+                    <span className="flex-grow-1">
+                      <span className="fw-medium">{rule.sentence}</span>
+                      {rule.detail && <span className="d-block text-secondary">{rule.detail}</span>}
+                      {ruleCounts.get(rule.id) && (
+                        <span className="d-block" aria-label={`Results for ${rule.id}`}>
+                          <ResultLine
+                            counts={ruleCounts.get(rule.id) ?? emptyCounts}
+                            failingHref={filteredFindingsHref({
+                              state: "open",
+                              policy: name,
+                              rule: rule.id,
+                            })}
+                          />
+                        </span>
+                      )}
+                    </span>
+                    <code className="font-monospace small text-secondary">{rule.id}</code>
+                  </li>
+                ))}
+              </ul>
+            </section>
           ))}
-        </ul>
+        </div>
       )}
       <p className="text-secondary">
         {groups === null

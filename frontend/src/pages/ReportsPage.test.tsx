@@ -8,6 +8,7 @@ import type { CurrentUser } from "../auth/session";
 import { routes } from "../routes";
 import { analyst, json, mockApi } from "../test/api";
 import { EVALUATION_FRESHNESS, evaluationFreshness, freshness } from "../test/freshness";
+import { periodStart } from "./ReportsPage";
 
 const manager: CurrentUser = {
   ...analyst,
@@ -73,6 +74,15 @@ function result(groups: ReportResult["groups"], groupBy: string[]): ReportResult
 
 afterEach(() => {
   vi.unstubAllGlobals();
+});
+
+describe("report templates", () => {
+  it("start their period at the month, quarter or year containing today", () => {
+    const today = new Date("2026-11-17T12:00:00Z");
+    expect(periodStart("month", today)).toBe("2026-11");
+    expect(periodStart("quarter", today)).toBe("2026-10");
+    expect(periodStart("year", today)).toBe("2026-01");
+  });
 });
 
 describe("ReportsPage", () => {

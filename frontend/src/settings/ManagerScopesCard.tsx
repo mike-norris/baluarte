@@ -177,9 +177,9 @@ export function ManagerScopesCard({ csrf }: { csrf: string }) {
 
   return (
     <section aria-labelledby="manager-scopes-title" className={cardClass}>
-      <h2 id="manager-scopes-title" className="card-title">
+      <h3 id="manager-scopes-title" className="card-title">
         Manager groups
-      </h2>
+      </h3>
       <p className="text-secondary">
         A manager sees time per person only for projects under the groups assigned here, subgroups
         included. Every assignment and its end is recorded in the audit log.

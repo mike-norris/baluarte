@@ -73,10 +73,13 @@ describe("help", () => {
     ).toBeInTheDocument();
   });
 
-  it("links the header's help button to the topic for the current page", async () => {
+  it("opens the topic for the current page in a side panel", async () => {
+    const user = userEvent.setup();
     renderAt("/findings");
 
-    expect(await screen.findByRole("link", { name: "Help: Findings" })).toHaveAttribute(
+    await user.click(await screen.findByRole("button", { name: "Help: Findings" }));
+    const panel = screen.getByRole("dialog", { name: "Help: Findings" });
+    expect(within(panel).getByRole("link", { name: "Open in the guide" })).toHaveAttribute(
       "href",
       "/help/findings",
     );

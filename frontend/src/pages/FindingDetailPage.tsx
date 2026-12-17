@@ -373,6 +373,30 @@ function Evidence({ evaluation }: { evaluation: Evaluation }) {
   );
 }
 
+function observedText(evaluation: Evaluation): string {
+  return observedKnown(evaluation)
+    ? (observedSummary(evaluation.rule_type, evaluation.observed) ??
+        formatValue(evaluation.observed))
+    : "Unknown";
+}
+
+/** Consecutive evaluations (newest first) that say the same thing, folded into one row. */
+export function sameRuns(
+  items: readonly Evaluation[],
+): { evaluation: Evaluation; oldest: Evaluation; count: number }[] {
+  const runs: { evaluation: Evaluation; oldest: Evaluation; count: number }[] = [];
+  const said = (e: Evaluation) =>
+    JSON.stringify([e.outcome, e.policy.version, observedText(e), e.reason]);
+  for (const evaluation of items) {
+    const last = runs.at(-1);
+    if (last && said(last.evaluation) === said(evaluation)) {
+      last.oldest = evaluation;
+      last.count += 1;
+    } else runs.push({ evaluation, oldest: evaluation, count: 1 });
+  }
+  return runs;
+}
+
 function History({ findingId }: { findingId: number }) {
   const asOf = useAsOf();
   const key = `history:${String(findingId)}@${asOf ?? "now"}`;
@@ -410,22 +434,22 @@ function History({ findingId }: { findingId: number }) {
               </tr>
             </thead>
             <tbody>
-              {paged.items.map((evaluation, index) => (
+              {sameRuns(paged.items).map(({ evaluation, oldest, count }, index) => (
                 <tr key={evaluation.id}>
-                  <th scope="row" className="fw-normal text-nowrap">
-                    {formatTime(evaluation.evaluated_at)}
+                  <th scope="row" className="fw-normal">
+                    <span className="text-nowrap">{formatTime(evaluation.evaluated_at)}</span>
                     {index === 0 && <span className="ms-1 text-secondary">(latest)</span>}
+                    {count > 1 && (
+                      <span className="d-block small text-secondary">
+                        {`${String(count)} evaluations alike, back to ${formatTime(oldest.evaluated_at)}`}
+                      </span>
+                    )}
                   </th>
                   <td>
                     <OutcomeBadge outcome={evaluation.outcome} brief />
                   </td>
                   <td>{`v${String(evaluation.policy.version)}`}</td>
-                  <td>
-                    {observedKnown(evaluation)
-                      ? (observedSummary(evaluation.rule_type, evaluation.observed) ??
-                        formatValue(evaluation.observed))
-                      : "Unknown"}
-                  </td>
+                  <td>{observedText(evaluation)}</td>
                   <td>{evaluation.reason}</td>
                 </tr>
               ))}

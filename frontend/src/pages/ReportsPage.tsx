@@ -517,6 +517,78 @@ function Result({
   );
 }
 
+type Period = "month" | "quarter" | "year";
+
+/** Questions people ask most, each a report, its groupings and a period ending this month. */
+const TEMPLATES: { title: string; report: string; groupBy: string[]; period: Period }[] = [
+  {
+    title: "Hours by initiative this quarter",
+    report: "hours",
+    groupBy: ["initiative"],
+    period: "quarter",
+  },
+  {
+    title: "Hours by category this month",
+    report: "hours",
+    groupBy: ["category"],
+    period: "month",
+  },
+  { title: "Labor cost by team this month", report: "cost", groupBy: ["team"], period: "month" },
+  {
+    title: "CapEx and OpEx by project this year",
+    report: "cost",
+    groupBy: ["classification", "project"],
+    period: "year",
+  },
+  {
+    title: "Capitalized by project this quarter",
+    report: "capitalization",
+    groupBy: ["project"],
+    period: "quarter",
+  },
+];
+
+/** The first month of the calendar quarter or year containing this month, or this month. */
+export function periodStart(period: Period, today = new Date()): string {
+  const year = today.getUTCFullYear();
+  const month = today.getUTCMonth();
+  let first = month;
+  if (period === "quarter") first = month - (month % 3);
+  if (period === "year") first = 0;
+  return `${String(year)}-${String(first + 1).padStart(2, "0")}`;
+}
+
+function Templates({
+  reports,
+  onChoose,
+}: {
+  reports: readonly ReportDefinition[];
+  onChoose: (template: (typeof TEMPLATES)[number]) => void;
+}) {
+  const usable = TEMPLATES.filter((template) => {
+    const report = reports.find((r) => r.key === template.report);
+    return report && template.groupBy.every((key) => report.dimensions.some((d) => d.key === key));
+  });
+  if (usable.length === 0) return null;
+  return (
+    <nav aria-label="Report templates" className="d-flex flex-wrap align-items-center gap-2">
+      <span className="text-secondary">Start from a template:</span>
+      {usable.map((template) => (
+        <button
+          key={template.title}
+          type="button"
+          className="btn btn-sm"
+          onClick={() => {
+            onChoose(template);
+          }}
+        >
+          {template.title}
+        </button>
+      ))}
+    </nav>
+  );
+}
+
 /** Hours and cost by any dimension; every figure drills down to its lines. */
 export function ReportsPage() {
   const reports = useLoad("reports", (signal) => listReports(signal));
@@ -546,6 +618,17 @@ export function ReportsPage() {
         <p className="text-secondary">No reports are available to you.</p>
       ) : (
         <>
+          <Templates
+            reports={available}
+            onChoose={(template) => {
+              setChosen(template.report);
+              setFirst(template.groupBy[0] ?? "");
+              setSecond(template.groupBy[1] ?? "");
+              setSince(periodStart(template.period));
+              setUntil(thisMonth());
+              setDrill(null);
+            }}
+          />
           <form
             className={cardClass}
             onSubmit={(event) => {

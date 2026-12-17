@@ -277,7 +277,81 @@ const columns: readonly Column<Finding>[] = [
   },
 ];
 
-function Listing({ filters: asked }: { filters: FindingFilters }) {
+/** Loaded findings by policy and rule, widest first, each with one fix for all of them. */
+interface RuleGroup {
+  policy: string;
+  rule: string;
+  count: number;
+}
+
+export function byRule(items: readonly Finding[]): RuleGroup[] {
+  const groups = new Map<string, RuleGroup>();
+  for (const finding of items) {
+    const key = `${finding.policy.name}/${finding.rule_id}`;
+    const group = groups.get(key) ?? {
+      policy: finding.policy.name,
+      rule: finding.rule_id,
+      count: 0,
+    };
+    group.count += 1;
+    groups.set(key, group);
+  }
+  return [...groups.values()].sort((a, b) => b.count - a.count || a.rule.localeCompare(b.rule));
+}
+
+function RuleGroups({
+  items,
+  filters,
+  more,
+}: {
+  items: readonly Finding[];
+  filters: FindingFilters;
+  more: boolean;
+}) {
+  return (
+    <div className="table-responsive">
+      <table className="table table-vcenter card-table mb-0">
+        <caption className="visually-hidden">Findings by rule</caption>
+        <thead>
+          <tr>
+            <th scope="col">Rule</th>
+            <th scope="col">Policy</th>
+            <th scope="col">{more ? "Findings loaded" : "Findings"}</th>
+            <th scope="col">Fix</th>
+          </tr>
+        </thead>
+        <tbody>
+          {byRule(items).map(({ policy, rule, count }) => {
+            const plan = findingsPlanLink({ policy, rule });
+            return (
+              <tr key={`${policy}/${rule}`} data-keyrow>
+                <th scope="row" className="fw-medium">
+                  {rule}
+                </th>
+                <td>{policy}</td>
+                <td>
+                  <Link
+                    to={`/findings?${writeFindingFilters({ ...filters, policy, rule }).toString()}`}
+                    aria-label={`${String(count)} findings for ${rule} in ${policy}`}
+                  >
+                    {String(count)}
+                  </Link>
+                </td>
+                <td>
+                  {plan && (
+                    <PlanLink label={count > 1 ? "Plan one fix for all" : "Plan a fix"} {...plan} />
+                  )}
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+function Listing({ filters: asked, grouped }: { filters: FindingFilters; grouped: boolean }) {
   const asOf = useAsOf();
   // Owners and deadlines are today's only: in a point-in-time view their filters are left out.
   const filters = asOf ? withoutOwnerFilters(asked) : asked;
@@ -331,12 +405,16 @@ function Listing({ filters: asked }: { filters: FindingFilters }) {
           </p>
         )}
       </div>
-      <ResponsiveTable
-        caption="Findings"
-        columns={columns}
-        rows={paged.items}
-        rowKey={(finding) => finding.id}
-      />
+      {grouped ? (
+        <RuleGroups items={paged.items} filters={filters} more={paged.next !== null} />
+      ) : (
+        <ResponsiveTable
+          caption="Findings"
+          columns={columns}
+          rows={paged.items}
+          rowKey={(finding) => finding.id}
+        />
+      )}
       <ListFooter
         noun="findings"
         shown={paged.items.length}
@@ -357,6 +435,14 @@ export function FindingsPage() {
   const asOf = useAsOf();
   // Filters the views and chips cannot show keep the form open.
   const openFilters = Boolean(filters.rule_type);
+  const grouped = params.get("group") === "rule";
+  const groupHref = (rule: boolean) => {
+    const next = new URLSearchParams(params);
+    if (rule) next.set("group", "rule");
+    else next.delete("group");
+    const query = next.toString();
+    return query ? `/findings?${query}` : "/findings";
+  };
 
   return (
     <section aria-labelledby="page-title">
@@ -371,13 +457,31 @@ export function FindingsPage() {
       <FindingViews filters={filters} past={asOf !== null} />
       <div className="card">
         <div className="card-body border-bottom py-2">
-          <FilterChips chips={findingChips(filters, asOf)} />
+          <div className="d-flex flex-wrap align-items-center gap-2">
+            <FilterChips chips={findingChips(filters, asOf)} />
+            <nav aria-label="Show findings as" className="btn-group btn-group-sm ms-auto">
+              <Link
+                to={groupHref(false)}
+                className={`btn ${grouped ? "" : "btn-primary"}`}
+                aria-current={grouped ? undefined : "page"}
+              >
+                List
+              </Link>
+              <Link
+                to={groupHref(true)}
+                className={`btn ${grouped ? "btn-primary" : ""}`}
+                aria-current={grouped ? "page" : undefined}
+              >
+                By rule
+              </Link>
+            </nav>
+          </div>
           <details className="mt-1" open={openFilters}>
             <summary className="text-secondary small">More filters</summary>
             <Filters filters={filters} />
           </details>
         </div>
-        <Listing filters={filters} />
+        <Listing filters={filters} grouped={grouped} />
       </div>
     </section>
   );

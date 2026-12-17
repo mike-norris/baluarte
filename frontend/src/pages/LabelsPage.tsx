@@ -29,7 +29,7 @@ import {
   driftKindMeaning,
   hasDriftFilters,
   LABEL_FINDINGS,
-  LABEL_PLANS,
+  LABEL_TABS,
   LABELS,
   readDriftFilters,
   TAXONOMY_EDITOR,
@@ -42,6 +42,7 @@ import { CHANGES_VIEW, personText } from "../policies/format";
 import { hasPermission } from "../remediation/format";
 import { formatTime } from "../time";
 import { PageHeader } from "../ui/PageHeader";
+import { SectionTabs } from "../ui/SectionTabs";
 import { useDeviceClass } from "../ui/device";
 
 const cell = "align-top";
@@ -396,9 +397,9 @@ export function LabelsPage() {
           title="Labels"
           subtitle="The label taxonomy in force, and where groups and projects differ from it."
         />
+        {canPlan && <SectionTabs label="Labels" tabs={LABEL_TABS} />}
         <p className="d-flex flex-wrap gap-3">
           <Link to={LABEL_FINDINGS}>Label consistency findings</Link>
-          {canPlan && <Link to={LABEL_PLANS}>Label plans</Link>}
           {canPlan && <Link to={ISSUE_PLANS}>Closed issue time</Link>}
         </p>
       </div>

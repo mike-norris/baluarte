@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { useSearchParams } from "react-router";
+import { Link, useSearchParams } from "react-router";
 import { ControlField } from "../controls/ControlField";
 
 import { ApiError } from "../api/client";
@@ -19,6 +19,7 @@ import { frameworkLabels } from "../controls/format";
 import { findingStateLabels, outcomeLabels } from "../findings/format";
 import { PACKAGE_PERMISSION } from "../api/packages";
 import { PackageForm } from "../evidence/PackageForm";
+import { exportNeeds } from "../evidence/needs";
 import { ReportForm } from "../evidence/ReportForm";
 import { CollectionNote } from "../freshness/CollectionNote";
 import { GroupField, ProjectIdsField } from "../inventory/fields";
@@ -321,6 +322,28 @@ function Progress({ download, cancel }: { download: Download; cancel: () => void
   return null;
 }
 
+function Needs() {
+  const [today] = useState(() => new Date().toISOString().slice(0, 10));
+  return (
+    <nav aria-label="What do you need to show?" className="card card-body mb-3">
+      <h2 className="h3">What do you need to show?</h2>
+      <ul className="list-unstyled d-grid gap-2 cols-sm-2 mb-0">
+        {exportNeeds(today).map((need) => (
+          <li key={need.label}>
+            <Link to={`/evidence?${writeExportParams(need.form).toString()}`} className="fw-medium">
+              {need.label}
+            </Link>
+            <span className="d-block small text-secondary">{need.hint}</span>
+          </li>
+        ))}
+      </ul>
+      <p className="small text-secondary mt-2 mb-0">
+        Each fills in the form below; change anything before you export.
+      </p>
+    </nav>
+  );
+}
+
 function Exporter({ csrfToken }: { csrfToken: string }) {
   const [params] = useSearchParams();
   const { refresh } = useAuth();
@@ -373,6 +396,7 @@ function Exporter({ csrfToken }: { csrfToken: string }) {
 
   return (
     <div className="stack-6">
+      <Needs />
       <ExportFormFields
         key={writeExportParams(readExportForm(params)).toString()}
         initial={readExportForm(params)}

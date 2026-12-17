@@ -1,11 +1,14 @@
 import { useState } from "react";
+import { Link } from "react-router";
 
+import { getCosts, monthOf } from "../api/costs";
 import { plain } from "../api/finance";
 import { personName } from "../api/manager";
 import { closeMonth, getPeriods, reopenMonth, type Close } from "../api/periods";
 import { errorReasons } from "../api/send";
 import { useLoad } from "../api/useLoad";
 import { useAuth } from "../auth/context";
+import { closeSteps } from "../closing/steps";
 import { ErrorMessage } from "../components/ErrorMessage";
 import { asApiError, cardClass, Problems } from "../settings/parts";
 import { Badge } from "../ui/Badge";
@@ -57,6 +60,48 @@ function monthName(month: string): string {
   const date = new Date(`${month}-01T00:00:00Z`);
   if (Number.isNaN(date.getTime())) return month;
   return date.toLocaleString("en", { month: "long", year: "numeric", timeZone: "UTC" });
+}
+
+function Checklist({ month }: { month: string }) {
+  const [today] = useState(() => new Date().toISOString().slice(0, 10));
+  const { since, until } = monthOf(`${month}-01`);
+  const costs = useLoad(`close-costs?${month}`, (signal) => getCosts(since, until, signal));
+  if (costs.error) return <ErrorMessage error={costs.error} retry={costs.retry} />;
+  if (!costs.data) return <Loading label="Checking the month…" rows={2} />;
+  const steps = closeSteps(month, costs.data.totals, today);
+  const done = steps.filter((step) => step.done).length;
+  return (
+    <div className="mb-3">
+      <div
+        className="progress mb-2"
+        role="progressbar"
+        aria-label={`Ready to close ${monthName(month)}`}
+        aria-valuenow={done}
+        aria-valuemin={0}
+        aria-valuemax={steps.length}
+      >
+        <div
+          className="progress-bar bg-success"
+          style={{ width: `${String((done / steps.length) * 100)}%` }}
+        />
+      </div>
+      <ul className="list-unstyled mb-0" aria-label={`Before closing ${monthName(month)}`}>
+        {steps.map((step) => (
+          <li key={step.label} className="d-flex gap-2 align-items-start py-1">
+            <Badge tone={step.done ? "success" : "warning"}>{step.done ? "Done" : "To do"}</Badge>
+            <span>
+              <span className="fw-medium">{step.label}</span>
+              {!step.done && (
+                <span className="d-block text-secondary">
+                  {step.detail} {step.to && <Link to={step.to}>Fix it</Link>}
+                </span>
+              )}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
 }
 
 export function PeriodsPage() {
@@ -114,6 +159,7 @@ export function PeriodsPage() {
                 Months close in order, once they have ended. Only approved time is included; time
                 not yet approved is listed in the close and priced later as an adjustment.
               </p>
+              {target && <Checklist month={target} />}
               <form
                 className="row g-2 align-items-end"
                 onSubmit={(event) => {

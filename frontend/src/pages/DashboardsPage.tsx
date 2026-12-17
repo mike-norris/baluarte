@@ -11,7 +11,8 @@ import {
 import { useLoad } from "../api/useLoad";
 import { ErrorMessage } from "../components/ErrorMessage";
 import { cardClass } from "../settings/parts";
-import { Badge } from "../ui/Badge";
+import { band, bandLabels, type Band } from "../reports/bands";
+import { Badge, type Tone } from "../ui/Badge";
 import { Loading } from "../ui/Loading";
 import { PageHeader } from "../ui/PageHeader";
 
@@ -129,6 +130,23 @@ function Items({
   );
 }
 
+const BAND_TONES: Record<Band, Tone> = {
+  elite: "success",
+  high: "info",
+  medium: "warning",
+  low: "danger",
+};
+
+function BandBadge({ metricKey, value }: { metricKey: string; value: number | null }) {
+  const found = band(metricKey, value);
+  if (!found) return null;
+  return (
+    <span className="ms-2 align-middle fs-5" title="DORA performance band">
+      <Badge tone={BAND_TONES[found]}>{`${bandLabels[found]} (DORA)`}</Badge>
+    </span>
+  );
+}
+
 function Tiles({ dashboard, onDrill }: { dashboard: Dashboard; onDrill: (drill: Drill) => void }) {
   return (
     <ul className="list-unstyled row row-cards g-2" aria-label="Figures for the window">
@@ -138,7 +156,10 @@ function Tiles({ dashboard, onDrill }: { dashboard: Dashboard; onDrill: (drill: 
             <h2 className="h4 mb-1">{metric.label}</h2>
             {metric.available ? (
               <>
-                <p className="h2 mb-1">{shown(metric.unit, metric.value)}</p>
+                <p className="h2 mb-1">
+                  {shown(metric.unit, metric.value)}
+                  <BandBadge metricKey={metric.key} value={metric.value} />
+                </p>
                 {metric.unit === "hours" && metric.detail.p85 !== undefined && (
                   <p className="text-secondary mb-1">
                     85th percentile {shown("hours", metric.detail.p85)}, from{" "}

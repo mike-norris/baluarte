@@ -11,7 +11,9 @@ import {
   rowName,
   type Bucket,
   type ChangeWindow,
+  type Focus,
   type OverviewRow,
+  type TrendPoint,
   type Trends,
 } from "../api/manager";
 import { formatDuration, parseDate } from "../api/time";
@@ -26,6 +28,7 @@ import {
   focusText,
   MANAGER,
   MANAGER_TIME,
+  MANAGER_TRENDS,
   parentPath,
   readFocus,
   writeFocus,
@@ -33,6 +36,7 @@ import {
 import { LineChart } from "../manager/LineChart";
 import { FocusPicker, ManagerTabs } from "../manager/parts";
 import { PageHeader } from "../ui/PageHeader";
+import { Sparkline } from "../ui/Sparkline";
 
 function Header({ title, intro }: { title: string; intro: string }) {
   return (
@@ -161,6 +165,48 @@ function RowCard({ row, focusTag }: { row: OverviewRow; focusTag: string | undef
   );
 }
 
+/** The focus's recent trend in a strip of tiles, so the Trends tab is only for detail. */
+export function trendTiles(
+  points: readonly TrendPoint[],
+): { label: string; latest: string; values: number[] }[] {
+  const series = (pick: (point: TrendPoint) => number | null) =>
+    points.map(pick).filter((value): value is number => value !== null);
+  const open = series((point) => point.findings_open?.total ?? null);
+  const pass = series((point) => point.rule_pass_rate);
+  const review = series((point) => point.change_review_rate);
+  return [
+    { label: "Open findings", latest: open.length ? String(open.at(-1)) : "No data", values: open },
+    { label: "Rules passing", latest: percent(pass.at(-1) ?? null), values: pass },
+    { label: "Changes reviewed", latest: percent(review.at(-1) ?? null), values: review },
+  ];
+}
+
+function TrendStrip({ focus }: { focus: Focus }) {
+  const [params] = useSearchParams();
+  const trends = useLoad(`trend-strip?${writeFocus(focus).toString()}`, (signal) =>
+    getTrends(focus, "week", {}, signal),
+  );
+  if (!trends.data) return null;
+  return (
+    <section aria-label="Recent trend" className="mb-3">
+      <div className="d-grid gap-3 cols-sm-3 mb-1">
+        {trendTiles(trends.data.points).map((tile) => (
+          <div key={tile.label} className="card card-body py-2">
+            <div className="text-secondary small">{tile.label}</div>
+            <div className="d-flex align-items-center justify-content-between gap-2">
+              <span className="h3 mb-0 tabular-nums">{tile.latest}</span>
+              <Sparkline values={tile.values} label={`${tile.label}, weekly`} />
+            </div>
+          </div>
+        ))}
+      </div>
+      <Link to={`${MANAGER_TRENDS}?${writeFocus(focus, params).toString()}`} className="small">
+        Weekly detail on Trends
+      </Link>
+    </section>
+  );
+}
+
 /** Results rolled up by child group or tag value, each figure linking to its list. */
 export function ManagerPage() {
   const [params] = useSearchParams();
@@ -187,6 +233,7 @@ export function ManagerPage() {
       )}
       <AsOfResult answer={overview.data} />
       {note && <p className="text-secondary">{note}</p>}
+      {!asOf && <TrendStrip focus={focus} />}
       {overview.error?.status === 404 && focus.group ? (
         <p role="alert" className="alert alert-danger text-body">
           {`There is no group ${focus.group} in the inventory. `}

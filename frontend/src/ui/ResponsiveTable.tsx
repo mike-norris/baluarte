@@ -63,7 +63,7 @@ export function ResponsiveTable<Row>({
         </thead>
         <tbody>
           {rows.map((row) => (
-            <tr key={rowKey(row)}>
+            <tr key={rowKey(row)} data-keyrow>
               {columns.map((column) => {
                 const Cell = column.rowHeader ? "th" : "td";
                 return (

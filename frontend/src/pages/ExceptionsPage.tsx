@@ -259,7 +259,13 @@ function ExpiryTimeline() {
             <Link to={`/exceptions/${String(exception.id)}`}>
               {`${exception.rule_id} on ${exception.project.path}`}
             </Link>
-            <span className="text-secondary">{` · ends ${formatTime(exception.expires_at)} · renew from its page`}</span>
+            <span className="text-secondary">{` · ends ${formatTime(exception.expires_at)} · `}</span>
+            <Link
+              to={`/exceptions/${String(exception.id)}?reassess=1`}
+              aria-label={`Reassess ${exception.rule_id} on ${exception.project.path}`}
+            >
+              Reassess
+            </Link>
           </li>
         ))}
       </ul>

@@ -63,14 +63,15 @@ function StateCell({ state }: { state: InventoryState }) {
 
 function ErrorCell({ error, at }: { error: string | null; at: string | null }) {
   return (
-    <td data-label="Collection error">
+    <td data-label="Collection">
       {error ? (
         <>
-          <span className="text-danger-emphasis">{error}</span>
+          <Badge tone="danger">Failed</Badge>
+          <span className="d-block text-danger-emphasis">{error}</span>
           <span className="d-block small text-secondary">{formatTime(at)}</span>
         </>
       ) : (
-        <span className="text-secondary">None</span>
+        <Badge tone="success">Collected</Badge>
       )}
     </td>
   );
@@ -122,7 +123,18 @@ function Table({
 /** The row checkbox, or nothing for users who cannot change the monitoring scope. */
 type SelectCell = ((id: number, path: string) => ReactNode) | null;
 
-function ProjectRows({ projects, select }: { projects: Project[]; select: SelectCell }) {
+/** The row's own exclude or include button, or nothing for users who cannot change the scope. */
+type ActionCell = ((id: number) => ReactNode) | null;
+
+function ProjectRows({
+  projects,
+  select,
+  action,
+}: {
+  projects: Project[];
+  select: SelectCell;
+  action: ActionCell;
+}) {
   return projects.map((project) => (
     <tr key={project.id}>
       {select?.(project.id, project.path_with_namespace)}
@@ -158,11 +170,20 @@ function ProjectRows({ projects, select }: { projects: Project[]; select: Select
         {formatTime(project.last_seen_at)}
       </td>
       <ErrorCell error={project.last_error} at={project.last_error_at} />
+      {action && <td data-label="Action">{action(project.id)}</td>}
     </tr>
   ));
 }
 
-function GroupRows({ groups, select }: { groups: Group[]; select: SelectCell }) {
+function GroupRows({
+  groups,
+  select,
+  action,
+}: {
+  groups: Group[];
+  select: SelectCell;
+  action: ActionCell;
+}) {
   return groups.map((group) => (
     <tr key={group.id}>
       {select?.(group.id, group.full_path)}
@@ -181,6 +202,7 @@ function GroupRows({ groups, select }: { groups: Group[]; select: SelectCell }) 
         {formatTime(group.last_seen_at)}
       </td>
       <ErrorCell error={group.last_error} at={group.last_error_at} />
+      {action && <td data-label="Action">{action(group.id)}</td>}
     </tr>
   ));
 }
@@ -417,7 +439,7 @@ function SelectionBar<T>({
       )}
       {canScope && elsewhere.length > 0 && (
         <p className="w-100 mb-0 text-secondary">
-          {`${plural(elsewhere.length, "selected " + type + " is", `selected ${type}s are`)} excluded by a group or the personal-namespace setting; include them again under Monitoring scope.`}
+          {`${plural(elsewhere.length, "selected " + type + " is", `selected ${type}s are`)} excluded by a group or the personal-namespace setting; include them again on the Scope tab.`}
         </p>
       )}
     </div>
@@ -438,7 +460,7 @@ function Listing<T>({
   view: InventoryView;
   filters: InventoryFilters;
   load: (after: number | null, signal?: AbortSignal) => Promise<Page<T>>;
-  render: (items: T[], select: SelectCell) => ReactNode;
+  render: (items: T[], select: SelectCell, action: ActionCell) => ReactNode;
   facts: (item: T) => RowFacts;
   headers: string[];
   canWrite: boolean;
@@ -524,6 +546,48 @@ function Listing<T>({
         </td>
       )
     : null;
+  const action: ActionCell =
+    canWrite && device !== "phone"
+      ? (id) => {
+          const item = paged.items.map(facts).find((row) => row.id === id);
+          if (!item) return null;
+          if (item.monitoring?.excluded !== true) {
+            return (
+              <button
+                type="button"
+                className="btn btn-sm"
+                aria-label={`Exclude ${item.path} from monitoring`}
+                onClick={() => {
+                  setIntent({
+                    mode: "exclude",
+                    targets: [{ type, gitlab_id: item.gitlabId }],
+                    labels: [item.path],
+                  });
+                }}
+              >
+                Exclude
+              </button>
+            );
+          }
+          if (!includableHere(item.monitoring, type, item.path)) return null;
+          return (
+            <button
+              type="button"
+              className="btn btn-sm"
+              aria-label={`Include ${item.path} again`}
+              onClick={() => {
+                setIntent({
+                  mode: "include",
+                  ids: [item.monitoring?.exclusion_id ?? 0],
+                  labels: [item.path],
+                });
+              }}
+            >
+              Include again
+            </button>
+          );
+        }
+      : null;
   const leading = selectable ? (
     <th scope="col" className="w-1">
       <input
@@ -591,10 +655,10 @@ function Listing<T>({
       )}
       <Table
         caption={view === "projects" ? "GitLab projects" : "GitLab groups"}
-        headers={headers}
+        headers={action ? [...headers, "Action"] : headers}
         leading={leading}
       >
-        {render(paged.items, select)}
+        {render(paged.items, select, action)}
       </Table>
       <ListFooter
         noun={noun}
@@ -626,6 +690,7 @@ const groupFacts = (group: Group): RowFacts => ({
 export function InventoryPage() {
   const [params] = useSearchParams();
   const { view, filters } = readFilters(params);
+  const scope = params.get("tab") === "scope";
   const freshness = useLoad("freshness", getFreshness);
   const { session } = useAuth();
   const user = session.status === "signed_in" ? session.user : null;
@@ -667,69 +732,91 @@ export function InventoryPage() {
         </p>
       )}
 
-      <MonitoringScope reload={reload} onChanged={changed} />
-
       <div className="card">
         <div className="card-header">
           <nav aria-label="Inventory views">
             <ul className="nav nav-tabs card-header-tabs">
-              {tabs.map((tab) => (
-                <li key={tab.view} className="nav-item">
-                  <Link
-                    to={`?${writeFilters(tab.view, filters).toString()}`}
-                    aria-current={tab.view === view ? "page" : undefined}
-                    className={`nav-link ${tab.view === view ? "active" : ""}`}
-                  >
-                    {tab.label}
-                  </Link>
-                </li>
-              ))}
+              {tabs.map((tab) => {
+                const current = !scope && tab.view === view;
+                return (
+                  <li key={tab.view} className="nav-item">
+                    <Link
+                      to={`?${writeFilters(tab.view, filters).toString()}`}
+                      aria-current={current ? "page" : undefined}
+                      className={`nav-link ${current ? "active" : ""}`}
+                    >
+                      {tab.label}
+                    </Link>
+                  </li>
+                );
+              })}
+              <li className="nav-item">
+                <Link
+                  to="?tab=scope"
+                  aria-current={scope ? "page" : undefined}
+                  className={`nav-link ${scope ? "active" : ""}`}
+                >
+                  Scope
+                </Link>
+              </li>
             </ul>
           </nav>
         </div>
-        <Filters view={view} filters={filters} />
-        <div className="card-body border-bottom py-2 d-flex flex-wrap align-items-center gap-3">
-          <ExcludedToggle view={view} filters={filters} />
-          <p className="text-secondary mb-0">
-            {filters.showExcluded
-              ? "Excluded projects and groups are shown with an Excluded badge."
-              : "Projects and groups excluded from monitoring are hidden."}
-          </p>
-        </div>
-
-        {view === "projects" ? (
-          <Listing<Project>
-            key={listingKey}
-            view="projects"
-            filters={filters}
-            load={(after, signal) => listProjects(filters, after, signal)}
-            render={(items, select) => <ProjectRows projects={items} select={select} />}
-            facts={projectFacts}
-            canWrite={canWrite}
-            canTag={canTag}
-            onChanged={changed}
-            headers={[
-              "Project",
-              "Visibility",
-              "Default branch",
-              "State",
-              "Last seen",
-              "Collection error",
-            ]}
-          />
+        {scope ? (
+          <div className="card-body">
+            <MonitoringScope reload={reload} onChanged={changed} />
+          </div>
         ) : (
-          <Listing<Group>
-            key={listingKey}
-            view="groups"
-            filters={filters}
-            load={(after, signal) => listGroups(filters, after, signal)}
-            render={(items, select) => <GroupRows groups={items} select={select} />}
-            facts={groupFacts}
-            canWrite={canWrite}
-            canTag={canTag}
-            onChanged={changed}
-            headers={["Group", "Visibility", "State", "Last seen", "Collection error"]}
-          />
+          <>
+            <Filters view={view} filters={filters} />
+            <div className="card-body border-bottom py-2 d-flex flex-wrap align-items-center gap-3">
+              <ExcludedToggle view={view} filters={filters} />
+              <p className="text-secondary mb-0">
+                {filters.showExcluded
+                  ? "Excluded projects and groups are shown with an Excluded badge."
+                  : "Projects and groups excluded from monitoring are hidden."}
+              </p>
+            </div>
+
+            {view === "projects" ? (
+              <Listing<Project>
+                key={listingKey}
+                view="projects"
+                filters={filters}
+                load={(after, signal) => listProjects(filters, after, signal)}
+                render={(items, select, action) => (
+                  <ProjectRows projects={items} select={select} action={action} />
+                )}
+                facts={projectFacts}
+                canWrite={canWrite}
+                canTag={canTag}
+                onChanged={changed}
+                headers={[
+                  "Project",
+                  "Visibility",
+                  "Default branch",
+                  "State",
+                  "Last seen",
+                  "Collection",
+                ]}
+              />
+            ) : (
+              <Listing<Group>
+                key={listingKey}
+                view="groups"
+                filters={filters}
+                load={(after, signal) => listGroups(filters, after, signal)}
+                render={(items, select, action) => (
+                  <GroupRows groups={items} select={select} action={action} />
+                )}
+                facts={groupFacts}
+                canWrite={canWrite}
+                canTag={canTag}
+                onChanged={changed}
+                headers={["Group", "Visibility", "State", "Last seen", "Collection"]}
+              />
+            )}
+          </>
         )}
       </div>
     </section>

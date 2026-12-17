@@ -13,6 +13,7 @@ import {
   type EvaluationFreshness,
   type EvaluationRun,
   type Finding,
+  type Outcome,
 } from "../api/evaluations";
 import { useLoad, type Loaded } from "../api/useLoad";
 import { useAsOf } from "../asof/context";
@@ -134,6 +135,15 @@ function percent(part: number, whole: number): string {
   return `${String(Math.floor((part * 1000) / whole) / 10)}%`;
 }
 
+/** One colour per outcome in the bar and its key; the key's text carries the meaning. */
+const OUTCOME_BARS: Record<Outcome, string> = {
+  pass: "bg-success",
+  fail: "bg-danger",
+  unknown: "bg-warning",
+  unsupported: "bg-secondary",
+  excepted: "bg-info",
+};
+
 function RuleResults({ run, newest }: { run: EvaluationRun | null; newest: EvaluationRun | null }) {
   if (!run) {
     return (
@@ -173,27 +183,44 @@ function RuleResults({ run, newest }: { run: EvaluationRun | null; newest: Evalu
           checked; none of them count as passing.
         </p>
       )}
-      <table className="table table-vcenter card-table mb-0">
-        <caption className="visually-hidden">Rule results by outcome</caption>
-        <thead>
-          <tr>
-            <th scope="col">Outcome</th>
-            <th scope="col">Results</th>
-            <th scope="col">Meaning</th>
-          </tr>
-        </thead>
-        <tbody>
-          {outcomes.map((outcome) => (
-            <tr key={outcome}>
-              <th scope="row" className="fw-medium">
-                {outcomeLabels[outcome]}
-              </th>
-              <td>{counts[outcome] ?? 0}</td>
-              <td>{outcomeMeaning[outcome]}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      {total > 0 && (
+        <div className="card-body pt-0">
+          <div className="progress progress-lg mb-2" aria-hidden="true">
+            {outcomes
+              .filter((outcome) => (counts[outcome] ?? 0) > 0)
+              .map((outcome) => (
+                <div
+                  key={outcome}
+                  className={`progress-bar ${OUTCOME_BARS[outcome]}`}
+                  style={{ width: `${String(((counts[outcome] ?? 0) * 100) / total)}%` }}
+                />
+              ))}
+          </div>
+          <ul className="list-inline mb-2" aria-label="Rule results by outcome">
+            {outcomes.map((outcome) => (
+              <li key={outcome} className="list-inline-item">
+                <span
+                  className={`d-inline-block rounded me-1 ${OUTCOME_BARS[outcome]}`}
+                  style={{ width: "0.75rem", height: "0.75rem" }}
+                  aria-hidden="true"
+                />
+                {`${outcomeLabels[outcome]}: ${String(counts[outcome] ?? 0)}`}
+              </li>
+            ))}
+          </ul>
+          <details>
+            <summary className="small text-secondary">What each outcome means</summary>
+            <dl className="small mb-0 mt-2" aria-label="Outcome meanings">
+              {outcomes.map((outcome) => (
+                <div key={outcome}>
+                  <dt className="d-inline">{`${outcomeLabels[outcome]}: `}</dt>
+                  <dd className="d-inline">{outcomeMeaning[outcome]}</dd>
+                </div>
+              ))}
+            </dl>
+          </details>
+        </div>
+      )}
     </>
   );
 }

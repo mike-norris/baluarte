@@ -53,9 +53,9 @@ function Loading({ what }: { what: string }) {
 function Card({ id, title, children }: { id: string; title: string; children: ReactNode }) {
   return (
     <section aria-labelledby={id} className={cardClass}>
-      <h2 id={id} className="card-title">
+      <h3 id={id} className="card-title">
         {title}
-      </h2>
+      </h3>
       {children}
     </section>
   );
@@ -426,6 +426,28 @@ function ReviewCard({ csrf }: { csrf: string }) {
   );
 }
 
+/** Settings grouped by the job they serve, in the order a new deployment needs them. */
+const GROUPS: readonly (readonly [string, string])[] = [
+  ["settings-sign-in", "Sign-in and accounts"],
+  ["settings-connections", "Connections and write access"],
+  ["settings-governance", "Governance rules"],
+  ["settings-people", "People and time"],
+  ["settings-alerts", "Alerts and audit"],
+  ["settings-system", "System details"],
+];
+
+function Group({ id, children }: { id: string; children: ReactNode }) {
+  const title = GROUPS.find(([key]) => key === id)?.[1] ?? "";
+  return (
+    <section aria-labelledby={`${id}-title`} id={id} className="mb-4">
+      <h2 id={`${id}-title`} className="h3 mb-2">
+        {title}
+      </h2>
+      {children}
+    </section>
+  );
+}
+
 function SettingsContent({ csrf }: { csrf: string }) {
   const info = useLoad("settings", getSettings);
   const secretKey =
@@ -433,32 +455,51 @@ function SettingsContent({ csrf }: { csrf: string }) {
 
   return (
     <>
-      <GitLabCard csrf={csrf} secretKey={secretKey} />
-      <OidcCard csrf={csrf} secretKey={secretKey} />
-      <GitHubSignInCard
-        csrf={csrf}
-        secretKey={secretKey}
-        publicUrl={info.data?.authentication.public_url}
-      />
-      <ReviewCard csrf={csrf} />
-      <ChangeEvidenceCard csrf={csrf} />
-      <FindingDeadlinesCard csrf={csrf} />
-      <LabelWriteTokenCard csrf={csrf} secretKey={secretKey} />
-      <RemediationWriteTokenCard csrf={csrf} secretKey={secretKey} />
-      <TemplateWriteTokenCard csrf={csrf} secretKey={secretKey} />
-      <MfaEnrollmentsCard csrf={csrf} />
-      <ManagerScopesCard csrf={csrf} />
-      <TimeSettingsCard csrf={csrf} />
-      <ComplianceCard csrf={csrf} />
-      <AuditShippingCard csrf={csrf} />
-      <NotificationsCard csrf={csrf} />
-      {info.error ? (
-        <ErrorMessage error={info.error} retry={info.retry} />
-      ) : info.data ? (
-        <SystemCard info={info.data} />
-      ) : (
-        <Loading what="system information" />
-      )}
+      <nav aria-label="Settings groups" className="d-flex flex-wrap gap-2 mb-3">
+        {GROUPS.map(([id, title]) => (
+          <a key={id} href={`#${id}`} className="btn btn-sm">
+            {title}
+          </a>
+        ))}
+      </nav>
+      <Group id="settings-sign-in">
+        <OidcCard csrf={csrf} secretKey={secretKey} />
+        <GitHubSignInCard
+          csrf={csrf}
+          secretKey={secretKey}
+          publicUrl={info.data?.authentication.public_url}
+        />
+        <MfaEnrollmentsCard csrf={csrf} />
+      </Group>
+      <Group id="settings-connections">
+        <GitLabCard csrf={csrf} secretKey={secretKey} />
+        <LabelWriteTokenCard csrf={csrf} secretKey={secretKey} />
+        <RemediationWriteTokenCard csrf={csrf} secretKey={secretKey} />
+        <TemplateWriteTokenCard csrf={csrf} secretKey={secretKey} />
+      </Group>
+      <Group id="settings-governance">
+        <ReviewCard csrf={csrf} />
+        <ChangeEvidenceCard csrf={csrf} />
+        <FindingDeadlinesCard csrf={csrf} />
+        <ComplianceCard csrf={csrf} />
+      </Group>
+      <Group id="settings-people">
+        <ManagerScopesCard csrf={csrf} />
+        <TimeSettingsCard csrf={csrf} />
+      </Group>
+      <Group id="settings-alerts">
+        <NotificationsCard csrf={csrf} />
+        <AuditShippingCard csrf={csrf} />
+      </Group>
+      <Group id="settings-system">
+        {info.error ? (
+          <ErrorMessage error={info.error} retry={info.retry} />
+        ) : info.data ? (
+          <SystemCard info={info.data} />
+        ) : (
+          <Loading what="system information" />
+        )}
+      </Group>
     </>
   );
 }
