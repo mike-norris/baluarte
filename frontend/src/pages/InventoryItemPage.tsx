@@ -45,6 +45,7 @@ import {
 } from "../security-policies/format";
 import { ItemTags } from "../manager/parts";
 import { plural } from "../plural";
+import { ProviderLink } from "../provider/ProviderLink";
 import { formatTime } from "../time";
 import { badgeClass, type Tone } from "../ui/Badge";
 import { EmptyState } from "../ui/EmptyState";
@@ -164,6 +165,7 @@ function Header({
       <PageHeader
         pretitle={kind === "group" ? "GitLab group" : "GitLab project"}
         title={<span className="text-break">{path}</span>}
+        actions={<ProviderLink path={path} />}
       />
       <AncestryNote ancestry={ancestry} kind={kind} />
       <section aria-label="Details" className="card card-body mb-3">

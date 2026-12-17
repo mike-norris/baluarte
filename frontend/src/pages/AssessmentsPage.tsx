@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from "react";
+import { useSearchParams } from "react-router";
 import { ControlField } from "../controls/ControlField";
 
 import {
@@ -67,10 +68,12 @@ function controlText(a: Assessment): string {
 /** Start an assessment of a control as a draft. */
 function StartForm({ onStarted }: { onStarted: (a: Assessment) => void }) {
   const { csrf } = usePermissions();
-  const [framework, setFramework] = useState<string>("soc2");
-  const [controlId, setControlId] = useState("");
-  const [periodStart, setPeriodStart] = useState("");
-  const [periodEnd, setPeriodEnd] = useState("");
+  // An evidence gap links here with its control and period.
+  const [params] = useSearchParams();
+  const [framework, setFramework] = useState<string>(params.get("framework") ?? "soc2");
+  const [controlId, setControlId] = useState(params.get("control") ?? "");
+  const [periodStart, setPeriodStart] = useState(params.get("from") ?? "");
+  const [periodEnd, setPeriodEnd] = useState(params.get("to") ?? "");
   const [conclusion, setConclusion] = useState<Conclusion>("effective");
   const [narrative, setNarrative] = useState("");
   const [error, setError] = useState<string | null>(null);

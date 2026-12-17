@@ -9,6 +9,13 @@ the API or the database schema; the release notes say how to upgrade.
 
 ### Added
 
+- **No dead ends** (M26, UX.3): an open finding links straight to the GitLab or GitHub page
+  where it is fixed (**Fix in GitLab ↗**), such as merge request approval settings, protected
+  branches or rulesets, code security, members, or a group's or organization's security settings.
+  It also says that the result here updates with the next collection. Baluarte's own fix plans
+  stay beside it. Inventory projects and groups link to their provider page. Each evidence gap
+  offers **Add evidence** and **Start assessment**, which open those forms already set to the
+  control and, for an assessment, the period.
 - **Actions from the jump box** (M26, UX.2): besides pages, records and projects, the box at the
   top starts common actions: log time, start a timer, submit my week, approve timesheets, request
   an exception, plan a fix, new change set, new baseline, new label taxonomy, export evidence,
@@ -85,6 +92,7 @@ the API or the database schema; the release notes say how to upgrade.
 - **Escape in a picker** inside a drawer, such as *New change set*, closes only the list of
   suggestions, not the whole drawer and what was typed.
 - **Account menu:** after signing out, it no longer stays open for the next person to sign in.
+- **Issue register:** a GitHub issue's link said "Open in GitLab"; it now names its provider.
 - **Change sets in development mode:** the requester can approve their own set from the page, as
   the API already allowed in development mode.
 - **Change sets on GitHub:** turning on security features was reported as failed although GitHub
