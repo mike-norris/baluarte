@@ -200,7 +200,6 @@ export function RemediationPage() {
   return (
     <section aria-labelledby="page-title">
       <PageHeader
-        pretitle="Templates and bulk changes"
         title="Fixes"
         subtitle="Plans of the GitLab or GitHub changes that would fix failing findings, approved by someone else."
         actions={

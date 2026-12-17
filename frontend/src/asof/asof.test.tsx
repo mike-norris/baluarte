@@ -159,14 +159,16 @@ describe("past-date view", () => {
     expect(calls.map((call) => call.url)).toContain(`/api/v1/findings/5?as_of=${Q}`);
 
     const nav = screen.getByRole("navigation", { name: "Primary" });
-    await user.click(within(nav).getByRole("link", { name: "Evidence exports" }));
+    await user.click(within(nav).getByRole("link", { name: "Audit" }));
+    const tabs = await screen.findByRole("navigation", { name: "Audit pages" });
+    await user.click(within(tabs).getByRole("link", { name: "Evidence exports" }));
     expect(await screen.findByRole("heading", { level: 1, name: "Evidence" })).toBeInTheDocument();
     expect(asOfIn(router)).toBeNull();
     expect(screen.getByRole("region", { name: "Past-date view" })).toHaveTextContent(
       "This page shows current data",
     );
 
-    await user.click(within(nav).getByRole("link", { name: "Controls" }));
+    await user.click(within(tabs).getByRole("link", { name: "Controls" }));
     expect(await screen.findByRole("link", { name: "CC8.1" })).toBeInTheDocument();
     expect(asOfIn(router)).toBe(AS_OF);
     expect(calls.map((call) => call.url)).toContain(`/api/v1/controls?framework=soc2&as_of=${Q}`);

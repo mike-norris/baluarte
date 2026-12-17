@@ -599,7 +599,6 @@ export function CompliancePage() {
     <section aria-labelledby="page-title">
       <div>
         <PageHeader
-          pretitle="Compliance and evidence"
           title="Baluarte's own security"
           subtitle="How Baluarte itself meets the frameworks in its operating profile."
         />

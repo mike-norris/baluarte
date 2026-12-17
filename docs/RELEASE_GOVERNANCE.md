@@ -38,7 +38,7 @@ A practice is edited in place, not versioned; creating, changing (with the value
 
 ### What releases show
 
-**Governance, Release practices** lists each active project in monitoring scope with its practice, the connection, group or project that decided it, and its production deployments of the last 90 days to the practice's environments, by what they deployed: the default branch, a tag, another branch, or not known (recorded before tags were, or the project's default branch is not known). A project:
+**Change, Release practices** lists each active project in monitoring scope with its practice, the connection, group or project that decided it, and its production deployments of the last 90 days to the practice's environments, by what they deployed: the default branch, a tag, another branch, or not known (recorded before tags were, or the project's default branch is not known). A project:
 
 - **follows** its practice when every deployment is of a ref it expects;
 - **differs** when one is not, with the refs it did not expect;
@@ -168,7 +168,7 @@ A deployment not made by a workflow run (made through the API by another tool) h
 
 ## Audit release export (RG.4)
 
-**Governance, Releases** lists recorded production releases, newest first, with who started, approved and deployed each as GitLab records them. **Export audit release** builds one ZIP for one release, for an auditor. It never holds source code.
+**Change, Releases** lists recorded production releases, newest first, with who started, approved and deployed each as GitLab records them. **Export audit release** builds one ZIP for one release, for an auditor. It never holds source code.
 
 | File | What it holds |
 |---|---|

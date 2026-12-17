@@ -26,7 +26,7 @@ import {
   type Coverage,
 } from "../policies/coverage";
 import { CoverageCard } from "../policies/CoverageCard";
-import { GovernanceHeader } from "../policies/GovernanceTabs";
+import { GovernanceHeader } from "../policies/GovernanceHeader";
 import { ResultLine, ResultsAsOf, total } from "../policies/results";
 import { readableRules, recommendedBaseline, severityLabels, toDocument } from "../policies/yaml";
 import { useDeviceClass } from "../ui/device";

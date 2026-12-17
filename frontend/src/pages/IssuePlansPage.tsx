@@ -322,7 +322,6 @@ export function IssuePlansPage() {
   return (
     <section aria-labelledby="page-title">
       <PageHeader
-        pretitle="Time and approvals"
         title="Closed issue time"
         subtitle="Approved plans that put closed issues' time and estimates right."
       />

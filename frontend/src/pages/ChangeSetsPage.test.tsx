@@ -488,7 +488,7 @@ describe("ChangeSetsPage", () => {
     await screen.findByRole("table", { name: "Change sets" });
     expect(screen.queryByRole("button", { name: "New change set" })).not.toBeInTheDocument();
     expect(
-      within(screen.getByRole("navigation", { name: "Governance views" })).getByRole("link", {
+      within(screen.getByRole("navigation", { name: "Change pages" })).getByRole("link", {
         name: "Change sets",
       }),
     ).toHaveAttribute("aria-current", "page");

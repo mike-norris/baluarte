@@ -412,7 +412,6 @@ export function EvidencePage() {
     <section aria-labelledby="page-title">
       <div>
         <PageHeader
-          pretitle="Compliance and evidence"
           title="Evidence"
           subtitle="Export findings, evaluations and the observations they judged."
         />

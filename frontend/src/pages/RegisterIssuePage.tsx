@@ -339,7 +339,6 @@ export function RegisterIssuePage() {
   return (
     <div className="stack-3">
       <PageHeader
-        pretitle="Issue register"
         title={name}
         subtitle={issue?.confidential ? "Confidential issue" : (issue?.title ?? undefined)}
       />

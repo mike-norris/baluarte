@@ -88,7 +88,7 @@ describe("header freshness indicator", () => {
 
     // Another navigation re-checks; the same status leaves the region unchanged, so it is
     // not announced again.
-    await user.click(screen.getByRole("link", { name: "Baselines" }));
+    await user.click(screen.getByRole("link", { name: "Change" }));
     await indicator("GitLab data: Stale");
     expect(liveRegion()).toBe(region);
     expect(region).toHaveTextContent("GitLab data is stale.");
@@ -172,21 +172,18 @@ describe("collection context on GitLab-derived pages", () => {
     vi.unstubAllGlobals();
   });
 
-  it.each(["/evidence"])(
-    "shows collection and evaluation status on %s",
-    async (path) => {
-      api(() => json(freshness({ status: "stale", collections: { projects: kind("stale") } })));
-      renderAt(path);
-      await indicator("GitLab data: Stale");
+  it.each(["/evidence"])("shows collection and evaluation status on %s", async (path) => {
+    api(() => json(freshness({ status: "stale", collections: { projects: kind("stale") } })));
+    renderAt(path);
+    await indicator("GitLab data: Stale");
 
-      const note = await screen.findByRole("complementary", { name: "Data freshness" });
-      expect(note).toHaveTextContent("GitLab collection status: Stale");
-      expect(note).toHaveTextContent("Oldest successful collection: 29 Oct 2026, 06:00 UTC");
-      expect(note).toHaveTextContent("Policy evaluation status: Up to date");
-      expect(note).toHaveTextContent("Last successful evaluation: 29 Oct 2026, 06:12 UTC");
-      expect(note).not.toHaveTextContent("collected after the last successful evaluation");
-    },
-  );
+    const note = await screen.findByRole("complementary", { name: "Data freshness" });
+    expect(note).toHaveTextContent("GitLab collection status: Stale");
+    expect(note).toHaveTextContent("Oldest successful collection: 29 Oct 2026, 06:00 UTC");
+    expect(note).toHaveTextContent("Policy evaluation status: Up to date");
+    expect(note).toHaveTextContent("Last successful evaluation: 29 Oct 2026, 06:12 UTC");
+    expect(note).not.toHaveTextContent("collected after the last successful evaluation");
+  });
 
   it("says when results predate the latest collection", async () => {
     api(

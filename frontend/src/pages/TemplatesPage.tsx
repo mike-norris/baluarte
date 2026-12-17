@@ -19,7 +19,7 @@ import {
 } from "../api/templates";
 import { useLoad } from "../api/useLoad";
 import { ErrorMessage } from "../components/ErrorMessage";
-import { GovernanceHeader } from "../policies/GovernanceTabs";
+import { GovernanceHeader } from "../policies/GovernanceHeader";
 import { AlignmentPanel, DriftTable, ExceptionsPanel } from "../templates/DriftPanels";
 import {
   failureText,

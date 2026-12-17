@@ -393,7 +393,6 @@ export function LabelsPage() {
     <section aria-labelledby="page-title">
       <div>
         <PageHeader
-          pretitle="Templates and bulk changes"
           title="Labels"
           subtitle="The label taxonomy in force, and where groups and projects differ from it."
         />

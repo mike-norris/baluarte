@@ -191,8 +191,9 @@ Also:
   their own time entries.
 - **Page subtitles** say what to do, not what the page is ("Fix what fails, or explain why
   not").
-- **Addresses match names** (`/templates`, `/inbox`, `/fixes`), with the old addresses
-  redirecting.
+- **Addresses match names** (`/templates`, `/inbox`, `/fixes`) as well as the old ones. Links
+  keep using the old addresses, because notifications, exports and bookmarks already point at
+  them; both keep working.
 
 ## Page by page
 

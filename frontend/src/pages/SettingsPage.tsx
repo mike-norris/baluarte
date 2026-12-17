@@ -343,7 +343,6 @@ export function SettingsPage() {
     <section aria-labelledby="page-title">
       <div>
         <PageHeader
-          pretitle="Administration"
           title="Settings"
           subtitle="Sign-in, connections, compliance, audit shipping, notifications and system details."
         />

@@ -6,7 +6,7 @@ import { getSettings } from "../api/settings";
 import { discoverSecurityPolicies, type DiscoveryContext } from "../api/securityPolicies";
 import { useLoad } from "../api/useLoad";
 import { useAuth } from "../auth/context";
-import { GovernanceHeader } from "../policies/GovernanceTabs";
+import { GovernanceHeader } from "../policies/GovernanceHeader";
 import { SECURITY_POLICIES_VIEW } from "../policies/format";
 import { collectedText, COVERAGE_VIEW, discoveryProblem, typeGaps } from "./format";
 import { useDeviceClass } from "../ui/device";

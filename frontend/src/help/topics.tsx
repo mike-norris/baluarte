@@ -389,7 +389,7 @@ export const helpTopics: readonly HelpTopic[] = [
         <h2 className="h3">Managing local accounts</h2>
         <p>
           Administrators of the default workspace manage local accounts under{" "}
-          <strong>Administration → Accounts</strong>: create one with a temporary password, give it
+          <strong>Admin → Accounts</strong>: create one with a temporary password, give it
           roles in each workspace, reset its password, disable it for a while or delete it. The
           person chooses their own password at their next sign-in. Changing roles, a reset,
           disabling and deleting all sign the person out, so the change applies at once.
@@ -1131,7 +1131,7 @@ export const helpTopics: readonly HelpTopic[] = [
         <h2 className="h3">Where templates apply</h2>
         <Steps>
           <li>
-            In <Link to="/governance/templates">Governance, Templates</Link>, assign a version to
+            In <Link to="/governance/templates">Change, Templates</Link>, assign a version to
             the whole connection, a group or a project. Each holds one template.
           </li>
           <li>
@@ -1177,7 +1177,7 @@ export const helpTopics: readonly HelpTopic[] = [
         </p>
         <h2 className="h3">Change sets</h2>
         <p>
-          In <Link to="/governance/change-sets">Governance, Change sets</Link>, choose projects by
+          In <Link to="/governance/change-sets">Change, Change sets</Link>, choose projects by
           group, path, tag (such as owner or business unit), template, drift or findings, and the
           values wanted (a template version, settings, each project&apos;s own templates to fix
           drift, or chosen tag keys written to topics: key:value on GitLab, key-value on GitHub).

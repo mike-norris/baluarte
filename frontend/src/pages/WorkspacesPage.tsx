@@ -321,7 +321,6 @@ export function WorkspacesPage() {
   return (
     <div className="stack-3">
       <PageHeader
-        pretitle="Administration"
         title="Workspaces"
         subtitle="Separate connections, inventory, findings and evidence, and who works in which."
       />

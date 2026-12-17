@@ -187,8 +187,11 @@ describe("remediation plans list", () => {
       "href",
       "/remediation/new",
     );
-    const nav = screen.getByRole("navigation", { name: "Primary" });
-    expect(within(nav).getByRole("link", { name: "Fixes" })).toBeInTheDocument();
+    const tabs = screen.getByRole("navigation", { name: "Fix pages" });
+    expect(within(tabs).getByRole("link", { name: "Fixes" })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
   });
 
   it("does not offer creation without the planning permission", async () => {

@@ -2,10 +2,11 @@ import type { ReactNode } from "react";
 import { Link, useInRouterContext, useLocation } from "react-router";
 
 import { helpTopicFor } from "../help/topics";
+import { areaOf } from "../navigation";
 
 interface PageHeaderProps {
   title: ReactNode;
-  /** The small caption above the title, such as the sidebar group. */
+  /** A back link above the title; plain text shows only on pages outside every area. */
   pretitle?: ReactNode;
   /** One line under the title. */
   subtitle?: ReactNode;
@@ -21,7 +22,7 @@ export function PageHeader({ title, pretitle, subtitle, status, actions }: PageH
     <div className="page-header d-print-none mt-0 mb-3">
       <div className="row g-2 align-items-center">
         <div className="col">
-          {pretitle && <div className="page-pretitle">{pretitle}</div>}
+          <Pretitle fallback={pretitle} />
           <div className="d-flex flex-wrap align-items-center gap-2">
             <h1 id="page-title" className="page-title">
               {title}
@@ -42,6 +43,24 @@ export function PageHeader({ title, pretitle, subtitle, status, actions }: PageH
       </div>
     </div>
   );
+}
+
+/** The page's area above its title; a back link given as the caption stays. */
+function Pretitle({ fallback }: { fallback: ReactNode }) {
+  const routed = useInRouterContext();
+  if (routed && (fallback === undefined || typeof fallback === "string")) {
+    return <AreaPretitle fallback={fallback} />;
+  }
+  return <PretitleText caption={fallback} />;
+}
+
+function AreaPretitle({ fallback }: { fallback: string | undefined }) {
+  const { pathname } = useLocation();
+  return <PretitleText caption={areaOf(pathname) ?? fallback} />;
+}
+
+function PretitleText({ caption }: { caption: ReactNode }) {
+  return caption ? <div className="page-pretitle">{caption}</div> : null;
 }
 
 /** The page's help topic, after its one-line subtitle: the rest of the story lives there. */

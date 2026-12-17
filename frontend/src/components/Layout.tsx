@@ -9,50 +9,53 @@ import { AttentionStrip } from "../attention/AttentionStrip";
 import { useAuth } from "../auth/context";
 import { FreshnessIndicator } from "../freshness/FreshnessIndicator";
 import { FreshnessProvider } from "../freshness/FreshnessProvider";
-import { activeNavPath, navGroups, visibleNavItems, type NavItem } from "../navigation";
+import {
+  areaIcons,
+  areaItems,
+  areaOf,
+  navGroups,
+  visibleNavItems,
+  type NavItem,
+} from "../navigation";
 import { useDeviceClass } from "../ui/device";
 import { useTheme } from "../ui/theme";
 import { ThemeProvider } from "../ui/ThemeProvider";
 import { AccountMenu } from "./AccountMenu";
+import { AreaTabs } from "./AreaTabs";
 import { BrandMark, COMPANY } from "./BrandMark";
 import { WorkspaceSwitcher } from "./WorkspaceSwitcher";
 import { SandboxRibbon, useSandbox } from "./SandboxBanner";
 import { HelpButton } from "../help/HelpButton";
 import { JumpSearch } from "./JumpSearch";
 import { Shortcuts } from "./Shortcuts";
+import { WAITING_PATH } from "../waiting/path";
 import { WaitingBadge } from "../waiting/WaitingBadge";
 import { WaitingProvider } from "../waiting/WaitingProvider";
 
 function NavItems({ items, onNavigate }: { items: readonly NavItem[]; onNavigate?: () => void }) {
   const { pathname } = useLocation();
-  const current = activeNavPath(pathname, items);
-  return navGroups.map((group) => {
-    const inGroup = items.filter((item) => item.group === group);
-    if (inGroup.length === 0) return null;
-    return [
-      <li key={group} className="nav-section-title" aria-hidden="true">
-        {group}
-      </li>,
-      ...inGroup.map((item) => {
-        const Icon = item.icon;
-        return (
-          <li key={item.path} className="nav-item">
-            <Link
-              to={item.path}
-              className={`nav-link${item.path === current ? " active" : ""}`}
-              aria-current={item.path === current ? "page" : undefined}
-              onClick={onNavigate}
-            >
-              <span className="nav-link-icon d-inline-block" aria-hidden="true">
-                <Icon size={20} className="icon" />
-              </span>
-              <span className="nav-link-title">{item.label}</span>
-              <WaitingBadge path={item.path} />
-            </Link>
-          </li>
-        );
-      }),
-    ];
+  const current = areaOf(pathname, items);
+  return navGroups.map((area) => {
+    const pages = areaItems(area, items);
+    const first = pages[0];
+    if (!first) return null;
+    const Icon = areaIcons[area];
+    return (
+      <li key={area} className="nav-item">
+        <Link
+          to={first.path}
+          className={`nav-link${area === current ? " active" : ""}`}
+          aria-current={area === current ? "page" : undefined}
+          onClick={onNavigate}
+        >
+          <span className="nav-link-icon d-inline-block" aria-hidden="true">
+            <Icon size={20} className="icon" />
+          </span>
+          <span className="nav-link-title">{area}</span>
+          {pages.some((item) => item.path === WAITING_PATH) && <WaitingBadge path={WAITING_PATH} />}
+        </Link>
+      </li>
+    );
   });
 }
 
@@ -283,6 +286,7 @@ function Shell() {
               {user && <AsOfBanner />}
               <main id="main" tabIndex={-1} className="page-body">
                 <div className="container-xl">
+                  {user && <AreaTabs items={items} />}
                   <Outlet />
                 </div>
               </main>

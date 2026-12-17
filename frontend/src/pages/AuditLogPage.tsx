@@ -238,7 +238,6 @@ export function AuditLogPage() {
     <section aria-labelledby="page-title">
       <div>
         <PageHeader
-          pretitle="Compliance and evidence"
           title="Audit log"
           subtitle="Every sign-in, change, decision and export, with who did it. Times are UTC."
         />

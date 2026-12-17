@@ -1,16 +1,19 @@
 import { describe, expect, it } from "vitest";
 
-import { activeNavPath, navGroups, navItems } from "./navigation";
+import { activeNavPath, areaItems, areaOf, navGroups, navItems } from "./navigation";
 
-describe("navigation by product area", () => {
+describe("navigation by area", () => {
   it("puts every item in one of the product areas, each area holding something", () => {
     for (const item of navItems) expect(navGroups).toContain(item.group);
     for (const group of navGroups) {
       expect(navItems.some((item) => item.group === group)).toBe(true);
     }
-    expect(navItems.filter((i) => i.group === "Reports").map((i) => i.label)).toEqual([
-      "Reports",
-      "Metrics",
+    expect(navGroups).toEqual(["Home", "Fix", "Change", "Audit", "Plan", "Team", "Admin", "Help"]);
+    expect(areaItems("Fix", navItems).map((i) => i.label)).toEqual([
+      "Findings",
+      "Exceptions",
+      "Fixes",
+      "Merged changes",
     ]);
   });
 
@@ -39,5 +42,16 @@ describe("navigation by product area", () => {
     expect(activeNavPath("/findings/12")).toBe("/findings");
     expect(activeNavPath("/")).toBe("/");
     expect(activeNavPath("/nowhere")).toBeNull();
+  });
+
+  it("finds the area of any page, detail pages included", () => {
+    expect(areaOf("/")).toBe("Home");
+    expect(areaOf("/findings/12")).toBe("Fix");
+    expect(areaOf("/governance/releases")).toBe("Change");
+    expect(areaOf("/governance/templates/3")).toBe("Change");
+    expect(areaOf("/evidence-gaps")).toBe("Audit");
+    expect(areaOf("/my-time")).toBe("Team");
+    expect(areaOf("/settings")).toBe("Admin");
+    expect(areaOf("/nowhere")).toBeNull();
   });
 });

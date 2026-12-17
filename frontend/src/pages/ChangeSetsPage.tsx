@@ -43,7 +43,7 @@ import {
 import { useLoad } from "../api/useLoad";
 import { useAuth } from "../auth/context";
 import { ErrorMessage } from "../components/ErrorMessage";
-import { GovernanceHeader } from "../policies/GovernanceTabs";
+import { GovernanceHeader } from "../policies/GovernanceHeader";
 import { driftLabels, failureText, settingLabels, valueText } from "../templates/format";
 import { Badge, type Tone } from "../ui/Badge";
 import { DigestDisplay } from "../ui/DigestDisplay";

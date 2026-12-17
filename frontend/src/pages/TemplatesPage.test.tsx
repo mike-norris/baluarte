@@ -230,7 +230,7 @@ describe("TemplatesPage", () => {
     expect(within(matrix).getByText("No equivalent")).toBeInTheDocument();
     expect(within(matrix).getByText("Depends on the plan")).toBeInTheDocument();
     expect(
-      within(screen.getByRole("navigation", { name: "Governance views" })).getByRole("link", {
+      within(screen.getByRole("navigation", { name: "Change pages" })).getByRole("link", {
         name: "Templates",
       }),
     ).toHaveAttribute("aria-current", "page");
