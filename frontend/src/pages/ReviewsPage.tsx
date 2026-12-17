@@ -245,7 +245,7 @@ export function ReviewsPage() {
     <section aria-labelledby="page-title">
       <PageHeader
         pretitle="Overview"
-        title="Waiting for you"
+        title="Inbox"
         subtitle="Decisions and tasks waiting for you, across every area."
       />
       <nav aria-label="Waiting views">

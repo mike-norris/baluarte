@@ -117,7 +117,7 @@ export function visibleNavItems(permissions: readonly string[]): NavItem[] {
 export const navItems: readonly NavItem[] = [
   {
     path: "/",
-    label: "Dashboard",
+    label: "Posture",
     description: "Compliance posture across groups and projects.",
     group: "Overview",
     icon: IconLayoutDashboard,
@@ -125,7 +125,7 @@ export const navItems: readonly NavItem[] = [
   },
   {
     path: "/reviews",
-    label: "Waiting for you",
+    label: "Inbox",
     description: "Every decision and task waiting for you, across all areas.",
     group: "Overview",
     icon: IconInbox,
@@ -197,8 +197,7 @@ export const navItems: readonly NavItem[] = [
   },
   {
     path: "/remediation",
-    label: "Remediation plans",
-    title: "Remediation",
+    label: "Fixes",
     description: "Reviewed plans to fix failing findings, applied to GitLab only once approved.",
     group: "Templates and bulk changes",
     icon: IconTool,
@@ -221,8 +220,7 @@ export const navItems: readonly NavItem[] = [
   },
   {
     path: "/changes",
-    label: "Code changes",
-    title: "Changes",
+    label: "Merged changes",
     description:
       "Merged merge requests and direct pushes, with their review and pipeline evidence.",
     group: "Policies and findings",
@@ -289,8 +287,7 @@ export const navItems: readonly NavItem[] = [
   },
   {
     path: "/compliance",
-    label: "Baluarte compliance",
-    title: "Compliance",
+    label: "Baluarte's own security",
     description: "How Baluarte itself meets SOC 2, ISO 27001 and NIST 800-53 controls.",
     group: "Compliance and evidence",
     icon: IconCertificate,
@@ -356,7 +353,7 @@ export const navItems: readonly NavItem[] = [
   },
   {
     path: "/classifications",
-    label: "Classifications",
+    label: "CapEx/OpEx",
     description:
       "Whether approved time is CapEx or OpEx: proposals, finance decisions and policies.",
     group: "Finance and closing",
@@ -397,7 +394,7 @@ export const navItems: readonly NavItem[] = [
   },
   {
     path: "/dashboards",
-    label: "Dashboards",
+    label: "Metrics",
     description:
       "Delivery (DORA where data exists) and security over time, by project, team or initiative.",
     group: "Reports",

@@ -166,7 +166,7 @@ describe("sign-in page", () => {
 
     const router = renderAt("/sign-in");
 
-    expect(await screen.findByRole("heading", { level: 1, name: "Dashboard" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { level: 1, name: "Posture" })).toBeInTheDocument();
     expect(router.state.location.pathname).toBe("/");
   });
 });

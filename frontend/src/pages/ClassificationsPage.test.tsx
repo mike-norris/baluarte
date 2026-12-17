@@ -112,7 +112,7 @@ describe("ClassificationsPage", () => {
     });
 
     expect(
-      await screen.findByRole("heading", { name: "Classifications", level: 1 }),
+      await screen.findByRole("heading", { name: "CapEx/OpEx", level: 1 }),
     ).toBeInTheDocument();
     expect(await screen.findByText("acme/ops")).toBeInTheDocument();
     expect(screen.getByText(/1.5 h/)).toBeInTheDocument();

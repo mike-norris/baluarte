@@ -219,9 +219,14 @@ describe("settings page", () => {
     await user.click(await within(gitlab).findByRole("button", { name: "Disconnect" }));
     await user.click(within(gitlab).getByRole("button", { name: "Disconnect GitLab" }));
 
-    expect(await within(gitlab).findByText(/GitLab is not connected/)).toBeInTheDocument();
-    expect(within(gitlab).getByText(/GitLab was disconnected/)).toBeInTheDocument();
-    expect(within(gitlab).getByRole("button", { name: "Connect GitLab" })).toBeInTheDocument();
+    expect(await within(gitlab).findByText(/GitLab was disconnected/)).toBeInTheDocument();
+    expect(within(gitlab).getByRole("link", { name: "Connections" })).toHaveAttribute(
+      "href",
+      "/connections",
+    );
+    expect(
+      within(gitlab).queryByRole("button", { name: /Connect GitLab/ }),
+    ).not.toBeInTheDocument();
     const deleted = calls.find((call) => call.init?.method === "DELETE");
     expect((deleted?.init?.headers as Record<string, string>)["X-CSRF-Token"]).toBe(
       admin.csrf_token,

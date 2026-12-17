@@ -27,9 +27,15 @@ export function AccountMenu() {
 
   const handleSignOut = () => {
     setFailed(false);
-    signOut().catch(() => {
-      setFailed(true);
-    });
+    signOut().then(
+      () => {
+        // The header stays mounted, so the menu would still be open for the next person.
+        setOpen(false);
+      },
+      () => {
+        setFailed(true);
+      },
+    );
   };
 
   return (

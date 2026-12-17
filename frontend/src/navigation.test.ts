@@ -10,7 +10,7 @@ describe("navigation by product area", () => {
     }
     expect(navItems.filter((i) => i.group === "Reports").map((i) => i.label)).toEqual([
       "Reports",
-      "Dashboards",
+      "Metrics",
     ]);
   });
 

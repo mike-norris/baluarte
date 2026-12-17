@@ -183,10 +183,10 @@ export function DashboardsPage() {
   return (
     <div className="stack-3">
       <PageHeader
-        title="Dashboards"
+        title="Metrics"
         subtitle="Delivery and security over whole weeks, by project, team or initiative, never by person."
       />
-      <div className="btn-group" role="group" aria-label="Dashboard">
+      <div className="btn-group" role="group" aria-label="Metrics view">
         {NAMES.map((option) => (
           <button
             key={option.key}
@@ -203,7 +203,7 @@ export function DashboardsPage() {
         ))}
       </div>
       <form
-        className={`${cardClass} d-flex flex-wrap align-items-end gap-2`}
+        className={`${cardClass} d-flex flex-row flex-wrap align-items-end gap-2`}
         onSubmit={(event) => {
           event.preventDefault();
         }}

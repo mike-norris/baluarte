@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { describe, expect, it } from "vitest";
 
+import { Offcanvas } from "./Offcanvas";
 import { Picker, type PickerOption } from "./Picker";
 
 const all: PickerOption[] = [
@@ -99,5 +100,46 @@ describe("picker", () => {
 
     await user.type(screen.getByRole("combobox", { name: "Groups" }), "a");
     expect(await screen.findByText("The search failed. Type again to retry.")).toBeInTheDocument();
+  });
+});
+
+describe("picker in a drawer", () => {
+  function InDrawer() {
+    const [open, setOpen] = useState(true);
+    const [selected, setSelected] = useState<PickerOption[]>([]);
+    return (
+      <Offcanvas
+        open={open}
+        title="New change set"
+        onClose={() => {
+          setOpen(false);
+        }}
+      >
+        <Picker
+          label="Groups"
+          name="groups"
+          delayMs={0}
+          search={search}
+          selected={selected}
+          onChange={setSelected}
+        />
+      </Offcanvas>
+    );
+  }
+
+  it("closes only the open list on Escape, then the drawer on a second Escape", async () => {
+    const user = userEvent.setup();
+    render(<InDrawer />);
+
+    await user.click(screen.getByRole("combobox", { name: "Groups" }));
+    await user.keyboard("ac");
+    expect(await screen.findByRole("option", { name: "acme" })).toBeInTheDocument();
+
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("option", { name: "acme" })).not.toBeInTheDocument();
+    expect(screen.getByRole("dialog", { name: "New change set" })).toBeInTheDocument();
+
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("dialog", { name: "New change set" })).not.toBeInTheDocument();
   });
 });

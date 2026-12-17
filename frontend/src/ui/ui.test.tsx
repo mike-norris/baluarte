@@ -7,7 +7,9 @@ import { AuthContext } from "../auth/context";
 import { AsOfContext } from "../asof/context";
 import { routes } from "../routes";
 import { analyst, signedIn } from "../test/api";
+import { formatAge } from "../time";
 import { CapabilityGate, LARGER_SCREEN, type Capability } from "./CapabilityGate";
+import { DataAge } from "./DataAge";
 import { THEME_KEY } from "./theme";
 
 /** Makes matchMedia report a phone (narrow screen) or nothing at all. */
@@ -110,9 +112,40 @@ describe("devices", () => {
       within(nav)
         .getAllByRole("link")
         .map((link) => link.textContent),
-    ).toEqual(["Dashboard", "Waiting for you", "Findings", "Inventory"]);
+    ).toEqual(["Posture", "Inbox", "Findings", "Inventory"]);
     await user.click(within(nav).getByRole("button", { name: "More" }));
     const more = screen.getByRole("dialog", { name: "More" });
     expect(within(more).getByRole("link", { name: "Evidence exports" })).toBeInTheDocument();
+  });
+});
+
+describe("data age", () => {
+  it("says how long ago in the largest whole unit", () => {
+    const now = new Date("2026-12-16T12:00:00Z");
+    expect(formatAge("2026-12-16T11:59:40Z", now)).toBe("just now");
+    expect(formatAge("2026-12-16T11:55:00Z", now)).toBe("5 minutes ago");
+    expect(formatAge("2026-12-16T11:00:00Z", now)).toBe("1 hour ago");
+    expect(formatAge("2026-12-03T18:44:00Z", now)).toBe("12 days ago");
+    expect(formatAge(null, now)).toBe("never");
+  });
+
+  it("stays closed while data is only stale and opens when it cannot be trusted", () => {
+    const { rerender } = render(
+      <DataAge id="a" title="Collection status: Stale" status="stale" verb="collected" at={null}>
+        <p>details</p>
+      </DataAge>,
+    );
+    const group = screen.getByRole("group", { name: "Collection status: Stale" });
+    expect(group).not.toHaveAttribute("open");
+    expect(group).toHaveTextContent("· never collected");
+
+    rerender(
+      <DataAge id="a" title="Collection status: Failed" status="failed" verb="collected" at={null}>
+        <p>details</p>
+      </DataAge>,
+    );
+    expect(screen.getByRole("group", { name: "Collection status: Failed" })).toHaveAttribute(
+      "open",
+    );
   });
 });

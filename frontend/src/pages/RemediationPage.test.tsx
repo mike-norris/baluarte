@@ -171,7 +171,7 @@ describe("remediation plans list", () => {
     renderAt("/remediation");
 
     const table = await screen.findByRole("table", {
-      name: "Remediation plans",
+      name: "Fix plans",
     });
     expect(
       screen.getByRole("region", {
@@ -188,7 +188,7 @@ describe("remediation plans list", () => {
       "/remediation/new",
     );
     const nav = screen.getByRole("navigation", { name: "Primary" });
-    expect(within(nav).getByRole("link", { name: "Remediation plans" })).toBeInTheDocument();
+    expect(within(nav).getByRole("link", { name: "Fixes" })).toBeInTheDocument();
   });
 
   it("does not offer creation without the planning permission", async () => {
@@ -209,7 +209,7 @@ describe("remediation plans list", () => {
     });
     const router = renderAt("/remediation");
 
-    await screen.findByRole("table", { name: "Remediation plans" });
+    await screen.findByRole("table", { name: "Fix plans" });
     await user.selectOptions(screen.getByRole("combobox", { name: "State" }), "approved");
     await user.click(screen.getByRole("button", { name: "Apply filter" }));
 

@@ -4,7 +4,7 @@ import { RouterProvider, createMemoryRouter } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { navItems, navTitle } from "./navigation";
-import { routes } from "./routes";
+import { NAME_ADDRESSES, routes } from "./routes";
 import { analyst, signedIn } from "./test/api";
 
 function renderAt(path: string) {
@@ -74,9 +74,7 @@ describe("navigation", () => {
       "aria-current",
       "page",
     );
-    expect(within(nav).getByRole("link", { name: "Dashboard" })).not.toHaveAttribute(
-      "aria-current",
-    );
+    expect(within(nav).getByRole("link", { name: "Posture" })).not.toHaveAttribute("aria-current");
   });
 
   it("navigates between sections", async () => {
@@ -97,14 +95,20 @@ describe("navigation", () => {
     ).toBeInTheDocument();
   });
 
+  it.each(Object.entries(NAME_ADDRESSES))("opens %s at %s, keeping the query", async (path, to) => {
+    const router = renderAt(`${path}?state=open`);
+
+    await vi.waitFor(() => {
+      expect(router.state.location.pathname).toBe(to);
+    });
+    expect(router.state.location.search).toBe("?state=open");
+  });
+
   it("shows a not-found page for unknown paths", () => {
     renderAt("/does-not-exist");
 
     expect(screen.getByRole("heading", { level: 1, name: "Page not found" })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Return to the dashboard" })).toHaveAttribute(
-      "href",
-      "/",
-    );
+    expect(screen.getByRole("link", { name: "Return to Posture" })).toHaveAttribute("href", "/");
   });
 
   it("offers a skip link to the main landmark", () => {

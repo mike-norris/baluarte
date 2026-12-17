@@ -1,3 +1,5 @@
+import { IconEyeExclamation } from "@tabler/icons-react";
+
 import type { Population } from "../api/gitlab";
 import { useFreshness } from "./context";
 
@@ -10,9 +12,16 @@ export function PopulationNote({ population }: { population?: Population | null 
   return (
     <p
       aria-label="Inventory coverage"
-      className={limited ? "alert alert-warning text-body" : "text-secondary mb-3"}
+      className="d-flex align-items-start gap-2 text-secondary small mb-3"
     >
-      {shown.statement}
+      {limited && (
+        <IconEyeExclamation
+          size={16}
+          className="flex-shrink-0 mt-1 text-warning"
+          aria-hidden="true"
+        />
+      )}
+      <span>{shown.statement}</span>
     </p>
   );
 }

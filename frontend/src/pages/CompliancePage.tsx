@@ -600,7 +600,7 @@ export function CompliancePage() {
       <div>
         <PageHeader
           pretitle="Compliance and evidence"
-          title="Compliance"
+          title="Baluarte's own security"
           subtitle="How Baluarte itself meets the frameworks in its operating profile."
         />
       </div>

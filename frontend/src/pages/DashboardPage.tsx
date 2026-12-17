@@ -20,9 +20,10 @@ import { AsOfResult } from "../asof/AsOfResult";
 import { outcomeLabels, outcomeMeaning, severityLabels } from "../findings/format";
 import { useFreshness } from "../freshness/context";
 import { PopulationNote } from "../freshness/PopulationNote";
-import { freshnessColor, needsAttention, statusLabel } from "../freshness/status";
+import { needsAttention, statusLabel } from "../freshness/status";
 import { APPLY_VIEW } from "../policies/format";
 import { formatTime } from "../time";
+import { DataAge } from "../ui/DataAge";
 import { KpiCard } from "../ui/KpiCard";
 import { Loading } from "../ui/Loading";
 import { PageHeader } from "../ui/PageHeader";
@@ -51,14 +52,13 @@ function EvaluationStatus() {
   const report = freshness.evaluation;
   const attention = needsAttention(signal.status);
   return (
-    <section
-      aria-labelledby="evaluation-status"
-      className={`card card-body mb-3 border-${freshnessColor[signal.status]}`}
+    <DataAge
+      id="evaluation-status"
+      title={`Evaluation status: ${statusLabel("evaluation", signal.status)}`}
+      status={signal.status}
+      verb="evaluated"
+      at={report?.last_success_at ?? signal.lastSuccessAt}
     >
-      <h2 id="evaluation-status" className="card-title d-flex align-items-center gap-2 mb-1">
-        <span className={`status-dot status-${freshnessColor[signal.status]}`} aria-hidden="true" />
-        {`Evaluation status: ${statusLabel("evaluation", signal.status)}`}
-      </h2>
       {freshness.evaluationError ? (
         <p role="alert" className="mb-0">
           {`Evaluation status could not be checked: ${freshness.evaluationError.message}`}
@@ -89,7 +89,7 @@ function EvaluationStatus() {
           </ul>
         </>
       )}
-    </section>
+    </DataAge>
   );
 }
 
@@ -384,7 +384,7 @@ export function DashboardPage() {
     <section aria-labelledby="page-title">
       <PageHeader
         pretitle="Overview"
-        title="Dashboard"
+        title="Posture"
         subtitle="Compliance posture across groups and projects."
         actions={
           <Link to="/findings" className="btn">

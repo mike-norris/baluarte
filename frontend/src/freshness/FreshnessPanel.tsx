@@ -1,6 +1,7 @@
 import type { CollectionKind, FreshnessReport } from "../api/gitlab";
 import { formatTime } from "../time";
-import { freshnessColor, freshnessLabels, needsAttention } from "./status";
+import { DataAge } from "../ui/DataAge";
+import { freshnessLabels, needsAttention } from "./status";
 
 const kinds: { kind: CollectionKind; label: string }[] = [
   { kind: "projects", label: "Projects" },
@@ -41,15 +42,19 @@ export function FreshnessPanel({ report }: { report: FreshnessReport }) {
     );
   }
   const urgent = needsAttention(report.status);
+  const oldestSuccess = Object.values(report.collections)
+    .map((entry) => entry.last_success_at)
+    .filter((at): at is string => at !== null)
+    .sort()[0];
   return (
-    <section
-      aria-labelledby="freshness-title"
-      className={`alert alert-${freshnessColor[report.status]} text-body`}
+    <DataAge
+      id="freshness-title"
+      title={`Collection status: ${freshnessLabels[report.status]}`}
+      status={report.status}
+      verb="collected"
+      at={oldestSuccess ?? null}
     >
-      <h2 id="freshness-title" className="alert-title h4">
-        Collection status: {freshnessLabels[report.status]}
-      </h2>
-      <p className="mt-1" role={urgent ? "alert" : undefined}>
+      <p className="mb-0" role={urgent ? "alert" : undefined}>
         {headline(report)}
       </p>
       <dl className="row g-2 mt-2 mb-0">
@@ -80,6 +85,6 @@ export function FreshnessPanel({ report }: { report: FreshnessReport }) {
           );
         })}
       </dl>
-    </section>
+    </DataAge>
   );
 }
