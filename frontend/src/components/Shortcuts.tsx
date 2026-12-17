@@ -2,13 +2,15 @@ import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router";
 
 import { Dialog } from "../ui/Dialog";
+import { nextTask } from "../waiting/order";
+import { WAITING_PATH } from "../waiting/path";
 import { JUMP_SEARCH_ID } from "./JumpSearch";
 
 /** `g` followed by one of these keys opens the page. */
 export const goTo: Record<string, { path: string; label: string }> = {
   h: { path: "/", label: "Home" },
   d: { path: "/posture", label: "Posture" },
-  r: { path: "/reviews", label: "Inbox" },
+  r: { path: "/inbox", label: "Inbox" },
   f: { path: "/findings", label: "Findings" },
 };
 
@@ -24,6 +26,21 @@ function ignored(event: KeyboardEvent): boolean {
     ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName) ||
     target.closest('[role="dialog"]') !== null
   );
+}
+
+/** Focus, never press, the page's Approve control, so a decision is still a deliberate Enter. */
+function focusApprove(): boolean {
+  const control = [...document.querySelectorAll<HTMLElement>("main button, main a")].find(
+    (element) =>
+      /^approve\b/i.test(
+        (element.getAttribute("aria-label") ?? element.textContent ?? "").trim(),
+      ) &&
+      !(element as HTMLButtonElement).disabled &&
+      element.closest("[hidden], details:not([open])") === null,
+  );
+  if (!control) return false;
+  control.focus();
+  return true;
 }
 
 /** Focus the first link or button of the next (1) or previous (-1) list row. */
@@ -85,6 +102,11 @@ export function Shortcuts({ paths }: { paths: ReadonlySet<string> }) {
           event.preventDefault();
           input.focus();
         }
+      } else if (event.key === "a") {
+        if (focusApprove()) event.preventDefault();
+      } else if (event.key === "n" && window.location.pathname !== WAITING_PATH) {
+        event.preventDefault();
+        void navigate(nextTask(window.location.pathname + window.location.search) ?? WAITING_PATH);
       } else if (event.key === "j" || event.key === "k") {
         if (moveRow(event.key === "j" ? 1 : -1)) event.preventDefault();
       } else if (event.key === "?") {
@@ -129,6 +151,14 @@ export function Shortcuts({ paths }: { paths: ReadonlySet<string> }) {
         <dd className="mb-0">
           Next or previous row in a list, such as the Inbox; <kbd>Enter</kbd> opens or acts on it
         </dd>
+        <dt>
+          <kbd>a</kbd>
+        </dt>
+        <dd className="mb-0">On a task, move to its Approve button; press Enter to approve</dd>
+        <dt>
+          <kbd>n</kbd>
+        </dt>
+        <dd className="mb-0">Open your next task from the Inbox</dd>
         <dt>
           <kbd>?</kbd>
         </dt>

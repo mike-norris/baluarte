@@ -3,3 +3,11 @@
 
 @import "@tabler/core/dist/css/tabler.min.css" layer(tabler);
 @import "./ui/app.css" layer(app);
+
+/* A control pointed at by a help "Show me" link. */
+.help-highlight {
+  outline: 3px solid var(--tblr-primary);
+  outline-offset: 4px;
+  border-radius: var(--tblr-border-radius);
+  transition: outline-color 0.3s;
+}

@@ -75,7 +75,7 @@ afterEach(() => {
 describe("compliance page", () => {
   it("shows auditors the posture, problems first, with the selected framework's references", async () => {
     api(auditor);
-    renderAt("/compliance");
+    renderAt("/own-security");
 
     const list = await screen.findByRole("list", { name: "Controls" });
     const items = within(list).getAllByRole("listitem");
@@ -103,7 +103,7 @@ describe("compliance page", () => {
   it("explains how to fix a control and shows its evidence", async () => {
     api(auditor);
     const user = userEvent.setup();
-    renderAt("/compliance");
+    renderAt("/own-security");
 
     const [first] = await screen.findAllByText(/Details and how to fix/, {
       selector: "summary",
@@ -153,7 +153,7 @@ describe("compliance page", () => {
       },
     );
     const user = userEvent.setup();
-    renderAt("/compliance");
+    renderAt("/own-security");
 
     const list = await screen.findByRole("list", { name: "Controls" });
     const backups = within(list).getAllByRole("listitem")[1];
@@ -179,7 +179,7 @@ describe("compliance page", () => {
 
   it("prompts an administrator to choose a profile when none is chosen", async () => {
     api(admin, () => posture({ configured: false, frameworks: [] }));
-    renderAt("/compliance");
+    renderAt("/own-security");
 
     expect(await screen.findByText("No compliance profile has been chosen.")).toBeVisible();
     const prompt = screen.getByRole("alert");
@@ -192,7 +192,7 @@ describe("compliance page", () => {
 
   it("tells an auditor to ask an administrator when no profile is chosen", async () => {
     api(auditor, () => posture({ configured: false, frameworks: [] }));
-    renderAt("/compliance");
+    renderAt("/own-security");
 
     expect(await screen.findByText(/Ask a Baluarte administrator/)).toBeVisible();
   });
@@ -230,7 +230,7 @@ describe("compliance page", () => {
       "GET /api/v1/compliance/backups": () => json(backups()),
     });
     const user = userEvent.setup();
-    renderAt("/compliance");
+    renderAt("/own-security");
 
     const list = await screen.findByRole("list", { name: "Controls" });
     const [tls, logs] = within(list).getAllByRole("listitem") as [HTMLElement, HTMLElement];
@@ -283,7 +283,7 @@ describe("compliance services and backups", () => {
       },
     );
     const user = userEvent.setup();
-    renderAt("/compliance");
+    renderAt("/own-security");
 
     const list = await screen.findByRole("list", { name: "Services" });
     const [backup, shipping] = within(list).getAllByRole("listitem") as [HTMLElement, HTMLElement];
@@ -346,7 +346,7 @@ describe("compliance services and backups", () => {
           ),
       },
     );
-    renderAt("/compliance");
+    renderAt("/own-security");
 
     const panel = await screen.findByRole("region", { name: "Backups" });
     expect(panel).toHaveTextContent("Expected at least every 24 hours.");
@@ -392,7 +392,7 @@ describe("compliance services and backups", () => {
           ),
       },
     );
-    renderAt("/compliance");
+    renderAt("/own-security");
 
     const panel = await screen.findByRole("region", { name: "Backups" });
     expect(panel).toHaveTextContent("encrypted, copied off site.");
@@ -432,7 +432,7 @@ describe("compliance services and backups", () => {
           ),
       },
     );
-    renderAt("/compliance");
+    renderAt("/own-security");
 
     const panel = await screen.findByRole("region", { name: "Backups" });
     const rows = within(within(panel).getByRole("table", { name: "Restore tests" })).getAllByRole(
@@ -447,7 +447,7 @@ describe("compliance services and backups", () => {
 
   it("says when no backup has been reported", async () => {
     api(auditor);
-    renderAt("/compliance");
+    renderAt("/own-security");
 
     const panel = await screen.findByRole("region", { name: "Backups" });
     expect(panel).toHaveTextContent("No successful backup has been reported.");
@@ -480,7 +480,7 @@ describe("compliance exceptions", () => {
       },
     );
     const user = userEvent.setup();
-    renderAt("/compliance");
+    renderAt("/own-security");
 
     const table = await screen.findByRole("table", {
       name: "Exceptions to the compliance profile",
@@ -515,7 +515,7 @@ describe("compliance exceptions", () => {
       },
     );
     const user = userEvent.setup();
-    renderAt("/compliance");
+    renderAt("/own-security");
 
     const table = await screen.findByRole("table", {
       name: "Exceptions to the compliance profile",
@@ -543,7 +543,7 @@ describe("compliance exceptions", () => {
       },
     );
     const user = userEvent.setup();
-    renderAt("/compliance");
+    renderAt("/own-security");
 
     await user.click(await screen.findByRole("button", { name: /Revoke/ }));
     expect(calls.some((call) => call.url.endsWith("/revoke"))).toBe(false);
@@ -563,7 +563,7 @@ describe("compliance exceptions", () => {
       },
     );
     const user = userEvent.setup();
-    renderAt("/compliance");
+    renderAt("/own-security");
 
     await user.click(await screen.findByRole("button", { name: "Request an exception" }));
     const form = screen.getByRole("form", { name: "Request an exception" });
@@ -613,7 +613,7 @@ describe("compliance banner", () => {
     expect(banner).toHaveTextContent("(SOC 2 Type II): 1 not met, 1 awaiting attestation.");
     expect(screen.getByRole("link", { name: "Review compliance" })).toHaveAttribute(
       "href",
-      "/compliance",
+      "/own-security",
     );
   });
 
@@ -664,6 +664,6 @@ describe("compliance banner", () => {
     });
     renderAt("/governance/changes");
     await screen.findByRole("navigation", { name: "Primary" });
-    expect(calls.some((call) => call.url.includes("/compliance/"))).toBe(false);
+    expect(calls.some((call) => call.url.includes("/own-security/"))).toBe(false);
   });
 });

@@ -30,7 +30,7 @@ const AWARE: readonly RegExp[] = [
   /^\/findings(\/[^/]+)?\/?$/,
   /^\/controls(\/[^/]+\/[^/]+)?\/?$/,
   /^\/inventory\/projects\/[^/]+\/?$/,
-  /^\/changes(\/[^/]+)?\/?$/,
+  /^\/merged-changes(\/[^/]+)?\/?$/,
   /^\/labels\/?$/,
   /^\/labels\/owners\/[^/]+\/[^/]+\/?$/,
   /^\/manager\/?$/,

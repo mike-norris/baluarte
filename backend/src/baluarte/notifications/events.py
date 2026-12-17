@@ -546,14 +546,15 @@ def compose_expiring(db: Session, now: datetime, base: str | None = None) -> int
     return notification_id
 
 
-def _results(db: Session) -> tuple[datetime | None, dict[str, int]]:
+def _results(db: Session, before: datetime | None = None) -> tuple[datetime | None, dict[str, int]]:
+    """The latest successful run's results, or the latest that started before ``before``."""
     from baluarte.scope.exclusions import coverage
 
+    query = select(EvaluationRun).where(EvaluationRun.status == "succeeded")
+    if before is not None:
+        query = query.where(EvaluationRun.started_at < before)
     run = db.scalars(
-        select(EvaluationRun)
-        .where(EvaluationRun.status == "succeeded")
-        .order_by(EvaluationRun.started_at.desc(), EvaluationRun.id.desc())
-        .limit(1)
+        query.order_by(EvaluationRun.started_at.desc(), EvaluationRun.id.desc()).limit(1)
     ).first()
     if run is None:
         return None, {}
@@ -593,6 +594,16 @@ def compose_digest(db: Session, now: datetime, base: str | None = None) -> int |
     if not channels or exists(db, key):
         return None
     evaluated_at, results = _results(db)
+    week_ago = now - timedelta(days=7)
+    _, week_ago_results = _results(db, week_ago)
+    opened = db.scalar(
+        select(func.count()).where(Finding.first_seen_at >= week_ago, Finding.first_seen_at < now)
+    )
+    fixed = db.scalar(
+        select(func.count()).where(
+            Finding.state == "resolved", Finding.resolved_at >= week_ago, Finding.resolved_at < now
+        )
+    )
     findings = {
         str(severity): int(count)
         for severity, count in db.execute(
@@ -613,6 +624,9 @@ def compose_digest(db: Session, now: datetime, base: str | None = None) -> int |
         queue=queue,
         queue_partial=partial,
         expiring=expiring(db, now),
+        opened=int(opened or 0),
+        fixed=int(fixed or 0),
+        week_ago_results=week_ago_results,
     )
     message = messages.weekly_digest(base if base is not None else messages.public_url(), digest)
     return record(db, "weekly_digest", key, message, channels)

@@ -69,18 +69,18 @@ function OldEditorLink() {
 const pages: Partial<Record<string, ReactNode>> = {
   "/": page(() => import("./pages/HomePage"), "HomePage"),
   "/posture": <DashboardPage />,
-  "/reviews": page(() => import("./pages/ReviewsPage"), "ReviewsPage"),
+  "/inbox": page(() => import("./pages/ReviewsPage"), "ReviewsPage"),
   "/inventory": page(() => import("./pages/InventoryPage"), "InventoryPage"),
   "/findings": page(() => import("./pages/FindingsPage"), "FindingsPage"),
-  "/changes": page(() => import("./pages/ChangesPage"), "ChangesPage"),
+  "/merged-changes": page(() => import("./pages/ChangesPage"), "ChangesPage"),
   "/labels": page(() => import("./pages/LabelsPage"), "LabelsPage"),
   "/manager": page(() => import("./pages/ManagerPage"), "ManagerPage"),
   "/evidence": page(() => import("./pages/EvidencePage"), "EvidencePage"),
   "/controls": page(() => import("./pages/ControlsPage"), "ControlsPage"),
   "/exceptions": page(() => import("./pages/ExceptionsPage"), "ExceptionsPage"),
-  "/remediation": page(() => import("./pages/RemediationPage"), "RemediationPage"),
+  "/fixes": page(() => import("./pages/RemediationPage"), "RemediationPage"),
   [GOVERNANCE]: page(() => import("./pages/BaselinesPage"), "BaselinesPage"),
-  "/compliance": page(() => import("./pages/CompliancePage"), "CompliancePage"),
+  "/own-security": page(() => import("./pages/CompliancePage"), "CompliancePage"),
   "/audit-log": page(() => import("./pages/AuditLogPage"), "AuditLogPage"),
   "/register": page(() => import("./pages/RegisterPage"), "RegisterPage"),
   "/evidence-items": page(() => import("./pages/EvidenceItemsPage"), "EvidenceItemsPage"),
@@ -98,29 +98,41 @@ const pages: Partial<Record<string, ReactNode>> = {
   "/capacity": page(() => import("./pages/CapacityPage"), "CapacityPage"),
   "/portfolio-costs": page(() => import("./pages/PortfolioCostsPage"), "PortfolioCostsPage"),
   "/reports": page(() => import("./pages/ReportsPage"), "ReportsPage"),
-  "/dashboards": page(() => import("./pages/DashboardsPage"), "DashboardsPage"),
+  "/metrics": page(() => import("./pages/DashboardsPage"), "DashboardsPage"),
   "/reconciliation": page(() => import("./pages/ReconciliationPage"), "ReconciliationPage"),
-  "/classifications": page(() => import("./pages/ClassificationsPage"), "ClassificationsPage"),
+  "/capex-opex": page(() => import("./pages/ClassificationsPage"), "ClassificationsPage"),
   "/my-time": page(() => import("./pages/MyTimePage"), "MyTimePage"),
   "/timesheets": page(() => import("./pages/TimesheetsPage"), "TimesheetsPage"),
   "/settings": page(() => import("./pages/SettingsPage"), "SettingsPage"),
   "/help": page(() => import("./pages/HelpPage"), "HelpPage"),
 };
 
-/** Addresses spelled like the menu names, for people who type them, and where each page is. */
+/** Redirects from menu names people type and from pages' old addresses. */
 export const NAME_ADDRESSES: Record<string, string> = {
-  "/inbox": "/reviews",
-  "/waiting": "/reviews",
+  "/waiting": "/inbox",
   "/templates": TEMPLATES_VIEW,
   "/change-sets": CHANGE_SETS_VIEW,
   "/baselines": GOVERNANCE,
-  "/fixes": "/remediation",
-  "/merged-changes": "/changes",
-  "/capex-opex": "/classifications",
-  "/metrics": "/dashboards",
   "/label-plans": "/labels/plans",
-  "/own-security": "/compliance",
+  "/reviews": "/inbox",
+  "/remediation": "/fixes",
+  "/changes": "/merged-changes",
+  "/classifications": "/capex-opex",
+  "/dashboards": "/metrics",
+  "/compliance": "/own-security",
 };
+
+/** Old addresses with something after them, such as /remediation/12, kept working. */
+const OLD_PREFIXES: Record<string, string> = {
+  "/remediation": "/fixes",
+  "/changes": "/merged-changes",
+};
+
+/** Swaps an old address prefix for the new one, keeping the rest, the query and the hash. */
+function NewPrefix({ from, to }: { from: string; to: string }) {
+  const { pathname, search, hash } = useLocation();
+  return <Navigate to={`${to}${pathname.slice(from.length)}${search}${hash}`} replace />;
+}
 
 /** A redirect that keeps the query string, so filters in a typed or shared address survive. */
 function KeepQuery({ to }: { to: string }) {
@@ -168,7 +180,7 @@ export const routes: RouteObject[] = [
             element: page(() => import("./pages/FindingDetailPage"), "FindingDetailPage"),
           },
           {
-            path: "/changes/:changeId",
+            path: "/merged-changes/:changeId",
             element: page(() => import("./pages/ChangeDetailPage"), "ChangeDetailPage"),
           },
           {
@@ -240,11 +252,11 @@ export const routes: RouteObject[] = [
             element: page(() => import("./pages/HelpPage"), "HelpTopicPage"),
           },
           {
-            path: "/remediation/new",
+            path: "/fixes/new",
             element: page(() => import("./pages/RemediationNewPage"), "RemediationNewPage"),
           },
           {
-            path: "/remediation/:planId",
+            path: "/fixes/:planId",
             element: page(() => import("./pages/RemediationPlanPage"), "RemediationPlanPage"),
           },
           {
@@ -303,6 +315,10 @@ export const routes: RouteObject[] = [
           ...Object.entries(NAME_ADDRESSES).map(([path, to]): RouteObject => ({
             path,
             element: <KeepQuery to={to} />,
+          })),
+          ...Object.entries(OLD_PREFIXES).map(([from, to]): RouteObject => ({
+            path: `${from}/*`,
+            element: <NewPrefix from={from} to={to} />,
           })),
           { path: "/policies", element: <Navigate to={GOVERNANCE} replace /> },
           { path: "/policies/:name", element: <OldBaselineLink /> },

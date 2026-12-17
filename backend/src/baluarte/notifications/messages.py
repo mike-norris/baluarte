@@ -7,7 +7,7 @@ a message says where to look instead of linking.
 
 import html
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import UTC, date, datetime
 
 from baluarte.notifications.channels import Message
@@ -31,10 +31,10 @@ KIND_TEXT: dict[str, tuple[str, str]] = {
 # Where each kind that expires is listed.
 EXPIRING_PATH: dict[str, str] = {
     "exception": "/exceptions",
-    "control_exception": "/compliance",
+    "control_exception": "/own-security",
     "label_plan": "/labels/plans",
     "issue_plan": "/time/issue-plans",
-    "remediation_plan": "/remediation",
+    "remediation_plan": "/fixes",
 }
 
 
@@ -316,7 +316,7 @@ def _expiring_lines(base: str | None, expiring: Mapping[str, int]) -> list[Line]
     return [
         Line(
             _kind(count, kind),
-            link(base, EXPIRING_PATH.get(kind, "/reviews")),
+            link(base, EXPIRING_PATH.get(kind, "/inbox")),
         )
         for kind, count in expiring.items()
         if count
@@ -340,7 +340,7 @@ def review_waiting(
                 [
                     Line(
                         ("at least " if kind in partial else "") + _kind(count, kind),
-                        link(base, "/reviews"),
+                        link(base, "/inbox"),
                     )
                     for kind, count in waiting.items()
                     if count
@@ -375,21 +375,59 @@ class Digest:
     queue: Mapping[str, int]
     queue_partial: Sequence[str]
     expiring: Mapping[str, int]
+    # What changed over the week, as "since your last visit" shows it on Home.
+    opened: int = 0
+    fixed: int = 0
+    week_ago_results: Mapping[str, int] = field(default_factory=dict)
+
+
+def pass_share(results: Mapping[str, int]) -> float | None:
+    """Passing results as a share of all results, or None when there are none."""
+    total = sum(results.values())
+    return results.get("pass", 0) / total if total else None
+
+
+def _week_lines(base: str | None, digest: Digest) -> list[Line]:
+    lines = [
+        Line(_plural(digest.opened, "new finding"), link(base, "/findings?state=open")),
+        Line(
+            _plural(digest.fixed, "finding fixed", "findings fixed"),
+            link(base, "/findings?state=resolved"),
+        ),
+    ]
+    now, before = pass_share(digest.results), pass_share(digest.week_ago_results)
+    if now is not None and before is not None:
+        change = round((now - before) * 100, 1)
+        if change > 0:
+            trend = f"up {change:g} points"
+        elif change < 0:
+            trend = f"down {-change:g} points"
+        else:
+            trend = "no change"
+        lines.append(
+            Line(
+                f"rules passing: {now * 100:.0f}%, {trend} from a week ago", link(base, "/posture")
+            )
+        )
+    elif now is not None:
+        lines.append(Line(f"rules passing: {now * 100:.0f}%; no evaluation a week ago to compare"))
+    return lines
 
 
 def weekly_digest(base: str | None, digest: Digest) -> Message:
     sections = []
     if digest.evaluated_at is None:
-        rules = [Line("No evaluation has finished yet", link(base, "/"))]
+        rules = [Line("No evaluation has finished yet", link(base, "/posture"))]
     else:
         rules = [
             Line(
                 ", ".join(f"{count} {outcome}" for outcome, count in digest.results.items())
                 or "no results",
-                link(base, "/"),
+                link(base, "/posture"),
             ),
             Line(f"latest evaluation finished at {_when(digest.evaluated_at)} (UTC)"),
         ]
+    sections.append(Section("This week", _week_lines(base, digest)))
     sections.append(Section("Rule results", rules))
     open_total = sum(digest.findings.values())
     sections.append(
@@ -403,16 +441,16 @@ def weekly_digest(base: str | None, digest: Digest) -> Message:
     )
     if digest.controls_error:
         controls = [
-            Line("The compliance posture could not be evaluated", link(base, "/compliance"))
+            Line("The compliance posture could not be evaluated", link(base, "/own-security"))
         ]
     elif digest.controls is None:
-        controls = [Line("No compliance framework is selected", link(base, "/compliance"))]
+        controls = [Line("No compliance framework is selected", link(base, "/own-security"))]
     else:
         controls = [
-            Line(f"{digest.controls.get('not_met', 0)} not met", link(base, "/compliance")),
+            Line(f"{digest.controls.get('not_met', 0)} not met", link(base, "/own-security")),
             Line(
                 f"{digest.controls.get('needs_attestation', 0)} awaiting attestation",
-                link(base, "/compliance"),
+                link(base, "/own-security"),
             ),
         ]
     sections.append(Section("Controls", controls))
@@ -423,12 +461,12 @@ def weekly_digest(base: str | None, digest: Digest) -> Message:
             [
                 Line(
                     ("at least " if kind in digest.queue_partial else "") + _kind(count, kind),
-                    link(base, "/reviews"),
+                    link(base, "/inbox"),
                 )
                 for kind, count in digest.queue.items()
                 if count
             ]
-            or [Line("nothing waiting", link(base, "/reviews"))],
+            or [Line("nothing waiting", link(base, "/inbox"))],
         )
     )
     soon = _expiring_lines(base, digest.expiring)

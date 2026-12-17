@@ -27,8 +27,8 @@ export const actions: readonly Action[] = [
   {
     label: "Plan a fix",
     words: "remediation repair",
-    section: "/remediation",
-    to: "/remediation/new",
+    section: "/fixes",
+    to: "/fixes/new",
   },
   {
     label: "New change set",

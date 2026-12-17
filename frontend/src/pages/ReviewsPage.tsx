@@ -1,4 +1,5 @@
 import { IconInbox } from "@tabler/icons-react";
+import { useEffect } from "react";
 import { Link, useSearchParams } from "react-router";
 
 import { useLoad } from "../api/useLoad";
@@ -20,6 +21,7 @@ import { Notice } from "../ui/Notice";
 import { PageHeader } from "../ui/PageHeader";
 import { ResponsiveTable, type Column } from "../ui/ResponsiveTable";
 import { loadWaiting, taskActions, taskHref, taskLabels, type Task } from "../waiting/api";
+import { rememberOrder } from "../waiting/order";
 import { WAITING_PATH } from "../waiting/path";
 
 type View = "waiting" | "mine";
@@ -151,6 +153,13 @@ function summary(decisions: number, tasks: number, overdue: number): string {
 
 function WaitingView({ userId }: { userId: number }) {
   const waiting = useLoad(`waiting@${String(userId)}`, loadWaiting);
+  useEffect(() => {
+    if (!waiting.data) return;
+    rememberOrder([
+      ...byWhen(waiting.data.tasks).flatMap(([, group]) => group.map(taskHref)),
+      ...waiting.data.decisions.map((item) => item.href),
+    ]);
+  }, [waiting.data]);
   if (waiting.error) {
     return (
       <div className="card">

@@ -717,7 +717,7 @@ def test_the_review_reminder_counts_old_items_once_a_day(
     assert quiet.subject == "[Baluarte] Nothing waiting for review"
     assert reminder.dedup_key == f"review:{later.date().isoformat()}"
     assert reminder.subject == "[Baluarte] 1 item waiting for review"
-    assert f"1 baseline change: {BASE}/reviews" in reminder.body_text
+    assert f"1 baseline change: {BASE}/inbox" in reminder.body_text
     assert "user-1" not in reminder.body_text and "@" not in reminder.body_text
     assert [(d.notification_id, d.channel) for d in deliveries(engine)] == [
         (reminder.id, "email"),
@@ -770,12 +770,38 @@ def test_the_weekly_digest_states_the_posture_once_a_week(
     assert digest.dedup_key == "digest:2026-W47"
     assert digest.subject == "[Baluarte] Weekly digest 2026-W47"
     text_body = digest.body_text
+    assert "This week" in text_body and "new finding" in text_body
     assert "Rule results" in text_body and "1 pass, 1 fail" in text_body
     assert "Open findings: 1" in text_body and "1 high" in text_body
     assert "No compliance framework is selected" in text_body
     assert "Review queue: 0" in text_body
     assert f"{BASE}/findings" in text_body
     assert "<ul>" in digest.body_html and "@" not in text_body
+
+
+def test_the_weekly_digest_says_what_changed_this_week() -> None:
+    digest = messages.Digest(
+        week="2026-W51",
+        evaluated_at=None,
+        results={"pass": 82, "fail": 18},
+        findings={},
+        controls=None,
+        controls_error=False,
+        queue={},
+        queue_partial=[],
+        expiring={},
+        opened=3,
+        fixed=1,
+        week_ago_results={"pass": 79, "fail": 21},
+    )
+
+    text_body = messages.weekly_digest(BASE, digest).text
+
+    assert f"3 new findings: {BASE}/findings?state=open" in text_body
+    assert f"1 finding fixed: {BASE}/findings?state=resolved" in text_body
+    assert f"rules passing: 82%, up 3 points from a week ago: {BASE}/posture" in text_body
+    first_run = messages.Digest(**{**digest.__dict__, "week_ago_results": {}})
+    assert "no evaluation a week ago to compare" in messages.weekly_digest(BASE, first_run).text
 
 
 def test_messages_without_an_address_leave_links_out() -> None:

@@ -678,7 +678,7 @@ export function RemediationPlanPage() {
   return (
     <section aria-labelledby="page-title">
       <PageHeader
-        pretitle={<Link to="/remediation">All remediation plans</Link>}
+        pretitle={<Link to="/fixes">All remediation plans</Link>}
         title={valid ? `Remediation plan ${planId}` : "Remediation plan"}
       />
       <DryRunNotice />

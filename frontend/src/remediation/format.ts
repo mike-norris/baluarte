@@ -180,7 +180,7 @@ export function findingsPlanLink(filters: FindingFilters): PlanLink | null {
   if (filters.overdue !== undefined) dropped.push("overdue");
   if (filters.owner) dropped.push("owner");
   return {
-    href: `/remediation/new?${writePlanScope(scope).toString()}`,
+    href: `/fixes/new?${writePlanScope(scope).toString()}`,
     dropped,
   };
 }

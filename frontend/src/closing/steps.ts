@@ -26,7 +26,7 @@ export function closeSteps(month: string, totals: CostTotals, today: string): Cl
       label: "Every cost is classified",
       done: Number(totals.provisional) === 0,
       detail: `${totals.provisional} is provisional until it is classified as CapEx or OpEx.`,
-      to: "/classifications",
+      to: "/capex-opex",
     },
   ];
 }

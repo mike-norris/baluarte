@@ -96,7 +96,7 @@ describe("waiting for you", () => {
       partial: [],
     });
     const user = userEvent.setup();
-    renderAt("/reviews");
+    renderAt("/inbox");
 
     const waiting = await screen.findByRole("table", { name: "Decisions waiting for you" });
     expect(screen.getByText("2 decisions.")).toBeInTheDocument();
@@ -129,7 +129,7 @@ describe("waiting for you", () => {
 
   it("says when nothing is waiting", async () => {
     serve({ items: [item("label_plan", 4, "Label plan 4: 12 steps", 1)], partial: [] });
-    renderAt("/reviews");
+    renderAt("/inbox");
     expect(await screen.findByText("Nothing is waiting for you")).toBeInTheDocument();
   });
 
@@ -146,7 +146,7 @@ describe("waiting for you", () => {
         due_on: "2099-01-01",
       }),
     ]);
-    renderAt("/reviews");
+    renderAt("/inbox");
 
     const tasks = await screen.findByRole("table", { name: "Your tasks: Overdue" });
     const later = screen.getByRole("table", { name: "Your tasks: Later" });
@@ -182,7 +182,7 @@ describe("waiting for you", () => {
       items: [item("scope_exclusion", 5, "Stop monitoring acme/legacy", 2, { expires_at: null })],
       partial: [],
     });
-    renderAt("/reviews");
+    renderAt("/inbox");
     expect(
       await screen.findByRole("link", { name: "Stop monitoring acme/legacy" }),
     ).toHaveAttribute("href", "/governance/changes");
@@ -190,7 +190,7 @@ describe("waiting for you", () => {
 
   it("says which kinds have more waiting than it shows", async () => {
     serve({ items: [item("exception", 2, "Base r1 on acme/api", 2)], partial: ["exception"] });
-    renderAt("/reviews");
+    renderAt("/inbox");
     expect(
       await screen.findByText(/More are waiting than shown here for: exception\./),
     ).toBeInTheDocument();

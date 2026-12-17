@@ -519,14 +519,14 @@ describe("finding detail", () => {
     expect(failing).toHaveTextContent("The first 2 of 3 failing changes.");
     expect(within(failing).getByRole("link", { name: "!44 Bump deps" })).toHaveAttribute(
       "href",
-      "/changes/31",
+      "/merged-changes/31",
     );
     expect(
       within(failing).getByRole("link", { name: "Direct push bbbbbbbb Hotfix" }),
-    ).toHaveAttribute("href", "/changes/32");
+    ).toHaveAttribute("href", "/merged-changes/32");
     expect(
       within(failing).getByRole("link", { name: "Failing changes for this project" }),
-    ).toHaveAttribute("href", "/changes?project=105&outcome=fail");
+    ).toHaveAttribute("href", "/merged-changes?project=105&outcome=fail");
   });
 
   it("does not list failing changes for other rule types", async () => {

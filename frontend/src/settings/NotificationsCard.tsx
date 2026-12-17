@@ -49,7 +49,7 @@ const EVENT_HINT: Record<EventName, string> = {
   review_waiting:
     "Once a day from 08:00 UTC: items waiting longer than the days below, and exceptions and plans expiring within 7 days.",
   weekly_digest:
-    "Mondays from 08:00 UTC: rule results, open findings, controls, the review queue and what expires next week.",
+    "Mondays from 08:00 UTC: what changed this week (new and fixed findings, the pass rate against a week ago), rule results, open findings, controls, the review queue and what expires next week.",
   findings_overdue:
     "Once a day from 08:00 UTC: open findings that passed their deadline since the last notice, each once per deadline.",
   exceptions_expiring:

@@ -521,7 +521,7 @@ describe("compliance profile in settings", () => {
     expect(within(section).getByText("480 minutes (set by the deployment)")).toBeInTheDocument();
     expect(
       within(section).getByRole("link", { name: "See the compliance posture" }),
-    ).toHaveAttribute("href", "/compliance");
+    ).toHaveAttribute("href", "/own-security");
   });
 
   it("asks for a profile when none has been chosen", async () => {

@@ -3,6 +3,7 @@ import { useState } from "react";
 import { Link, useLocation } from "react-router";
 
 import { Offcanvas } from "../ui/Offcanvas";
+import { CloseHelp } from "./ShowMe";
 import { helpTopicFor } from "./topics";
 
 /** The header's help button: this page's topic in a side panel, or the guide's front page. */
@@ -10,6 +11,9 @@ export function HelpButton() {
   const { pathname } = useLocation();
   const [open, setOpen] = useState(false);
   const topic = pathname.startsWith("/help") ? undefined : helpTopicFor(pathname);
+  const close = () => {
+    setOpen(false);
+  };
   if (!topic) {
     return (
       <Link to="/help" className="btn btn-ghost-secondary btn-icon" aria-label="Help" title="Help">
@@ -31,23 +35,12 @@ export function HelpButton() {
       >
         <IconHelp size={18} aria-hidden="true" />
       </button>
-      <Offcanvas
-        open={open}
-        title={`Help: ${topic.title}`}
-        wide
-        onClose={() => {
-          setOpen(false);
-        }}
-      >
+      <Offcanvas open={open} title={`Help: ${topic.title}`} wide onClose={close}>
         <p className="text-secondary">{topic.summary}</p>
-        <div className="help-topic">{topic.body}</div>
-        <Link
-          to={`/help/${topic.slug}`}
-          className="btn mt-3"
-          onClick={() => {
-            setOpen(false);
-          }}
-        >
+        <CloseHelp.Provider value={close}>
+          <div className="help-topic">{topic.body}</div>
+        </CloseHelp.Provider>
+        <Link to={`/help/${topic.slug}`} className="btn mt-3" onClick={close}>
           Open in the guide
         </Link>
       </Offcanvas>

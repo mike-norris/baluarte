@@ -42,7 +42,7 @@ function columns(user: CurrentUser | null): readonly Column<PlanSummary>[] {
       header: "Plan",
       rowHeader: true,
       render: (plan) => (
-        <Link to={`/remediation/${String(plan.id)}`} className="fw-medium">
+        <Link to={`/fixes/${String(plan.id)}`} className="fw-medium">
           {`Plan ${String(plan.id)}`}
         </Link>
       ),
@@ -116,7 +116,7 @@ function Filters({ state }: { state: PlanState | undefined }) {
         Apply filter
       </button>
       {state && (
-        <Link to="/remediation" className="btn btn-ghost-secondary">
+        <Link to="/fixes" className="btn btn-ghost-secondary">
           Clear
         </Link>
       )}
@@ -205,7 +205,7 @@ export function RemediationPage() {
         actions={
           canPlan && (
             <CapabilityGate capability="write">
-              <Link to="/remediation/new" className="btn btn-primary">
+              <Link to="/fixes/new" className="btn btn-primary">
                 Create a dry-run plan
               </Link>
             </CapabilityGate>

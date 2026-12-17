@@ -7,6 +7,23 @@ the API or the database schema; the release notes say how to upgrade.
 
 ## [Unreleased]
 
+### Added
+
+- **Weekly digest: this week** (M26, UX.8): the Monday digest opens with what changed: new
+  findings, findings fixed, and the share of rules passing against a week ago.
+- **"Show me" in help** (M26, UX.8): a help topic can point at the control it describes; the link
+  opens the page and outlines the control for a moment.
+- **Approve and next** (M26, UX.8): on a task's page, `a` moves to its Approve button (Enter still
+  approves) and `n` opens the next task from the Inbox.
+
+### Changed
+
+- **Addresses** (M26, UX.8): renamed pages live at their new addresses: `/inbox`, `/fixes`,
+  `/merged-changes`, `/capex-opex`, `/metrics` and `/own-security`. The old addresses, including
+  `/remediation/<id>` and `/changes/<id>`, redirect, so bookmarks and links in earlier
+  notifications keep working. Notification links use the new addresses.
+- The Change area's tabs sit under headings: Baselines, Templates, Labels and Releases.
+
 ## [0.4.0]
 
 Milestones M25 and M26 ([roadmap](docs/ROADMAP.md#where-baluarte-stands)):

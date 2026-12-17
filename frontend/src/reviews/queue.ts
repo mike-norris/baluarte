@@ -109,7 +109,7 @@ export function href(item: ReviewItemOut): string {
     case "issue_plan":
       return issuePlanHref(item.id);
     case "remediation_plan":
-      return `/remediation/${id}`;
+      return `/fixes/${id}`;
     case "exception":
       return `/exceptions/${id}`;
     case "scope_exclusion":
@@ -120,7 +120,7 @@ export function href(item: ReviewItemOut): string {
         ? controlPath(item.framework, item.control_id)
         : "/controls";
     case "control_exception":
-      return "/compliance";
+      return "/own-security";
     case "issue_mapping":
       return item.project_id && item.iid
         ? issueHref(item.project_id, item.iid)
@@ -134,7 +134,7 @@ export function href(item: ReviewItemOut): string {
     case "assessment":
       return "/assessments";
     case "classification":
-      return "/classifications";
+      return "/capex-opex";
     case "timesheet":
       return `/timesheets?open=${id}`;
   }

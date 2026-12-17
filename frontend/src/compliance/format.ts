@@ -6,7 +6,7 @@ import type {
   SettingName,
 } from "../api/compliance";
 
-export const COMPLIANCE = "/compliance";
+export const COMPLIANCE = "/own-security";
 
 export const frameworks: { id: FrameworkId; name: string; short: string }[] = [
   { id: "soc2", name: "SOC 2 Type II", short: "SOC 2" },

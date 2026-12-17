@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { Link } from "react-router";
 
 import { DashboardDefinition, ReportDefinition } from "./Definitions";
+import { ShowMe } from "./ShowMe";
 
 /** Where a topic sits in the guide's table of contents: the sidebar's product areas (M19.5). */
 export type HelpGroup =
@@ -644,7 +645,7 @@ export const helpTopics: readonly HelpTopic[] = [
           When review is required, whoever proposes a change cannot approve it. That covers baseline
           and mapping changes, monitoring exclusions, exceptions, label taxonomies and every plan
           that would change GitLab. Items waiting for a decision are under{" "}
-          <Link to="/reviews">Inbox</Link>.
+          <Link to="/inbox">Inbox</Link>.
         </p>
         <p>
           The page or button for an action you are not allowed is hidden, and the server refuses it
@@ -658,7 +659,7 @@ export const helpTopics: readonly HelpTopic[] = [
     title: "Dashboard and waiting for you",
     summary: "Your daily view of posture, and everything waiting for you.",
     group: "Start here",
-    paths: ["/reviews", "/posture"],
+    paths: ["/inbox", "/posture"],
     body: (
       <>
         <h2 className="h3">Posture</h2>
@@ -669,7 +670,7 @@ export const helpTopics: readonly HelpTopic[] = [
         </p>
         <h2 className="h3">Inbox</h2>
         <p>
-          The <Link to="/reviews">Inbox</Link> lists every decision and task waiting for you, from
+          The <Link to="/inbox">Inbox</Link> lists every decision and task waiting for you, from
           every area. The count beside it in the menu, and in the browser tab, says how many; it
           turns red, with a message in the attention strip under the header, while anything is
           overdue.
@@ -740,7 +741,7 @@ export const helpTopics: readonly HelpTopic[] = [
             [
               "On GitLab Free, a project cannot require merge request approvals. Approval rules need Premium or Ultimate.",
               "The change rules check every merge request merged into the default branch: approved by someone other than its author, its pipeline passed, and only reviewed code deployed to production. Direct pushes are found and counted as unreviewed.",
-              <Link key="w" to="/changes">
+              <Link key="w" to="/merged-changes">
                 Changes
               </Link>,
             ],
@@ -789,7 +790,7 @@ export const helpTopics: readonly HelpTopic[] = [
             [
               "Fixing many projects by hand leaves no plan, no second approver and no proof that each change took effect.",
               "Remediation plans list each change with its evidence, need a second person's approval of the exact digest, and, when allowed, apply each step once and read it back.",
-              <Link key="w" to="/remediation">
+              <Link key="w" to="/fixes">
                 Remediation
               </Link>,
             ],
@@ -848,7 +849,11 @@ export const helpTopics: readonly HelpTopic[] = [
         <p>
           <Link to="/inventory">Inventory</Link> lists every group and project the GitLab token can
           see, with when each was last read and any error reading it. Open one to see its details,
-          its findings and the baselines that apply to it.
+          its findings and the baselines that apply to it. Exclusions are listed on the{" "}
+          <ShowMe to="/inventory" target="inventory-scope">
+            Scope tab
+          </ShowMe>
+          .
         </p>
         <ul>
           <li>
@@ -906,6 +911,17 @@ export const helpTopics: readonly HelpTopic[] = [
           rule, project, owner and deadline. Open one to see the expected and observed values, where
           the value came from, every result over time, and the evidence behind it.
         </p>
+        <p>
+          The filters are under{" "}
+          <ShowMe to="/findings" target="findings-filters">
+            More filters
+          </ShowMe>
+          . To fix one rule everywhere, list findings{" "}
+          <ShowMe to="/findings" target="findings-group">
+            By rule
+          </ShowMe>{" "}
+          and plan one fix for all of its projects.
+        </p>
         <h2 className="h3">Owners and deadlines</h2>
         <p>
           When a finding opens, its deadline is that day plus the days set for its severity in
@@ -961,14 +977,14 @@ export const helpTopics: readonly HelpTopic[] = [
     title: "Merged changes",
     summary: "Merged merge requests, direct pushes and deployments, with their review evidence.",
     group: "Policies and findings",
-    paths: ["/changes"],
+    paths: ["/merged-changes"],
     body: (
       <>
         <p>
           Configuration rules say how a project is set up today. An auditor testing change
           management asks something else: for each change that reached the default branch, who
           approved it, did its pipeline pass, and what was deployed.{" "}
-          <Link to="/changes">Changes</Link> answers that per change.
+          <Link to="/merged-changes">Changes</Link> answers that per change.
         </p>
         <Table
           head={["Kind", "What it is"]}
@@ -1340,7 +1356,7 @@ export const helpTopics: readonly HelpTopic[] = [
     title: "Fixes",
     summary: "Planning, approving and applying fixes for failing findings.",
     group: "Templates and bulk changes",
-    paths: ["/remediation"],
+    paths: ["/fixes"],
     body: (
       <>
         <p>
@@ -1362,9 +1378,9 @@ export const helpTopics: readonly HelpTopic[] = [
         <h2 className="h3">From findings to a fix</h2>
         <Steps>
           <li>
-            In <Link to="/remediation">Remediation</Link>, choose{" "}
-            <strong>Create a dry-run plan</strong> and pick the findings, a rule or a project.
-            Findings that cannot be planned are listed with the reason.
+            In <Link to="/fixes">Remediation</Link>, choose <strong>Create a dry-run plan</strong>{" "}
+            and pick the findings, a rule or a project. Findings that cannot be planned are listed
+            with the reason.
           </li>
           <li>
             Check each step&apos;s current and intended value, then{" "}
@@ -1440,7 +1456,7 @@ export const helpTopics: readonly HelpTopic[] = [
           <li>Give a justification and an expiry, at most a year away.</li>
           <li>
             An administrator other than you approves or rejects it; it waits for them under{" "}
-            <Link to="/reviews">Inbox</Link>.
+            <Link to="/inbox">Inbox</Link>.
           </li>
         </Steps>
         <ul>
@@ -1632,6 +1648,12 @@ export const helpTopics: readonly HelpTopic[] = [
           retention period your operating profile sets, 365 days or more for SOC 2, ISO 27001 and
           NIST 800-53.
         </p>
+        <p>
+          To start an export from a common request, such as last quarter for SOC 2, use{" "}
+          <ShowMe to="/evidence" target="evidence-needs">
+            What do you need to show?
+          </ShowMe>
+        </p>
         <Table
           head={["Output", "Use it for", "Who"]}
           rows={[
@@ -1781,7 +1803,7 @@ export const helpTopics: readonly HelpTopic[] = [
     title: "Audit log and Baluarte's own compliance",
     summary: "Who did what in Baluarte, and how Baluarte itself meets your frameworks.",
     group: "Compliance and evidence",
-    paths: ["/audit-log", "/compliance"],
+    paths: ["/audit-log", "/own-security"],
     body: (
       <>
         <h2 className="h3">Audit log</h2>
@@ -1800,7 +1822,7 @@ export const helpTopics: readonly HelpTopic[] = [
         <p>
           Baluarte keeps audit evidence, so it is itself in scope for an audit. The{" "}
           <strong>operating profile</strong> says which frameworks Baluarte is run to, and{" "}
-          <Link to="/compliance">Compliance</Link> checks Baluarte against them:
+          <Link to="/own-security">Compliance</Link> checks Baluarte against them:
         </p>
         <ul>
           <li>
@@ -2101,13 +2123,13 @@ export const helpTopics: readonly HelpTopic[] = [
     summary:
       "Delivery and security over whole weeks, by project, team or initiative; never by person.",
     group: "Reports",
-    paths: ["/dashboards"],
+    paths: ["/metrics"],
     body: (
       <>
         <p>
-          <Link to="/dashboards">Metrics</Link> show two views over whole weeks, Monday to Sunday,
-          for up to a year. Group them by project, by team (the projects its members logged time on
-          in the window) or by initiative (through plan links). Groups are listed by name. No figure
+          <Link to="/metrics">Metrics</Link> show two views over whole weeks, Monday to Sunday, for
+          up to a year. Group them by project, by team (the projects its members logged time on in
+          the window) or by initiative (through plan links). Groups are listed by name. No figure
           names or ranks a person.
         </p>
         <ul>
@@ -2280,9 +2302,9 @@ export const helpTopics: readonly HelpTopic[] = [
     body: (
       <>
         <p>
-          Each figure of the delivery dashboard on <Link to="/dashboards">Metrics</Link>, as
-          Baluarte calculates it. A metric whose source data does not exist is shown as unavailable,
-          with the reason.
+          Each figure of the delivery dashboard on <Link to="/metrics">Metrics</Link>, as Baluarte
+          calculates it. A metric whose source data does not exist is shown as unavailable, with the
+          reason.
         </p>
         <DashboardDefinition name="delivery" />
       </>
@@ -2484,15 +2506,15 @@ export const helpTopics: readonly HelpTopic[] = [
     summary:
       "Whether approved time is capital (CapEx) or operating (OpEx) expense, proposed by engineering and approved by finance.",
     group: "Finance and closing",
-    paths: ["/classifications"],
+    paths: ["/capex-opex"],
     body: (
       <>
         <p>
-          <Link to="/classifications">CapEx/OpEx</Link> classifications say how approved time is
-          treated in the accounts. Administrators, managers and finance propose; only finance
-          approves, citing the capitalization policy version it decided under, and nobody decides
-          their own proposal. No work is assumed to qualify: time with no approved classification is
-          pending, never CapEx.
+          <Link to="/capex-opex">CapEx/OpEx</Link> classifications say how approved time is treated
+          in the accounts. Administrators, managers and finance propose; only finance approves,
+          citing the capitalization policy version it decided under, and nobody decides their own
+          proposal. No work is assumed to qualify: time with no approved classification is pending,
+          never CapEx.
         </p>
         <ul>
           <li>
@@ -2675,7 +2697,12 @@ export const helpTopics: readonly HelpTopic[] = [
     body: (
       <>
         <p>
-          <Link to="/settings">Settings</Link> is for administrators, on a larger screen.
+          <Link to="/settings">Settings</Link> is for administrators, on a larger screen. It is
+          grouped by task;{" "}
+          <ShowMe to="/settings" target="settings-groups">
+            jump to a group
+          </ShowMe>{" "}
+          from the top.
         </p>
         <Table
           head={["Section", "What it holds"]}

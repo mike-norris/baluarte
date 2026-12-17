@@ -139,7 +139,7 @@ function RowCard({ row, focusTag }: { row: OverviewRow; focusTag: string | undef
           )}
         </Figure>
         <Figure term="Changes, last 30 days">
-          <Link to="/changes">{changeText(row.changes.days_30)}</Link>
+          <Link to="/merged-changes">{changeText(row.changes.days_30)}</Link>
         </Figure>
         <Figure term="Changes, last 90 days">{changeText(row.changes.days_90)}</Figure>
         <Figure term="Label drift">

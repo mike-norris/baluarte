@@ -259,8 +259,9 @@ summary (deltas, since-last-visit, readiness).
 
 | UX.7 | Posture rule results as one bar with a key; *Reassess* straight from an expiring exception; identical evaluations folded in a finding's history; `j`/`k` through list rows; connection health as one sentence with details folded; DORA bands on Metrics; report templates; Settings grouped by task; each control's weakest link and next step; Findings by rule with one fix for all; baseline rules grouped by what they protect; Inventory collection badge, row exclude/include and a Scope tab; Portfolio *Add* in a side panel; month-close checklist; Issue register issues first with rules as sentences; Labels taxonomy and plans as tabs with a before/after label strip; Timesheets team grid; "What do you need to show?" on Evidence; Manager trend tiles; a running timer in the header; page help in a side panel |
 
-Deferred: the weekly email digest (it needs a backend job and a notification event) and "Show me"
-links in help that highlight the control on the page. Neither blocks the acceptance below.
+| UX.8 | The weekly digest leads with what changed this week (new and fixed findings, the pass rate against a week ago); "Show me" links in help that outline the control on the page; `a` moves to a task's Approve button and `n` opens the next task; the Change area's tabs under headings; renamed pages at their new addresses (`/inbox`, `/fixes`, `/merged-changes`, `/capex-opex`, `/metrics`, `/own-security`), the old ones redirecting |
+
+Nothing from the review is deferred.
 
 ## Acceptance (UX.6)
 

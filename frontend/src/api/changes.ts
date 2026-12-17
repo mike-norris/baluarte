@@ -124,7 +124,7 @@ export interface ChangeFilters {
   outcome?: ChangeOutcome;
 }
 
-export const CHANGES = "/changes";
+export const CHANGES = "/merged-changes";
 export const CHANGES_PAGE = 50;
 
 export function changeHref(id: number): string {
