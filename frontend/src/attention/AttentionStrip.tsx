@@ -11,6 +11,7 @@ import { Link } from "react-router";
 
 import { acknowledge, listAcknowledgements, type Acknowledgement } from "../api/attention";
 import type { CurrentUser } from "../auth/session";
+import { Icon } from "../ui/Icon";
 import { visibleMessages, type AttentionMessage, type Tone } from "./messages";
 import { useAttentionMessages } from "./sources";
 
@@ -25,10 +26,10 @@ const TONES: Record<Tone, string> = {
 };
 
 function ToneIcon({ message }: { message: AttentionMessage }) {
-  const props = { size: 16, className: "flex-shrink-0", "aria-hidden": true } as const;
-  if (message.key === "development_mode") return <IconFlask {...props} />;
-  if (message.tone === "info") return <IconInfoCircle {...props} />;
-  return <IconAlertTriangle {...props} />;
+  let glyph = IconAlertTriangle;
+  if (message.key === "development_mode") glyph = IconFlask;
+  else if (message.tone === "info") glyph = IconInfoCircle;
+  return <Icon icon={glyph} className="flex-shrink-0" />;
 }
 
 function prefersReducedMotion(): boolean {
@@ -149,7 +150,7 @@ export function AttentionStrip({ user }: { user: CurrentUser }) {
                 step(-1);
               }}
             >
-              <IconChevronLeft size={16} aria-hidden="true" />
+              <Icon icon={IconChevronLeft} size="sm" />
             </button>
             <span className="text-nowrap">{`${String(position + 1)} of ${String(count)}`}</span>
             <button
@@ -160,7 +161,7 @@ export function AttentionStrip({ user }: { user: CurrentUser }) {
                 step(1);
               }}
             >
-              <IconChevronRight size={16} aria-hidden="true" />
+              <Icon icon={IconChevronRight} size="sm" />
             </button>
           </div>
         )}
@@ -171,7 +172,7 @@ export function AttentionStrip({ user }: { user: CurrentUser }) {
           title="Hide for 2 days"
           onClick={hide}
         >
-          <IconEyeOff size={16} aria-hidden="true" />
+          <Icon icon={IconEyeOff} size="sm" />
         </button>
       </div>
     </section>

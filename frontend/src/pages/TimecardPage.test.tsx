@@ -130,11 +130,11 @@ describe("timecard", () => {
     );
     expect(rows[1]).toHaveTextContent("2026-10-28Dana One10!4acme/team/webLogged");
     expect(rows[2]).toHaveTextContent(
-      "2026-11-02Dana One60Customer portalSign-in#7Login formM2Sprints: 2026-11-02 to 2026-11-15120acme/team/webLogged",
+      "2026-11-02Dana One60Customer portalSign-in#7 (opens in a new tab)Login formM2Sprints: 2026-11-02 to 2026-11-15120acme/team/webLogged",
     );
     expect(rows[4]).toHaveTextContent("-30");
     expect(rows[4]).toHaveTextContent("Removed in GitLab (noticed 2026-11-05)");
-    expect(within(table).getByRole("link", { name: "#7" })).toHaveAttribute(
+    expect(within(table).getByRole("link", { name: "#7 (opens in a new tab)" })).toHaveAttribute(
       "href",
       "https://gitlab.example.test/acme/team/web/-/issues/7",
     );

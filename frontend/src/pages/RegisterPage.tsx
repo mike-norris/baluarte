@@ -44,6 +44,8 @@ import { SectionTabs } from "../ui/SectionTabs";
 
 import { ExportButton, useCanExport } from "./RegisterExport";
 import { REGISTER_TABS } from "./registerTabs";
+import { ACTION_ICONS } from "../ui/icons";
+import { Icon } from "../ui/Icon";
 
 const TABS = REGISTER_TABS;
 
@@ -306,6 +308,7 @@ export function RegisterPage() {
               <span className="form-check-label">Show excluded issues</span>
             </label>
             <button type="submit" className="btn btn-primary">
+              <Icon icon={ACTION_ICONS.filter} size="md" inButton />
               Apply filters
             </button>
           </div>
@@ -746,6 +749,7 @@ function NewRuleForm({ onCreated }: { onCreated: (message: string) => void }) {
         </div>
       </fieldset>
       <button type="submit" disabled={saving} className="btn btn-primary">
+        <Icon icon={ACTION_ICONS.add} size="md" inButton />
         {saving ? "Adding…" : "Add rule"}
       </button>
     </form>

@@ -38,6 +38,8 @@ import { Loading } from "../ui/Loading";
 import { PageHeader } from "../ui/PageHeader";
 import { SectionTabs } from "../ui/SectionTabs";
 import { ResponsiveTable, type Column } from "../ui/ResponsiveTable";
+import { ACTION_ICONS } from "../ui/icons";
+import { Icon } from "../ui/Icon";
 
 const columns: readonly Column<LabelPlanSummary>[] = [
   {
@@ -155,6 +157,7 @@ function CreatePlan() {
       </div>
       <div className="card-footer text-end">
         <button type="submit" disabled={sending} className="btn btn-primary">
+          <Icon icon={ACTION_ICONS.create} size="md" inButton />
           {sending ? "Reading labels and building the plan…" : "Create a plan"}
         </button>
       </div>
@@ -190,6 +193,7 @@ function Filters({ state }: { state: LabelPlanState | undefined }) {
         </select>
       </label>
       <button type="submit" className="btn">
+        <Icon icon={ACTION_ICONS.filter} size="md" inButton />
         Apply filter
       </button>
       {state && (

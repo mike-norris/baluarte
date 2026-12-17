@@ -2,6 +2,8 @@ import { IconBrandGithub, IconBrandLinkedin, IconMail, IconMapPin } from "@table
 
 import { BrandMark, COMPANY } from "../components/BrandMark";
 import { PageHeader } from "../ui/PageHeader";
+import { Icon } from "../ui/Icon";
+import { ExternalLink } from "../ui/ExternalLink";
 
 export function AboutPage() {
   return (
@@ -23,9 +25,9 @@ export function AboutPage() {
                 portfolio planning, time tracking and labor cost reporting on GitLab and GitHub.
                 Licensed under the Mozilla Public License 2.0.
               </p>
-              <a href="https://github.com/mike-norris/baluarte" target="_blank" rel="noreferrer">
+              <ExternalLink href="https://github.com/mike-norris/baluarte">
                 Source code
-              </a>
+              </ExternalLink>
             </div>
           </div>
         </div>
@@ -36,31 +38,25 @@ export function AboutPage() {
               <p className="text-secondary">Baluarte is developed by {COMPANY}.</p>
               <ul className="list-unstyled mb-3">
                 <li className="mb-2">
-                  <IconMapPin size={18} className="me-2" aria-hidden="true" />
+                  <Icon icon={IconMapPin} size="sm" className="me-2" />
                   Acworth, GA
                 </li>
                 <li>
-                  <IconMail size={18} className="me-2" aria-hidden="true" />
+                  <Icon icon={IconMail} size="sm" className="me-2" />
                   <a href="mailto:openrangelabs@outlook.com">openrangelabs@outlook.com</a>
                 </li>
               </ul>
               <h3 className="h4">Mike Norris</h3>
               <ul className="list-unstyled mb-0">
                 <li className="mb-2">
-                  <IconBrandGithub size={18} className="me-2" aria-hidden="true" />
-                  <a href="https://github.com/mike-norris" target="_blank" rel="noreferrer">
-                    GitHub
-                  </a>
+                  <Icon icon={IconBrandGithub} size="sm" className="me-2" />
+                  <ExternalLink href="https://github.com/mike-norris">GitHub</ExternalLink>
                 </li>
                 <li>
-                  <IconBrandLinkedin size={18} className="me-2" aria-hidden="true" />
-                  <a
-                    href="https://www.linkedin.com/in/mikednorris"
-                    target="_blank"
-                    rel="noreferrer"
-                  >
+                  <Icon icon={IconBrandLinkedin} size="sm" className="me-2" />
+                  <ExternalLink href="https://www.linkedin.com/in/mikednorris">
                     LinkedIn
-                  </a>
+                  </ExternalLink>
                 </li>
               </ul>
             </div>

@@ -24,6 +24,8 @@ import { formatTime } from "../time";
 import { Badge } from "../ui/Badge";
 import { Loading } from "../ui/Loading";
 import { Notice } from "../ui/Notice";
+import { ACTION_ICONS } from "../ui/icons";
+import { Icon } from "../ui/Icon";
 
 const MIN_RATIONALE = 20;
 const MIN_ITEM_RATIONALE = 10;
@@ -173,6 +175,7 @@ export function MappingCard({
                 disabled={busy}
                 onClick={() => void decide("approve")}
               >
+                <Icon icon={ACTION_ICONS.approve} size="sm" inButton />
                 Approve
               </button>
               <button
@@ -182,6 +185,7 @@ export function MappingCard({
                   setAction("reject");
                 }}
               >
+                <Icon icon={ACTION_ICONS.reject} size="sm" inButton />
                 Reject
               </button>
             </>
@@ -194,6 +198,7 @@ export function MappingCard({
                 setAction("withdraw");
               }}
             >
+              <Icon icon={ACTION_ICONS.withdraw} size="sm" inButton />
               Withdraw
             </button>
           )}
@@ -221,6 +226,7 @@ export function MappingCard({
           </label>
           <div className="d-flex gap-2">
             <button type="submit" className="btn btn-primary btn-sm" disabled={busy}>
+              <Icon icon={ACTION_ICONS.withdraw} size="sm" inButton />
               {action === "reject" ? "Reject" : "Withdraw"}
             </button>
             <button
@@ -401,6 +407,7 @@ function MapForm({
       <Problems messages={problems} />
       <div>
         <button type="submit" className="btn btn-primary" disabled={busy || keys.length === 0}>
+          <Icon icon={ACTION_ICONS.add} size="md" inButton />
           {reviewRequired ? "Propose mapping" : "Add mapping"}
         </button>
       </div>

@@ -20,6 +20,8 @@ import {
   type Severity,
 } from "./yaml";
 import { Badge } from "../ui/Badge";
+import { ACTION_ICONS } from "../ui/icons";
+import { Icon } from "../ui/Icon";
 
 const ruleCard = "border rounded p-3 mb-3";
 
@@ -142,6 +144,7 @@ export function Card({
           {added && <AddedBadge />}
         </p>
         <button type="button" onClick={onRemove} className="btn btn-sm">
+          <Icon icon={ACTION_ICONS.remove} size="sm" inButton />
           Remove rule
         </button>
       </div>

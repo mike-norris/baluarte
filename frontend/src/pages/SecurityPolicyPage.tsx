@@ -11,14 +11,9 @@ import { ErrorMessage } from "../components/ErrorMessage";
 import { SECURITY_POLICIES_VIEW } from "../policies/format";
 import { summarizePolicy, typeLabels } from "../security-policies/format";
 import { GovernanceHeader } from "../policies/GovernanceHeader";
-import {
-  DiscoveryNotice,
-  EnabledCell,
-  ExternalLink,
-  INTRO,
-  useGitLabUrl,
-} from "../security-policies/parts";
+import { DiscoveryNotice, EnabledCell, INTRO, useGitLabUrl } from "../security-policies/parts";
 import { formatTime } from "../time";
+import { ExternalLink } from "../ui/ExternalLink";
 
 const SHOWN = 25;
 

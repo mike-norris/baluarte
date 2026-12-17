@@ -32,6 +32,8 @@ import { readableRules, recommendedBaseline, severityLabels, toDocument } from "
 import { useDeviceClass } from "../ui/device";
 import { plural } from "../plural";
 import { useProvider } from "../components/WorkspaceSwitcher";
+import { ACTION_ICONS } from "../ui/icons";
+import { Icon } from "../ui/Icon";
 
 const cell = "align-top";
 const SHOWN_TARGETS = 3;
@@ -296,6 +298,7 @@ export function BaselinesPage() {
           canWrite && policies.data && policies.data.length > 0 ? (
             <div className="d-flex flex-wrap gap-2">
               <Link to={editorHref()} className="btn btn-primary">
+                <Icon icon={ACTION_ICONS.create} size="md" inButton />
                 Create a baseline
               </Link>
               <Link to={`${editorHref()}?mode=yaml`} className="btn">

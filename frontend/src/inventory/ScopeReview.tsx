@@ -11,6 +11,8 @@ import { changePerson } from "../controls/format";
 import { canWritePolicies } from "../policies/format";
 import { plural } from "../plural";
 import { formatTime } from "../time";
+import { ACTION_ICONS } from "../ui/icons";
+import { Icon } from "../ui/Icon";
 
 const MAX_NOTE = 2000;
 
@@ -136,6 +138,7 @@ function PendingBatch({
             aria-describedby={own ? `${id}-own` : undefined}
             className="btn btn-primary"
           >
+            <Icon icon={ACTION_ICONS.approve} size="md" inButton />
             {sending === "approve" ? "Approving…" : "Approve"}
           </button>
           <button
@@ -145,6 +148,7 @@ function PendingBatch({
             aria-describedby={own ? `${id}-own` : undefined}
             className="btn"
           >
+            <Icon icon={ACTION_ICONS.reject} size="md" inButton />
             {sending === "reject" ? "Rejecting…" : "Reject"}
           </button>
           {own && (

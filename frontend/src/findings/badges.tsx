@@ -2,16 +2,13 @@ import {
   IconAlertCircle,
   IconAlertOctagon,
   IconAlertTriangle,
-  IconBan,
-  IconCircleCheck,
-  IconCircleX,
-  IconHelpCircle,
   IconInfoCircle,
-  IconShieldHalf,
 } from "@tabler/icons-react";
 
 import type { FindingState, Outcome } from "../api/evaluations";
 import { Badge, type Tone } from "../ui/Badge";
+import { Icon } from "../ui/Icon";
+import { STATUS_ICONS } from "../ui/icons";
 import { findingStateLabels, outcomeLabels, outcomeMeaning, severityLabels } from "./format";
 
 const outcomeTone: Record<Outcome, Tone> = {
@@ -23,11 +20,11 @@ const outcomeTone: Record<Outcome, Tone> = {
 };
 
 const outcomeIcon = {
-  pass: IconCircleCheck,
-  fail: IconCircleX,
-  unknown: IconHelpCircle,
-  unsupported: IconBan,
-  excepted: IconShieldHalf,
+  pass: STATUS_ICONS.success,
+  fail: STATUS_ICONS.fail,
+  unknown: STATUS_ICONS.unknown,
+  unsupported: STATUS_ICONS.unsupported,
+  excepted: STATUS_ICONS.excepted,
 } as const;
 
 /**
@@ -56,7 +53,7 @@ export function SeverityBadge({ severity }: { severity: string }) {
   if (severity === "critical") {
     return (
       <span className="badge bg-danger text-danger-fg d-inline-flex align-items-center gap-1">
-        <IconAlertOctagon size={14} aria-hidden="true" />
+        <Icon icon={IconAlertOctagon} size="xs" />
         {label}
       </span>
     );

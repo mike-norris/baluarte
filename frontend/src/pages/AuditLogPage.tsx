@@ -16,6 +16,8 @@ import { ErrorMessage } from "../components/ErrorMessage";
 import { plural } from "../plural";
 import { formatTime } from "../time";
 import { PageHeader } from "../ui/PageHeader";
+import { ACTION_ICONS } from "../ui/icons";
+import { Icon } from "../ui/Icon";
 
 const cell = "px-3 py-2 align-top";
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -152,6 +154,7 @@ function Filters({
       </label>
       <div className="d-flex align-items-end gap-2">
         <button type="submit" className="btn btn-primary">
+          <Icon icon={ACTION_ICONS.filter} size="md" inButton />
           Apply
         </button>
         <button

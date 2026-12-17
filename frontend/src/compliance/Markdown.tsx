@@ -1,4 +1,6 @@
 import { useState, type ReactNode } from "react";
+import { ACTION_ICONS } from "../ui/icons";
+import { Icon } from "../ui/Icon";
 
 /**
  * A small markdown subset for the how-to text the API sends: paragraphs, headings, bullet and
@@ -138,6 +140,7 @@ export function CodeBlock({ code, label }: { code: string; label: string }) {
       </pre>
       <div className="d-flex align-items-center gap-2">
         <button type="button" onClick={copy} aria-label={`Copy ${label}`} className="btn">
+          <Icon icon={ACTION_ICONS.copy} size="md" inButton />
           Copy
         </button>
         <span aria-live="polite" className="small text-secondary">

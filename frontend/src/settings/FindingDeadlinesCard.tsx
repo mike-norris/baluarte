@@ -11,6 +11,8 @@ import { useAuth } from "../auth/context";
 import { ErrorMessage } from "../components/ErrorMessage";
 import { severityLabels } from "../findings/format";
 import { asApiError, cardClass, Problems } from "./parts";
+import { ACTION_ICONS } from "../ui/icons";
+import { Icon } from "../ui/Icon";
 
 const SEVERITIES = ["critical", "high", "medium", "low"] as const;
 type Fields = Record<(typeof SEVERITIES)[number], string>;
@@ -104,6 +106,7 @@ function DeadlinesForm({
         ))}
       </div>
       <button type="submit" disabled={saving} className="btn btn-primary">
+        <Icon icon={ACTION_ICONS.save} size="md" inButton />
         {saving ? "Saving…" : "Save finding deadlines"}
       </button>
     </form>

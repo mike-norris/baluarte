@@ -14,6 +14,8 @@ import { EmptyState } from "../ui/EmptyState";
 import { Loading } from "../ui/Loading";
 import { Notice } from "../ui/Notice";
 import { ResponsiveTable, type Column } from "../ui/ResponsiveTable";
+import { ACTION_ICONS } from "../ui/icons";
+import { Icon } from "../ui/Icon";
 
 /** Who started, approved and deployed a release, as GitLab records them. */
 export function peopleText(release: Release): string {
@@ -117,6 +119,7 @@ export function ReleasesPage() {
           disabled={busy !== null}
           onClick={() => void exportRelease(release)}
         >
+          <Icon icon={ACTION_ICONS.export} size="sm" inButton />
           {busy === release.change_id ? "Building…" : "Export audit release"}
         </button>
       ),

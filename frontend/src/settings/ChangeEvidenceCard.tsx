@@ -11,6 +11,8 @@ import { useAuth } from "../auth/context";
 import { ErrorMessage } from "../components/ErrorMessage";
 import { changeEvidenceProblems, parseGroups, type ChangeEvidenceFields } from "./format";
 import { asApiError, cardClass, Problems } from "./parts";
+import { ACTION_ICONS } from "../ui/icons";
+import { Icon } from "../ui/Icon";
 
 function fieldsOf(settings: ChangeEvidenceSettings): ChangeEvidenceFields {
   return {
@@ -152,6 +154,7 @@ function ChangeEvidenceForm({
         </p>
       </div>
       <button type="submit" disabled={saving} className="btn btn-primary">
+        <Icon icon={ACTION_ICONS.save} size="md" inButton />
         {saving ? "Saving…" : "Save change evidence settings"}
       </button>
     </form>

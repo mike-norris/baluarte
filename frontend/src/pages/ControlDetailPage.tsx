@@ -42,6 +42,8 @@ import { formatTime } from "../time";
 import { useDeviceClass } from "../ui/device";
 import { Loading } from "../ui/Loading";
 import { PageHeader } from "../ui/PageHeader";
+import { ACTION_ICONS } from "../ui/icons";
+import { Icon } from "../ui/Icon";
 
 function Decision({ control }: { control: ControlDetail }) {
   const change = control.change;
@@ -461,6 +463,7 @@ function OwnDescription({
           {error && <p className="text-danger">{error}</p>}
           <div className="btn-list">
             <button type="submit" className="btn btn-primary" disabled={saving}>
+              <Icon icon={ACTION_ICONS.save} size="md" inButton />
               Save description
             </button>
             <button
@@ -486,6 +489,7 @@ function OwnDescription({
                 setEditing(true);
               }}
             >
+              <Icon icon={ACTION_ICONS.edit} size="sm" inButton />
               Edit description
             </button>
           )}

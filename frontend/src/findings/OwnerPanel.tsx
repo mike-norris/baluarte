@@ -14,6 +14,8 @@ import { useAuth } from "../auth/context";
 import { ErrorMessage } from "../components/ErrorMessage";
 import { formatTime } from "../time";
 import { Badge } from "../ui/Badge";
+import { ACTION_ICONS } from "../ui/icons";
+import { Icon } from "../ui/Icon";
 
 const MAX_REASON = 2000;
 
@@ -122,6 +124,7 @@ function ChangeForm({
         />
       </label>
       <button type="submit" disabled={saving} className="btn btn-primary">
+        <Icon icon={ACTION_ICONS.save} size="md" inButton />
         {saving ? "Saving…" : "Save owner and deadline"}
       </button>
     </form>

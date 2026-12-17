@@ -7,6 +7,8 @@ import { useAuth } from "../auth/context";
 import { ErrorMessage } from "../components/ErrorMessage";
 import { formatTime } from "../time";
 import { asApiError, cardClass, noteClass, Problems, SecretKeyNotice, Values } from "./parts";
+import { ACTION_ICONS } from "../ui/icons";
+import { Icon } from "../ui/Icon";
 
 /** At most this many characters; the API refuses longer tokens. */
 export const MAX_TOKEN = 1024;
@@ -167,6 +169,7 @@ function TokenForm({
               }}
               className="btn"
             >
+              <Icon icon={ACTION_ICONS.remove} size="md" inButton />
               Remove token
             </button>
           )}
@@ -182,6 +185,7 @@ function TokenForm({
               onClick={() => void remove()}
               className="btn btn-primary"
             >
+              <Icon icon={ACTION_ICONS.remove} size="md" inButton />
               {sending === "remove" ? "Removing…" : "Remove the token"}
             </button>
             <button

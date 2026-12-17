@@ -132,12 +132,3 @@ export function EnabledCell({ enabled }: { enabled: boolean | null }) {
   if (enabled === false) return <span className="text-warning-emphasis">Disabled</span>;
   return <span className="text-secondary">Unknown</span>;
 }
-
-export function ExternalLink({ href, children }: { href: string; children: string }) {
-  return (
-    <a href={href} target="_blank" rel="noopener noreferrer">
-      {children}
-      <span className="visually-hidden"> (opens in a new tab)</span> ↗
-    </a>
-  );
-}

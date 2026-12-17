@@ -34,6 +34,8 @@ import { TargetPicker, type Picked } from "../policies/TargetPicker";
 import { EmptyState } from "../ui/EmptyState";
 import { Loading } from "../ui/Loading";
 import { ResponsiveTable, type Column } from "../ui/ResponsiveTable";
+import { ACTION_ICONS } from "../ui/icons";
+import { Icon } from "../ui/Icon";
 
 export const EXAMPLE_TEMPLATE = `apiVersion: baluarte.io/v1alpha1
 kind: ConfigurationTemplate
@@ -200,6 +202,7 @@ function SaveForm({ onSaved }: { onSaved: (text: string) => void }) {
       )}
       <div>
         <button type="submit" className="btn btn-primary" disabled={saving || !token}>
+          <Icon icon={ACTION_ICONS.save} size="md" inButton />
           {saving ? "Saving…" : "Save version"}
         </button>
       </div>

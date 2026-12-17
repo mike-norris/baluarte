@@ -15,6 +15,8 @@ import { ErrorMessage } from "../components/ErrorMessage";
 import { canWritePolicies } from "../policies/format";
 import { formatTime } from "../time";
 import { changePerson, isOwnChange, mappingChangeText } from "./format";
+import { ACTION_ICONS } from "../ui/icons";
+import { Icon } from "../ui/Icon";
 
 const MAX_NOTE = 2000;
 
@@ -131,6 +133,7 @@ function PendingMappingChange({
             aria-describedby={own ? `${id}-own` : undefined}
             className="btn btn-primary"
           >
+            <Icon icon={ACTION_ICONS.approve} size="md" inButton />
             {sending === "approve" ? "Approving…" : "Approve"}
           </button>
           <button
@@ -140,6 +143,7 @@ function PendingMappingChange({
             aria-describedby={own ? `${id}-own` : undefined}
             className="btn"
           >
+            <Icon icon={ACTION_ICONS.reject} size="md" inButton />
             {sending === "reject" ? "Rejecting…" : "Reject"}
           </button>
           {own && (

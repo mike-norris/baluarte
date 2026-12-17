@@ -12,11 +12,11 @@ describe("AboutPage", () => {
       "href",
       "mailto:openrangelabs@outlook.com",
     );
-    expect(screen.getByRole("link", { name: "GitHub" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "GitHub (opens in a new tab)" })).toHaveAttribute(
       "href",
       "https://github.com/mike-norris",
     );
-    expect(screen.getByRole("link", { name: "LinkedIn" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "LinkedIn (opens in a new tab)" })).toHaveAttribute(
       "href",
       "https://www.linkedin.com/in/mikednorris",
     );

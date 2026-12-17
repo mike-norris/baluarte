@@ -53,6 +53,8 @@ import { firstReason, SubmitButton } from "../ui/FormParts";
 import { Loading } from "../ui/Loading";
 import { Offcanvas } from "../ui/Offcanvas";
 import { PageHeader } from "../ui/PageHeader";
+import { ACTION_ICONS } from "../ui/icons";
+import { Icon } from "../ui/Icon";
 
 function useCsrf(): string {
   const { session } = useAuth();
@@ -214,6 +216,7 @@ function Suggestions({
                   )
                 }
               >
+                <Icon icon={ACTION_ICONS.add} size="sm" inButton />
                 Add as a person
               </button>
             </li>
@@ -236,6 +239,7 @@ function Suggestions({
                   void add(item.user_name ?? item.username, null, item.connection_id, item.username)
                 }
               >
+                <Icon icon={ACTION_ICONS.add} size="sm" inButton />
                 Add as a person
               </button>
             </li>
@@ -461,6 +465,7 @@ function UnitsSection({
             setAdding(true);
           }}
         >
+          <Icon icon={ACTION_ICONS.add} size="md" inButton />
           Add a department or cost center
         </button>
       </CardHeading>
@@ -506,6 +511,7 @@ function UnitsSection({
                     className="form-control form-control-sm"
                   />
                   <button type="submit" className="btn btn-sm" disabled={busy || !newName.trim()}>
+                    <Icon icon={ACTION_ICONS.save} size="sm" inButton />
                     Save
                   </button>
                   <button
@@ -1066,6 +1072,7 @@ function PersonPanel({
             />
             <div className="d-flex flex-wrap gap-2">
               <button type="submit" className="btn" disabled={busy}>
+                <Icon icon={ACTION_ICONS.save} size="md" inButton />
                 Save details
               </button>
               <button
@@ -1143,6 +1150,7 @@ function PeopleList({
           title={state === "all" ? "No people" : "No people yet"}
           action={
             <button type="button" className="btn" onClick={onAdd}>
+              <Icon icon={ACTION_ICONS.add} size="md" inButton />
               Add the first person
             </button>
           }
@@ -1246,6 +1254,7 @@ export function PeoplePage() {
               setAdding(true);
             }}
           >
+            <Icon icon={ACTION_ICONS.add} size="md" inButton />
             Add a person
           </button>
         }

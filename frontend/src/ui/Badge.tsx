@@ -1,4 +1,5 @@
-import type { Icon } from "@tabler/icons-react";
+import type { Icon as TablerIcon } from "@tabler/icons-react";
+import { Icon } from "./Icon";
 
 /**
  * Tabler colour names for statuses. Subtle badges pass contrast in both themes; Tabler's `-lt`
@@ -19,7 +20,7 @@ export function badgeClass(tone: Tone): string {
 interface BadgeProps {
   tone: Tone;
   children: string;
-  icon?: Icon;
+  icon?: TablerIcon;
   /** A longer explanation, shown on hover. */
   title?: string;
 }
@@ -28,7 +29,7 @@ interface BadgeProps {
 export function Badge({ tone, children, icon: Glyph, title }: BadgeProps) {
   return (
     <span className={`${badgeClass(tone)} d-inline-flex align-items-center gap-1`} title={title}>
-      {Glyph && <Glyph size={14} aria-hidden="true" />}
+      {Glyph && <Icon icon={Glyph} size="xs" />}
       {children}
     </span>
   );

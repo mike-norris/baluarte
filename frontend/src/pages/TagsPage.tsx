@@ -31,6 +31,8 @@ import { asApiError, Problems } from "../settings/parts";
 import { formatTime } from "../time";
 import { PageHeader } from "../ui/PageHeader";
 import { useDeviceClass } from "../ui/device";
+import { ACTION_ICONS } from "../ui/icons";
+import { Icon } from "../ui/Icon";
 
 function Header({ title }: { title: string }) {
   return (
@@ -139,6 +141,7 @@ function NewTagForm({ onCreated }: { onCreated: (message: string) => void }) {
         one value per key.
       </p>
       <button type="submit" disabled={saving} className="btn btn-primary">
+        <Icon icon={ACTION_ICONS.create} size="md" inButton />
         {saving ? "Creating…" : "Create tag"}
       </button>
     </form>
@@ -292,6 +295,7 @@ function EditTag({ tag, onSaved }: { tag: TagDetail; onSaved: (message: string) 
         </label>
       </div>
       <button type="submit" disabled={saving} className="btn btn-primary">
+        <Icon icon={ACTION_ICONS.save} size="md" inButton />
         {saving ? "Saving…" : "Save tag"}
       </button>
     </form>

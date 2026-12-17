@@ -22,6 +22,8 @@ import { Badge } from "../ui/Badge";
 import { Loading } from "../ui/Loading";
 import { PageHeader } from "../ui/PageHeader";
 import { usePlanChange } from "./usePlanChange";
+import { ACTION_ICONS } from "../ui/icons";
+import { Icon } from "../ui/Icon";
 
 function hours(minutes: number): string {
   return (minutes / 60).toFixed(1);
@@ -188,6 +190,7 @@ function Teams({
                     className="btn"
                     disabled={busy || !join.person || !join.from}
                   >
+                    <Icon icon={ACTION_ICONS.add} size="md" inButton />
                     Add
                   </button>
                 </div>
@@ -242,6 +245,7 @@ function Teams({
         </label>
         <div className="col-sm-2">
           <button type="submit" className="btn" disabled={busy || !name.trim()}>
+            <Icon icon={ACTION_ICONS.add} size="md" inButton />
             Add team
           </button>
         </div>

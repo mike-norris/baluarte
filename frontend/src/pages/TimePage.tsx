@@ -32,6 +32,8 @@ import { ManagerTabs } from "../manager/parts";
 import { formatTime } from "../time";
 import { PageHeader } from "../ui/PageHeader";
 import { useDeviceClass } from "../ui/device";
+import { ACTION_ICONS } from "../ui/icons";
+import { Icon } from "../ui/Icon";
 
 const DEFAULT_DAYS = 30;
 const LABEL_LIMIT = 255;
@@ -179,6 +181,7 @@ function Filters({ filters, by }: { filters: TimeFilters; by: TimeGrouping }) {
         </select>
       </label>
       <button type="submit" className="btn btn-primary">
+        <Icon icon={ACTION_ICONS.filter} size="md" inButton />
         Apply
       </button>
     </form>

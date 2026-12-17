@@ -18,6 +18,7 @@ import {
   type NavItem,
 } from "../navigation";
 import { useDeviceClass } from "../ui/device";
+import { Icon } from "../ui/Icon";
 import { useTheme } from "../ui/theme";
 import { ThemeProvider } from "../ui/ThemeProvider";
 import { AccountMenu } from "./AccountMenu";
@@ -41,7 +42,7 @@ function NavItems({ items, onNavigate }: { items: readonly NavItem[]; onNavigate
     const pages = areaItems(area, items);
     const first = pages[0];
     if (!first) return null;
-    const Icon = areaIcons[area];
+    const glyph = areaIcons[area];
     return (
       <li key={area} className="nav-item">
         <Link
@@ -51,7 +52,7 @@ function NavItems({ items, onNavigate }: { items: readonly NavItem[]; onNavigate
           onClick={onNavigate}
         >
           <span className="nav-link-icon d-inline-block" aria-hidden="true">
-            <Icon size={20} className="icon" />
+            <Icon icon={glyph} size="md" />
           </span>
           <span className="nav-link-title">{area}</span>
           {pages.some((item) => item.path === WAITING_PATH) && <WaitingBadge path={WAITING_PATH} />}
@@ -81,11 +82,7 @@ function Sidebar({ items }: { items: readonly NavItem[] }) {
             setOpen((value) => !value);
           }}
         >
-          {open ? (
-            <IconX size={20} aria-hidden="true" />
-          ) : (
-            <IconMenu2 size={20} aria-hidden="true" />
-          )}
+          {open ? <Icon icon={IconX} size="md" /> : <Icon icon={IconMenu2} size="md" />}
         </button>
         <span className="navbar-brand navbar-brand-autodark">
           <BrandMark className="me-2" />
@@ -126,22 +123,19 @@ function BottomNav({ items }: { items: readonly NavItem[] }) {
         className="app-bottom-nav navbar fixed-bottom border-top bg-body p-0"
       >
         <ul className="nav nav-fill w-100">
-          {shown.map((item) => {
-            const Icon = item.icon;
-            return (
-              <li key={item.path} className="nav-item">
-                <NavLink
-                  to={item.path}
-                  end={item.path === "/"}
-                  className="nav-link position-relative"
-                >
-                  <Icon size={22} aria-hidden="true" />
-                  {item.label}
-                  <WaitingBadge path={item.path} />
-                </NavLink>
-              </li>
-            );
-          })}
+          {shown.map((item) => (
+            <li key={item.path} className="nav-item">
+              <NavLink
+                to={item.path}
+                end={item.path === "/"}
+                className="nav-link position-relative"
+              >
+                <Icon icon={item.icon} size="lg" />
+                {item.label}
+                <WaitingBadge path={item.path} />
+              </NavLink>
+            </li>
+          ))}
           <li className="nav-item">
             <button
               type="button"
@@ -152,7 +146,7 @@ function BottomNav({ items }: { items: readonly NavItem[] }) {
                 setMoreOpen(true);
               }}
             >
-              <IconDots size={22} aria-hidden="true" />
+              <Icon icon={IconDots} size="lg" />
               More
             </button>
           </li>
@@ -185,17 +179,14 @@ function BottomNav({ items }: { items: readonly NavItem[] }) {
               <ul className="nav flex-column">
                 {items
                   .filter((item) => !shown.includes(item))
-                  .map((item) => {
-                    const Icon = item.icon;
-                    return (
-                      <li key={item.path} className="nav-item">
-                        <NavLink to={item.path} className="nav-link gap-2" onClick={close}>
-                          <Icon size={20} aria-hidden="true" />
-                          {item.label}
-                        </NavLink>
-                      </li>
-                    );
-                  })}
+                  .map((item) => (
+                    <li key={item.path} className="nav-item">
+                      <NavLink to={item.path} className="nav-link gap-2" onClick={close}>
+                        <Icon icon={item.icon} size="md" />
+                        {item.label}
+                      </NavLink>
+                    </li>
+                  ))}
               </ul>
             </div>
           </div>
@@ -224,11 +215,7 @@ function ThemeToggle() {
         setTheme(next);
       }}
     >
-      {theme === "dark" ? (
-        <IconSun size={18} aria-hidden="true" />
-      ) : (
-        <IconMoon size={18} aria-hidden="true" />
-      )}
+      {theme === "dark" ? <Icon icon={IconSun} size="md" /> : <Icon icon={IconMoon} size="md" />}
     </button>
   );
 }

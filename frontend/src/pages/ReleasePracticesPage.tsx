@@ -28,6 +28,8 @@ import { EmptyState } from "../ui/EmptyState";
 import { Loading } from "../ui/Loading";
 import { ResponsiveTable, type Column } from "../ui/ResponsiveTable";
 import { plural } from "../plural";
+import { ACTION_ICONS } from "../ui/icons";
+import { Icon } from "../ui/Icon";
 
 const fromLabels: Record<ProductionFrom, string> = {
   default_branch: "The default branch",
@@ -350,6 +352,7 @@ function CreateForm({
             className="btn btn-primary"
             disabled={saving || !token || !form.name.trim()}
           >
+            <Icon icon={ACTION_ICONS.add} size="md" inButton />
             {saving ? "Saving…" : "Add practice"}
           </button>
         </div>
@@ -437,6 +440,7 @@ function PracticeCard({
             <PracticeFields form={form} setForm={setForm} editing />
             <div className="d-flex gap-2">
               <button type="submit" className="btn btn-primary">
+                <Icon icon={ACTION_ICONS.save} size="md" inButton />
                 Save
               </button>
               <button

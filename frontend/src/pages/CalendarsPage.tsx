@@ -35,6 +35,8 @@ import { firstReason, SubmitButton } from "../ui/FormParts";
 import { Loading } from "../ui/Loading";
 import { Offcanvas } from "../ui/Offcanvas";
 import { PageHeader } from "../ui/PageHeader";
+import { ACTION_ICONS } from "../ui/icons";
+import { Icon } from "../ui/Icon";
 
 function useCsrf(): string {
   const { session } = useAuth();
@@ -427,6 +429,7 @@ function CalendarItem({
                       )
                     }
                   >
+                    <Icon icon={ACTION_ICONS.remove} size="sm" inButton />
                     Remove {holiday.name}
                   </button>
                 </li>
@@ -470,6 +473,7 @@ function CalendarItem({
               />
             </label>
             <button type="submit" className="btn" disabled={busy || !day || !name.trim()}>
+              <Icon icon={ACTION_ICONS.add} size="md" inButton />
               Add holiday
             </button>
             <button
@@ -909,6 +913,7 @@ export function CalendarsPage() {
               setPanel("schedule");
             }}
           >
+            <Icon icon={ACTION_ICONS.add} size="md" inButton />
             Add a schedule
           </button>
         }

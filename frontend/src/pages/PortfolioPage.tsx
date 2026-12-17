@@ -35,6 +35,8 @@ import { Offcanvas } from "../ui/Offcanvas";
 import { PageHeader } from "../ui/PageHeader";
 import { Standing } from "./PortfolioStanding";
 import { usePlanChange } from "./usePlanChange";
+import { ACTION_ICONS } from "../ui/icons";
+import { Icon } from "../ui/Icon";
 
 const STATE_TONES: Record<PlanState, Tone> = {
   proposed: "secondary",
@@ -219,6 +221,7 @@ function NewItem({
         </label>
         <div>
           <button type="submit" className="btn btn-primary" disabled={busy || !name.trim()}>
+            <Icon icon={ACTION_ICONS.add} size="md" inButton />
             Add
           </button>
         </div>
@@ -632,6 +635,7 @@ export function PortfolioPage() {
                 setAdding(true);
               }}
             >
+              <Icon icon={ACTION_ICONS.add} size="md" inButton />
               Add to the plan
             </button>
           )

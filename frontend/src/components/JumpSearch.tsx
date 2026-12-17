@@ -11,6 +11,7 @@ import {
 } from "../api/gitlab";
 import { navTitle, type NavItem } from "../navigation";
 import { matchActions } from "./actions";
+import { Icon } from "../ui/Icon";
 
 /** The input's id, so the `/` shortcut can focus it. */
 export const JUMP_SEARCH_ID = "jump-search";
@@ -201,7 +202,7 @@ export function JumpSearch({ items }: { items: readonly NavItem[] }) {
     <div ref={root} className="position-relative d-none d-md-block" style={{ width: "22rem" }}>
       <div className="input-icon">
         <span className="input-icon-addon">
-          <IconSearch size={18} aria-hidden="true" />
+          <Icon icon={IconSearch} size="sm" />
         </span>
         <input
           id={JUMP_SEARCH_ID}

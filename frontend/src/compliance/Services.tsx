@@ -6,6 +6,8 @@ import { saveDownload } from "../api/exports";
 import { cardClass, CopyValue } from "../settings/parts";
 import { formatTime } from "../time";
 import { Markdown } from "./Markdown";
+import { ACTION_ICONS } from "../ui/icons";
+import { Icon } from "../ui/Icon";
 
 const cell = "px-3 py-2 align-top";
 
@@ -117,6 +119,7 @@ function HowTo({ service }: { service: Service }) {
             }}
             className="btn"
           >
+            <Icon icon={ACTION_ICONS.download} size="md" inButton />
             Download {file.file_name}
           </button>
         )}

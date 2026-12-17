@@ -39,6 +39,8 @@ import { EmptyState } from "../ui/EmptyState";
 import { ListFooter } from "../ui/ListFooter";
 import { Loading } from "../ui/Loading";
 import { PageHeader } from "../ui/PageHeader";
+import { ACTION_ICONS } from "../ui/icons";
+import { Icon } from "../ui/Icon";
 
 const stateTone: Record<InventoryState, Tone> = {
   active: "success",
@@ -300,6 +302,7 @@ function Filters({ view, filters }: { view: InventoryView; filters: InventoryFil
       </label>
       <div className="col-12 btn-list">
         <button type="submit" className="btn">
+          <Icon icon={ACTION_ICONS.filter} size="md" inButton />
           Apply filters
         </button>
         {isFiltered(filters) && (

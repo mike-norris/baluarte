@@ -34,6 +34,8 @@ import {
 } from "./format";
 import { stateLabel } from "../ui/stateLabel";
 import { plural } from "../plural";
+import { ACTION_ICONS } from "../ui/icons";
+import { Icon } from "../ui/Icon";
 
 const DEFAULT_DAYS = 30;
 const REASSESS_DAYS = 90;
@@ -502,6 +504,7 @@ function Decide({ row, onChanged }: { row: TemplateException; onChanged: (text: 
               disabled={needsNote}
               onClick={() => void act("reject")}
             >
+              <Icon icon={ACTION_ICONS.reject} size="sm" inButton />
               Reject (with a note)
             </button>
           </>

@@ -30,6 +30,8 @@ import { Loading } from "../ui/Loading";
 import { Offcanvas } from "../ui/Offcanvas";
 import { PageHeader } from "../ui/PageHeader";
 import { plural } from "../plural";
+import { ACTION_ICONS } from "../ui/icons";
+import { Icon } from "../ui/Icon";
 
 function useCsrf(): string {
   const { session } = useAuth();
@@ -706,6 +708,7 @@ function ExchangeSection({ csrf, version, canManage, onChanged, panel, setPanel 
                 setPanel("exchange");
               }}
             >
+              <Icon icon={ACTION_ICONS.add} size="md" inButton />
               Add an exchange rate
             </button>
           )}
@@ -732,6 +735,7 @@ function ExchangeSection({ csrf, version, canManage, onChanged, panel, setPanel 
                   setPanel("exchange");
                 }}
               >
+                <Icon icon={ACTION_ICONS.add} size="md" inButton />
                 Add the first exchange rate
               </button>
             )
@@ -904,6 +908,7 @@ export function RatesPage() {
                 setPanel("rate");
               }}
             >
+              <Icon icon={ACTION_ICONS.add} size="md" inButton />
               Add a rate
             </button>
           )

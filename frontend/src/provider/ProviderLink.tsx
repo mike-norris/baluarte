@@ -1,6 +1,7 @@
-import { IconExternalLink } from "@tabler/icons-react";
+import { IconBrandGithub, IconBrandGitlab, IconExternalLink } from "@tabler/icons-react";
 
 import { useConnection } from "../components/WorkspaceSwitcher";
+import { Icon } from "../ui/Icon";
 import { fixLink, openLink } from "./links";
 
 /**
@@ -24,12 +25,21 @@ export function ProviderLink({
     (fix && ruleType ? fixLink(ruleType, provider, connection.url, path) : null) ??
     openLink(provider, connection.url, path);
   return (
-    <a href={link.href} target="_blank" rel="noopener noreferrer" className="d-inline-flex gap-1">
-      <IconExternalLink size={16} className="mt-1 flex-shrink-0" aria-hidden="true" />
+    <a
+      href={link.href}
+      target="_blank"
+      rel="noopener noreferrer"
+      className="d-inline-flex align-items-baseline gap-1"
+    >
+      <Icon
+        icon={provider === "github" ? IconBrandGithub : IconBrandGitlab}
+        className="flex-shrink-0 align-self-center"
+      />
       <span>
         {link.label}
         <span className="visually-hidden"> (opens in a new tab)</span>
       </span>
+      <Icon icon={IconExternalLink} size="xs" className="flex-shrink-0 align-self-center" />
     </a>
   );
 }

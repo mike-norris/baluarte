@@ -24,6 +24,8 @@ import {
   Values,
 } from "../settings/parts";
 import { formatTime } from "../time";
+import { ACTION_ICONS } from "../ui/icons";
+import { Icon } from "../ui/Icon";
 
 interface Draft {
   enabled: boolean;
@@ -410,6 +412,7 @@ function ShippingForm({
       )}
       <div className="d-flex flex-wrap gap-2">
         <button type="submit" disabled={busy !== null} className="btn btn-primary">
+          <Icon icon={ACTION_ICONS.save} size="md" inButton />
           {busy === "save" ? "Saving…" : "Save"}
         </button>
         <button
@@ -418,6 +421,7 @@ function ShippingForm({
           onClick={() => void sendTest()}
           className="btn"
         >
+          <Icon icon={ACTION_ICONS.send} size="md" inButton />
           {busy === "test" ? "Sending…" : "Send test message"}
         </button>
         <button type="button" onClick={onCancel} className="btn">
@@ -507,6 +511,7 @@ export function AuditShippingCard({ csrf }: { csrf: string }) {
           }}
           className="btn btn-primary"
         >
+          <Icon icon={ACTION_ICONS.edit} size="md" inButton />
           Edit audit log shipping
         </button>
       </>

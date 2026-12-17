@@ -7,6 +7,7 @@ import { plural } from "../plural";
 import { loadWaiting, taskActions, taskHref } from "./api";
 import { WAITING_PATH } from "./path";
 import { useWaitingCounts } from "./WaitingProvider";
+import { Icon } from "../ui/Icon";
 
 /** The dashboard's first card: what waits for the person, before posture. */
 export function WaitingCard() {
@@ -23,7 +24,7 @@ export function WaitingCard() {
       className={`card mb-3 ${late ? "border-danger" : "border-primary"}`}
     >
       <div className="card-body d-flex flex-wrap align-items-center gap-3">
-        <IconInbox size={28} className={late ? "text-danger" : "text-primary"} aria-hidden="true" />
+        <Icon icon={IconInbox} size="lg" className={late ? "text-danger" : "text-primary"} />
         <div className="flex-grow-1">
           <h2 id="waiting-card" className="card-title mb-0">
             {`${things} waiting for you`}

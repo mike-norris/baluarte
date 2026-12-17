@@ -19,6 +19,8 @@ import { Badge } from "../ui/Badge";
 import { Loading } from "../ui/Loading";
 import { Notice } from "../ui/Notice";
 import { PageHeader } from "../ui/PageHeader";
+import { ACTION_ICONS } from "../ui/icons";
+import { Icon } from "../ui/Icon";
 
 const ROLES: { role: WorkspaceRole; label: string }[] = [
   { role: "admin", label: "Administrators" },
@@ -183,6 +185,7 @@ function NewWorkspaceForm({ onCreated }: { onCreated: (message: string) => void 
       </div>
       <RoleFields workspace={null} />
       <button type="submit" disabled={saving} className="btn btn-primary">
+        <Icon icon={ACTION_ICONS.create} size="md" inButton />
         {saving ? "Creating…" : "Create workspace"}
       </button>
     </form>
@@ -273,6 +276,7 @@ function WorkspaceCard({
         )}
         {manage && !editing && (
           <button type="button" className="btn" onClick={() => setEditing(true)}>
+            <Icon icon={ACTION_ICONS.edit} size="md" inButton />
             Edit
           </button>
         )}
@@ -296,6 +300,7 @@ function WorkspaceCard({
           {!workspace.default && <RoleFields workspace={workspace} />}
           <div className="d-flex gap-2">
             <button type="submit" disabled={saving} className="btn btn-primary">
+              <Icon icon={ACTION_ICONS.save} size="md" inButton />
               {saving ? "Saving…" : "Save"}
             </button>
             <button type="button" className="btn" onClick={() => setEditing(false)}>

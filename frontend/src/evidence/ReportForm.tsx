@@ -9,6 +9,8 @@ import { errorReasons } from "../api/send";
 import { useAuth } from "../auth/context";
 import { frameworkLabels } from "../controls/format";
 import { validateReport, type ReportForm as ReportFields } from "./report";
+import { ACTION_ICONS } from "../ui/icons";
+import { Icon } from "../ui/Icon";
 
 type Run =
   | { status: "idle" }
@@ -160,6 +162,7 @@ export function ReportForm({ csrfToken }: { csrfToken: string }) {
         </fieldset>
         <div>
           <button type="submit" disabled={run.status === "running"} className="btn btn-primary">
+            <Icon icon={ACTION_ICONS.download} size="md" inButton />
             Download PDF
           </button>
         </div>

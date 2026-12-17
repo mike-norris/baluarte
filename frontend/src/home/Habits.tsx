@@ -6,6 +6,7 @@ import { listFindings } from "../api/evaluations";
 import { useLoad } from "../api/useLoad";
 import { plural } from "../plural";
 import { formatAge } from "../time";
+import { Icon } from "../ui/Icon";
 
 export const LAST_VISIT_KEY = "baluarte.last-visit";
 
@@ -32,13 +33,12 @@ function doneLabel(done: boolean | undefined): string {
 
 /** This week's routine for a home, ticked off once done (docs/UX_REVIEW.md). */
 export function Rhythm({ done, children }: { done: boolean | undefined; children: string }) {
-  const Glyph = done ? IconCircleCheck : IconCircleDashed;
   return (
     <p className="d-flex align-items-center gap-2 mb-3" aria-label="This week">
-      <Glyph
-        size={18}
+      <Icon
+        icon={done ? IconCircleCheck : IconCircleDashed}
         className={done ? "text-green" : "text-secondary"}
-        aria-label={doneLabel(done)}
+        label={doneLabel(done)}
       />
       <span className={done ? "text-secondary text-decoration-line-through" : undefined}>
         {children}

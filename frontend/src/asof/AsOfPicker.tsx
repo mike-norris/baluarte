@@ -4,6 +4,7 @@ import { useId, useState, type FormEvent } from "react";
 import { useDropdown } from "../ui/useDropdown";
 import { useAsOfState } from "./context";
 import { asOfProblem, asOfText, fromLocal, nowLocal, toLocal } from "./format";
+import { Icon } from "../ui/Icon";
 
 /** The header control that chooses the date pages are viewed as of. */
 export function AsOfPicker() {
@@ -43,7 +44,7 @@ export function AsOfPicker() {
         }}
         className={`btn ${chosen ? "bg-warning-subtle text-warning-emphasis border-warning-subtle" : ""}`}
       >
-        <IconHistory size={18} className="icon" aria-hidden="true" />
+        <Icon icon={IconHistory} size="md" inButton />
         <span className="d-none d-sm-inline">{label}</span>
       </button>
       {open && (

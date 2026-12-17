@@ -33,6 +33,7 @@ import { Lifecycle } from "../ui/Lifecycle";
 import { Loading } from "../ui/Loading";
 import { PageHeader } from "../ui/PageHeader";
 import { ResponsiveTable, type Column } from "../ui/ResponsiveTable";
+import { ExternalLink } from "../ui/ExternalLink";
 
 /** How often a plan being applied is read again. */
 export const APPLY_POLL_MS = 3000;
@@ -54,11 +55,7 @@ function verifiedText(step: IssuePlanStep): string {
 function IssueLink({ step }: { step: IssuePlanStep }) {
   const text = `${step.project.path}#${String(step.issue.iid)}`;
   if (!step.issue.web_url) return <span>{text}</span>;
-  return (
-    <a href={step.issue.web_url} target="_blank" rel="noreferrer">
-      {text}
-    </a>
-  );
+  return <ExternalLink href={step.issue.web_url}>{text}</ExternalLink>;
 }
 
 const stepColumns: readonly Column<IssuePlanStep>[] = [

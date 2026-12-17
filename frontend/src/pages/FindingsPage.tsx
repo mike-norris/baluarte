@@ -38,6 +38,8 @@ import { Badge } from "../ui/Badge";
 import { FilterChips } from "../ui/ListViews";
 import { PageHeader } from "../ui/PageHeader";
 import { ResponsiveTable, type Column } from "../ui/ResponsiveTable";
+import { ACTION_ICONS } from "../ui/icons";
+import { Icon } from "../ui/Icon";
 
 function withoutTag(filters: FindingFilters): FindingFilters {
   const rest = { ...filters };
@@ -175,6 +177,7 @@ function Filters({ filters }: { filters: FindingFilters }) {
       )}
       <div className="col-12 btn-list">
         <button type="submit" className="btn">
+          <Icon icon={ACTION_ICONS.filter} size="md" inButton />
           Apply filters
         </button>
         {hasFindingFilters(filters) && (

@@ -33,6 +33,8 @@ import { asApiError, cardClass, errorClass, Problems, Values } from "../settings
 import { formatTime } from "../time";
 import { PageHeader } from "../ui/PageHeader";
 import { useDeviceClass } from "../ui/device";
+import { ACTION_ICONS } from "../ui/icons";
+import { Icon } from "../ui/Icon";
 
 const cell = "px-3 py-2 align-top";
 
@@ -288,9 +290,11 @@ function ExceptionRow({
           />
         </div>
         <button type="button" onClick={() => void decide("approve")} className="btn">
+          <Icon icon={ACTION_ICONS.approve} size="md" inButton />
           Approve<span className="visually-hidden"> exception {exception.id}</span>
         </button>
         <button type="button" onClick={() => void decide("reject")} className="btn">
+          <Icon icon={ACTION_ICONS.reject} size="md" inButton />
           Reject<span className="visually-hidden"> exception {exception.id}</span>
         </button>
       </div>

@@ -23,6 +23,8 @@ import { EmptyState } from "../ui/EmptyState";
 import { firstReason, SubmitButton } from "../ui/FormParts";
 import { Offcanvas } from "../ui/Offcanvas";
 import { PageHeader } from "../ui/PageHeader";
+import { ACTION_ICONS } from "../ui/icons";
+import { Icon } from "../ui/Icon";
 
 const ROLES: { role: WorkspaceRole; label: string }[] = [
   { role: "admin", label: "Administrator" },
@@ -646,6 +648,7 @@ function AccountsContent({ csrf, self }: { csrf: string; self: number }) {
                   )
                 }
               >
+                <Icon icon={ACTION_ICONS.delete} size="md" inButton />
                 Delete {panel.account.username}
               </button>
             </>

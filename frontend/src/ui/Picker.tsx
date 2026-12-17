@@ -2,6 +2,7 @@ import { IconX } from "@tabler/icons-react";
 import { useEffect, useEffectEvent, useId, useRef, useState, type KeyboardEvent } from "react";
 
 import { badgeClass } from "./Badge";
+import { Icon } from "./Icon";
 
 /** One choice: ``value`` is what the form sends, ``label`` what the person reads. */
 export interface PickerOption {
@@ -173,13 +174,13 @@ export function Picker({
               {!disabled && (
                 <button
                   type="button"
-                  className="btn-close btn-close-sm p-0 border-0 bg-transparent d-inline-flex"
+                  className="hit-target p-0 border-0 bg-transparent text-reset d-inline-flex"
                   aria-label={`Remove ${option.label}`}
                   onClick={() => {
                     remove(option.value);
                   }}
                 >
-                  <IconX size={12} aria-hidden="true" />
+                  <Icon icon={IconX} size="xs" />
                 </button>
               )}
             </li>

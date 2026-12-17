@@ -30,6 +30,8 @@ import { EmptyState } from "../ui/EmptyState";
 import { Loading } from "../ui/Loading";
 import { Notice } from "../ui/Notice";
 import { PageHeader } from "../ui/PageHeader";
+import { ACTION_ICONS } from "../ui/icons";
+import { Icon } from "../ui/Icon";
 
 const stateTones: Record<AssessmentState, Tone> = {
   draft: "secondary",
@@ -386,6 +388,7 @@ function AssessmentDetail({
                     )
                   }
                 >
+                  <Icon icon={ACTION_ICONS.remove} size="sm" inButton />
                   Remove
                 </button>
               )}
@@ -418,6 +421,7 @@ function AssessmentDetail({
               )
             }
           >
+            <Icon icon={ACTION_ICONS.submit} size="md" inButton />
             Submit for review
           </button>
           <button
@@ -430,6 +434,7 @@ function AssessmentDetail({
               }, "Deleted the draft.")
             }
           >
+            <Icon icon={ACTION_ICONS.delete} size="md" inButton />
             Delete draft
           </button>
         </div>
@@ -457,6 +462,7 @@ function AssessmentDetail({
                 void run(() => assessmentAction(assessment.id, "approve", csrf, note), "Approved.")
               }
             >
+              <Icon icon={ACTION_ICONS.approve} size="md" inButton />
               Approve
             </button>
             <button
@@ -467,6 +473,7 @@ function AssessmentDetail({
                 void run(() => assessmentAction(assessment.id, "reject", csrf, note), "Rejected.")
               }
             >
+              <Icon icon={ACTION_ICONS.reject} size="md" inButton />
               Reject
             </button>
           </div>

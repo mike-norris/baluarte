@@ -4,6 +4,7 @@ import { Link, NavLink, useParams } from "react-router";
 import { helpGroups, helpTopic, helpTopics, type HelpTopic } from "../help/topics";
 import { PageHeader } from "../ui/PageHeader";
 import { NotFoundPage } from "./NotFoundPage";
+import { Icon } from "../ui/Icon";
 
 /** Topics in reading order: by group, then as listed. */
 const ordered: readonly HelpTopic[] = helpGroups.flatMap((group) =>
@@ -106,7 +107,7 @@ export function HelpTopicPage() {
           <nav aria-label="More help" className="d-flex justify-content-between gap-2 mt-3">
             {previous ? (
               <Link to={`/help/${previous.slug}`} className="btn btn-ghost-secondary">
-                <IconArrowLeft size={18} aria-hidden="true" className="me-1" />
+                <Icon icon={IconArrowLeft} size="sm" className="me-1" />
                 {previous.title}
               </Link>
             ) : (
@@ -115,7 +116,7 @@ export function HelpTopicPage() {
             {next ? (
               <Link to={`/help/${next.slug}`} className="btn btn-ghost-secondary">
                 {next.title}
-                <IconArrowRight size={18} aria-hidden="true" className="ms-1" />
+                <Icon icon={IconArrowRight} size="sm" className="ms-1" />
               </Link>
             ) : (
               <Link to="/help" className="btn btn-ghost-secondary">

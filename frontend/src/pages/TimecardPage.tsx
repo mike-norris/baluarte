@@ -27,6 +27,7 @@ import { formatTime } from "../time";
 import { PageHeader } from "../ui/PageHeader";
 import { useDeviceClass } from "../ui/device";
 import { EmptyState } from "../ui/EmptyState";
+import { ExternalLink } from "../ui/ExternalLink";
 
 const DEFAULT_DAYS = 30;
 const TEXT_LIMIT = 255;
@@ -361,13 +362,7 @@ function Cell({ row, column }: { row: TimecardRow; column: (typeof TIMECARD_COLU
     const label = row.work_item ?? "";
     return (
       <td className="px-3 py-2">
-        {row.url ? (
-          <a href={row.url} rel="noreferrer" target="_blank">
-            {label}
-          </a>
-        ) : (
-          label
-        )}
+        {row.url ? <ExternalLink href={row.url}>{label}</ExternalLink> : label}
         {row.title && <span className="d-block small text-secondary">{row.title}</span>}
       </td>
     );

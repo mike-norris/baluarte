@@ -38,6 +38,11 @@ export default tseslint.config(
           selector: "ImportNamespaceSpecifier[parent.source.value='@tabler/icons-react']",
           message: "Import icons by name so unused ones are tree-shaken.",
         },
+        {
+          selector: "JSXOpeningElement[name.name=/^Icon[A-Z]/]",
+          message:
+            "Draw icons with <Icon icon={...}> from ui/Icon, for the size scale, even strokes and aria (docs/ICONS.md).",
+        },
       ],
     },
   },

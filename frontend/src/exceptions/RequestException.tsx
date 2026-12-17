@@ -11,6 +11,8 @@ import {
 import type { FindingDetail } from "../api/evaluations";
 import { useAuth } from "../auth/context";
 import { endOfUtcDay, expiryRange } from "./format";
+import { ACTION_ICONS } from "../ui/icons";
+import { Icon } from "../ui/Icon";
 
 const errorClass = "alert alert-danger text-body";
 
@@ -164,6 +166,7 @@ export function RequestExceptionForm({
       </p>
       <div className="d-flex gap-2">
         <button type="submit" disabled={sending} className="btn btn-primary">
+          <Icon icon={ACTION_ICONS.submit} size="md" inButton />
           {sending ? "Sending…" : "Submit request"}
         </button>
         <button
