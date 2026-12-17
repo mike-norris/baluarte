@@ -255,6 +255,30 @@ describe("findings list", () => {
     );
   });
 
+  it("groups findings by rule, each rule one fix for all its projects", async () => {
+    api({
+      [OPEN]: () => page([finding(1), finding(2), finding(3, { rule_id: "two-approvals" })]),
+    });
+    renderAt("/findings?state=open&group=rule");
+
+    const table = await screen.findByRole("table", { name: "Findings by rule" });
+    const rows = within(table).getAllByRole("row").slice(1);
+    expect(rows[0]).toHaveTextContent("project-visibility");
+    expect(
+      within(rows[0] as HTMLElement).getByRole("link", {
+        name: "2 findings for project-visibility in corporate-default",
+      }),
+    ).toHaveAttribute(
+      "href",
+      "/findings?state=open&policy=corporate-default&rule=project-visibility",
+    );
+    expect(
+      within(screen.getByRole("navigation", { name: "Show findings as" })).getByRole("link", {
+        name: "List",
+      }),
+    ).toHaveAttribute("href", "/findings?state=open");
+  });
+
   it("offers a retry when the API fails", async () => {
     const user = userEvent.setup();
     // The All view's count asks the same question, so the API fails until the retry.
