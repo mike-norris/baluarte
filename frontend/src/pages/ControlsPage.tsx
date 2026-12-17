@@ -20,6 +20,7 @@ import { APPLY_VIEW, CHANGES_VIEW } from "../policies/format";
 import { Badge } from "../ui/Badge";
 import { EmptyState } from "../ui/EmptyState";
 import { Loading } from "../ui/Loading";
+import { plural } from "../plural";
 import { PageHeader } from "../ui/PageHeader";
 import { ResponsiveTable, type Column } from "../ui/ResponsiveTable";
 
@@ -84,7 +85,7 @@ export function nextStep(control: Control): { gap: string; label: string; to: st
   switch (control.status) {
     case "not_met":
       return {
-        gap: `${String(control.counts.fail)} failing results`,
+        gap: plural(control.counts.fail, "failing result"),
         label: "See the failing rules",
         to: detail,
       };
