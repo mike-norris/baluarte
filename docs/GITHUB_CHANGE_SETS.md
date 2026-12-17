@@ -12,7 +12,7 @@ Roadmap M25. Decided in [ADR-0028](architecture/ADR-0028-github-change-sets.md).
 | M25.2 | Change sets built for GitHub: every setting GitHub supports becomes a change instead of an `unsupported` skip, with GitHub's skips, warnings and irreversible effects | Built |
 | M25.3 | Change sets applied on GitHub: the worker writes, reads back, rolls back and verifies through collection, tested against the scripted GitHub | Done |
 | M25.4 | Label plans on GitHub: plans per repository, `BALUARTE_GITHUB_LABEL_WRITES`, and the App's Issues permission raised to write when an administrator allows it | Done |
-| M25.5 | Acceptance against the test organization; docs, help, Helm and Compose brought up to date | Planned |
+| M25.5 | Acceptance against the test organization; docs, help, Helm and Compose brought up to date | Done |
 
 ## Write access (M25.1)
 
@@ -123,6 +123,26 @@ On the test organization, with the App's Administration and Issues permissions r
 - A label plan creates a missing label, renames one and updates a colour in several repositories, and the next collection shows no label drift.
 - Without either switch, without the permission, or for a token connection, nothing is sent to GitHub.
 - `BALUARTE_TEMPLATE_WRITES`, `BALUARTE_LABEL_WRITES` and `BALUARTE_REMEDIATION_WRITES` stay off throughout, and nothing is written to GitLab.
+
+### Results (M25.5)
+
+Checked on the test organization with three throwaway public repositories, the Administration and Issues permissions raised and accepted, and the three GitHub switches on the local stack only:
+
+- **Label plan.** A taxonomy scoped to the three repositories by name planned nine steps: create a missing label, rename one through an alias and recolour one in each repository. Applied with an Issues token per repository; GitHub showed each label as planned, and the collection queued afterwards found no drift.
+- **Change set.** A set from one template version protected the default branch, required one approval, reset approvals on push and turned on secret scanning and Dependabot security updates. On the repository whose branch another ruleset covers, approvals were left to people and protection was already in force. Applied by someone other than its approver, every change read back as wanted and the next collection showed the new values.
+- **Rollback** put every value back, deleted Baluarte's two rulesets and left the other ruleset untouched.
+- **Tags to topics** wrote `team-payments` for the tag `team=payments` and removed it on rollback.
+- **Stale evidence.** A topic changed on GitHub after approval made the change `out_of_date`, with nothing written.
+- **Switches.** With `BALUARTE_GITHUB_LABEL_WRITES` off, the connection's *Label plans* panel showed *Not allowed*. The GitLab write switches stayed off, and every write in the audit log went to GitHub.
+
+Found and fixed during acceptance:
+
+- A workspace with a GitLab and a GitHub connection could not define a taxonomy for the second (taxonomy versions were unique per workspace; migration `0076`).
+- A taxonomy naming single repositories found no drift on GitHub.
+- GitHub reports a repository's old security settings for a few seconds after accepting a change, so turning features on read back as failed. An accepted write that does not read back yet is now read again after 2, 4 and 8 seconds.
+- In development mode the change sets page hid *Approve* from the requester, although the API allows it there.
+
+Not shown live: a **sensitive** GitHub set. Making a repository public, removing protection and lowering approvals all weaken protection, and the baseline in force on the test organization requires private repositories, protected default branches and approvals, so each of those changes is skipped as `conflicts_with_baseline` and no sensitive set can be built while it applies. Two approvers and a third person applying are covered by the scripted tests (`tests/test_github_change_set_apply.py`).
 
 ## Not in M25
 

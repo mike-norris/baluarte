@@ -31,6 +31,8 @@ the API or the database schema; the release notes say how to upgrade.
 
 ### Fixed
 
+- **Change sets in development mode:** the requester can approve their own set from the page, as
+  the API already allowed in development mode.
 - **Change sets on GitHub:** turning on security features was reported as failed although GitHub
   had applied it, because GitHub briefly reports the old settings after accepting the change. An
   accepted write that does not read back yet is now read again for up to 14 seconds.
