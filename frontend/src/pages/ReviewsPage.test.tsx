@@ -134,6 +134,7 @@ describe("waiting for you", () => {
   });
 
   it("puts the user's tasks first, overdue ones in red with the action named", async () => {
+    const user = userEvent.setup();
     serve({ items: [item("timesheet", 7, "Dana Kim: Nov 23 to Nov 29", 2)], partial: [] }, [
       task("timesheet_missing", "Submit your timesheet for Nov 16 to Nov 22", {
         due_on: "2026-11-24",
@@ -164,6 +165,16 @@ describe("waiting for you", () => {
         name: "Dana Kim: Nov 23 to Nov 29",
       }),
     ).toHaveAttribute("href", "/timesheets?open=7");
+
+    // j and k move through the rows, landing on each row's action.
+    await user.keyboard("j");
+    expect(document.activeElement).toHaveTextContent("Submit");
+    await user.keyboard("j");
+    expect(document.activeElement).toHaveAccessibleName(
+      "gitlab.branch.default_protected on acme/api",
+    );
+    await user.keyboard("k");
+    expect(document.activeElement).toHaveTextContent("Submit");
   });
 
   it("sends an exclusion from monitoring to the changes page, where it is decided", async () => {

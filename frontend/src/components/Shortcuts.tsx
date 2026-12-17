@@ -28,8 +28,24 @@ function ignored(event: KeyboardEvent): boolean {
 
 /**
  * Keyboard shortcuts for keyboard users on larger screens: `/` or ⌘K focuses the jump search,
- * `g d`, `g r` and `g f` open pages, and `?` lists them. Off while focus is in a form field.
+ * `g d`, `g r` and `g f` open pages, `j` and `k` move through a list's rows, and `?` lists them.
+ * Off while focus is in a form field.
  */
+/** Focus the first link or button of the next (1) or previous (-1) list row. */
+function moveRow(step: 1 | -1): boolean {
+  const rows = [...document.querySelectorAll<HTMLElement>("[data-keyrow]")].filter(
+    (row) => row.querySelector("a, button") !== null,
+  );
+  if (rows.length === 0) return false;
+  const current = document.activeElement?.closest<HTMLElement>("[data-keyrow]") ?? null;
+  const at = current ? rows.indexOf(current) : -1;
+  const next = rows[at === -1 ? (step === 1 ? 0 : rows.length - 1) : at + step];
+  const target = next?.querySelector<HTMLElement>("a, button");
+  if (!target) return false;
+  target.focus();
+  return true;
+}
+
 export function Shortcuts({ paths }: { paths: ReadonlySet<string> }) {
   const navigate = useNavigate();
   const [help, setHelp] = useState(false);
@@ -68,6 +84,8 @@ export function Shortcuts({ paths }: { paths: ReadonlySet<string> }) {
           event.preventDefault();
           input.focus();
         }
+      } else if (event.key === "j" || event.key === "k") {
+        if (moveRow(event.key === "j" ? 1 : -1)) event.preventDefault();
       } else if (event.key === "?") {
         event.preventDefault();
         setHelp(true);
@@ -104,6 +122,12 @@ export function Shortcuts({ paths }: { paths: ReadonlySet<string> }) {
               <dd className="mb-0">{`Open ${target.label.toLowerCase()}`}</dd>
             </div>
           ))}
+        <dt>
+          <kbd>j</kbd> and <kbd>k</kbd>
+        </dt>
+        <dd className="mb-0">
+          Next or previous row in a list, such as the Inbox; <kbd>Enter</kbd> opens or acts on it
+        </dd>
         <dt>
           <kbd>?</kbd>
         </dt>
