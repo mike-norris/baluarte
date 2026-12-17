@@ -3469,6 +3469,29 @@ class UserTotp(Base):
     confirmed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
+class AttentionAcknowledgement(Base):
+    """A message of the attention strip a person has put aside (docs/UX_REVIEW.md, ADR-0029).
+
+    ``key`` names the message (``overdue``, ``collection``, ...); ``level`` is how serious it was
+    when acknowledged, such as the number of overdue items. The message stays hidden until
+    ``until`` unless its level rises above the acknowledged one.
+    """
+
+    __tablename__ = "attention_acknowledgement"
+    __table_args__ = (
+        CheckConstraint("key ~ '^[a-z][a-z0-9_]{0,63}$'", name="key_format"),
+        CheckConstraint("level >= 0", name="level_nonnegative"),
+    )
+
+    user_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("app_user.id", ondelete="CASCADE"), primary_key=True
+    )
+    key: Mapped[str] = mapped_column(Text, primary_key=True)
+    level: Mapped[int] = mapped_column(BigInteger)
+    until: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    acknowledged_at: Mapped[datetime] = utc_now()
+
+
 class UserRecoveryCode(Base):
     """A one-time code for a lost authenticator; only its SHA-256 digest is stored."""
 

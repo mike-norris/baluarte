@@ -9,6 +9,15 @@ the API or the database schema; the release notes say how to upgrade.
 
 ### Added
 
+- **Attention strip** (M26, UX.1): one strip under the header replaces the stacked banners for
+  overdue items, failing collection, Baluarte's own compliance, the built-in admin account and
+  development mode. It shows one message at a time, most urgent first, and moves on every 10
+  seconds in a loop, holding still while the pointer or focus is on it or when reduced motion is
+  asked for. Previous and next buttons step through the messages, and *Hide for 2 days* puts one
+  aside for that person on every device (migration `0077`,
+  `GET`/`PUT`/`DELETE /api/v1/attention/acknowledgements`); it comes back sooner if it gets
+  worse. The sandbox banner becomes a **Sandbox** mark in the header.
+
 - **Change sets on GitHub: write access** (M25.1): `BALUARTE_GITHUB_TEMPLATE_WRITES` (Helm
   `github.templateWrites`), off by default, will allow approved change sets to be applied to
   GitHub through the connection's App, separately from fixes. The Connections page shows a

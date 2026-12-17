@@ -34,7 +34,7 @@ A person who has never read the help should see what is asked of them, choose fr
 | Owner | Own finding due within 7 days or overdue | Fix, request an exception, or reassign |
 
 - **Only what the person may decide.** Rows follow the same permission and separation-of-duties checks as the action itself: a proposer never sees their own change as waiting for them.
-- **Counts follow the person:** a badge on the navigation entry and on each area, and the count in the browser title. Overdue items sort first, show in red, and raise a banner on every page until there are none.
+- **Counts follow the person:** a badge on the navigation entry and on each area, and the count in the browser title. Overdue items sort first, show in red, and raise a message in the attention strip until there are none ([UX_REVIEW.md](UX_REVIEW.md)).
 - **Acting in place:** a row expands where it is and the action runs there; the person does not leave the list.
 - **API:** `GET /api/v1/waiting` (the list) and `GET /api/v1/waiting/counts` (for badges), scoped to the caller's workspace.
 
@@ -44,7 +44,7 @@ A person who has never read the help should see what is asked of them, choose fr
 - **Decisions:** the review queue (`GET /api/v1/reviews`) gained six kinds: template change sets, template exceptions, evidence items, control assessments, cost classifications and timesheets. Its rules hold for them: an item is listed for whoever may read its page, and `can_decide` applies the decide permission, the rule against deciding one's own proposal, and, for a sensitive change set, the rule that its two approvals come from two people. Classifications are listed only in the default workspace, like their page. The "waiting for review" notification still counts only the original ten kinds.
 - **Tasks:** a timesheet rejected or not submitted in the last 35 days (overdue once the reminder's grace days have passed), the month after the last close once it has ended (finance), and open findings the person owns that are due within 7 days or overdue.
 - **API:** `GET /api/v1/waiting` returns the decisions the caller may make, their tasks, and the counts; `GET /api/v1/waiting/counts` returns the counts alone. Both are computed on each request; nothing is stored.
-- **Counts:** read on every navigation and every minute. A blue badge beside the menu entry (red while anything is overdue), the count in front of the browser title (after the sandbox's mark), a first card on the dashboard, and a red banner on every other page while anything is overdue.
+- **Counts:** read on every navigation and every minute. A blue badge beside the menu entry (red while anything is overdue), the count in front of the browser title (after the sandbox's mark), a first card on the dashboard, and a message in the attention strip on every other page while anything is overdue.
 - **Acting:** each row has one button named for the action, which opens the item where it is decided. Deciding in place, on the row itself, comes with the side panels of M21.4.
 
 ## Pickers (M21.2)

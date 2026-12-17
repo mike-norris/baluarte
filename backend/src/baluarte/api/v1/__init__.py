@@ -9,6 +9,7 @@ from fastapi import APIRouter, Depends
 from baluarte.api.v1 import (
     accounts,
     assessments,
+    attention,
     audit_events,
     audit_shipping,
     auth,
@@ -97,6 +98,7 @@ protected = APIRouter(
 protected.include_router(auth.router)
 protected.include_router(local_auth.router)
 protected.include_router(accounts.router)
+protected.include_router(attention.router)
 protected.include_router(jobs.router)
 protected.include_router(audit_events.router)
 protected.include_router(system.router)

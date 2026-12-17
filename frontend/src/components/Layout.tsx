@@ -5,9 +5,8 @@ import { Link, NavLink, Outlet, useLocation } from "react-router";
 import { AsOfBanner } from "../asof/AsOfBanner";
 import { AsOfPicker } from "../asof/AsOfPicker";
 import { AsOfProvider } from "../asof/AsOfProvider";
+import { AttentionStrip } from "../attention/AttentionStrip";
 import { useAuth } from "../auth/context";
-import { ComplianceAlertBanner } from "../compliance/ComplianceAlertBanner";
-import { CollectionAlertBanner } from "../freshness/CollectionAlertBanner";
 import { FreshnessIndicator } from "../freshness/FreshnessIndicator";
 import { FreshnessProvider } from "../freshness/FreshnessProvider";
 import { activeNavPath, navGroups, visibleNavItems, type NavItem } from "../navigation";
@@ -17,13 +16,11 @@ import { ThemeProvider } from "../ui/ThemeProvider";
 import { AccountMenu } from "./AccountMenu";
 import { BrandMark, COMPANY } from "./BrandMark";
 import { WorkspaceSwitcher } from "./WorkspaceSwitcher";
-import { BuiltinAdminBanner } from "./BuiltinAdminBanner";
-import { DevelopmentModeBanner } from "./DevelopmentModeBanner";
-import { SandboxBanner, useSandbox } from "./SandboxBanner";
+import { SandboxRibbon, useSandbox } from "./SandboxBanner";
 import { HelpButton } from "../help/HelpButton";
 import { JumpSearch } from "./JumpSearch";
 import { Shortcuts } from "./Shortcuts";
-import { OverdueBanner, WaitingBadge } from "../waiting/WaitingBadge";
+import { WaitingBadge } from "../waiting/WaitingBadge";
 import { WaitingProvider } from "../waiting/WaitingProvider";
 
 function NavItems({ items, onNavigate }: { items: readonly NavItem[]; onNavigate?: () => void }) {
@@ -262,9 +259,6 @@ function Shell() {
           <div className={`page ${phone && user ? "page-has-bottom-nav" : ""}`}>
             {user && !phone && <Sidebar items={items} />}
             <div className="page-wrapper">
-              {sandbox && <SandboxBanner />}
-              {user?.development_mode === true && <DevelopmentModeBanner />}
-              {user?.builtin_admin_enabled === true && <BuiltinAdminBanner />}
               <header className="navbar navbar-expand d-print-none border-bottom">
                 <div className="container-xl">
                   {(!user || phone) && (
@@ -275,6 +269,7 @@ function Shell() {
                   )}
                   {user && !phone && <JumpSearch items={items} />}
                   <div className="navbar-nav flex-row align-items-center gap-2 ms-auto">
+                    {sandbox && <SandboxRibbon />}
                     {user && !phone && <WorkspaceSwitcher />}
                     {user && <AsOfPicker />}
                     <FreshnessIndicator />
@@ -284,10 +279,8 @@ function Shell() {
                   </div>
                 </div>
               </header>
-              {user && <OverdueBanner />}
+              {user && <AttentionStrip user={user} />}
               {user && <AsOfBanner />}
-              {user && <CollectionAlertBanner />}
-              {user?.permissions.includes("compliance:read") === true && <ComplianceAlertBanner />}
               <main id="main" tabIndex={-1} className="page-body">
                 <div className="container-xl">
                   <Outlet />
