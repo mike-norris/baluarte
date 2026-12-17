@@ -1423,7 +1423,7 @@ export function ChangeSetsPage() {
     return Number.isInteger(asked) && asked > 0 ? asked : null;
   });
   const [message, setMessage] = useState<string | null>(null);
-  const [building, setBuilding] = useState(false);
+  const [building, setBuilding] = useState(() => params.get("new") === "1");
   const status = useRef<HTMLParagraphElement>(null);
 
   useEffect(() => {

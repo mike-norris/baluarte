@@ -6,8 +6,10 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { routes } from "../routes";
 import { analyst, json, mockApi } from "../test/api";
 import { EVALUATION_FRESHNESS, evaluationFreshness, freshness } from "../test/freshness";
+import { matchActions } from "./actions";
 
 const ME = "GET /api/v1/auth/me";
+const JUMP = "Jump to a page, record or project, or start an action";
 const FRESHNESS = "GET /api/v1/gitlab/freshness";
 const GROUPS = "GET /api/v1/gitlab/groups?search=platform&state=active&monitoring=all&limit=100";
 const PROJECTS =
@@ -38,9 +40,7 @@ describe("jump search", () => {
     api();
     const router = renderAt("/settings");
 
-    const input = await screen.findByRole("combobox", {
-      name: "Jump to a page, record or project",
-    });
+    const input = await screen.findByRole("combobox", { name: JUMP });
     await user.type(input, "#12");
     const list = screen.getByRole("listbox", { name: "Jump results" });
     expect(within(list).getByRole("option", { name: /Finding #12/ })).toHaveAttribute(
@@ -65,9 +65,7 @@ describe("jump search", () => {
     });
     const router = renderAt("/settings");
 
-    const input = await screen.findByRole("combobox", {
-      name: "Jump to a page, record or project",
-    });
+    const input = await screen.findByRole("combobox", { name: JUMP });
     await user.type(input, "platform");
     const project = await screen.findByRole("option", { name: /platform\/api/ });
     expect(screen.getByRole("option", { name: /^platform\s*Group$/ })).toBeInTheDocument();
@@ -81,13 +79,34 @@ describe("jump search", () => {
     api();
     renderAt("/settings");
 
-    const input = await screen.findByRole("combobox", {
-      name: "Jump to a page, record or project",
-    });
+    const input = await screen.findByRole("combobox", { name: JUMP });
     await user.type(input, "#x");
     expect(screen.getByText("No matches.")).toBeInTheDocument();
     await user.keyboard("{Escape}");
     expect(input).toHaveAttribute("aria-expanded", "false");
+  });
+});
+
+describe("actions", () => {
+  it("offers actions by name or by other words, only where the person can go", () => {
+    const all = new Set(["/my-time", "/timesheets", "/findings", "/governance/change-sets"]);
+    expect(matchActions("log", all).map((a) => a.label)).toEqual(["Log time"]);
+    expect(matchActions("waive", all).map((a) => a.label)).toEqual(["Request an exception"]);
+    expect(matchActions("change set", all).map((a) => a.label)).toEqual(["New change set"]);
+    expect(matchActions("change set", new Set(["/my-time"]))).toEqual([]);
+    expect(matchActions("", all)).toEqual([]);
+  });
+
+  it("starts an action from the jump box", async () => {
+    const user = userEvent.setup();
+    api();
+    const router = renderAt("/settings");
+    const input = await screen.findByRole("combobox", { name: JUMP });
+
+    await user.type(input, "submit");
+    expect(screen.getByRole("option", { name: /^Submit my week/ })).toBeInTheDocument();
+    await user.keyboard("{Enter}");
+    expect(router.state.location.pathname).toBe("/my-time");
   });
 });
 
@@ -96,7 +115,7 @@ describe("keyboard shortcuts", () => {
     const user = userEvent.setup();
     api();
     const router = renderAt("/settings");
-    await screen.findByRole("combobox", { name: "Jump to a page, record or project" });
+    await screen.findByRole("combobox", { name: JUMP });
 
     await user.keyboard("gf");
     expect(router.state.location.pathname).toBe("/findings");
@@ -110,15 +129,16 @@ describe("keyboard shortcuts", () => {
     const user = userEvent.setup();
     api();
     const router = renderAt("/settings");
-    const input = await screen.findByRole("combobox", {
-      name: "Jump to a page, record or project",
-    });
+    const input = await screen.findByRole("combobox", { name: JUMP });
 
     await user.keyboard("/");
     expect(input).toHaveFocus();
     await user.keyboard("gf");
     expect(router.state.location.pathname).toBe("/settings");
     expect(input).toHaveValue("gf");
+    input.blur();
+    await user.keyboard("{Control>}k{/Control}");
+    expect(input).toHaveFocus();
   });
 
   it("is off on phones, where there is no jump search", async () => {
@@ -132,9 +152,7 @@ describe("keyboard shortcuts", () => {
     const router = renderAt("/settings");
     await screen.findByRole("heading", { name: "Settings" });
 
-    expect(
-      screen.queryByRole("combobox", { name: "Jump to a page, record or project" }),
-    ).not.toBeInTheDocument();
+    expect(screen.queryByRole("combobox", { name: JUMP })).not.toBeInTheDocument();
     await act(async () => {
       await userEvent.keyboard("gf");
     });

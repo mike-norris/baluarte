@@ -9,6 +9,13 @@ the API or the database schema; the release notes say how to upgrade.
 
 ### Added
 
+- **Actions from the jump box** (M26, UX.2): besides pages, records and projects, the box at the
+  top starts common actions: log time, start a timer, submit my week, approve timesheets, request
+  an exception, plan a fix, new change set, new baseline, new label taxonomy, export evidence,
+  close the month and collect now. Each matches other words too ("waive", "hours", "bulk"), and
+  is offered only to people who can open its page. **⌘K** or **Ctrl+K** focuses the box from
+  anywhere, as `/` does outside fields. `/governance/change-sets?new=1` opens the new change set
+  panel.
 - **A home for each role** (M26, UX.2): signing in opens **Home**, built around the question
   each job asks first. *My week* (everyone) shows time logged against the schedule and any running
   timer, next to what is waiting; *Team pulse* (managers) shows timesheets to approve and who has

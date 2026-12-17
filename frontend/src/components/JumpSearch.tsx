@@ -10,6 +10,7 @@ import {
   type InventoryFilters,
 } from "../api/gitlab";
 import { navTitle, type NavItem } from "../navigation";
+import { matchActions } from "./actions";
 
 /** The input's id, so the `/` shortcut can focus it. */
 export const JUMP_SEARCH_ID = "jump-search";
@@ -60,6 +61,15 @@ function numberResults(query: string, sections: ReadonlySet<string>): Result[] {
     }));
 }
 
+function actionResults(query: string, sections: ReadonlySet<string>): Result[] {
+  return matchActions(query, sections).map((action) => ({
+    key: `action:${action.label}`,
+    label: action.label,
+    hint: "Action",
+    to: action.to,
+  }));
+}
+
 function pageResults(query: string, items: readonly NavItem[]): Result[] {
   const needle = query.toLowerCase();
   return items
@@ -74,8 +84,9 @@ function pageResults(query: string, items: readonly NavItem[]): Result[] {
 }
 
 /**
- * Jump to a page by name, a record by `#id`, or a GitLab project or group by path. A combobox:
- * arrow keys move through the results, Enter opens one, Escape closes the list.
+ * Jump to a page by name, a record by `#id`, a GitLab project or group by path, or start an
+ * action such as "Log time". A combobox: arrow keys move through the results, Enter opens one,
+ * Escape closes the list.
  */
 export function JumpSearch({ items }: { items: readonly NavItem[] }) {
   const navigate = useNavigate();
@@ -136,6 +147,7 @@ export function JumpSearch({ items }: { items: readonly NavItem[] }) {
       ? []
       : [
           ...numberResults(trimmed, sections),
+          ...actionResults(trimmed, sections),
           ...pageResults(trimmed, items),
           ...(searchInventory && inventory?.query === trimmed ? inventory.results : []),
         ];
@@ -195,13 +207,13 @@ export function JumpSearch({ items }: { items: readonly NavItem[] }) {
           id={JUMP_SEARCH_ID}
           type="text"
           role="combobox"
-          aria-label="Jump to a page, record or project"
+          aria-label="Jump to a page, record or project, or start an action"
           aria-expanded={expanded}
           aria-controls={listId}
           aria-autocomplete="list"
           aria-activedescendant={expanded && results.length > 0 ? optionId(current) : undefined}
           autoComplete="off"
-          placeholder="Jump to project, finding #, page…"
+          placeholder="Jump to a page, project, finding #, or do…"
           className="form-control"
           value={query}
           onChange={(event) => {
@@ -216,7 +228,7 @@ export function JumpSearch({ items }: { items: readonly NavItem[] }) {
         />
         {query === "" && (
           <span className="input-icon-addon" aria-hidden="true">
-            <kbd>/</kbd>
+            <kbd>⌘K</kbd>
           </span>
         )}
       </div>
