@@ -126,6 +126,10 @@ describe("inventory", () => {
       .closest("tr");
     expect(billing).toHaveTextContent("GitLab returned 500 for /projects/104");
     expect(billing).toHaveTextContent("29 Oct 2026, 06:30 UTC");
+    expect(billing).toHaveTextContent("Failed");
+    expect(
+      within(table).getByRole("rowheader", { name: "platform/api" }).closest("tr"),
+    ).toHaveTextContent("Collected");
     expect(screen.getByText("Collection status: Up to date")).toBeInTheDocument();
     expect(screen.getByText("Showing 5 projects.")).toBeInTheDocument();
   });

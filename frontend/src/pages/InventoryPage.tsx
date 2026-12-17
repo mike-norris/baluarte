@@ -63,14 +63,15 @@ function StateCell({ state }: { state: InventoryState }) {
 
 function ErrorCell({ error, at }: { error: string | null; at: string | null }) {
   return (
-    <td data-label="Collection error">
+    <td data-label="Collection">
       {error ? (
         <>
-          <span className="text-danger-emphasis">{error}</span>
+          <Badge tone="danger">Failed</Badge>
+          <span className="d-block text-danger-emphasis">{error}</span>
           <span className="d-block small text-secondary">{formatTime(at)}</span>
         </>
       ) : (
-        <span className="text-secondary">None</span>
+        <Badge tone="success">Collected</Badge>
       )}
     </td>
   );
@@ -714,7 +715,7 @@ export function InventoryPage() {
               "Default branch",
               "State",
               "Last seen",
-              "Collection error",
+              "Collection",
             ]}
           />
         ) : (
@@ -728,7 +729,7 @@ export function InventoryPage() {
             canWrite={canWrite}
             canTag={canTag}
             onChanged={changed}
-            headers={["Group", "Visibility", "State", "Last seen", "Collection error"]}
+            headers={["Group", "Visibility", "State", "Last seen", "Collection"]}
           />
         )}
       </div>
