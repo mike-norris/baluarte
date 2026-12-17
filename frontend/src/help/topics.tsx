@@ -180,7 +180,9 @@ export const helpTopics: readonly HelpTopic[] = [
             at the top. You see only the areas and pages your role allows.
           </li>
           <li>
-            The search box at the top jumps to a project, a finding number or a page. Press{" "}
+            The search box at the top jumps to a project, a finding number or a page, and starts
+            common actions: type &quot;log&quot;, &quot;approve&quot;, &quot;exception&quot; or
+            &quot;change set&quot;. Press <kbd>⌘K</kbd> (<kbd>Ctrl</kbd>+<kbd>K</kbd>) or{" "}
             <kbd>/</kbd> to focus it, <kbd>g</kbd> then <kbd>h</kbd>, <kbd>d</kbd>, <kbd>r</kbd> or{" "}
             <kbd>f</kbd> to open Home, Posture, the Inbox or Findings, and <kbd>?</kbd> to list the
             shortcuts.
