@@ -112,7 +112,7 @@ describe("devices", () => {
       within(nav)
         .getAllByRole("link")
         .map((link) => link.textContent),
-    ).toEqual(["Posture", "Inbox", "Findings", "Inventory"]);
+    ).toEqual(["Home", "Inbox", "Findings", "Inventory"]);
     await user.click(within(nav).getByRole("button", { name: "More" }));
     const more = screen.getByRole("dialog", { name: "More" });
     expect(within(more).getByRole("link", { name: "Evidence exports" })).toBeInTheDocument();

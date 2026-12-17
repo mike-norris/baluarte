@@ -188,7 +188,7 @@ describe("waiting for you", () => {
     serve({ items: [item("label_plan", 4, "Label plan 4: 12 steps", 2)], partial: [] }, [
       task("period_close", "Close November 2026", { overdue: true, due_on: "2026-12-01" }),
     ]);
-    renderAt("/");
+    renderAt("/posture");
 
     expect(
       await screen.findByRole("heading", { name: "2 things are waiting for you" }),

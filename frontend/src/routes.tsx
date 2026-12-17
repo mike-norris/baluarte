@@ -67,7 +67,8 @@ function OldEditorLink() {
 
 /** Sections that are implemented; the rest render a placeholder. */
 const pages: Partial<Record<string, ReactNode>> = {
-  "/": <DashboardPage />,
+  "/": page(() => import("./pages/HomePage"), "HomePage"),
+  "/posture": <DashboardPage />,
   "/reviews": page(() => import("./pages/ReviewsPage"), "ReviewsPage"),
   "/inventory": page(() => import("./pages/InventoryPage"), "InventoryPage"),
   "/findings": page(() => import("./pages/FindingsPage"), "FindingsPage"),
@@ -108,7 +109,6 @@ const pages: Partial<Record<string, ReactNode>> = {
 
 /** Addresses spelled like the menu names, for people who type them, and where each page is. */
 export const NAME_ADDRESSES: Record<string, string> = {
-  "/posture": "/",
   "/inbox": "/reviews",
   "/waiting": "/reviews",
   "/templates": TEMPLATES_VIEW,

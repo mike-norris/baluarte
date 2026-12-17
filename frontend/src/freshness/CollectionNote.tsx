@@ -35,7 +35,7 @@ export function CollectionNote() {
       <p>
         <Link to="/inventory">Collection details</Link>
         {" · "}
-        <Link to="/">Compliance overview</Link>
+        <Link to="/posture">Compliance overview</Link>
       </p>
     </aside>
   );

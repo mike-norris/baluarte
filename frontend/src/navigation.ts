@@ -130,11 +130,18 @@ export function visibleNavItems(permissions: readonly string[]): NavItem[] {
 export const navItems: readonly NavItem[] = [
   {
     path: "/",
+    label: "Home",
+    description: "Your week, your team, your queue: what your role should look at first.",
+    group: "Home",
+    icon: IconHome,
+    phoneBar: true,
+  },
+  {
+    path: "/posture",
     label: "Posture",
     description: "Compliance posture across groups and projects.",
     group: "Home",
     icon: IconLayoutDashboard,
-    phoneBar: true,
   },
   {
     path: "/reviews",
