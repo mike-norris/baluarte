@@ -11,6 +11,7 @@ import {
   type MissingTime,
   type PeriodStatus,
   type QueueItem,
+  type TimesheetState,
 } from "../api/timecapture";
 import { useLoad } from "../api/useLoad";
 import { useAuth } from "../auth/context";
@@ -19,7 +20,7 @@ import { TimesheetPanel } from "../components/TimesheetPanel";
 import { plural } from "../plural";
 import { asApiError, cardClass } from "../settings/parts";
 import { formatTime } from "../time";
-import { Badge } from "../ui/Badge";
+import { Badge, type Tone } from "../ui/Badge";
 import { Loading } from "../ui/Loading";
 import { PageHeader } from "../ui/PageHeader";
 
@@ -42,7 +43,6 @@ function Review({
   return <TimesheetPanel view={found.data} csrf={csrf} review onChanged={onChanged} />;
 }
 
-/** Ended periods not submitted or short of schedule, and unallocated time. */
 const GRID_PERIODS = 6;
 
 /** People down, their latest periods across, each cell the timesheet's standing. */
@@ -65,6 +65,14 @@ export function teamGrid(periods: readonly PeriodStatus[]): {
   return { starts, people: [...people.values()].sort((a, b) => a.name.localeCompare(b.name)) };
 }
 
+const gridTones: Record<TimesheetState, Tone> = {
+  open: "secondary",
+  submitted: "secondary",
+  approved: "success",
+  rejected: "danger",
+  superseded: "secondary",
+};
+
 function GridCell({ period }: { period: PeriodStatus | undefined }) {
   if (!period) return <span className="text-secondary">—</span>;
   if (period.missing) return <Badge tone="danger">Missing</Badge>;
@@ -72,9 +80,7 @@ function GridCell({ period }: { period: PeriodStatus | undefined }) {
     return <Badge tone="warning">{`Short ${duration(period.short_minutes)}`}</Badge>;
   }
   if (!period.state) return <span className="text-secondary">Not yet due</span>;
-  const tone =
-    period.state === "approved" ? "success" : period.state === "rejected" ? "danger" : "secondary";
-  return <Badge tone={tone}>{stateLabels[period.state]}</Badge>;
+  return <Badge tone={gridTones[period.state]}>{stateLabels[period.state]}</Badge>;
 }
 
 function TeamGrid({ periods }: { periods: readonly PeriodStatus[] }) {
@@ -113,6 +119,7 @@ function TeamGrid({ periods }: { periods: readonly PeriodStatus[] }) {
   );
 }
 
+/** Ended periods not submitted or short of schedule, and unallocated time. */
 function MissingSection({ data }: { data: MissingTime }) {
   const flagged = data.periods.filter((p) => p.missing || p.short_minutes > 0);
   return (

@@ -430,7 +430,11 @@ export function healthSentence(connection: Connection): string {
   })).find(({ entry }) => entry?.status === "failed");
   if (failed) {
     const error = failed.entry?.last_run?.error;
-    return `${failed.label} collection failed${error ? `: ${error}` : ""}. ${connection.provider === "gitlab" ? "Use Test connection, then Collect now." : "Check the details, then Collect now."}`;
+    const next =
+      connection.provider === "gitlab"
+        ? "Use Test connection, then Collect now."
+        : "Check the details, then Collect now.";
+    return `${failed.label} collection failed${error ? `: ${error}` : ""}. ${next}`;
   }
   switch (connection.health) {
     case "fresh":

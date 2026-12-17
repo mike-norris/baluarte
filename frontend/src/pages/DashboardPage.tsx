@@ -186,15 +186,15 @@ function RuleResults({ run, newest }: { run: EvaluationRun | null; newest: Evalu
       {total > 0 && (
         <div className="card-body pt-0">
           <div className="progress progress-lg mb-2" aria-hidden="true">
-            {outcomes.map((outcome) =>
-              (counts[outcome] ?? 0) > 0 ? (
+            {outcomes
+              .filter((outcome) => (counts[outcome] ?? 0) > 0)
+              .map((outcome) => (
                 <div
                   key={outcome}
                   className={`progress-bar ${OUTCOME_BARS[outcome]}`}
                   style={{ width: `${String(((counts[outcome] ?? 0) * 100) / total)}%` }}
                 />
-              ) : null,
-            )}
+              ))}
           </div>
           <ul className="list-inline mb-2" aria-label="Rule results by outcome">
             {outcomes.map((outcome) => (

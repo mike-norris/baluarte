@@ -26,11 +26,6 @@ function ignored(event: KeyboardEvent): boolean {
   );
 }
 
-/**
- * Keyboard shortcuts for keyboard users on larger screens: `/` or ⌘K focuses the jump search,
- * `g d`, `g r` and `g f` open pages, `j` and `k` move through a list's rows, and `?` lists them.
- * Off while focus is in a form field.
- */
 /** Focus the first link or button of the next (1) or previous (-1) list row. */
 function moveRow(step: 1 | -1): boolean {
   const rows = [...document.querySelectorAll<HTMLElement>("[data-keyrow]")].filter(
@@ -39,13 +34,19 @@ function moveRow(step: 1 | -1): boolean {
   if (rows.length === 0) return false;
   const current = document.activeElement?.closest<HTMLElement>("[data-keyrow]") ?? null;
   const at = current ? rows.indexOf(current) : -1;
-  const next = rows[at === -1 ? (step === 1 ? 0 : rows.length - 1) : at + step];
-  const target = next?.querySelector<HTMLElement>("a, button");
+  let index = at + step;
+  if (at === -1) index = step === 1 ? 0 : rows.length - 1;
+  const target = rows[index]?.querySelector<HTMLElement>("a, button");
   if (!target) return false;
   target.focus();
   return true;
 }
 
+/**
+ * Keyboard shortcuts for keyboard users on larger screens: `/` or ⌘K focuses the jump search,
+ * `g d`, `g r` and `g f` open pages, `j` and `k` move through a list's rows, and `?` lists them.
+ * Off while focus is in a form field.
+ */
 export function Shortcuts({ paths }: { paths: ReadonlySet<string> }) {
   const navigate = useNavigate();
   const [help, setHelp] = useState(false);

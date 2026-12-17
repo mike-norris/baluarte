@@ -5,10 +5,7 @@ import { Link, useLocation } from "react-router";
 import { Offcanvas } from "../ui/Offcanvas";
 import { helpTopicFor } from "./topics";
 
-/**
- * The header's help button: the topic for the page you are on, in a side panel so the page stays
- * in view, or the guide's front page where no topic covers it.
- */
+/** The header's help button: this page's topic in a side panel, or the guide's front page. */
 export function HelpButton() {
   const { pathname } = useLocation();
   const [open, setOpen] = useState(false);

@@ -1,14 +1,14 @@
 import { useState } from "react";
 import { Link } from "react-router";
 
+import { getCosts, monthOf } from "../api/costs";
 import { plain } from "../api/finance";
 import { personName } from "../api/manager";
 import { closeMonth, getPeriods, reopenMonth, type Close } from "../api/periods";
 import { errorReasons } from "../api/send";
-import { getCosts, monthOf } from "../api/costs";
 import { useLoad } from "../api/useLoad";
-import { closeSteps } from "../closing/steps";
 import { useAuth } from "../auth/context";
+import { closeSteps } from "../closing/steps";
 import { ErrorMessage } from "../components/ErrorMessage";
 import { asApiError, cardClass, Problems } from "../settings/parts";
 import { Badge } from "../ui/Badge";

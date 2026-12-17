@@ -278,10 +278,14 @@ const columns: readonly Column<Finding>[] = [
 ];
 
 /** Loaded findings by policy and rule, widest first, each with one fix for all of them. */
-export function byRule(
-  items: readonly Finding[],
-): { policy: string; rule: string; count: number }[] {
-  const groups = new Map<string, { policy: string; rule: string; count: number }>();
+interface RuleGroup {
+  policy: string;
+  rule: string;
+  count: number;
+}
+
+export function byRule(items: readonly Finding[]): RuleGroup[] {
+  const groups = new Map<string, RuleGroup>();
   for (const finding of items) {
     const key = `${finding.policy.name}/${finding.rule_id}`;
     const group = groups.get(key) ?? {
@@ -334,11 +338,9 @@ function RuleGroups({
                   </Link>
                 </td>
                 <td>
-                  {plan && count > 1 ? (
-                    <PlanLink label="Plan one fix for all" {...plan} />
-                  ) : plan ? (
-                    <PlanLink label="Plan a fix" {...plan} />
-                  ) : null}
+                  {plan && (
+                    <PlanLink label={count > 1 ? "Plan one fix for all" : "Plan a fix"} {...plan} />
+                  )}
                 </td>
               </tr>
             );

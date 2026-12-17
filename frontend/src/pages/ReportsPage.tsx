@@ -552,7 +552,9 @@ const TEMPLATES: { title: string; report: string; groupBy: string[]; period: Per
 export function periodStart(period: Period, today = new Date()): string {
   const year = today.getUTCFullYear();
   const month = today.getUTCMonth();
-  const first = period === "year" ? 0 : period === "quarter" ? month - (month % 3) : month;
+  let first = month;
+  if (period === "quarter") first = month - (month % 3);
+  if (period === "year") first = 0;
   return `${String(year)}-${String(first + 1).padStart(2, "0")}`;
 }
 

@@ -165,7 +165,6 @@ function RowCard({ row, focusTag }: { row: OverviewRow; focusTag: string | undef
   );
 }
 
-/** Results rolled up by child group or tag value, each figure linking to its list. */
 /** The focus's recent trend in a strip of tiles, so the Trends tab is only for detail. */
 export function trendTiles(
   points: readonly TrendPoint[],
@@ -208,6 +207,7 @@ function TrendStrip({ focus }: { focus: Focus }) {
   );
 }
 
+/** Results rolled up by child group or tag value, each figure linking to its list. */
 export function ManagerPage() {
   const [params] = useSearchParams();
   const focus = readFocus(params);
