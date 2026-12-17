@@ -18,6 +18,12 @@ the API or the database schema; the release notes say how to upgrade.
 
 ### Changed
 
+- **Icons** ([standard](docs/ICONS.md)): one `Icon` component with a phone-first size scale and
+  the same 1.5 px line at every size. Common actions (Approve, Reject, Save, Export, Delete, Edit,
+  Add and others) carry their icon. Each page and status has its own icon, and the controls
+  without a familiar picture are listed for a designer. Touch screens get 44 px targets, and the
+  mouse gets 24 px. GitLab and GitHub links show their mark, and every link that opens a new tab
+  ends with an arrow and says so to screen readers.
 - **Addresses** (M26, UX.8): renamed pages live at their new addresses: `/inbox`, `/fixes`,
   `/merged-changes`, `/capex-opex`, `/metrics` and `/own-security`. The old addresses, including
   `/remediation/<id>` and `/changes/<id>`, redirect, so bookmarks and links in earlier
