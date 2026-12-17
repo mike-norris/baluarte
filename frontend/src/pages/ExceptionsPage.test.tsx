@@ -284,9 +284,14 @@ describe("exceptions list", () => {
     const links = within(soon).getAllByRole("link");
     expect(links.map((link) => link.textContent)).toEqual([
       "two-factor on platform/api",
+      "Reassess",
       "project-visibility on platform/api",
+      "Reassess",
     ]);
     expect(links[0]).toHaveAttribute("href", "/exceptions/2");
+    expect(
+      within(soon).getByRole("link", { name: "Reassess two-factor on platform/api" }),
+    ).toHaveAttribute("href", "/exceptions/2?reassess=1");
   });
 
   it("lists exceptions, pages, and keeps filters in the URL", async () => {
@@ -525,6 +530,13 @@ describe("reassessing an exception", () => {
     expiring: true,
     decided_by: { user_id: 2, display_name: "Grace Hopper" },
     decided_at: "2026-10-29T09:00:00Z",
+  });
+
+  it("opens the reassessment form straight away from an expiry reminder", async () => {
+    api(requester, { [EXCEPTION]: () => json(approved) });
+    renderAt("/exceptions/31?reassess=1");
+    const card = await screen.findByRole("region", { name: "Reassess" });
+    expect(within(card).getByRole("form", { name: "Ask for reassessment" })).toBeInTheDocument();
   });
 
   it("asks for a reassessment: a new request citing this one, with the CSRF token", async () => {

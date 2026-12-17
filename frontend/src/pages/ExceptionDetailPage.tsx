@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { Link, useParams } from "react-router";
+import { Link, useParams, useSearchParams } from "react-router";
 
 import { ApiError } from "../api/client";
 import {
@@ -262,6 +262,7 @@ function Actions({
 
 function Detail({ initial }: { initial: PolicyException }) {
   const { session } = useAuth();
+  const [params] = useSearchParams();
   const [changed, setChanged] = useState<{ record: PolicyException; action: ExceptionAction }>();
   const status = useRef<HTMLParagraphElement>(null);
   const exception = changed?.record ?? initial;
@@ -359,7 +360,12 @@ function Detail({ initial }: { initial: PolicyException }) {
         </ol>
       </section>
       {session.status === "signed_in" && (
-        <ReassessCard key={exception.state} exception={exception} user={session.user} />
+        <ReassessCard
+          key={exception.state}
+          exception={exception}
+          user={session.user}
+          startOpen={params.get("reassess") === "1"}
+        />
       )}
       {session.status === "signed_in" && (
         <Actions
