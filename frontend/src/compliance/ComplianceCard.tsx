@@ -145,9 +145,9 @@ export function ComplianceCard({ csrf }: { csrf: string }) {
 
   return (
     <section id="compliance" aria-labelledby="compliance-heading" className={cardClass}>
-      <h2 id="compliance-heading" className="card-title">
+      <h3 id="compliance-heading" className="card-title">
         Compliance profile
-      </h2>
+      </h3>
       <p className="text-secondary">Every change is audited and appears in evidence exports.</p>
       <p role="status" className="text-success-emphasis">
         {message ?? ""}

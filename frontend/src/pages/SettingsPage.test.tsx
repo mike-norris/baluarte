@@ -144,6 +144,18 @@ describe("settings page", () => {
     const system = await card("System");
     expect(await within(system).findByText("baluarte@db:5432/baluarte")).toBeInTheDocument();
     expect(within(system).getByText("0.1.0")).toBeInTheDocument();
+    // Cards are grouped by task, each group one jump away.
+    const groups = screen.getByRole("navigation", { name: "Settings groups" });
+    expect(within(groups).getByRole("link", { name: "Sign-in and accounts" })).toHaveAttribute(
+      "href",
+      "#settings-sign-in",
+    );
+    expect(
+      within(screen.getByRole("region", { name: "Connections and write access" })).getByRole(
+        "region",
+        { name: "GitLab connection" },
+      ),
+    ).toBeInTheDocument();
   });
 
   it("is for administrators only and fetches nothing for others", async () => {

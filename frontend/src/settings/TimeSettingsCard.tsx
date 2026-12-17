@@ -186,9 +186,9 @@ export function TimeSettingsCard({ csrf }: { csrf: string }) {
 
   return (
     <section aria-labelledby="time-settings-title" className={cardClass}>
-      <h2 id="time-settings-title" className="card-title">
+      <h3 id="time-settings-title" className="card-title">
         Time tracking
-      </h2>
+      </h3>
       <p className="text-secondary">
         Time logs and estimates are read from GitLab with the read-only token. The text of a time
         log&apos;s summary is never stored. Every change to these settings is audited.

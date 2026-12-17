@@ -120,9 +120,9 @@ export function FindingDeadlinesCard({ csrf }: { csrf: string }) {
 
   return (
     <section aria-labelledby="finding-deadlines-title" className={cardClass}>
-      <h2 id="finding-deadlines-title" className="card-title">
+      <h3 id="finding-deadlines-title" className="card-title">
         Finding deadlines
-      </h2>
+      </h3>
       <p className="text-secondary">
         When a finding opens, its deadline is that day plus the days for its severity. Owners and
         managers may change a finding&apos;s deadline with a reason. New values apply to deadlines

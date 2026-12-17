@@ -168,9 +168,9 @@ export function ChangeEvidenceCard({ csrf }: { csrf: string }) {
 
   return (
     <section aria-labelledby="change-evidence-title" className={cardClass}>
-      <h2 id="change-evidence-title" className="card-title">
+      <h3 id="change-evidence-title" className="card-title">
         Change evidence
-      </h2>
+      </h3>
       <p className="text-secondary">Every change to these settings is recorded in the audit log.</p>
       {loaded.error ? (
         <ErrorMessage error={loaded.error} retry={loaded.retry} />

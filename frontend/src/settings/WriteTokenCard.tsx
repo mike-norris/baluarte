@@ -217,9 +217,9 @@ export function WriteTokenCard({
 
   return (
     <section aria-labelledby={titleId} className={cardClass}>
-      <h2 id={titleId} className="card-title">
+      <h3 id={titleId} className="card-title">
         {kind.title}
-      </h2>
+      </h3>
       <p className="text-secondary">{kind.intro}</p>
       {loaded.error ? (
         <ErrorMessage error={loaded.error} retry={loaded.retry} />

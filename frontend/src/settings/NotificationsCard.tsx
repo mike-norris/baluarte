@@ -907,9 +907,9 @@ export function NotificationsCard({ csrf }: { csrf: string }) {
 
   return (
     <section id="notifications" aria-labelledby="notifications-heading" className={cardClass}>
-      <h2 id="notifications-heading" className="card-title">
+      <h3 id="notifications-heading" className="card-title">
         Notifications
-      </h2>
+      </h3>
       <p className="text-secondary">
         Sends what people must act on to email and a chat webhook, once each: new findings,
         collection health, items waiting for review and a weekly digest. Off until a channel is
