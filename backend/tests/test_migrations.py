@@ -19,6 +19,7 @@ TABLES = {
     "app_setting",
     "app_user",
     "assessment_citation",
+    "attention_acknowledgement",
     "audit_event",
     "audit_period",
     "audit_shipment",

@@ -63,7 +63,7 @@ function renderAt(path: string) {
   return router;
 }
 
-describe("collection health banner", () => {
+describe("collection health in the attention strip", () => {
   afterEach(() => {
     vi.unstubAllGlobals();
   });
@@ -72,8 +72,8 @@ describe("collection health banner", () => {
     api(freshness({ alert: failing }), admin);
     renderAt("/");
 
-    const banner = await screen.findByText(/GitLab collection has failed 4 times in a row since/);
-    const alert = banner.closest("[role=alert]") as HTMLElement;
+    await screen.findByText(/GitLab collection has failed 4 times in a row since/);
+    const alert = screen.getByRole("region", { name: "Needs your attention" });
     expect(alert).toHaveTextContent(/The last successful collection was/);
     expect(alert).toHaveTextContent("Check that Baluarte can reach GitLab");
     expect(alert).toHaveTextContent("Last error: GitLab could not be reached");
@@ -86,10 +86,14 @@ describe("collection health banner", () => {
     api(freshness({ alert: failing }));
     renderAt("/inventory");
 
-    const banner = await screen.findByText(/has failed 4 times in a row/);
-    const alert = banner.closest("[role=alert]") as HTMLElement;
+    await screen.findByText(/has failed 4 times in a row/);
+    const alert = screen.getByRole("region", { name: "Needs your attention" });
     expect(alert).toHaveTextContent("Tell your Baluarte administrator.");
     expect(within(alert).queryByRole("link", { name: /Settings/ })).not.toBeInTheDocument();
+    expect(within(alert).getByRole("link", { name: "Collection details" })).toHaveAttribute(
+      "href",
+      "/inventory",
+    );
   });
 
   it("explains an overdue collection", async () => {

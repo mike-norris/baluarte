@@ -52,7 +52,7 @@ With one person developing or testing, two-person review blocks every change, an
 - With review off, changes apply at once and are recorded `self_approved`, as they always are without review. Turning review off is audited with `development_mode: true`.
 - The person who proposed, requested or created an item waiting for review can approve or reject it themselves: baseline and control-mapping changes, monitoring exclusions, compliance and finding exceptions, label taxonomies, and label, issue and remediation plans. The item records `development_decision`, and its audit event has `development_decision: true`. This also settles items proposed before review was turned off.
 - Nothing else changes. Outside development mode the API refuses a proposer deciding their own item while review is required. The database accepts such a decision only as a `development_decision`, made by the proposer and recorded with the decision itself (migration `0026`). The posture still shows `change-review` as not met, and the evidence manifest records `development_mode: true`.
-- Every page shows a development mode banner, and the API logs a warning at start.
+- The attention strip on every page says development mode is on, and the API logs a warning at start.
 
 Never set it on an instance whose evidence is meant for an audit.
 

@@ -35,7 +35,7 @@ After the sandbox, M20 releases v0.2.0.
   - notifications (recorded as not sent, with the reason), audit shipping, incoming webhooks (`404`) and evidence link checks;
   - OIDC and local-account sign-in.
 - **Labelled:**
-  - a banner on every page ("Sandbox: fictional data, not connected to any provider") and `[Sandbox]` in the browser title;
+  - a **Sandbox** mark in the header of every page ("fictional data, not connected to any provider") and `[Sandbox]` in the browser title;
   - `"environment": "sandbox"` in every export manifest and evidence package, and a SANDBOX watermark on every page of the auditor report PDF, so sandbox output can never pass as audit evidence. Offline verification reports the environment.
   - `GET /api/v1/health` and `/api/v1/me` report the environment.
 - **Personas:**
@@ -98,7 +98,7 @@ After the sandbox, M20 releases v0.2.0.
   - The six personas are Alex Rivera (administrator), Morgan Lee (manager), Fran Okafor (finance), Avery Chen (auditor), Sam Patel (analyst) and Dana Kim (developer, analyst role). Each signs in under the issuer `https://sandbox.invalid`.
 - **Labelled:**
   - `GET /api/v1/health` and `GET /api/v1/auth/me` include `environment`.
-  - The web app shows an orange banner on every page, signed in or not, and prefixes the browser title with `[Sandbox]`. In the sandbox, the sign-in page lists the personas instead of the identity provider button.
+  - The web app shows an orange **Sandbox** mark in the header of every page, signed in or not, and prefixes the browser title with `[Sandbox]`. In the sandbox, the sign-in page lists the personas instead of the identity provider button.
   - Export manifests made in the sandbox carry `"environment": "sandbox"` (evidence and register exports, release exports, finance and report exports). Live manifests are unchanged.
   - `baluarte-verify-export` warns that such an export is fictional.
   - The auditor report PDF has a SANDBOX watermark and header on every page.

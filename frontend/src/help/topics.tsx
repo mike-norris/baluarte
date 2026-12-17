@@ -200,8 +200,8 @@ export const helpTopics: readonly HelpTopic[] = [
         <p>
           The sandbox is a separate deployment of Baluarte filled with fictional data: Tidewater
           Ledger, a made-up payments company with a GitLab instance and a GitHub organization.
-          Nobody in it is real, and it is not connected to any provider. A banner on every page and{" "}
-          <strong>[Sandbox]</strong> in the title say so.
+          Nobody in it is real, and it is not connected to any provider. A <strong>Sandbox</strong> mark
+          in the header of every page and <strong>[Sandbox]</strong> in the title say so.
         </p>
         <h2 className="h3">Who to sign in as</h2>
         <p>Choose a person on the sign-in page; no password is needed.</p>
@@ -380,7 +380,7 @@ export const helpTopics: readonly HelpTopic[] = [
         </p>
         <p>
           <code>admin</code> is shared and its username is well known, so it is not a good account
-          for daily work. While it can sign in, administrators see a banner and the compliance
+          for daily work. While it can sign in, administrators see a message in the attention strip and the compliance
           profile shows the control{" "}
           <strong>The built-in administrator is disabled or deleted</strong>
           as not met. Give each administrator their own account, through single sign-on or a local
@@ -660,7 +660,8 @@ export const helpTopics: readonly HelpTopic[] = [
         <p>
           <Link to="/reviews">Waiting for you</Link> lists every decision and task waiting for you,
           from every area. The count beside it in the menu, and in the browser tab, says how many;
-          it turns red, with a banner on every page, while anything is overdue.
+          it turns red, with a message in the attention strip under the header, while anything is
+          overdue.
         </p>
         <ul>
           <li>
@@ -1810,8 +1811,8 @@ export const helpTopics: readonly HelpTopic[] = [
           person and with an expiry, is in force for that control.
         </p>
         <Note>
-          Development mode lets one person decide their own items while testing. Every page shows a
-          banner while it is on. Never use it on an instance whose evidence is meant for an audit.
+          Development mode lets one person decide their own items while testing. The attention strip
+          says so while it is on. Never use it on an instance whose evidence is meant for an audit.
         </Note>
       </>
     ),

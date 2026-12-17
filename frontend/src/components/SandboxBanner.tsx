@@ -31,22 +31,18 @@ export function useSandbox(): boolean {
 }
 
 /**
- * Shown on every page of the sandbox (docs/SANDBOX.md): everything in it is fictional, and it is
- * not connected to any provider, so nothing here is evidence of anything.
+ * Shown in the header of every sandbox page (docs/SANDBOX.md): everything in it is fictional, and
+ * it is not connected to any provider, so nothing here is evidence of anything.
  */
-export function SandboxBanner() {
+export function SandboxRibbon() {
+  const text =
+    "Fictional data, not connected to any provider. Connections, provider writes and " +
+    "notifications are switched off, and every export says it comes from the sandbox.";
   return (
-    <div role="status" className="bg-orange text-orange-fg small py-1">
-      <div className="container-fluid d-flex align-items-start gap-2">
-        <IconBox size={16} className="flex-shrink-0 mt-1" aria-hidden="true" />
-        <p className="mb-0">
-          <strong>Sandbox.</strong> Fictional data, not connected to any provider.{" "}
-          <span className="d-none d-md-inline">
-            Connections, provider writes and notifications are switched off, and every export says
-            it comes from the sandbox.
-          </span>
-        </p>
-      </div>
-    </div>
+    <span role="status" className="badge bg-orange text-orange-fg gap-1" title={text}>
+      <IconBox size={14} aria-hidden="true" />
+      Sandbox
+      <span className="visually-hidden">{`. ${text}`}</span>
+    </span>
   );
 }
