@@ -8,15 +8,18 @@ interface KpiCardProps {
   footnote?: ReactNode;
   /** The page with the detail; the whole card links there. */
   href?: string;
+  /** Where the figure is heading, such as a sparkline and a change. */
+  trend?: ReactNode;
 }
 
 /** One headline figure on a dashboard. */
-export function KpiCard({ label, value, footnote, href }: KpiCardProps) {
+export function KpiCard({ label, value, footnote, href, trend }: KpiCardProps) {
   const body = (
     <div className="card-body">
       <div className="subheader">{label}</div>
       <div className="h1 mb-0 mt-1 tabular-nums">{value}</div>
       {footnote && <div className="text-secondary small mt-1">{footnote}</div>}
+      {trend && <div className="d-flex align-items-center gap-2 small mt-2">{trend}</div>}
     </div>
   );
   return (

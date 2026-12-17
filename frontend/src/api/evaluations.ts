@@ -208,11 +208,18 @@ export async function latestSuccessfulRun(
   signal: AbortSignal,
   limit = 100,
   asOf: string | null = null,
-): Promise<{ run: EvaluationRun | null; newest: EvaluationRun | null; answer: AsOfAnswer }> {
+): Promise<{
+  run: EvaluationRun | null;
+  newest: EvaluationRun | null;
+  /** Every run read, newest first, for trends. */
+  history: EvaluationRun[];
+  answer: AsOfAnswer;
+}> {
   const page = await getJson<RunPage>("/api/v1/evaluations/runs", { limit, as_of: asOf }, signal);
   return {
     run: page.items.find((run) => run.status === "succeeded") ?? null,
     newest: page.items[0] ?? null,
+    history: page.items,
     answer: page,
   };
 }

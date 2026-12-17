@@ -9,6 +9,15 @@ the API or the database schema; the release notes say how to upgrade.
 
 ### Added
 
+- **Trends and habits** (M26, UX.4):
+  - Posture's pass rate has a sparkline of recent evaluations and the change against a week ago
+    ("▲ 2.5 points vs a week ago").
+  - When one rule fails in three or more projects, Posture offers one fix plan for all of them.
+  - Home says what changed since your last visit (new findings, findings fixed), remembered in
+    this browser.
+  - Each home shows the week's routine, ticked off when done: submit your week by Friday,
+    approve last week's timesheets by Monday, give every open finding an owner, close last month.
+  - Metrics has one-click periods (4 weeks, 12 weeks, 26 weeks, 1 year).
 - **No dead ends** (M26, UX.3): an open finding links straight to the GitLab or GitHub page
   where it is fixed (**Fix in GitLab ↗**), such as merge request approval settings, protected
   branches or rulesets, code security, members, or a group's or organization's security settings.
