@@ -74,6 +74,40 @@ function PendingNotice() {
   );
 }
 
+/** Statuses that rules cannot decide, left out of readiness. */
+const UNCHECKED: ReadonlySet<ControlStatus> = new Set(["not_applicable", "not_covered", "manual"]);
+
+/** Of the controls rules can check, the share met: "12 of 20 (60%)". */
+export function readiness(controls: readonly Control[]): { met: number; checkable: number } {
+  const checkable = controls.filter((control) => !UNCHECKED.has(control.status));
+  return { met: checkable.filter((c) => c.status === "met").length, checkable: checkable.length };
+}
+
+function Readiness({ controls, framework }: { controls: readonly Control[]; framework: string }) {
+  const { met, checkable } = readiness(controls);
+  if (checkable === 0) return null;
+  const share = Math.round((met * 100) / checkable);
+  return (
+    <div className="mb-3">
+      <div className="d-flex justify-content-between small mb-1">
+        <span className="fw-medium">{`${framework} readiness`}</span>
+        <span>{`${String(met)} of ${String(checkable)} checkable controls met (${String(share)}%)`}</span>
+      </div>
+      <div
+        className="progress"
+        role="meter"
+        aria-label={`${framework} readiness`}
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={share}
+        aria-valuetext={`${String(met)} of ${String(checkable)} checkable controls met`}
+      >
+        <div className="progress-bar bg-success" style={{ width: `${String(share)}%` }} />
+      </div>
+    </div>
+  );
+}
+
 /** Framework controls, the baseline rules that count toward each, and their posture. */
 export function ControlsPage() {
   const [params, setParams] = useSearchParams();
@@ -150,6 +184,7 @@ export function ControlsPage() {
       <>
         <div className="card-body border-bottom">
           <AsOfResult answer={loaded.data} />
+          <Readiness controls={all} framework={frameworkLabels[framework]} />
           <div className="d-flex flex-wrap align-items-end gap-3">
             <label className="form-label mb-0">
               Status

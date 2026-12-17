@@ -268,7 +268,7 @@ Acceptance: on the test organization, a sensitive change set approved by two peo
 
 ### M26 — Role homes and a simpler UI
 
-Decided 2026-12-16 ([ADR-0029](architecture/ADR-0029-role-homes-and-areas.md)); six steps (UX.1 to UX.6), with the walk-through, decisions and steps in [UX_REVIEW.md](UX_REVIEW.md).
+Decided 2026-12-16 ([ADR-0029](architecture/ADR-0029-role-homes-and-areas.md)); six steps (UX.1 to UX.6), with the walk-through, decisions and steps in [UX_REVIEW.md](UX_REVIEW.md). Done (UX.6); see [Acceptance (UX.6)](UX_REVIEW.md#acceptance-ux6).
 
 - A home for each role; today's dashboard becomes Posture.
 - Seven areas: Home, Fix, Change, Audit, Plan, Team and Admin, with tabs inside each.
