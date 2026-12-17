@@ -45,7 +45,7 @@ forces 1.5 at every size.
 
 - **Touch screens** (`pointer: coarse`): buttons, navigation links, menu items and close buttons
   are at least **44 × 44 px**. The phone bottom bar is 56 px tall.
-- **Mouse:** icon buttons and close buttons are at least **24 × 24 px**.
+- **Mouse:** close buttons are at least **24 × 24 px**. Tabler's icon buttons are already 40 px.
 - A small control inside a chip, such as a picker's remove (×), takes `.hit-target`. Its invisible
   tap area grows to 24 px, or 44 px on touch screens, without moving the layout.
 

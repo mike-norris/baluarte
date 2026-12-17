@@ -230,7 +230,7 @@
  * Touch targets (docs/ICONS.md): at least 24px with a mouse, 44px on touch screens. A small
  * control inside a chip takes .hit-target, whose invisible area grows without moving the layout.
  */
-.btn-icon,
+/* Tabler's .btn-icon is already larger than 24px; Bootstrap's close button is not. */
 .btn-close {
   min-width: 24px;
   min-height: 24px;
