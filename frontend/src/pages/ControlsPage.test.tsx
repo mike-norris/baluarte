@@ -106,6 +106,11 @@ describe("controls page", () => {
       "mapping version 2026.11",
     );
     expect(screen.getByText(/Not a certification: your auditor decides/)).toBeInTheDocument();
+    // Only the one control rules can check counts toward readiness.
+    expect(screen.getByRole("meter", { name: "SOC 2 readiness" })).toHaveAttribute(
+      "aria-valuetext",
+      "0 of 1 checkable controls met",
+    );
   });
 
   it("filters by status and switches framework", async () => {
