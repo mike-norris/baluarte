@@ -106,6 +106,14 @@ describe("controls page", () => {
       "mapping version 2026.11",
     );
     expect(screen.getByText(/Not a certification: your auditor decides/)).toBeInTheDocument();
+    // Each row names its weakest link and where it is put right.
+    expect(
+      within(rows[0] as HTMLElement).getByRole("link", { name: "See the failing rules" }),
+    ).toHaveAttribute("href", "/controls/soc2/CC8.1");
+    expect(within(rows[1] as HTMLElement).getByText("No rule covers it")).toBeInTheDocument();
+    expect(
+      within(rows[1] as HTMLElement).getByRole("link", { name: "Add evidence" }),
+    ).toHaveAttribute("href", expect.stringMatching(/^\/evidence-items\?framework=soc2&control=/));
     // Only the one control rules can check counts toward readiness.
     expect(screen.getByRole("meter", { name: "SOC 2 readiness" })).toHaveAttribute(
       "aria-valuetext",
