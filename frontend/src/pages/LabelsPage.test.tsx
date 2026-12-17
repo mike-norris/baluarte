@@ -76,7 +76,9 @@ describe("labels page", () => {
       "/labels/taxonomy/new",
     );
     expect(
-      within(screen.getByRole("main")).getAllByRole("link", { name: "Label plans" })[1],
+      within(screen.getByRole("navigation", { name: "Labels" })).getByRole("link", {
+        name: "Plans",
+      }),
     ).toHaveAttribute("href", "/labels/plans");
     expect(screen.getByRole("link", { name: "Label consistency findings" })).toHaveAttribute(
       "href",

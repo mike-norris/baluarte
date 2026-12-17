@@ -21,7 +21,7 @@ import { ErrorMessage } from "../components/ErrorMessage";
 import {
   isPlanState,
   LABEL_PLANS,
-  LABELS,
+  LABEL_TABS,
   labelPlanHref,
   parseAliases,
   planStateLabels,
@@ -36,6 +36,7 @@ import { useDeviceClass } from "../ui/device";
 import { EmptyState } from "../ui/EmptyState";
 import { Loading } from "../ui/Loading";
 import { PageHeader } from "../ui/PageHeader";
+import { SectionTabs } from "../ui/SectionTabs";
 import { ResponsiveTable, type Column } from "../ui/ResponsiveTable";
 
 const columns: readonly Column<LabelPlanSummary>[] = [
@@ -271,10 +272,10 @@ export function LabelPlansPage() {
   return (
     <section aria-labelledby="page-title">
       <PageHeader
-        pretitle={<Link to={LABELS}>Labels</Link>}
         title="Label plans"
         subtitle="Approved plans that bring groups' and projects' labels in line with the taxonomy."
       />
+      <SectionTabs label="Labels" tabs={LABEL_TABS} />
       <CreatePlan />
       <div className="card">
         <Filters state={state} />
