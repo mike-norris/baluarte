@@ -3,8 +3,9 @@ import userEvent from "@testing-library/user-event";
 import { RouterProvider, createMemoryRouter } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import type { MissingTime, TimesheetView } from "../api/timecapture";
+import type { MissingTime, QueueItem, TimesheetView } from "../api/timecapture";
 import { routes } from "../routes";
+import { onTime } from "./TimesheetsPage";
 import { analyst, json, mockApi } from "../test/api";
 import { EVALUATION_FRESHNESS, evaluationFreshness, freshness } from "../test/freshness";
 
@@ -133,6 +134,48 @@ describe("TimesheetsPage", () => {
     await user.click(screen.getByRole("button", { name: "Reject" }));
     expect(rejected).toEqual({ reason: "Wrong project" });
     expect(await screen.findByText("Dev One's timesheet was rejected.")).toBeInTheDocument();
+  });
+
+  it("approves the routine timesheets together after one confirmation", async () => {
+    const user = userEvent.setup();
+    const sheet = (id: number, extra: Partial<QueueItem> = {}): QueueItem => ({
+      id,
+      person_id: id,
+      person: `Person ${String(id)}`,
+      period_start: "2026-11-23",
+      period_end: "2026-11-29",
+      version: 1,
+      corrects_id: null,
+      minutes: 2400,
+      submitted_at: "2026-11-30T09:00:00Z",
+      ...extra,
+    });
+    const queue = [
+      sheet(1),
+      sheet(2),
+      sheet(3, { submitted_at: "2026-12-05T09:00:00Z" }),
+      sheet(4, { version: 2 }),
+    ];
+    expect(queue.map(onTime)).toEqual([true, true, false, false]);
+    const calls = mockApi({
+      "GET /api/v1/auth/me": () => json(analyst),
+      "GET /api/v1/gitlab/freshness": () => json(freshness()),
+      [EVALUATION_FRESHNESS]: () => json(evaluationFreshness()),
+      "GET /api/v1/time-capture/timesheets/queue": () => json(queue),
+      "GET /api/v1/time-capture/timesheets/missing": () => json(noneMissing),
+      "POST /api/v1/time-capture/timesheets/*": () => json(view),
+    });
+    const router = createMemoryRouter(routes, { initialEntries: ["/timesheets"] });
+    render(<RouterProvider router={router} />);
+
+    await user.click(await screen.findByRole("button", { name: "Approve all on time (2)" }));
+    expect(screen.getByText("Approve 2 timesheets without opening each?")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Approve 2" }));
+    expect(await screen.findByText("Approved 2 timesheets submitted on time.")).toBeInTheDocument();
+    expect(calls.filter((call) => call.init?.method === "POST").map((call) => call.url)).toEqual([
+      "/api/v1/time-capture/timesheets/1/approve",
+      "/api/v1/time-capture/timesheets/2/approve",
+    ]);
   });
 
   it("shows missing and short periods and unattributed GitLab time", async () => {

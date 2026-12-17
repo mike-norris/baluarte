@@ -27,6 +27,7 @@ import {
 import { useLoad } from "../api/useLoad";
 import { useAuth } from "../auth/context";
 import { ErrorMessage } from "../components/ErrorMessage";
+import { Timeline } from "../portfolio/Timeline";
 import { cardClass, Problems } from "../settings/parts";
 import { Badge, type Tone } from "../ui/Badge";
 import { Loading } from "../ui/Loading";
@@ -630,16 +631,12 @@ export function PortfolioPage() {
         <Loading label="Loading the plan…" rows={4} />
       ) : (
         <>
-          {canManage && (
-            <NewItem
-              items={found.data}
-              csrf={csrf}
-              onCreated={(id) => {
-                setSelected(id);
-                setVersion((v) => v + 1);
-              }}
-            />
-          )}
+          <section aria-labelledby="timeline-title" className={cardClass}>
+            <h2 id="timeline-title" className="card-title">
+              Timeline
+            </h2>
+            <Timeline items={found.data} selected={selected} onSelect={setSelected} />
+          </section>
           <section aria-labelledby="tree-title" className={cardClass}>
             <h2 id="tree-title" className="card-title">
               Plan
@@ -657,6 +654,16 @@ export function PortfolioPage() {
               canManage={canManage}
               csrf={csrf}
               onChanged={() => {
+                setVersion((v) => v + 1);
+              }}
+            />
+          )}
+          {canManage && (
+            <NewItem
+              items={found.data}
+              csrf={csrf}
+              onCreated={(id) => {
+                setSelected(id);
                 setVersion((v) => v + 1);
               }}
             />
