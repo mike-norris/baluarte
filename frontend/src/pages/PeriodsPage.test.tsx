@@ -77,6 +77,26 @@ describe("PeriodsPage", () => {
       "GET /api/v1/gitlab/freshness": () => json(freshness()),
       [EVALUATION_FRESHNESS]: () => json(evaluationFreshness()),
       "GET /api/v1/finance/periods": () => json(periods),
+      "GET /api/v1/finance/costs*": () =>
+        json({
+          since: "2026-12-01",
+          until: "2026-12-31",
+          reporting_currency: "USD",
+          closed_through: "2026-11",
+          leave_hours: "0",
+          totals: {
+            lines: 4,
+            hours: "10",
+            unpriced_hours: "2",
+            actual: "500.00",
+            capex: "300.00",
+            opex: "200.00",
+            provisional: "0",
+            unpriced_reasons: { no_rate: 1 },
+          },
+          people: [],
+          lines: [],
+        }),
     });
     const router = createMemoryRouter(routes, { initialEntries: ["/closing"] });
     render(<RouterProvider router={router} />);
@@ -84,6 +104,17 @@ describe("PeriodsPage", () => {
     expect(await screen.findByRole("heading", { name: "Closing", level: 1 })).toBeInTheDocument();
     expect(await screen.findByLabelText("Month")).toHaveValue("2026-12");
     expect(screen.getByRole("button", { name: "Close December 2026" })).toBeEnabled();
+    // The checklist says what the month still needs and where to fix it.
+    const steps = await screen.findByRole("list", { name: "Before closing December 2026" });
+    expect(within(steps).getByText("Every cost is classified").closest("li")).toHaveTextContent(
+      "Done",
+    );
+    const rates = within(steps).getByText("Every hour has a rate").closest("li") as HTMLElement;
+    expect(rates).toHaveTextContent("2 hours have no rate");
+    expect(within(rates).getByRole("link", { name: "Fix it" })).toHaveAttribute("href", "/rates");
+    expect(
+      screen.getByRole("progressbar", { name: "Ready to close December 2026" }),
+    ).toHaveAttribute("aria-valuemax", "3");
     const pending = screen.getByRole("region", { name: "Waiting to be posted" });
     expect(within(pending).getByText("Changed (provisional to actual)")).toBeInTheDocument();
     const closes = screen.getByRole("region", { name: "Closes" });
