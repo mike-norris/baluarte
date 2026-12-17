@@ -102,6 +102,10 @@ describe("labels page", () => {
     renderAt("/labels");
 
     const table = await screen.findByRole("table", { name: "Label drift by group or project" });
+    // Each drift row shows the label as it is and as it should be.
+    expect(
+      within(table).getAllByRole("img", { name: "Now priority::high, should be priority::high" }),
+    ).not.toHaveLength(0);
     const rows = within(table).getAllByRole("row");
     expect(rows[1]).toHaveTextContent("acme/apiProject");
     expect(rows[1]).toHaveTextContent("Colour differs");
