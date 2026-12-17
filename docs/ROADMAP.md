@@ -6,7 +6,7 @@ This page records where Baluarte stands against that goal, the constraints that 
 
 ## Where Baluarte stands
 
-Released as v0.3.0, which delivers milestones M11 to M24. Everything below works today in one deployment, with **several workspaces**, each with **several GitLab and GitHub.com connections**. A sandbox shows all of it on fictional data ([SANDBOX.md](SANDBOX.md)).
+Released as v0.4.0, which delivers milestones M11 to M26. Everything below works today in one deployment, with **several workspaces**, each with **several GitLab and GitHub.com connections**. A sandbox shows all of it on fictional data ([SANDBOX.md](SANDBOX.md)).
 
 | Area | Works today | Partial | Missing |
 |---|---|---|---|
@@ -60,7 +60,7 @@ Made to keep the work moving; each is revisited in the milestone that depends on
 | M8 Consistency | Label taxonomy, drift, applied label plans ([ADR-0009](architecture/ADR-0009-label-writes.md)) |
 | M9 Manager space | Manager role, results by group or tag, trends, time tracking, tags ([ADR-0010](architecture/ADR-0010-time-tracking-personal-data.md)) |
 | M10 Notifications | Email and chat webhook, once each, off by default ([NOTIFICATIONS.md](NOTIFICATIONS.md)) |
-| Releases | v0.1.0 and v0.1.1; v0.2.0 (M11 to M20); v0.3.0 (M21 to M24) |
+| Releases | v0.1.0 and v0.1.1; v0.2.0 (M11 to M20); v0.3.0 (M21 to M24); v0.4.0 (M25 and M26) |
 
 ## Next
 
@@ -257,7 +257,7 @@ Not in M24: GitHub change sets and label plans. GitHub Enterprise Server is defe
 
 ### M25 — Change sets and label plans on GitHub
 
-Decided 2026-12-13 ([ADR-0028](architecture/ADR-0028-github-change-sets.md)); five steps (M25.1 to M25.5), with steps and status in [GITHUB_CHANGE_SETS.md](GITHUB_CHANGE_SETS.md). Done (M25.5); see [Results (M25.5)](GITHUB_CHANGE_SETS.md#results-m255).
+Decided 2026-12-13 ([ADR-0028](architecture/ADR-0028-github-change-sets.md)); five steps (M25.1 to M25.5), with steps and status in [GITHUB_CHANGE_SETS.md](GITHUB_CHANGE_SETS.md). Done (M25.5) and released as v0.4.0; see [Results (M25.5)](GITHUB_CHANGE_SETS.md#results-m255).
 
 - Change sets apply every template setting GitHub supports: visibility, default branch protection, required approvals and resetting them on push, security features, and tags as topics.
 - Protection and approvals are written only to Baluarte's own ruleset per default branch; branches covered by classic protection or other rulesets are `manual`.
@@ -268,7 +268,7 @@ Acceptance: on the test organization, a sensitive change set approved by two peo
 
 ### M26 — Role homes and a simpler UI
 
-Decided 2026-12-16 ([ADR-0029](architecture/ADR-0029-role-homes-and-areas.md)); six steps (UX.1 to UX.6), with the walk-through, decisions and steps in [UX_REVIEW.md](UX_REVIEW.md). Done (UX.6); see [Acceptance (UX.6)](UX_REVIEW.md#acceptance-ux6).
+Decided 2026-12-16 ([ADR-0029](architecture/ADR-0029-role-homes-and-areas.md)); six steps (UX.1 to UX.6), with the walk-through, decisions and steps in [UX_REVIEW.md](UX_REVIEW.md). Done (UX.6) and released as v0.4.0; see [Acceptance (UX.6)](UX_REVIEW.md#acceptance-ux6).
 
 - A home for each role; today's dashboard becomes Posture.
 - Seven areas: Home, Fix, Change, Audit, Plan, Team and Admin, with tabs inside each.

@@ -7,6 +7,28 @@ the API or the database schema; the release notes say how to upgrade.
 
 ## [Unreleased]
 
+## [0.4.0]
+
+Milestones M25 and M26 ([roadmap](docs/ROADMAP.md#where-baluarte-stands)):
+- change sets and label plans on GitHub, each behind its own switch;
+- role homes and a simpler UI: a home for each role, seven areas with tabs, one rotating attention
+  strip, no dead ends, trends and weekly routines, one-page forms where people spend the most
+  time, and page-by-page changes across the app.
+
+Upgrade with `helm upgrade … --version 0.4.0`, or with `BALUARTE_VERSION=0.4.0` for Compose.
+
+### Upgrading
+
+- **Back up the database first.** Migrations `0076` and `0077` run in the migration Job (Helm) or
+  the `migrate` service (Compose), as usual. `0076` keeps label taxonomy versions per connection;
+  `0077` stores attention strip acknowledgements.
+- **New switches, off by default:** `BALUARTE_GITHUB_TEMPLATE_WRITES` (Helm `github.templateWrites`)
+  lets approved change sets write to GitHub, and `BALUARTE_GITHUB_LABEL_WRITES` (Helm
+  `github.labelWrites`) lets approved label plans write. Label plans also need the GitHub App's
+  Issues permission at Read and write. Leaving both off changes nothing.
+- **Addresses:** signing in now opens Home at `/`; the posture dashboard moved to `/posture`.
+  Renamed pages keep their old addresses, which redirect, so bookmarks keep working.
+
 ### Added
 
 - **Page by page** (M26, UX.7):
