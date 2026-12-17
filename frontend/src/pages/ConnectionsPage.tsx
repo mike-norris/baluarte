@@ -421,6 +421,30 @@ function DiagnosticsResult({ report }: { report: Diagnostics }) {
   );
 }
 
+/** One sentence on whether the connection is working, and what to do when it is not. */
+export function healthSentence(connection: Connection): string {
+  if (connection.paused) return "Paused: nothing is collected until it is resumed.";
+  const failed = KINDS.map(({ kind, label }) => ({
+    label,
+    entry: connection.collections[kind],
+  })).find(({ entry }) => entry?.status === "failed");
+  if (failed) {
+    const error = failed.entry?.last_run?.error;
+    return `${failed.label} collection failed${error ? `: ${error}` : ""}. ${connection.provider === "gitlab" ? "Use Test connection, then Collect now." : "Check the details, then Collect now."}`;
+  }
+  switch (connection.health) {
+    case "fresh":
+      return "Working: everything was collected on schedule.";
+    case "never":
+      return "Not collected yet: the first collection runs on schedule, or use Collect now.";
+    case "stale":
+    case "partial":
+      return "Behind: some data is older than its schedule. Collect now, or check the details.";
+    default:
+      return "Status not known yet.";
+  }
+}
+
 function ConnectionCard({
   connection,
   manage,
@@ -459,54 +483,63 @@ function ConnectionCard({
         {connection.primary && <Badge tone="info">Primary</Badge>}
         {connection.paused && <Badge tone="warning">Paused</Badge>}
       </div>
+      <p className="mb-0">{healthSentence(connection)}</p>
       <Problems messages={problems} />
-      <Values
-        rows={[
-          ["URL", <span className="text-break">{connection.url}</span>],
-          ["Settings", sourceLabels[connection.source]],
-          [
-            connection.auth_kind === "app" ? "GitHub App" : "Token",
-            connection.auth_kind === "app"
-              ? `App ${String(connection.app_id)}, installation ${String(connection.installation_id)}`
-              : connection.token === "configured"
-                ? "Stored"
-                : "Not set",
-          ],
-          ["Collection", connection.paused ? "Paused" : interval(connection.sync_interval_minutes)],
-          [
-            providerLabels[connection.provider] ?? "Provider",
-            connection.version
-              ? `${connection.version}${connection.edition ? ` (${connection.edition})` : ""}`
-              : "Not detected yet",
-          ],
-          ...(connection.allow_private_network
-            ? ([["Network", "Private network allowed"]] as [string, string][])
-            : []),
-        ]}
-      />
-      <dl className="row g-2 mb-1">
-        {KINDS.map(({ kind, label }) => {
-          const entry = connection.collections[kind];
-          if (!entry) return null;
-          return (
-            <div key={kind} className="col-sm-4">
-              <div className="border rounded p-2 h-100">
-                <dt className="fw-medium">{label}</dt>
-                <dd>
-                  {freshnessLabels[entry.status]}
-                  {entry.running && " (collecting now)"}
-                </dd>
-                <dd className="text-secondary">
-                  Last success: {formatTime(entry.last_success_at)}
-                </dd>
-                {entry.last_run?.error && entry.last_run.status !== "succeeded" && (
-                  <dd className="mt-1 text-break">{entry.last_run.error}</dd>
-                )}
-              </div>
-            </div>
-          );
-        })}
-      </dl>
+      <details>
+        <summary className="text-secondary">Details</summary>
+        <div className="stack-3 mt-2">
+          <Values
+            rows={[
+              ["URL", <span className="text-break">{connection.url}</span>],
+              ["Settings", sourceLabels[connection.source]],
+              [
+                connection.auth_kind === "app" ? "GitHub App" : "Token",
+                connection.auth_kind === "app"
+                  ? `App ${String(connection.app_id)}, installation ${String(connection.installation_id)}`
+                  : connection.token === "configured"
+                    ? "Stored"
+                    : "Not set",
+              ],
+              [
+                "Collection",
+                connection.paused ? "Paused" : interval(connection.sync_interval_minutes),
+              ],
+              [
+                providerLabels[connection.provider] ?? "Provider",
+                connection.version
+                  ? `${connection.version}${connection.edition ? ` (${connection.edition})` : ""}`
+                  : "Not detected yet",
+              ],
+              ...(connection.allow_private_network
+                ? ([["Network", "Private network allowed"]] as [string, string][])
+                : []),
+            ]}
+          />
+          <dl className="row g-2 mb-1">
+            {KINDS.map(({ kind, label }) => {
+              const entry = connection.collections[kind];
+              if (!entry) return null;
+              return (
+                <div key={kind} className="col-sm-4">
+                  <div className="border rounded p-2 h-100">
+                    <dt className="fw-medium">{label}</dt>
+                    <dd>
+                      {freshnessLabels[entry.status]}
+                      {entry.running && " (collecting now)"}
+                    </dd>
+                    <dd className="text-secondary">
+                      Last success: {formatTime(entry.last_success_at)}
+                    </dd>
+                    {entry.last_run?.error && entry.last_run.status !== "succeeded" && (
+                      <dd className="mt-1 text-break">{entry.last_run.error}</dd>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </dl>
+        </div>
+      </details>
       {report && <DiagnosticsResult report={report} />}
       {manage && connection.provider === "github" && (
         <WebhookPanel connectionId={connection.id} csrf={csrf} />

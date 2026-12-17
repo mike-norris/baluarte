@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Connection } from "../api/connections";
 import type { CurrentUser } from "../auth/session";
 import { routes } from "../routes";
+import { healthSentence } from "./ConnectionsPage";
 import { analyst, json, mockApi, type Call } from "../test/api";
 import { EVALUATION_FRESHNESS, evaluationFreshness, freshness, kind } from "../test/freshness";
 
@@ -107,6 +108,16 @@ function webhook(configured: boolean, relay: unknown = null) {
 }
 
 afterEach(() => vi.unstubAllGlobals());
+
+describe("connection health", () => {
+  it("says in one sentence whether a connection works and what to do", () => {
+    expect(healthSentence(primary)).toBe("Working: everything was collected on schedule.");
+    expect(healthSentence(second)).toBe(
+      "Capabilities collection failed: GitLab returned 401. Use Test connection, then Collect now.",
+    );
+    expect(healthSentence({ ...primary, paused: true })).toMatch(/^Paused/);
+  });
+});
 
 describe("ConnectionsPage", () => {
   it("shows each connection's health, source and last error", async () => {
