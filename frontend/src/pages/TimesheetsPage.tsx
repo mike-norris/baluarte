@@ -9,6 +9,7 @@ import {
   getTimesheetQueue,
   stateLabels,
   type MissingTime,
+  type PeriodStatus,
   type QueueItem,
 } from "../api/timecapture";
 import { useLoad } from "../api/useLoad";
@@ -42,13 +43,85 @@ function Review({
 }
 
 /** Ended periods not submitted or short of schedule, and unallocated time. */
+const GRID_PERIODS = 6;
+
+/** People down, their latest periods across, each cell the timesheet's standing. */
+export function teamGrid(periods: readonly PeriodStatus[]): {
+  starts: string[];
+  people: { id: number; name: string; cells: Map<string, PeriodStatus> }[];
+} {
+  const starts = [...new Set(periods.map((p) => p.period_start))].sort().slice(-GRID_PERIODS);
+  const people = new Map<number, { id: number; name: string; cells: Map<string, PeriodStatus> }>();
+  for (const period of periods) {
+    if (!starts.includes(period.period_start)) continue;
+    const row = people.get(period.person_id) ?? {
+      id: period.person_id,
+      name: period.person,
+      cells: new Map<string, PeriodStatus>(),
+    };
+    row.cells.set(period.period_start, period);
+    people.set(period.person_id, row);
+  }
+  return { starts, people: [...people.values()].sort((a, b) => a.name.localeCompare(b.name)) };
+}
+
+function GridCell({ period }: { period: PeriodStatus | undefined }) {
+  if (!period) return <span className="text-secondary">—</span>;
+  if (period.missing) return <Badge tone="danger">Missing</Badge>;
+  if (period.short_minutes > 0) {
+    return <Badge tone="warning">{`Short ${duration(period.short_minutes)}`}</Badge>;
+  }
+  if (!period.state) return <span className="text-secondary">Not yet due</span>;
+  const tone =
+    period.state === "approved" ? "success" : period.state === "rejected" ? "danger" : "secondary";
+  return <Badge tone={tone}>{stateLabels[period.state]}</Badge>;
+}
+
+function TeamGrid({ periods }: { periods: readonly PeriodStatus[] }) {
+  const { starts, people } = teamGrid(periods);
+  if (people.length === 0) return null;
+  return (
+    <div className="table-responsive mb-3">
+      <table className="table table-vcenter table-sm">
+        <caption className="visually-hidden">Team by period</caption>
+        <thead>
+          <tr>
+            <th scope="col">Person</th>
+            {starts.map((start) => (
+              <th key={start} scope="col" className="text-nowrap">
+                {`From ${start}`}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {people.map((row) => (
+            <tr key={row.id}>
+              <th scope="row" className="fw-medium">
+                {row.name}
+              </th>
+              {starts.map((start) => (
+                <td key={start}>
+                  <GridCell period={row.cells.get(start)} />
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
 function MissingSection({ data }: { data: MissingTime }) {
   const flagged = data.periods.filter((p) => p.missing || p.short_minutes > 0);
   return (
     <section aria-labelledby="missing-title" className={cardClass}>
       <h2 id="missing-title" className="card-title">
-        Missing and short
+        Your team
       </h2>
+      <TeamGrid periods={data.periods} />
+      <h3 className="h4">Missing and short</h3>
       <p className="text-secondary">
         Periods ended since {data.since} for the people you approve. A timesheet is missing{" "}
         {String(data.grace_days)} days after its period ends without a submission.
