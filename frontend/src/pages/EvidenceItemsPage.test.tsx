@@ -69,8 +69,8 @@ function api(user: CurrentUser, routes: Record<string, (init?: RequestInit) => R
   });
 }
 
-function renderPage() {
-  const router = createMemoryRouter(routes, { initialEntries: ["/evidence-items"] });
+function renderPage(path = "/evidence-items") {
+  const router = createMemoryRouter(routes, { initialEntries: [path] });
   render(<RouterProvider router={router} />);
 }
 
@@ -124,6 +124,20 @@ describe("EvidenceItemsPage", () => {
 
     await user.click(await screen.findByRole("button", { name: "Submit for review" }));
     expect(await screen.findByText("Submitted for review.")).toBeInTheDocument();
+  });
+
+  it("starts with the control an evidence gap linked from", async () => {
+    const user = userEvent.setup();
+    const calls = api(manager, { "POST /api/v1/evidence-items": () => json(item, 201) });
+    renderPage("/evidence-items?framework=soc2&control=CC6.1");
+
+    const form = await screen.findByRole("form", { name: "Add evidence" });
+    await user.type(within(form).getByLabelText("Title"), "Access review");
+    await user.click(within(form).getByRole("button", { name: "Add as draft" }));
+    await screen.findByText("Added Change board minutes as a draft.");
+    expect(bodyOf(calls, "POST /api/v1/evidence-items")).toMatchObject({
+      controls: [{ framework: "soc2", control_id: "CC6.1" }],
+    });
   });
 
   it("lets a reviewer accept someone else's item but not their own", async () => {

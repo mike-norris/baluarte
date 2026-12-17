@@ -39,6 +39,7 @@ import {
 } from "../findings/format";
 import { observedSummary } from "../findings/observed";
 import { OwnerPanel } from "../findings/OwnerPanel";
+import { ProviderLink } from "../provider/ProviderLink";
 import { formatTime } from "../time";
 import { useDeviceClass } from "../ui/device";
 import { EmptyState } from "../ui/EmptyState";
@@ -465,6 +466,16 @@ export function FindingDetailPage() {
           <OwnerPanel finding={finding} />
           <ExceptionPanel finding={finding} />
           <div className="d-flex flex-column gap-1 mb-3">
+            <ProviderLink
+              path={finding.project.path}
+              ruleType={finding.latest_evaluation.rule_type}
+              fix={finding.state === "open"}
+            />
+            {finding.state === "open" && (
+              <p className="text-secondary small mb-1">
+                After a change there, the result here updates with the next collection.
+              </p>
+            )}
             <ExportLink
               label="Export evidence for this project and rule"
               href={evidenceHref({

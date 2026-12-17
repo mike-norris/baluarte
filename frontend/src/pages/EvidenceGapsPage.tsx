@@ -20,6 +20,21 @@ const gapTones: Record<Gap, Tone> = {
 
 const GAPS = Object.keys(gapLabels) as Gap[];
 
+/** The control, and for an assessment the period, a gap's next step starts from. */
+function gapQuery(
+  framework: string | undefined,
+  control: string,
+  from?: string,
+  to?: string,
+): string {
+  const query = new URLSearchParams({ framework: framework ?? "", control });
+  if (from && to) {
+    query.set("from", from);
+    query.set("to", to);
+  }
+  return query.toString();
+}
+
 /** The last full calendar quarter, as the default period. */
 export function lastQuarter(today: Date): { start: string; end: string } {
   const quarter = Math.floor(today.getUTCMonth() / 3);
@@ -153,6 +168,7 @@ export function EvidenceGapsPage() {
                     <th>Gaps</th>
                     <th>Why</th>
                     <th>Evidence</th>
+                    <th>Next step</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -180,6 +196,24 @@ export function EvidenceGapsPage() {
                         {`${String(c.accepted_items)} accepted (${String(c.fresh_items)} fresh), ${String(c.collected_results)} collected results`}
                         {c.assessment_id !== null && (
                           <div>{`Assessment ${String(c.assessment_id)}`}</div>
+                        )}
+                      </td>
+                      <td className="small text-nowrap">
+                        {c.gaps.length > 0 && (
+                          <div className="d-flex flex-column gap-1">
+                            <Link
+                              to={`/evidence-items?${gapQuery(loaded.data?.framework, c.control_id)}`}
+                            >
+                              Add evidence
+                            </Link>
+                            {c.assessment_id === null && (
+                              <Link
+                                to={`/assessments?${gapQuery(loaded.data?.framework, c.control_id, periodStart, periodEnd)}`}
+                              >
+                                Start assessment
+                              </Link>
+                            )}
+                          </div>
                         )}
                       </td>
                     </tr>

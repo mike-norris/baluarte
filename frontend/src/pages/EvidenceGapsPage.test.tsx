@@ -87,6 +87,14 @@ describe("EvidenceGapsPage", () => {
       "/controls/soc2/CC6.1",
     );
     expect(within(table).queryByRole("link", { name: "CC8.1" })).not.toBeInTheDocument();
+    expect(within(table).getByRole("link", { name: "Add evidence" })).toHaveAttribute(
+      "href",
+      "/evidence-items?framework=soc2&control=CC6.1",
+    );
+    expect(within(table).getByRole("link", { name: "Start assessment" })).toHaveAttribute(
+      "href",
+      `/assessments?framework=soc2&control=CC6.1&from=${period.start}&to=${period.end}`,
+    );
     expect(screen.getByText("Missing: 1")).toBeInTheDocument();
     const request = calls.find((c) => c.url.startsWith("/api/v1/evidence-gaps"));
     expect(request?.url).toContain("framework=soc2");
