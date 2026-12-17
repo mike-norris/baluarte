@@ -96,7 +96,7 @@ function routesFor(user: CurrentUser, extra: Record<string, (init?: RequestInit)
     "GET /api/v1/finance/classifications?state=approved": () => json([]),
     ...extra,
   });
-  const router = createMemoryRouter(routes, { initialEntries: ["/classifications"] });
+  const router = createMemoryRouter(routes, { initialEntries: ["/capex-opex"] });
   render(<RouterProvider router={router} />);
 }
 

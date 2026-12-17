@@ -10,7 +10,7 @@ import { JUMP_SEARCH_ID } from "./JumpSearch";
 export const goTo: Record<string, { path: string; label: string }> = {
   h: { path: "/", label: "Home" },
   d: { path: "/posture", label: "Posture" },
-  r: { path: "/reviews", label: "Inbox" },
+  r: { path: "/inbox", label: "Inbox" },
   f: { path: "/findings", label: "Findings" },
 };
 

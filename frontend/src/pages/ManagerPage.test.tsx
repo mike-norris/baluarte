@@ -37,7 +37,7 @@ afterEach(() => {
 describe("manager navigation", () => {
   it("shows Manager only to users who may read it", async () => {
     api(analyst);
-    renderAt("/reviews");
+    renderAt("/inbox");
     const nav = await screen.findByRole("navigation", { name: "Home pages" });
     expect(within(nav).queryByRole("link", { name: "Manager" })).not.toBeInTheDocument();
   });

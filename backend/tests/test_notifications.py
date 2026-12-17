@@ -717,7 +717,7 @@ def test_the_review_reminder_counts_old_items_once_a_day(
     assert quiet.subject == "[Baluarte] Nothing waiting for review"
     assert reminder.dedup_key == f"review:{later.date().isoformat()}"
     assert reminder.subject == "[Baluarte] 1 item waiting for review"
-    assert f"1 baseline change: {BASE}/reviews" in reminder.body_text
+    assert f"1 baseline change: {BASE}/inbox" in reminder.body_text
     assert "user-1" not in reminder.body_text and "@" not in reminder.body_text
     assert [(d.notification_id, d.channel) for d in deliveries(engine)] == [
         (reminder.id, "email"),

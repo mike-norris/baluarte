@@ -39,9 +39,9 @@ const searchFilters = (search: string): InventoryFilters => ({
 const byNumber: { section: string; label: string; href: (id: number) => string }[] = [
   { section: "/findings", label: "Finding", href: (id) => `/findings/${String(id)}` },
   {
-    section: "/remediation",
+    section: "/fixes",
     label: "Remediation plan",
-    href: (id) => `/remediation/${String(id)}`,
+    href: (id) => `/fixes/${String(id)}`,
   },
   { section: "/exceptions", label: "Exception", href: (id) => `/exceptions/${String(id)}` },
   { section: "/labels/plans", label: "Label plan", href: (id) => `/labels/plans/${String(id)}` },

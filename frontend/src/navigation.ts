@@ -161,7 +161,7 @@ export const navItems: readonly NavItem[] = [
     icon: IconLayoutDashboard,
   },
   {
-    path: "/reviews",
+    path: "/inbox",
     label: "Inbox",
     description: "Every decision and task waiting for you, across all areas.",
     group: "Home",
@@ -194,14 +194,14 @@ export const navItems: readonly NavItem[] = [
     icon: IconShieldHalf,
   },
   {
-    path: "/remediation",
+    path: "/fixes",
     label: "Fixes",
     description: "Reviewed plans to fix failing findings, applied to GitLab only once approved.",
     group: "Fix",
     icon: IconTool,
   },
   {
-    path: "/changes",
+    path: "/merged-changes",
     label: "Merged changes",
     description:
       "Merged merge requests and direct pushes, with their review and pipeline evidence.",
@@ -380,7 +380,7 @@ export const navItems: readonly NavItem[] = [
     permission: "time:read",
   },
   {
-    path: "/dashboards",
+    path: "/metrics",
     label: "Metrics",
     description:
       "Delivery (DORA where data exists) and security over time, by project, team or initiative.",
@@ -421,7 +421,7 @@ export const navItems: readonly NavItem[] = [
     permission: "portfolio:manage",
   },
   {
-    path: "/classifications",
+    path: "/capex-opex",
     label: "CapEx/OpEx",
     description:
       "Whether approved time is CapEx or OpEx: proposals, finance decisions and policies.",
@@ -517,7 +517,7 @@ export const navItems: readonly NavItem[] = [
     permission: "settings:manage",
   },
   {
-    path: "/compliance",
+    path: "/own-security",
     label: "Baluarte's own security",
     description: "How Baluarte itself meets SOC 2, ISO 27001 and NIST 800-53 controls.",
     group: "Admin",

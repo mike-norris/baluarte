@@ -96,7 +96,7 @@ function PlanForm({ csrfToken }: { csrfToken: string }) {
     setFailure(null);
     try {
       const plan = await createPlan(read.scope, read.hours, csrfToken);
-      await navigate(`/remediation/${String(plan.id)}`, { state: { created: true } });
+      await navigate(`/fixes/${String(plan.id)}`, { state: { created: true } });
     } catch (error) {
       const apiError =
         error instanceof ApiError ? error : new ApiError(0, "The response could not be read.");
@@ -187,7 +187,7 @@ function PlanForm({ csrfToken }: { csrfToken: string }) {
         </label>
       </div>
       <div className="card-footer btn-list justify-content-end">
-        <Link to="/remediation" className="btn">
+        <Link to="/fixes" className="btn">
           Cancel
         </Link>
         <button type="submit" disabled={sending} className="btn btn-primary">
@@ -205,7 +205,7 @@ export function RemediationNewPage() {
   return (
     <section aria-labelledby="page-title">
       <PageHeader
-        pretitle={<Link to="/remediation">All remediation plans</Link>}
+        pretitle={<Link to="/fixes">All remediation plans</Link>}
         title="Create a dry-run plan"
         subtitle="Built from stored evidence as a draft; someone other than you approves it."
       />

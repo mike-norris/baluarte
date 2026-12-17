@@ -168,7 +168,7 @@ describe("remediation plans list", () => {
           next_after_id: null,
         }),
     });
-    renderAt("/remediation");
+    renderAt("/fixes");
 
     const table = await screen.findByRole("table", {
       name: "Fix plans",
@@ -185,7 +185,7 @@ describe("remediation plans list", () => {
     expect(rows[2]).toHaveTextContent("30 Oct 2026, 08:00 UTC");
     expect(screen.getByRole("link", { name: "Create a dry-run plan" })).toHaveAttribute(
       "href",
-      "/remediation/new",
+      "/fixes/new",
     );
     const tabs = screen.getByRole("navigation", { name: "Fix pages" });
     expect(within(tabs).getByRole("link", { name: "Fixes" })).toHaveAttribute(
@@ -196,7 +196,7 @@ describe("remediation plans list", () => {
 
   it("does not offer creation without the planning permission", async () => {
     api(auditor, { [PLANS]: () => json({ items: [], next_after_id: null }) });
-    renderAt("/remediation");
+    renderAt("/fixes");
 
     expect(await screen.findByText("No remediation plans have been created.")).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Create a dry-run plan" })).not.toBeInTheDocument();
@@ -210,7 +210,7 @@ describe("remediation plans list", () => {
       "GET /api/v1/remediation/plans?state=approved&limit=50": () =>
         json({ items: [], next_after_id: null }),
     });
-    const router = renderAt("/remediation");
+    const router = renderAt("/fixes");
 
     await screen.findByRole("table", { name: "Fix plans" });
     await user.selectOptions(screen.getByRole("combobox", { name: "State" }), "approved");
@@ -231,7 +231,7 @@ describe("a remediation plan", () => {
 
   it("shows every step as a diff with the request that would be sent", async () => {
     api(auditor, { [PLAN]: () => json(plan()) });
-    renderAt("/remediation/7");
+    renderAt("/fixes/7");
 
     const step = await screen.findByRole("article", {
       name: "Step 1: Restrict project visibility for platform/api",
@@ -288,7 +288,7 @@ describe("a remediation plan", () => {
           }),
         ),
     });
-    renderAt("/remediation/7");
+    renderAt("/fixes/7");
 
     await user.click(await screen.findByRole("button", { name: "Approve…" }));
     expect(screen.getByRole("heading", { name: "Approve this plan?" })).toHaveFocus();
@@ -326,7 +326,7 @@ describe("a remediation plan", () => {
       [PLAN]: () => json(approved),
       "POST /api/v1/remediation/plans/7/apply": () => json(applying, 202),
     });
-    renderAt("/remediation/7");
+    renderAt("/fixes/7");
 
     await user.click(await screen.findByRole("button", { name: "Apply to GitLab…" }));
     const confirm = screen.getByRole("form", {
@@ -364,7 +364,7 @@ describe("a remediation plan", () => {
           }),
         ),
     });
-    renderAt("/remediation/7");
+    renderAt("/fixes/7");
 
     expect(
       await screen.findByText(
@@ -392,7 +392,7 @@ describe("a remediation plan", () => {
       plan: { ...base.plan, provider: "github", steps: [githubStep] },
     });
     api(planner, { [PLAN]: () => json(approved) });
-    renderAt("/remediation/7");
+    renderAt("/fixes/7");
 
     expect(await screen.findByText("administration: write; plan: all")).toBeInTheDocument();
     expect(screen.getByText("GitHub requires")).toBeInTheDocument();
@@ -423,7 +423,7 @@ describe("a remediation plan", () => {
           }),
         ),
     });
-    renderAt("/remediation/7");
+    renderAt("/fixes/7");
 
     expect(
       await screen.findByText(
@@ -460,7 +460,7 @@ describe("a remediation plan", () => {
           }),
         ),
     });
-    renderAt("/remediation/7");
+    renderAt("/fixes/7");
 
     const alert = await screen.findByRole("alert");
     expect(alert).toHaveTextContent("Applying stopped at step 1.");
@@ -491,7 +491,7 @@ describe("a remediation plan", () => {
           409,
         ),
     });
-    renderAt("/remediation/7");
+    renderAt("/fixes/7");
 
     await user.click(await screen.findByRole("button", { name: "Approve…" }));
     await user.click(screen.getByRole("button", { name: "Confirm approval" }));
@@ -510,7 +510,7 @@ describe("a remediation plan", () => {
     api(approver, {
       [PLAN]: () => json(plan({ stale_reasons: ["finding 5 is no longer open and failing"] })),
     });
-    renderAt("/remediation/7");
+    renderAt("/fixes/7");
 
     const alert = await screen.findByRole("alert");
     expect(alert).toHaveTextContent("This plan is stale and would be refused for approval");
@@ -519,7 +519,7 @@ describe("a remediation plan", () => {
 
   it("hides the decision from the plan's creator", async () => {
     api({ ...approver, user_id: 1 }, { [PLAN]: () => json(plan()) });
-    renderAt("/remediation/7");
+    renderAt("/fixes/7");
 
     expect(
       await screen.findByText("You created this plan. Someone else must approve or reject it."),
@@ -535,7 +535,7 @@ describe("a remediation plan", () => {
       "POST /api/v1/remediation/plans/7/reject": () =>
         json({ detail: "The plan's creator cannot decide it" }, 403),
     });
-    renderAt("/remediation/7");
+    renderAt("/fixes/7");
 
     await user.click(await screen.findByRole("button", { name: "Reject…" }));
     await user.click(screen.getByRole("button", { name: "Confirm rejection" }));
@@ -556,7 +556,7 @@ describe("a remediation plan", () => {
       [PLAN]: () => json(plan({ state: "draft", submitted_at: null })),
       "POST /api/v1/remediation/plans/7/submit": () => json(plan()),
     });
-    renderAt("/remediation/7");
+    renderAt("/fixes/7");
 
     await user.click(await screen.findByRole("button", { name: "Submit for approval…" }));
     await user.click(screen.getByRole("button", { name: "Confirm submission" }));
@@ -572,7 +572,7 @@ describe("a remediation plan", () => {
 
   it("offers submission only to the creator", async () => {
     api({ ...planner, user_id: 3 }, { [PLAN]: () => json(plan({ state: "draft" })) });
-    renderAt("/remediation/7");
+    renderAt("/fixes/7");
 
     await screen.findByRole("region", { name: "Summary" });
     expect(screen.queryByRole("button", { name: "Submit for approval…" })).not.toBeInTheDocument();
@@ -580,7 +580,7 @@ describe("a remediation plan", () => {
 
   it("offers no decision on an expired plan and shows when it expired", async () => {
     api(approver, { [PLAN]: () => json(plan({ state: "expired" })) });
-    renderAt("/remediation/7");
+    renderAt("/fixes/7");
 
     const summary = await screen.findByRole("region", { name: "Summary" });
     expect(summary).toHaveTextContent("Expired: Past its expiry");
@@ -590,7 +590,7 @@ describe("a remediation plan", () => {
 
   it("refuses to offer approval when the stored plan fails its digest", async () => {
     api(approver, { [PLAN]: () => json(plan({ digest_valid: false })) });
-    renderAt("/remediation/7");
+    renderAt("/fixes/7");
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "The stored plan no longer matches its digest",
@@ -603,7 +603,7 @@ describe("a remediation plan", () => {
     api(auditor, {
       [PLAN]: () => json({ detail: "No such remediation plan" }, 404),
     });
-    renderAt("/remediation/7");
+    renderAt("/fixes/7");
 
     expect(await screen.findByText("There is no remediation plan with ID 7.")).toBeInTheDocument();
   });
@@ -622,7 +622,7 @@ describe("creating a remediation plan", () => {
       "GET /api/v1/findings?state=open&outcome=fail&limit=50": () =>
         json({ items: [finding(5)], next_after_id: null }),
     });
-    const router = renderAt("/remediation/new?project=105&policy=corporate-default&rule=r1");
+    const router = renderAt("/fixes/new?project=105&policy=corporate-default&rule=r1");
 
     // The project from the link is chosen; one that cannot be looked up keeps its ID.
     expect(await screen.findByRole("button", { name: "Remove Project 105" })).toBeInTheDocument();
@@ -649,7 +649,7 @@ describe("creating a remediation plan", () => {
         "Plan 7 created as a draft. Review it, then submit it for approval. Nothing was changed in GitLab.",
       ),
     ).toBeInTheDocument();
-    expect(router.state.location.pathname).toBe("/remediation/7");
+    expect(router.state.location.pathname).toBe("/fixes/7");
     const [call] = posts(calls);
     expect(bodyOf(call)).toEqual({
       scope: {
@@ -676,7 +676,7 @@ describe("creating a remediation plan", () => {
           422,
         ),
     });
-    renderAt("/remediation/new?finding=6");
+    renderAt("/fixes/new?finding=6");
 
     expect(await screen.findByRole("button", { name: "Remove Finding #6" })).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Build dry-run plan" }));
@@ -692,7 +692,7 @@ describe("creating a remediation plan", () => {
 
   it("explains that planning needs a permission", async () => {
     api(auditor, {});
-    renderAt("/remediation/new");
+    renderAt("/fixes/new");
 
     expect(
       await screen.findByText(/Creating plans needs the remediation planning permission/),
@@ -716,7 +716,7 @@ describe("planning from findings", () => {
     const link = await screen.findByRole("link", {
       name: "Plan a dry-run fix for this view",
     });
-    expect(link).toHaveAttribute("href", "/remediation/new?project=105&rule=r1");
+    expect(link).toHaveAttribute("href", "/fixes/new?project=105&rule=r1");
     expect(link.parentElement).toHaveTextContent("A plan cannot filter by state");
   });
 
@@ -751,6 +751,6 @@ describe("planning from findings", () => {
       await screen.findByRole("link", {
         name: "Plan a dry-run fix for this finding",
       }),
-    ).toHaveAttribute("href", "/remediation/new?finding=5");
+    ).toHaveAttribute("href", "/fixes/new?finding=5");
   });
 });

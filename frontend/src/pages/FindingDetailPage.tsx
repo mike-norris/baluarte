@@ -172,7 +172,7 @@ function Story({ finding }: { finding: FindingDetail }) {
           {failing && device !== "phone" && (
             <PlanLink
               label="Plan a dry-run fix for this finding"
-              href={`/remediation/new?${writePlanScope({ finding_ids: [finding.id] }).toString()}`}
+              href={`/fixes/new?${writePlanScope({ finding_ids: [finding.id] }).toString()}`}
             />
           )}
           <ProviderLink path={finding.project.path} ruleType={evaluation.rule_type} fix={open} />

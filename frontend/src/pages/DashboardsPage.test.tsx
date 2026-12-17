@@ -87,7 +87,7 @@ describe("DashboardsPage", () => {
             ],
           }),
     });
-    const router = createMemoryRouter(routes, { initialEntries: ["/dashboards"] });
+    const router = createMemoryRouter(routes, { initialEntries: ["/metrics"] });
     render(<RouterProvider router={router} />);
 
     const tiles = await screen.findByRole("list", { name: "Figures for the window" });

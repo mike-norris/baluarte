@@ -403,7 +403,7 @@ export function MonthClose() {
       >
         <ul className="mb-0">
           <li>
-            <Link to="/classifications">Approve CapEx/OpEx classifications</Link>
+            <Link to="/capex-opex">Approve CapEx/OpEx classifications</Link>
           </li>
           <li>
             <Link to="/rates">Check labor rates</Link>
@@ -461,7 +461,7 @@ export function SystemHealth() {
               <Link to="/connections">Connect GitLab or GitHub</Link>
             </Step>
             <Step done={steps[1]}>
-              <Link to="/compliance">Choose a compliance profile</Link>
+              <Link to="/own-security">Choose a compliance profile</Link>
             </Step>
             <Step done={steps[2]}>
               <Link to="/governance/where-baselines-apply">Apply a baseline</Link>
@@ -515,7 +515,7 @@ export function SystemHealth() {
       <HomeCard
         title="Backups"
         action={
-          <Link to="/compliance" className="btn">
+          <Link to="/own-security" className="btn">
             Baluarte&apos;s own security
           </Link>
         }

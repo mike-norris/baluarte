@@ -61,7 +61,7 @@ describe("changes page", () => {
           }),
         ]),
     });
-    renderAt("/changes");
+    renderAt("/merged-changes");
 
     const table = await screen.findByRole("table", { name: "Changes, newest first" });
     const rows = within(table).getAllByRole("row");
@@ -72,7 +72,7 @@ describe("changes page", () => {
     expect(rows[1]).toHaveTextContent("Meets the rules");
     expect(
       within(rows[1] as HTMLElement).getByRole("link", { name: "!41 Add rate limits" }),
-    ).toHaveAttribute("href", "/changes/1");
+    ).toHaveAttribute("href", "/merged-changes/1");
     expect(rows[2]).toHaveTextContent("Direct push aaaaaaaa Hotfix");
     expect(rows[2]).toHaveTextContent("No approvals");
     expect(rows[2]).toHaveTextContent("No pipeline");
@@ -93,7 +93,7 @@ describe("changes page", () => {
           }),
         ]),
     });
-    renderAt("/changes");
+    renderAt("/merged-changes");
 
     const table = await screen.findByRole("table", { name: "Changes, newest first" });
     const row = within(table).getAllByRole("row")[1] as HTMLElement;
@@ -110,7 +110,7 @@ describe("changes page", () => {
       "GET /api/v1/changes?project=105&kind=direct_push&outcome=fail&from=2026-10-01T00%3A00%3A00Z&limit=50":
         () => page([]),
     });
-    const router = renderAt("/changes");
+    const router = renderAt("/merged-changes");
 
     const form = await screen.findByRole("form", { name: "Filter changes" });
     await pick(user, "Project", "acme/api");
@@ -138,7 +138,7 @@ describe("changes page", () => {
           ]),
         ),
     });
-    renderAt("/changes/1");
+    renderAt("/merged-changes/1");
 
     expect(
       await screen.findByRole("heading", { level: 1, name: "!41 Add rate limits" }),
@@ -159,7 +159,7 @@ describe("changes page", () => {
 
   it("says when a change does not exist", async () => {
     api({ "GET /api/v1/changes/9": () => json({ detail: "Not found" }, 404) });
-    renderAt("/changes/9");
+    renderAt("/merged-changes/9");
 
     expect(
       await screen.findByRole("heading", { level: 1, name: "Change not found" }),
@@ -175,7 +175,7 @@ describe("changes page", () => {
       [`GET /api/v1/changes/1?as_of=${encodeURIComponent(AS_OF)}`]: () =>
         json(changeDetail(1, [version(901)], { as_of: AS_OF, evaluation_run: run })),
     });
-    const router = renderAt(`/changes?as_of=${AS_OF}`);
+    const router = renderAt(`/merged-changes?as_of=${AS_OF}`);
 
     expect(
       await screen.findByText(
@@ -187,7 +187,7 @@ describe("changes page", () => {
     expect(
       await screen.findByRole("heading", { level: 1, name: "!41 Add rate limits" }),
     ).toBeInTheDocument();
-    expect(router.state.location.pathname).toBe("/changes/1");
+    expect(router.state.location.pathname).toBe("/merged-changes/1");
     expect(new URLSearchParams(router.state.location.search).get("as_of")).toBe(AS_OF);
     expect(calls.map((call) => call.url)).toContain(
       `/api/v1/changes/1?as_of=${encodeURIComponent(AS_OF)}`,

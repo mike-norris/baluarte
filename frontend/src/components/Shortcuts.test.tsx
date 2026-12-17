@@ -13,7 +13,7 @@ function renderAt(path: string) {
         path: "*",
         element: (
           <main>
-            <Shortcuts paths={new Set(["/reviews"])} />
+            <Shortcuts paths={new Set(["/inbox"])} />
             <button type="button">Reject</button>
             <button type="button">Approve the exception</button>
           </main>

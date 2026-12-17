@@ -31,10 +31,10 @@ KIND_TEXT: dict[str, tuple[str, str]] = {
 # Where each kind that expires is listed.
 EXPIRING_PATH: dict[str, str] = {
     "exception": "/exceptions",
-    "control_exception": "/compliance",
+    "control_exception": "/own-security",
     "label_plan": "/labels/plans",
     "issue_plan": "/time/issue-plans",
-    "remediation_plan": "/remediation",
+    "remediation_plan": "/fixes",
 }
 
 
@@ -316,7 +316,7 @@ def _expiring_lines(base: str | None, expiring: Mapping[str, int]) -> list[Line]
     return [
         Line(
             _kind(count, kind),
-            link(base, EXPIRING_PATH.get(kind, "/reviews")),
+            link(base, EXPIRING_PATH.get(kind, "/inbox")),
         )
         for kind, count in expiring.items()
         if count
@@ -340,7 +340,7 @@ def review_waiting(
                 [
                     Line(
                         ("at least " if kind in partial else "") + _kind(count, kind),
-                        link(base, "/reviews"),
+                        link(base, "/inbox"),
                     )
                     for kind, count in waiting.items()
                     if count
@@ -403,16 +403,16 @@ def weekly_digest(base: str | None, digest: Digest) -> Message:
     )
     if digest.controls_error:
         controls = [
-            Line("The compliance posture could not be evaluated", link(base, "/compliance"))
+            Line("The compliance posture could not be evaluated", link(base, "/own-security"))
         ]
     elif digest.controls is None:
-        controls = [Line("No compliance framework is selected", link(base, "/compliance"))]
+        controls = [Line("No compliance framework is selected", link(base, "/own-security"))]
     else:
         controls = [
-            Line(f"{digest.controls.get('not_met', 0)} not met", link(base, "/compliance")),
+            Line(f"{digest.controls.get('not_met', 0)} not met", link(base, "/own-security")),
             Line(
                 f"{digest.controls.get('needs_attestation', 0)} awaiting attestation",
-                link(base, "/compliance"),
+                link(base, "/own-security"),
             ),
         ]
     sections.append(Section("Controls", controls))
@@ -423,12 +423,12 @@ def weekly_digest(base: str | None, digest: Digest) -> Message:
             [
                 Line(
                     ("at least " if kind in digest.queue_partial else "") + _kind(count, kind),
-                    link(base, "/reviews"),
+                    link(base, "/inbox"),
                 )
                 for kind, count in digest.queue.items()
                 if count
             ]
-            or [Line("nothing waiting", link(base, "/reviews"))],
+            or [Line("nothing waiting", link(base, "/inbox"))],
         )
     )
     soon = _expiring_lines(base, digest.expiring)

@@ -50,7 +50,7 @@ describe("help", () => {
     expect(within(table).getByText(/Audit events need Premium or Ultimate/)).toBeInTheDocument();
     expect(within(table).getByRole("link", { name: "Changes" })).toHaveAttribute(
       "href",
-      "/changes",
+      "/merged-changes",
     );
     expect(screen.getByText(/it does not block a push or a merge/)).toBeInTheDocument();
   });

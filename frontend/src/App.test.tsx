@@ -125,6 +125,20 @@ describe("navigation", () => {
     expect(router.state.location.search).toBe("?state=open");
   });
 
+  it.each([
+    ["/remediation/12", "/fixes/12"],
+    ["/remediation/new", "/fixes/new"],
+    ["/changes/3", "/merged-changes/3"],
+  ])("keeps the old address %s working at %s", async (path, to) => {
+    const router = renderAt(`${path}?as_of=2026-11-01T00:00:00Z#evidence`);
+
+    await vi.waitFor(() => {
+      expect(router.state.location.pathname).toBe(to);
+    });
+    expect(router.state.location.search).toBe("?as_of=2026-11-01T00:00:00Z");
+    expect(router.state.location.hash).toBe("#evidence");
+  });
+
   it("shows a not-found page for unknown paths", () => {
     renderAt("/does-not-exist");
 

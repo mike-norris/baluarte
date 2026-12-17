@@ -62,11 +62,17 @@ describe("as-of values", () => {
   });
 
   it("knows which pages can show the past", () => {
-    for (const path of ["/posture", "/findings", "/findings/5", "/controls", "/controls/soc2/CC8.1"]) {
+    for (const path of [
+      "/posture",
+      "/findings",
+      "/findings/5",
+      "/controls",
+      "/controls/soc2/CC8.1",
+    ]) {
       expect(asOfAware(path)).toBe(true);
     }
     expect(asOfAware("/inventory/projects/105")).toBe(true);
-    expect(asOfAware("/changes/3")).toBe(true);
+    expect(asOfAware("/merged-changes/3")).toBe(true);
     for (const path of ["/inventory", "/inventory/groups/42", "/governance", "/evidence"]) {
       expect(asOfAware(path)).toBe(false);
     }

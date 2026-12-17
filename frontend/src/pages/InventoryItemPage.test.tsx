@@ -339,7 +339,7 @@ describe("a project's page", () => {
     expect(notice).toHaveTextContent("You are viewing the past, so nothing can be changed here.");
     expect(screen.getByRole("link", { name: "Changes to the default branch" })).toHaveAttribute(
       "href",
-      "/changes?project=105",
+      "/merged-changes?project=105",
     );
     expect(calls.map((call) => call.url)).toContain(`/api/v1/gitlab/projects/105${query}`);
   });
