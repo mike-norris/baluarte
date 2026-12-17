@@ -54,8 +54,8 @@ export function ExclusionNotice({
       )}
       {canWrite && !here && (
         <p className="text-secondary">
-          Include it again from the Monitoring scope section of the Inventory page, where the
-          covering exclusion is listed.
+          Include it again from the Scope tab of the Inventory page, where the covering exclusion is
+          listed.
         </p>
       )}
       {canWrite && here && asOf !== null && <PastReadOnly />}

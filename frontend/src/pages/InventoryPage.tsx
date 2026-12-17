@@ -439,7 +439,7 @@ function SelectionBar<T>({
       )}
       {canScope && elsewhere.length > 0 && (
         <p className="w-100 mb-0 text-secondary">
-          {`${plural(elsewhere.length, "selected " + type + " is", `selected ${type}s are`)} excluded by a group or the personal-namespace setting; include them again under Monitoring scope.`}
+          {`${plural(elsewhere.length, "selected " + type + " is", `selected ${type}s are`)} excluded by a group or the personal-namespace setting; include them again on the Scope tab.`}
         </p>
       )}
     </div>
@@ -690,6 +690,7 @@ const groupFacts = (group: Group): RowFacts => ({
 export function InventoryPage() {
   const [params] = useSearchParams();
   const { view, filters } = readFilters(params);
+  const scope = params.get("tab") === "scope";
   const freshness = useLoad("freshness", getFreshness);
   const { session } = useAuth();
   const user = session.status === "signed_in" ? session.user : null;
@@ -731,73 +732,91 @@ export function InventoryPage() {
         </p>
       )}
 
-      <MonitoringScope reload={reload} onChanged={changed} />
-
       <div className="card">
         <div className="card-header">
           <nav aria-label="Inventory views">
             <ul className="nav nav-tabs card-header-tabs">
-              {tabs.map((tab) => (
-                <li key={tab.view} className="nav-item">
-                  <Link
-                    to={`?${writeFilters(tab.view, filters).toString()}`}
-                    aria-current={tab.view === view ? "page" : undefined}
-                    className={`nav-link ${tab.view === view ? "active" : ""}`}
-                  >
-                    {tab.label}
-                  </Link>
-                </li>
-              ))}
+              {tabs.map((tab) => {
+                const current = !scope && tab.view === view;
+                return (
+                  <li key={tab.view} className="nav-item">
+                    <Link
+                      to={`?${writeFilters(tab.view, filters).toString()}`}
+                      aria-current={current ? "page" : undefined}
+                      className={`nav-link ${current ? "active" : ""}`}
+                    >
+                      {tab.label}
+                    </Link>
+                  </li>
+                );
+              })}
+              <li className="nav-item">
+                <Link
+                  to="?tab=scope"
+                  aria-current={scope ? "page" : undefined}
+                  className={`nav-link ${scope ? "active" : ""}`}
+                >
+                  Scope
+                </Link>
+              </li>
             </ul>
           </nav>
         </div>
-        <Filters view={view} filters={filters} />
-        <div className="card-body border-bottom py-2 d-flex flex-wrap align-items-center gap-3">
-          <ExcludedToggle view={view} filters={filters} />
-          <p className="text-secondary mb-0">
-            {filters.showExcluded
-              ? "Excluded projects and groups are shown with an Excluded badge."
-              : "Projects and groups excluded from monitoring are hidden."}
-          </p>
-        </div>
-
-        {view === "projects" ? (
-          <Listing<Project>
-            key={listingKey}
-            view="projects"
-            filters={filters}
-            load={(after, signal) => listProjects(filters, after, signal)}
-            render={(items, select, action) => (
-              <ProjectRows projects={items} select={select} action={action} />
-            )}
-            facts={projectFacts}
-            canWrite={canWrite}
-            canTag={canTag}
-            onChanged={changed}
-            headers={[
-              "Project",
-              "Visibility",
-              "Default branch",
-              "State",
-              "Last seen",
-              "Collection",
-            ]}
-          />
+        {scope ? (
+          <div className="card-body">
+            <MonitoringScope reload={reload} onChanged={changed} />
+          </div>
         ) : (
-          <Listing<Group>
-            key={listingKey}
-            view="groups"
-            filters={filters}
-            load={(after, signal) => listGroups(filters, after, signal)}
-            render={(items, select, action) => (
-              <GroupRows groups={items} select={select} action={action} />
+          <>
+            <Filters view={view} filters={filters} />
+            <div className="card-body border-bottom py-2 d-flex flex-wrap align-items-center gap-3">
+              <ExcludedToggle view={view} filters={filters} />
+              <p className="text-secondary mb-0">
+                {filters.showExcluded
+                  ? "Excluded projects and groups are shown with an Excluded badge."
+                  : "Projects and groups excluded from monitoring are hidden."}
+              </p>
+            </div>
+
+            {view === "projects" ? (
+              <Listing<Project>
+                key={listingKey}
+                view="projects"
+                filters={filters}
+                load={(after, signal) => listProjects(filters, after, signal)}
+                render={(items, select, action) => (
+                  <ProjectRows projects={items} select={select} action={action} />
+                )}
+                facts={projectFacts}
+                canWrite={canWrite}
+                canTag={canTag}
+                onChanged={changed}
+                headers={[
+                  "Project",
+                  "Visibility",
+                  "Default branch",
+                  "State",
+                  "Last seen",
+                  "Collection",
+                ]}
+              />
+            ) : (
+              <Listing<Group>
+                key={listingKey}
+                view="groups"
+                filters={filters}
+                load={(after, signal) => listGroups(filters, after, signal)}
+                render={(items, select, action) => (
+                  <GroupRows groups={items} select={select} action={action} />
+                )}
+                facts={groupFacts}
+                canWrite={canWrite}
+                canTag={canTag}
+                onChanged={changed}
+                headers={["Group", "Visibility", "State", "Last seen", "Collection"]}
+              />
             )}
-            facts={groupFacts}
-            canWrite={canWrite}
-            canTag={canTag}
-            onChanged={changed}
-            headers={["Group", "Visibility", "State", "Last seen", "Collection"]}
-          />
+          </>
         )}
       </div>
     </section>

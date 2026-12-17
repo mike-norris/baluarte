@@ -425,7 +425,7 @@ describe("a project's page", () => {
 
     const notice = await screen.findByRole("region", { name: "Excluded from monitoring" });
     expect(notice).toHaveTextContent("Excluded with group platform.");
-    expect(notice).toHaveTextContent("Include it again from the Monitoring scope section");
+    expect(notice).toHaveTextContent("Include it again from the Scope tab");
     expect(within(notice).queryByRole("button", { name: "Include again" })).not.toBeInTheDocument();
   });
 

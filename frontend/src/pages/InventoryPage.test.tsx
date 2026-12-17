@@ -544,7 +544,7 @@ describe("inventory: monitoring scope", () => {
     expect(screen.getByText("2 projects selected.")).toBeInTheDocument();
     expect(
       screen.getByText(
-        "1 selected project is excluded by a group or the personal-namespace setting; include them again under Monitoring scope.",
+        "1 selected project is excluded by a group or the personal-namespace setting; include them again on the Scope tab.",
       ),
     ).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Exclude from monitoring" })).toBeDisabled();
@@ -596,7 +596,7 @@ describe("inventory: monitoring scope", () => {
     });
   });
 
-  it("lists exclusions in the Monitoring scope section and excludes personal namespaces", async () => {
+  it("lists exclusions on the Scope tab and excludes personal namespaces", async () => {
     const user = userEvent.setup();
     let personalExcluded = false;
     const calls = api({
@@ -627,7 +627,7 @@ describe("inventory: monitoring scope", () => {
         );
       },
     });
-    renderAt("/inventory");
+    renderAt("/inventory?tab=scope");
 
     const scope = await screen.findByRole("region", { name: "Monitoring scope" });
     // Folded to one line: excluding is deliberate and asks nothing more of anyone.
@@ -692,7 +692,8 @@ describe("inventory: monitoring scope", () => {
     expect(
       screen.queryByRole("button", { name: "Exclude from monitoring" }),
     ).not.toBeInTheDocument();
-    const scope = screen.getByRole("region", { name: "Monitoring scope" });
+    await user.click(screen.getByRole("link", { name: "Scope" }));
+    const scope = await screen.findByRole("region", { name: "Monitoring scope" });
     await user.click(await within(scope).findByRole("button", { name: "Show exclusions" }));
     expect(within(scope).getByText(why)).toBeInTheDocument();
     expect(within(scope).queryByRole("button", { name: /Include again/ })).not.toBeInTheDocument();
