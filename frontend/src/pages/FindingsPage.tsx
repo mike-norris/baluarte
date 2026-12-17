@@ -27,6 +27,7 @@ import {
   writeFindingFilters,
 } from "../findings/filters";
 import { FindingStateBadge, OutcomeBadge, SeverityBadge } from "../findings/badges";
+import { FindingViews, findingChips } from "../findings/views";
 import { outcomeLabels, severityLabels } from "../findings/format";
 import { formatTime } from "../time";
 import { useDeviceClass } from "../ui/device";
@@ -34,6 +35,7 @@ import { EmptyState } from "../ui/EmptyState";
 import { ListFooter } from "../ui/ListFooter";
 import { Loading } from "../ui/Loading";
 import { Badge } from "../ui/Badge";
+import { FilterChips } from "../ui/ListViews";
 import { PageHeader } from "../ui/PageHeader";
 import { ResponsiveTable, type Column } from "../ui/ResponsiveTable";
 
@@ -352,6 +354,9 @@ export function FindingsPage() {
   const filters = readFindingFilters(params);
   const planLink = findingsPlanLink(filters);
   const device = useDeviceClass();
+  const asOf = useAsOf();
+  // Filters the views and chips cannot show keep the form open.
+  const openFilters = Boolean(filters.rule_type);
 
   return (
     <section aria-labelledby="page-title">
@@ -363,8 +368,15 @@ export function FindingsPage() {
           <PlanLink label="Plan a dry-run fix for this view" {...planLink} />
         )}
       </div>
+      <FindingViews filters={filters} past={asOf !== null} />
       <div className="card">
-        <Filters filters={filters} />
+        <div className="card-body border-bottom py-2">
+          <FilterChips chips={findingChips(filters, asOf)} />
+          <details className="mt-1" open={openFilters}>
+            <summary className="text-secondary small">More filters</summary>
+            <Filters filters={filters} />
+          </details>
+        </div>
         <Listing filters={filters} />
       </div>
     </section>
