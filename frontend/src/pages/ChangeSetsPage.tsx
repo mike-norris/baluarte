@@ -810,11 +810,13 @@ function TargetDetail({ target }: { target: ChangeTarget }) {
 }
 
 function Decisions({ set, onChanged }: { set: ChangeSet; onChanged: (text: string) => void }) {
-  const { token, userId, canApprove, canPlan } = usePermissions();
+  const { token, userId, canApprove, canPlan, development } = usePermissions();
   const [note, setNote] = useState("");
   const [failure, setFailure] = useState<string | null>(null);
   if (set.state !== "proposed") return null;
   const own = set.created_by !== null && userId === set.created_by.user_id;
+  // Development mode lets the requester decide their own set, as the API does.
+  const mayDecide = canApprove && (!own || development);
 
   async function act(action: "approve" | "reject" | "withdraw") {
     if (!token) return;
@@ -843,7 +845,7 @@ function Decisions({ set, onChanged }: { set: ChangeSet; onChanged: (text: strin
 
   return (
     <div className="stack-1">
-      {canApprove && !own && (
+      {mayDecide && (
         <>
           <label className="form-label">
             Note

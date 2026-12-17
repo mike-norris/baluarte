@@ -240,6 +240,18 @@ describe("ChangeSetsPage", () => {
     await screen.findByText("Withdrew change set Tighten platform.");
   });
 
+  it("lets the creator approve their own set in development mode, as the API does", async () => {
+    const user = userEvent.setup();
+    api({ ...approver, user_id: 1, development_mode: true });
+    renderPage();
+
+    const list = await screen.findByRole("table", { name: "Change sets" });
+    await user.click(within(list).getByRole("button", { name: "Open Tighten platform" }));
+    expect(
+      await screen.findByRole("button", { name: "Approve change set Tighten platform" }),
+    ).toBeInTheDocument();
+  });
+
   it("selects projects by tag, template in force and baseline, all chosen from lists", async () => {
     const user = userEvent.setup();
     const calls = api(planner, {
