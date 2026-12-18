@@ -8,7 +8,7 @@ is. Dates are relative to ``now``.
 import logging
 from collections.abc import Mapping
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import date, datetime
 
 from sqlalchemy import Engine, func, select, update
 from sqlalchemy.orm import Session
@@ -43,6 +43,7 @@ from baluarte.jobs import queue
 from baluarte.jobs.handlers import Handler
 from baluarte.jobs.worker import Worker
 from baluarte.policy.assignments import Target, assign
+from baluarte.policy.deadlines import today as database_today
 from baluarte.policy.evaluation.runner import EVALUATE, evaluate
 from baluarte.policy.store import save_version
 from baluarte.sandbox import (
@@ -150,6 +151,8 @@ class Seeded:
     github_id: int | None = None
     jobs: Mapping[str, int] = field(default_factory=dict)
     unanswered: list[str] = field(default_factory=list)
+    # The day the first GitLab finding is due: the database's today when owners were set.
+    due_today: date | None = None
 
 
 def handlers(gitlab: FictionalGitLab, github: FictionalGitHub) -> dict[str, Handler]:
@@ -276,7 +279,11 @@ def seed_governance(engine: Engine, now: datetime) -> Seeded:
         run_jobs(engine, jobs)
         governance.exceptions(acting, result.gitlab_id, now)
         run_jobs(engine, jobs)
-        governance.finding_owners(acting, result.gitlab_id, result.github_id, now.date())
+        # The API checks deadlines against the database's clock, so "due today" must use it too:
+        # ``now`` may be from before midnight when a seed runs across it.
+        with Session(engine) as db:
+            result.due_today = database_today(db)
+        governance.finding_owners(acting, result.gitlab_id, result.github_id, result.due_today)
         items = governance.evidence(acting, now.date())
         governance.assessment(acting, now.date(), items)
         governance.templates(acting, result.gitlab_id)
