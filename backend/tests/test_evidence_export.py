@@ -216,7 +216,9 @@ def test_unknown_and_failed_collection_state_is_exported_not_dropped(world: Worl
     assert "502" in errors[("project", 2)]["error"]
     assert document["freshness"]["collection"]["collections"]["projects"]["status"] == "failed"
     outcomes = {e["project_gitlab_id"]: e["outcome"] for e in document["evaluations"]}
-    assert set(outcomes.values()) <= {"unknown"}
+    # The missing project is never a pass; the unconfirmed one keeps its last values read.
+    assert outcomes.get(1) in (None, "unknown")
+    assert outcomes[2] == "pass"
 
 
 def test_scope_by_group_project_and_rule(world: World) -> None:

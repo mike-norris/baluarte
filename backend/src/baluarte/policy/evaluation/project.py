@@ -171,7 +171,12 @@ def capability_statuses(db: Session, instance_id: int | None) -> dict[str, Capab
 def branch_protection(db: Session, project: GitLabProject) -> BranchProtection | None:
     """The project's latest default-branch protection observation, if it was ever read."""
     observation = latest(
-        db, project.instance_id, "project_id", project.id, sources=(PROTECTION_SOURCE,)
+        db,
+        project.instance_id,
+        "project_id",
+        project.id,
+        sources=(PROTECTION_SOURCE,),
+        keep_last_good=True,
     )
     if observation is None:
         return None
@@ -187,7 +192,12 @@ def branch_protection(db: Session, project: GitLabProject) -> BranchProtection |
 def security_policies(db: Session, project: GitLabProject) -> SecurityPolicies | None:
     """The project's latest GitLab security policy observation, if it was ever read."""
     observation = latest(
-        db, project.instance_id, "project_id", project.id, sources=(SECURITY_POLICY_SOURCE,)
+        db,
+        project.instance_id,
+        "project_id",
+        project.id,
+        sources=(SECURITY_POLICY_SOURCE,),
+        keep_last_good=True,
     )
     if observation is None:
         return None
@@ -204,7 +214,9 @@ def project_observation(
     db: Session, project: GitLabProject, source: str
 ) -> ProjectObservation | None:
     """The project's latest observation of ``source``, if it was ever read."""
-    observation = latest(db, project.instance_id, "project_id", project.id, sources=(source,))
+    observation = latest(
+        db, project.instance_id, "project_id", project.id, sources=(source,), keep_last_good=True
+    )
     if observation is None:
         return None
     return ProjectObservation(

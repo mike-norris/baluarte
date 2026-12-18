@@ -84,6 +84,7 @@ A `partial` collection run finished, but some resources could not be confirmed.
 
 - **Confirmed projects:** projects without a `last_error` were confirmed by that run and are evaluated normally.
 - **Unconfirmed projects:** a project that could not be confirmed keeps its `last_error` until it is next seen, and is judged on the values last read for it.
+- **Failed reads:** a read that failed (GitLab or GitHub unreachable, or erroring) does not hide the last good observation: results keep being judged on, and backed by, the last values read. A `forbidden` or `not_found` answer still counts.
 
 ### Collections
 

@@ -646,8 +646,13 @@ def test_findings_below_the_threshold_or_with_the_event_off_send_nothing(
 
 @pytest.mark.db
 def test_each_health_transition_is_notified_once_however_many_workers_see_it(
-    migrated_engine: Engine, gitlab_env: None, secret_key: None, links: None
+    migrated_engine: Engine,
+    gitlab_env: None,
+    secret_key: None,
+    links: None,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    monkeypatch.setenv("BALUARTE_GITLAB_SYNC_INTERVAL_MINUTES", "60")
     from test_collection_health import all_kinds, clear_runs
 
     configure(migrated_engine)

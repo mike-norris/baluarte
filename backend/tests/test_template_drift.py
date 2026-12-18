@@ -335,8 +335,8 @@ def test_alignment_across_the_connection(migrated_engine: Engine, world: int) ->
     assert template["projects"] == 6
     assert template["projects_drifting"] == 1
     assert {group["name"] for group in body["by_group"]} == {"platform", "alice", "bob"}
-    # 104 (collection error) and 105 (incomplete ancestry) are unknown before unsupported.
-    assert body["settings"]["unsupported"] == 4
+    # 105 (incomplete ancestry) is unknown before unsupported; 104 keeps its last values read.
+    assert body["settings"]["unsupported"] == 5
     assert body["expiring_exceptions"] == 0
 
 
