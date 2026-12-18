@@ -21,6 +21,7 @@ import { buildTree, matches, type Effect, type GroupNode } from "./inheritance";
 import { useDeviceClass } from "../ui/device";
 import { useProvider } from "../components/WorkspaceSwitcher";
 import { ACTION_ICONS } from "../ui/icons";
+import { IconApplyBaseline } from "../ui/customIcons";
 import { Icon } from "../ui/Icon";
 
 const EXPAND_ALL_UP_TO = 50;
@@ -144,6 +145,7 @@ function ApplyHere({
         </select>
       </label>
       <button type="submit" disabled={sending || version === null} className="btn btn-primary">
+        <Icon icon={IconApplyBaseline} size="md" inButton />
         {sending ? "Applying…" : "Apply here"}
       </button>
       <button type="button" onClick={onCancel} className="btn">
@@ -267,6 +269,7 @@ function Row({
               aria-label={`Apply a baseline to ${node.group.full_path}`}
               className="btn"
             >
+              <Icon icon={IconApplyBaseline} size="md" inButton />
               Apply here…
             </button>
             {setHere.map((effect) => (

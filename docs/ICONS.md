@@ -1,7 +1,8 @@
 # Icons
 
 How Baluarte uses icons. One family, one component, one meaning per icon, designed for phones
-first and scaled up. Code lives in `frontend/src/ui/Icon.tsx` and `frontend/src/ui/icons.ts`.
+first and scaled up. Code lives in `frontend/src/ui/Icon.tsx`, `frontend/src/ui/icons.ts` and
+`frontend/src/ui/customIcons.ts`.
 
 ## Rules
 
@@ -14,8 +15,9 @@ first and scaled up. Code lives in `frontend/src/ui/Icon.tsx` and `frontend/src/
 3. **Familiar pictures.** Use established metaphors (floppy disk for save, trash for delete). When
    none fits, leave the icon out or add it to the designer list below rather than invent one.
 4. **One family.** Only [Tabler Icons](https://tabler.io/icons) (`@tabler/icons-react`), outline
-   style, including the GitLab, GitHub and LinkedIn brand marks. No other icon library and no text
-   glyphs such as ↗ in place of an icon.
+   style, including the GitLab, GitHub and LinkedIn brand marks, plus Baluarte's own icons drawn
+   to Tabler's grid (below). No other icon library and no text glyphs such as ↗ in place of an
+   icon.
 5. **Draw every icon with `<Icon>`.** ESLint refuses a Tabler icon rendered directly.
 
 ## Sizes
@@ -98,6 +100,10 @@ sideways.
 
 Critical severity uses `alert-octagon`.
 
+A template drift badge uses the same shapes: matches is `circle-check`, differs is Baluarte's
+drift icon, exception approved is `shield-half`, cannot tell is `help-circle` and not on this
+provider is `ban`.
+
 ## Actions
 
 A button whose label starts with one of these verbs shows its icon before the label.
@@ -117,20 +123,20 @@ A button whose label starts with one of these verbs shows its icon before the la
 | Upload | `upload` |
 | Filter, Apply filters | `filter` |
 
-These verbs get no icon: Cancel, and "Apply" when it applies a baseline. "Apply" on a plan uses
-`player-play`.
+Cancel gets no icon. "Apply" on a baseline ("Apply…", "Apply here") uses Baluarte's
+apply-baseline icon, and "Apply" on a plan uses `player-play`.
 
 ## Navigation
 
 Each area and page has its own icon. A page may share its icon with its own area (for example
-Home, Fixes and Settings), because the sidebar shows areas and the phone bar and More list show
+Home, Fixes, Settings and Change sets), because the sidebar shows areas and the phone bar and More list show
 pages, so the two never appear together. No two pages share an icon.
 
 | Area | Icon |
 | --- | --- |
 | Home | `home` |
 | Fix | `tool` |
-| Change | `stack-2` |
+| Change | change set (Baluarte) |
 | Audit | `clipboard-check` |
 | Plan | `hierarchy-2` |
 | Team | `users-group` |
@@ -147,21 +153,21 @@ pages, so the two never appear together. No two pages share an icon.
 | Exceptions | `/exceptions` | `shield-half` |
 | Fixes | `/fixes` | `tool` |
 | Merged changes | `/merged-changes` | `git-merge` |
-| Baselines | `/governance` | `scale` |
+| Baselines | `/governance` | baseline (Baluarte) |
 | Where baselines apply | `/governance/where-baselines-apply` | `sitemap` |
 | GitLab security policies | `/governance/gitlab-security-policies` | `shield-lock` |
 | Templates | `/governance/templates` | `template` |
-| Change sets | `/governance/change-sets` | `stack-2` |
+| Change sets | `/governance/change-sets` | change set (Baluarte) |
 | Label taxonomy | `/labels` | `tags` |
-| Label plans | `/labels/plans` | `tag-cog` |
-| Release practices | `/governance/release-practices` | `route` |
+| Label plans | `/labels/plans` | label plan (Baluarte) |
+| Release practices | `/governance/release-practices` | release practice (Baluarte) |
 | Releases | `/governance/releases` | `rocket` |
 | Baseline changes | `/governance/changes` | `git-pull-request` |
 | Controls | `/controls` | `checklist` |
 | Issue register | `/register` | `list-details` |
 | Evidence items | `/evidence-items` | `paperclip` |
 | Assessments | `/assessments` | `clipboard-check` |
-| Evidence gaps | `/evidence-gaps` | `file-alert` |
+| Evidence gaps | `/evidence-gaps` | evidence gap (Baluarte) |
 | Evidence exports | `/evidence` | `file-export` |
 | Audit log | `/audit-log` | `history-toggle` |
 | Portfolio | `/portfolio` | `hierarchy-2` |
@@ -172,7 +178,7 @@ pages, so the two never appear together. No two pages share an icon.
 | Timesheets | `/timesheets` | `file-time` |
 | Issue time plans | `/time/issue-plans` | `clock-check` |
 | Capacity | `/capacity` | `users-group` |
-| CapEx/OpEx | `/capex-opex` | `receipt` |
+| CapEx/OpEx | `/capex-opex` | CapEx/OpEx (Baluarte) |
 | Labor cost | `/costs` | `cash` |
 | Rates | `/rates` | `clock-dollar` |
 | Reconciliation | `/reconciliation` | `report-money` |
@@ -187,29 +193,40 @@ pages, so the two never appear together. No two pages share an icon.
 | Baluarte's own security | `/own-security` | `certificate` |
 | Help | `/help` | `help` |
 
-## For a designer
+## Baluarte's own icons
 
-Tabler has no familiar picture for some of Baluarte's own ideas. Each of these needs a custom icon,
-drawn to Tabler's grid: 24 × 24, a 2-unit stroke, round caps and joins, outline only, and no
-fill. Until one exists, the interim icon stays. Nothing here has been drawn yet.
+Tabler has no familiar picture for some of Baluarte's own ideas, so Baluarte draws its own. Each
+is drawn to Tabler's grid: 24 × 24, a 2-unit stroke, round caps and joins, outline only and no
+fill. The files in `frontend/src/ui/custom-icons/` are the only source: `customIcons.ts` reads
+their paths and makes Tabler components, so `<Icon>` sizes, strokes and hides them exactly like
+Tabler's.
 
-| # | Concept | Where | Interim | Why a custom icon |
-| --- | --- | --- | --- | --- |
-| 1 | Baseline | Change area, Baselines page | `scale` | Scales read as law or justice. A baseline is a required set of settings, a level the projects are held to. |
-| 2 | Applying a baseline to a group or project | "Apply here", "Apply…" on Baselines | none | No metaphor for "this standard now covers these projects". |
-| 3 | Drift | Template drift panels, Fix queue | none | A setting that has moved away from its template. Nothing in Tabler says "moved off its line". |
-| 4 | Change set | Change sets page, Change area | `stack-2` | Generic stack. A change set is a reviewed bundle of setting changes. |
-| 5 | Label plan | Label plans page | `tag-cog` | Creating, renaming and recolouring labels in one approved plan. |
-| 6 | Release practice | Release practices page | `route` | The checks a release must follow before it ships. |
-| 7 | CapEx / OpEx | CapEx/OpEx page | `receipt` | A receipt does not say "capitalised or expensed". |
-| 8 | Evidence gap | Evidence gaps page | `file-alert` | A control missing the proof an auditor needs. |
-| 9 | Home-screen and app icons | Phones and browsers | none | No `apple-touch-icon` (180 × 180 PNG), web app manifest icons (192 and 512 PNG, plus a maskable version), PNG favicon fallback (32 × 32) or monochrome pinned-tab mark. These come from the Baluarte mark (`frontend/public/baluarte-mark.svg`). |
+| Icon | File | Where | Meaning |
+| --- | --- | --- | --- |
+| Baseline | `baseline.svg` | Baselines page | A required set of settings, the level projects are held to |
+| Apply baseline | `apply-baseline.svg` | "Apply…" and "Apply here" on Baselines | This standard now covers these groups or projects |
+| Drift | `drift.svg` | Template drift badges ("Differs") | A setting that has moved off its template |
+| Change set | `change-set.svg` | Change area, Change sets page | A reviewed bundle of setting changes |
+| Label plan | `label-plan.svg` | Label plans page | Creating, renaming and recolouring labels in one approved plan |
+| Release practice | `release-practice.svg` | Release practices page | The checks a release must pass before it ships |
+| CapEx/OpEx | `capex-opex.svg` | CapEx/OpEx page | Work split between capitalised and expensed |
+| Evidence gap | `evidence-gap.svg` | Evidence gaps page | A control missing the proof an auditor needs |
+
+To add one, draw it to the same grid using only `<path d="…">` elements, save it in
+`custom-icons/`, and export it from `customIcons.ts`. A test checks that every file has an export
+and draws its paths.
+
+### Still needed
+
+Home-screen and app icons for phones and browsers: an `apple-touch-icon` (180 × 180 PNG), web app
+manifest icons (192 and 512 PNG, plus a maskable version), a PNG favicon fallback (32 × 32) and a
+monochrome pinned-tab mark. These come from the Baluarte mark (`frontend/public/baluarte-mark.svg`).
 
 ## Adding an icon
 
 1. Look in `ui/icons.ts` first: a status or action that already exists keeps its icon.
 2. Otherwise pick an outline Tabler icon whose meaning is familiar, and check that no other page or
-   status uses it for something else.
+   status uses it for something else. If none fits, draw one of Baluarte's own (above).
 3. Draw it with `<Icon icon={...} size="...">`, and pass `inButton` inside a `.btn`.
 4. Pair it with visible text, unless it is one of the universal icons in rule 1.
 5. Update the tables above.

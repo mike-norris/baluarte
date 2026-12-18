@@ -14,7 +14,6 @@ import {
   IconClockCheck,
   IconClockDollar,
   IconCoins,
-  IconFileAlert,
   IconFileExport,
   IconFileTime,
   IconFolders,
@@ -30,17 +29,12 @@ import {
   IconListDetails,
   IconPaperclip,
   IconPlugConnected,
-  IconReceipt,
   IconReportMoney,
   IconRocket,
-  IconRoute,
-  IconScale,
   IconSettings,
   IconShieldHalf,
   IconShieldLock,
   IconSitemap,
-  IconStack2,
-  IconTagCog,
   IconTags,
   IconTemplate,
   IconTool,
@@ -48,6 +42,14 @@ import {
   IconUsers,
   IconUsersGroup,
 } from "@tabler/icons-react";
+import {
+  IconBaseline,
+  IconCapexOpex,
+  IconChangeSet,
+  IconEvidenceGap,
+  IconLabelPlan,
+  IconReleasePractice,
+} from "./ui/customIcons";
 
 /** The seven areas of the sidebar, by job (docs/UX_REVIEW.md), and Help. */
 export type NavGroup = "Home" | "Fix" | "Change" | "Audit" | "Plan" | "Team" | "Admin" | "Help";
@@ -87,7 +89,7 @@ export const navGroups: readonly NavGroup[] = [
 export const areaIcons: Record<NavGroup, Icon> = {
   Home: IconHome,
   Fix: IconTool,
-  Change: IconStack2,
+  Change: IconChangeSet,
   Audit: IconClipboardCheck,
   Plan: IconHierarchy2,
   Team: IconUsersGroup,
@@ -216,7 +218,7 @@ export const navItems: readonly NavItem[] = [
     description: "Baselines Baluarte checks, and GitLab security policies GitLab enforces.",
     group: "Change",
     cluster: "Baselines",
-    icon: IconScale,
+    icon: IconBaseline,
   },
   {
     path: "/governance/where-baselines-apply",
@@ -254,7 +256,7 @@ export const navItems: readonly NavItem[] = [
       "Reviewed bulk changes to GitLab settings: planned, approved, applied and rolled back.",
     group: "Change",
     cluster: "Templates",
-    icon: IconStack2,
+    icon: IconChangeSet,
     section: false,
   },
   {
@@ -273,7 +275,7 @@ export const navItems: readonly NavItem[] = [
     description: "Reviewed plans that bring GitLab labels in line with the taxonomy.",
     group: "Change",
     cluster: "Labels",
-    icon: IconTagCog,
+    icon: IconLabelPlan,
     section: false,
   },
   {
@@ -282,7 +284,7 @@ export const navItems: readonly NavItem[] = [
     description: "How releases should be made, and which projects follow each practice.",
     group: "Change",
     cluster: "Releases",
-    icon: IconRoute,
+    icon: IconReleasePractice,
     section: false,
   },
   {
@@ -338,7 +340,7 @@ export const navItems: readonly NavItem[] = [
     label: "Evidence gaps",
     description: "Controls with missing, stale, inaccessible or incomplete evidence for a period.",
     group: "Audit",
-    icon: IconFileAlert,
+    icon: IconEvidenceGap,
   },
   {
     path: "/evidence",
@@ -428,7 +430,7 @@ export const navItems: readonly NavItem[] = [
     description:
       "Whether approved time is CapEx or OpEx: proposals, finance decisions and policies.",
     group: "Team",
-    icon: IconReceipt,
+    icon: IconCapexOpex,
     permission: "classifications:propose",
   },
   {

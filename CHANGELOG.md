@@ -9,6 +9,9 @@ the API or the database schema; the release notes say how to upgrade.
 
 ### Added
 
+- **Baluarte's own icons**: baselines, applying a baseline, drift, change sets, label plans,
+  release practices, CapEx/OpEx and evidence gaps now have icons drawn for them on Tabler's grid,
+  in place of the borrowed ones. Template drift badges show a shape for every status.
 - **Weekly digest: this week** (M26, UX.8): the Monday digest opens with what changed: new
   findings, findings fixed, and the share of rules passing against a week ago.
 - **"Show me" in help** (M26, UX.8): a help topic can point at the control it describes; the link

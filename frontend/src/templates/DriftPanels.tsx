@@ -24,6 +24,7 @@ import { Loading } from "../ui/Loading";
 import { ResponsiveTable, type Column } from "../ui/ResponsiveTable";
 import {
   driftCountWords,
+  driftIcons,
   driftLabels,
   driftTones,
   failureText,
@@ -107,7 +108,11 @@ export function FixDriftButton({
 }
 
 function StatusBadge({ status }: { status: DriftStatus }) {
-  return <Badge tone={driftTones[status]}>{driftLabels[status]}</Badge>;
+  return (
+    <Badge tone={driftTones[status]} icon={driftIcons[status]}>
+      {driftLabels[status]}
+    </Badge>
+  );
 }
 
 function countsText(counts: Partial<Record<DriftStatus, number>>): string {
