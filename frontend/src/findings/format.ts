@@ -35,6 +35,7 @@ export const resolutionLabels: Record<string, string> = {
   passed: "the rule passed",
   no_longer_applies: "the rule no longer applies to this project",
   project_archived: "the project was archived, and archived projects are not checked",
+  project_removed: "the project no longer exists: three discoveries in a row did not find it",
 };
 
 /** Why a rule could not be decided (docs/EVALUATION.md); the API lists them in rank order. */

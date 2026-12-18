@@ -202,6 +202,9 @@ function StateCell({ finding }: { finding: Finding }) {
       {finding.state === "resolved" && finding.resolution === "project_archived" && (
         <span className="d-block small text-secondary">project archived; not checked</span>
       )}
+      {finding.state === "resolved" && finding.resolution === "project_removed" && (
+        <span className="d-block small text-secondary">project no longer exists</span>
+      )}
     </>
   );
 }

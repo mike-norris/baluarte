@@ -288,6 +288,14 @@ results = evaluate_project(db, project, resolution, collections, capabilities)
 - **Which rules:** a rule is evaluated only if its type has an evaluator. Today that is every rule type in the schema: `gitlab.project.visibility`, `gitlab.branch.default_protected`, `gitlab.security_policy.scan_execution`, `gitlab.security_policy.approval`, `gitlab.project.merge_request_approvals`, `gitlab.project.privileged_members`, `gitlab.group.two_factor_required` , `gitlab.project.access_tokens` and the three change rules. Rules of other types produce no result until their evaluator exists; they never produce a guessed one.
 - **Order:** by policy name, then by the rule's position in the policy.
 
+### Removed projects
+
+A project that GitLab or GitHub no longer returns is `missing` in the inventory (ADR-0030, M27.1). Its open findings are judged `unknown` at first, because a project can be missing for a moment, for example while it is moved.
+
+- **Findings resolve:** once three successful project discoveries in a row have started since the project was last seen, its `open` and `excepted` findings resolve with `resolution = project_removed`, kept in history. The run counts them under `findings.project_removed` and does not count the project in `projects`.
+- **Found again:** if a later discovery finds the project, the next run judges it again, and a `fail` reopens the same finding.
+- **Inaccessible projects** are not removed: the token may have lost access, which is for a person to look at.
+
 ### Archived projects
 
 Archived projects are not evaluated (decided in UAT, 2026-11-01). GitLab makes an archived project read-only, so nobody can act on a baseline result for it, and its findings would only be noise.
@@ -295,7 +303,7 @@ Archived projects are not evaluated (decided in UAT, 2026-11-01). GitLab makes a
 - **No results:** the run writes no evaluation rows for an active, archived project, and does not count it in the run's `projects`. The result counts and `GET /gitlab/projects/{id}/evaluations` therefore leave it out.
 - **Findings resolve:** its `open` and `excepted` findings resolve with `resolution = project_archived` (an exception's link is cleared, as for `no_longer_applies`). The run counts them under `findings.project_archived`.
 - **Unarchived:** the next run judges the project again, and a `fail` reopens the same finding.
-- **Missing or inaccessible:** these keep their existing handling. A project that left the inventory with an open finding is still judged `unknown` with `target_missing` or `target_inaccessible`, whatever its last-seen archived flag, so a finding is never closed on stale information.
+- **Missing or inaccessible:** these keep their existing handling. A project that left the inventory with an open finding is still judged `unknown` with `target_missing` or `target_inaccessible`, whatever its last-seen archived flag, so a finding is never closed on stale information. A missing project that stays missing is covered below.
 - **Reads say why:** `GET /gitlab/projects/{gitlab_id}` and `GET /gitlab/projects/{gitlab_id}/effective-policies` return `not_evaluated: "archived"` for such a project (`null` otherwise). The policies still resolve, so the page can show what would apply.
 
 `runner.not_evaluated(project)` is the one place that decides this.

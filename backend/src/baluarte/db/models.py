@@ -67,7 +67,13 @@ POLICY_ORIGINS = ("policy_project", "linked_source")
 RUN_STATUSES = ("running", "succeeded", "partial", "failed")
 ANCESTRIES = ("complete", "incomplete")
 CAPABILITY_STATUSES = ("not_required", "supported", "unsupported", "unknown")
-FINDING_RESOLUTIONS = ("passed", "no_longer_applies", "project_archived", "project_excluded")
+FINDING_RESOLUTIONS = (
+    "passed",
+    "no_longer_applies",
+    "project_archived",
+    "project_excluded",
+    "project_removed",
+)
 # ``replaced``: ended early because its reassessment was approved (roadmap M15.5b).
 EXCEPTION_STATES = ("requested", "approved", "rejected", "revoked", "expired", "replaced")
 # Longest an exception may last, from its request.
