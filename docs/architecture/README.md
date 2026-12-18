@@ -33,7 +33,7 @@ Record a decision here when it changes or establishes a foundational choice: run
 | [ADR-0027](ADR-0027-github-fixes.md) | Fixes for findings on GitHub: the existing App gains repository administration write, tokens narrowed per job, its own switch, a ruleset for protection | Accepted |
 | [ADR-0028](ADR-0028-github-change-sets.md) | Change sets and label plans on GitHub: every setting GitHub supports, only Baluarte's own ruleset, their own switches, the same App | Accepted |
 | [ADR-0029](ADR-0029-role-homes-and-areas.md) | Role homes, seven areas (Home, Fix, Change, Audit, Plan, Team, Admin), a rotating attention strip and no dead ends | Accepted |
-| [ADR-0030](ADR-0030-compliance-officer-platform.md) | The compliance officer's platform: the administrator's work in plain language, the organization's own controls, changes to request grouped by cause, evidence snapshots and page capture | Proposed |
+| [ADR-0030](ADR-0030-compliance-officer-platform.md) | The compliance officer's platform: the administrator's work in plain language, the organization's own controls, changes to request grouped by cause, evidence snapshots and page capture | Accepted |
 
 ## Template
 

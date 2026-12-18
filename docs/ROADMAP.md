@@ -280,7 +280,7 @@ Acceptance: each sandbox persona's top tasks take fewer clicks and less time tha
 
 ### M27 — The compliance officer's platform
 
-Proposed 2026-12-18 ([ADR-0030](architecture/ADR-0030-compliance-officer-platform.md)). Baluarte is built for a Risk and Compliance Officer or Manager, who is its administrator and usually not technical. This milestone makes their work possible without reading rule IDs or YAML, and is the next release (v0.6.0).
+Decided 2026-12-18 ([ADR-0030](architecture/ADR-0030-compliance-officer-platform.md)). Baluarte is built for a Risk and Compliance Officer or Manager, who is its administrator and usually not technical. This milestone makes their work possible without reading rule IDs or YAML, and is the next release (v0.6.0).
 
 - The administrator's Home, navigation and words built for the compliance officer; a sandbox persona for them.
 - The organization's own controls: their IDs and names, mapped to framework controls and baseline rules, versioned, imported from a spreadsheet, and used in posture, assessments, gaps, reports and exports.
@@ -299,14 +299,7 @@ Proposed 2026-12-18 ([ADR-0030](architecture/ADR-0030-compliance-officer-platfor
 
 Acceptance: in the sandbox, the compliance officer persona, without reading a rule ID or YAML, adds their own control mapped to a framework control and a rule, adds a rule to a baseline through the form, turns every open finding into change requests addressed to the right people, sends one as a GitLab issue (switch on) and one as text, sees requests marked done after the next collection, and attaches a snapshot and a page capture to the control as evidence.
 
-Open decisions, to settle before M27.1:
-
-1. **Who else administers.** Is a separate role needed for IT staff who manage connections and tokens without changing controls, baselines or exceptions? Proposed: not in M27; the administrator holds both.
-2. **Own controls and the shipped mapping.** Does an organization's mapping replace Baluarte's shipped mapping, or add to it? Proposed: add to it, with the organization able to hide a shipped mapping it disagrees with, recorded with a reason.
-3. **Approval for control changes.** Do new controls and mapping changes need a second person's approval, like exceptions and plans? Proposed: yes for mapping changes that alter what counts as met; no for names and descriptions.
-4. **Where requests go.** GitLab issues only, or GitHub issues too? Proposed: GitLab issues first, then GitHub issues for GitHub findings in the same milestone if the App's Issues permission is granted.
-5. **Projects that no longer exist.** Should their findings close by themselves after the project has been missing from discovery for some time, or wait for the officer? Proposed: close after 3 missed discoveries, with the reason "project removed", kept in history.
-6. **Page capture as evidence.** Can a page capture alone support a control, or only alongside collected evidence? Proposed: it can support a control on its own, marked as a person-confirmed capture.
+Decisions (settled 2026-12-18; see the ADR): the administrator holds connections and compliance alike; the organization's mapping adds to the shipped one, which can be hidden with a reason; mapping changes that alter what counts as met need a second approval; requests go to GitLab issues first, then GitHub issues; findings on a project missing from 3 discoveries close as "project removed"; a page capture can support a control on its own.
 
 ## Each milestone also
 

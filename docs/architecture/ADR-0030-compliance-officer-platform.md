@@ -1,6 +1,6 @@
 # ADR-0030: The compliance officer's platform
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-18
 
 ## Context
@@ -69,6 +69,21 @@ Baluarte's code:
     the page address they confirm and the image's SHA-256. This is for what the API cannot show.
 
   Baluarte never signs in to GitLab or GitHub web pages itself, and there is no browser extension.
+
+Settled 2026-12-18:
+
+- **One administrator.** The administrator manages connections and tokens as well as controls,
+  baselines and exceptions; a separate IT role is not part of this decision.
+- **Own mapping adds to the shipped one.** An organization's mapping builds on Baluarte's; a
+  shipped mapping it disagrees with can be hidden, with a recorded reason.
+- **Second approval for what counts as met.** Mapping changes that alter whether a control is met
+  need a second person's approval; names and descriptions do not.
+- **GitLab issues first, then GitHub issues.** Requests open GitLab issues first, and GitHub issues
+  for GitHub findings in the same milestone when the GitHub App may write issues.
+- **Removed projects close their findings.** After a project is missing from 3 discoveries, its
+  open findings close with the reason "project removed", kept in history.
+- **A page capture can stand alone.** It can support a control on its own, marked as a capture
+  whose address a person confirmed.
 
 ## Consequences
 
