@@ -11,6 +11,7 @@ describe("navigation by area", () => {
     expect(navGroups).toEqual(["Home", "Fix", "Change", "Audit", "Plan", "Team", "Admin", "Help"]);
     expect(areaItems("Fix", navItems).map((i) => i.label)).toEqual([
       "Findings",
+      "Changes to request",
       "Exceptions",
       "Fixes",
       "Merged changes",
