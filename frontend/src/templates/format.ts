@@ -5,7 +5,10 @@ import type { TargetType } from "../api/policies";
 import type { DriftStatus, Source, Support } from "../api/templates";
 import { useAuth } from "../auth/context";
 import { canWritePolicies } from "../policies/format";
+import type { Icon } from "@tabler/icons-react";
 import type { Tone } from "../ui/Badge";
+import { IconDrift } from "../ui/customIcons";
+import { STATUS_ICONS } from "../ui/icons";
 
 export const settingLabels: Record<string, string> = {
   visibility: "Visibility",
@@ -83,6 +86,15 @@ export const driftCountWords: Record<DriftStatus, string> = {
   excepted: "excepted",
   unknown: "cannot tell",
   unsupported: "not on this provider",
+};
+
+/** Each drift status keeps its own shape, so it never depends on colour alone. */
+export const driftIcons: Record<DriftStatus, Icon> = {
+  aligned: STATUS_ICONS.success,
+  drift: IconDrift,
+  excepted: STATUS_ICONS.excepted,
+  unknown: STATUS_ICONS.unknown,
+  unsupported: STATUS_ICONS.unsupported,
 };
 
 export const driftTones: Record<DriftStatus, Tone> = {

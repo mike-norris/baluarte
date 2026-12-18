@@ -39,6 +39,7 @@ import { useDeviceClass } from "../ui/device";
 import { SeverityBadge } from "../findings/badges";
 import { groupByPurpose, ruleTypes } from "../policies/protects";
 import { ACTION_ICONS } from "../ui/icons";
+import { IconApplyBaseline } from "../ui/customIcons";
 import { Icon } from "../ui/Icon";
 
 const emptyCounts = {
@@ -390,6 +391,7 @@ export function BaselinePage() {
                 }}
                 className="btn btn-primary"
               >
+                <Icon icon={IconApplyBaseline} size="md" inButton />
                 Apply…
               </button>
               <Link to={editorHref({ name, version: selected })} className="btn">
