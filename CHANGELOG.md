@@ -7,6 +7,12 @@ the API or the database schema; the release notes say how to upgrade.
 
 ## [Unreleased]
 
+### Added
+
+- **Removed projects close their findings** (M27.1): a project GitLab or GitHub no longer returns,
+  missing from three project discoveries in a row, has its open findings resolved as "project
+  removed", kept in history. If it comes back, it is judged again.
+
 ## [0.5.0]
 
 The rest of M26's UI work ([roadmap](docs/ROADMAP.md#where-baluarte-stands)):

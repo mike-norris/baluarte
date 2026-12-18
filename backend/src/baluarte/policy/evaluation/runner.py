@@ -25,6 +25,7 @@ from baluarte.connections import (
 from baluarte.connections import active as active_connections
 from baluarte.db.models import (
     CollectionJob,
+    CollectionRun,
     EvaluationRun,
     Finding,
     GitLabInstance,
@@ -41,7 +42,13 @@ from baluarte.policy.evaluation.project import (
     collection_contexts,
     evaluate_project,
 )
-from baluarte.policy.evaluation.store import Tally, close_archived, close_excluded, store_project
+from baluarte.policy.evaluation.store import (
+    Tally,
+    close_archived,
+    close_excluded,
+    close_removed,
+    store_project,
+)
 from baluarte.policy.exceptions import expire_due
 from baluarte.scope.exclusions import coverage
 from baluarte.templates import auto
@@ -51,6 +58,8 @@ logger = logging.getLogger(__name__)
 
 EVALUATE = "policy.evaluate"
 PAGE_SIZE = 200
+# A missing project's findings resolve once this many project discoveries in a row missed it.
+REMOVED_AFTER = 3
 MAX_ATTEMPTS = 3
 # First key of the two-key advisory lock that serializes evaluation writes per instance.
 _LOCK_CLASS = 21021
@@ -125,6 +134,27 @@ def not_evaluated(project: GitLabProject) -> Literal["archived"] | None:
     return None
 
 
+def removed(db: Session, project: GitLabProject) -> bool:
+    """Whether a missing project has been missing from REMOVED_AFTER project discoveries.
+
+    Counts the successful discoveries that started after it was last seen: each of them listed
+    the provider's projects and confirmed this one was gone.
+    """
+    if project.state != "missing":
+        return False
+    missed = db.scalar(
+        select(func.count())
+        .select_from(CollectionRun)
+        .where(
+            CollectionRun.instance_id == project.instance_id,
+            CollectionRun.kind == "projects",
+            CollectionRun.status == "succeeded",
+            CollectionRun.started_at > project.last_seen_at,
+        )
+    )
+    return (missed or 0) >= REMOVED_AFTER
+
+
 def _page(db: Session, instance_id: int, after_id: int) -> list[GitLabProject]:
     """Active, unarchived projects, and any other project with an open or excepted finding.
 
@@ -158,7 +188,8 @@ def evaluate_all(
 
     The run's ``projects`` counts projects evaluated: archived projects and projects out of
     monitoring (``baluarte.scope``) are skipped, and the findings they resolve are counted under
-    ``findings.project_archived`` and ``findings.project_excluded``.
+    ``findings.project_archived`` and ``findings.project_excluded``. Findings of a project missing
+    from REMOVED_AFTER discoveries resolve as ``findings.project_removed``.
     """
     with Session(engine) as db:
         instance_id = instance_for(db, settings.url).id
@@ -198,6 +229,9 @@ def evaluate_all(
                         continue
                     if scope.of(project) is not None:
                         close_excluded(db, project, tally)
+                        continue
+                    if removed(db, project):
+                        close_removed(db, project, tally)
                         continue
                     projects += 1
                     resolution = resolve_project(db, instance, project)

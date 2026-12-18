@@ -612,8 +612,9 @@ def list_runs(
     summary="Findings: rules a project failed, followed until they pass",
     description="A finding opens when a rule fails and resolves when it passes "
     "(`resolution = passed`), no longer applies (`no_longer_applies`) or its project is archived "
-    "(`project_archived`: archived projects are not evaluated) or is taken out of monitoring "
-    "scope (`project_excluded`). An `unknown` or "
+    "(`project_archived`: archived projects are not evaluated), is taken out of monitoring "
+    "scope (`project_excluded`) or is missing from three project discoveries in a row "
+    "(`project_removed`). An `unknown` or "
     "`unsupported` result never opens or resolves one; `latest_outcome` shows it. A failure "
     "waived by an approved exception is `excepted` until the exception expires or is revoked, "
     "then `open` again. Filter by "

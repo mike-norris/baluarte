@@ -744,3 +744,69 @@ def test_evaluation_uses_the_database_clock(world: World) -> None:
     with Session(world.engine) as db:
         skew = db.execute(text("SELECT now() - max(evaluated_at) FROM evaluation")).scalar_one()
     assert skew >= timedelta(0)
+
+
+def set_missing(world: World, project_id: int) -> None:
+    with Session(world.engine) as db:
+        db.execute(
+            update(GitLabProject)
+            .where(GitLabProject.id == project_id)
+            .values(state="missing", last_seen_at=func.now() - timedelta(minutes=1))
+        )
+        db.commit()
+
+
+def test_a_missing_project_keeps_its_findings_until_three_discoveries_miss_it(
+    world: World,
+) -> None:
+    project_id = world.project(1, "public")
+    world.run()
+    set_missing(world, project_id)
+    world.collection("succeeded", timedelta(0))
+    world.collection("failed", timedelta(0))
+    world.collection("succeeded", timedelta(0))
+
+    world.run()
+
+    (finding,) = world.findings()
+    assert finding.state == "open"
+    assert world.evaluations()[-1].outcome == "unknown"
+
+
+def test_a_project_missing_from_three_discoveries_resolves_its_findings(world: World) -> None:
+    project_id = world.project(1, "public")
+    world.run()
+    set_missing(world, project_id)
+    for _ in range(3):
+        world.collection("succeeded", timedelta(0))
+
+    run = world.run()
+
+    (finding,) = world.findings()
+    assert (finding.state, finding.resolution) == ("resolved", "project_removed")
+    assert run.projects == 0
+    assert run.counts["findings"] == {"project_removed": 1}
+
+
+def test_a_removed_project_found_again_is_judged_again(world: World) -> None:
+    project_id = world.project(1, "public")
+    world.run()
+    (opened,) = world.findings()
+    set_missing(world, project_id)
+    for _ in range(3):
+        world.collection("succeeded", timedelta(0))
+    world.run()
+    with Session(world.engine) as db:
+        db.execute(
+            update(GitLabProject)
+            .where(GitLabProject.id == project_id)
+            .values(state="active", last_seen_at=func.now())
+        )
+        db.commit()
+
+    run = world.run()
+
+    (finding,) = world.findings()
+    assert finding.id == opened.id
+    assert (finding.state, finding.resolution) == ("open", None)
+    assert run.counts["findings"] == {"reopened": 1}

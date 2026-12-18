@@ -585,6 +585,15 @@ def close_excluded(db: Session, project: GitLabProject, tally: Tally) -> None:
     _resolve_all(db, project, "project_excluded", tally)
 
 
+def close_removed(db: Session, project: GitLabProject, tally: Tally) -> None:
+    """A project its provider no longer returns: resolve its open and excepted findings.
+
+    Like :func:`close_archived`: if the project is found again, the next evaluation judges it and
+    a ``fail`` reopens the finding. The caller commits.
+    """
+    _resolve_all(db, project, "project_removed", tally)
+
+
 def store_project(
     db: Session,
     instance_id: int,

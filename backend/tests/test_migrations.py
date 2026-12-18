@@ -226,6 +226,26 @@ def test_0014_allows_project_archived_and_its_downgrade_keeps_existing_rows(
     assert "'project_archived'" in resolution_check(migrated_engine)
 
 
+def test_0078_allows_project_removed_and_its_downgrade_keeps_existing_rows(
+    migrated_engine: Engine,
+) -> None:
+    assert "'project_removed'" in resolution_check(migrated_engine)
+
+    with migrated_engine.begin() as connection:
+        config = alembic_config()
+        config.attributes["connection"] = connection
+        command.downgrade(config, "0077")
+
+    downgraded = resolution_check(migrated_engine)
+    assert "'project_removed'" not in downgraded
+    assert "'project_excluded'" in downgraded
+    assert "NOT VALID" in downgraded
+
+    upgrade(migrated_engine)
+
+    assert "'project_removed'" in resolution_check(migrated_engine)
+
+
 def _migrate(engine: Engine, revision: str, *, down: bool = False) -> None:
     with engine.begin() as connection:
         config = alembic_config()
