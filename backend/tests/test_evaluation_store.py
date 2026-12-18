@@ -370,21 +370,35 @@ def test_a_value_that_does_not_match_its_observation_is_unknown(world: World) ->
     assert project_id
 
 
-def test_an_unsuccessful_observation_does_not_back_a_value(world: World) -> None:
-    project_id = world.project(1, "public")
+def unread(world: World, project_id: int, status: str) -> None:
     with Session(world.engine) as db:
         record(
             db,
             world.instance_id,
             "project_id",
-            [Observed(project_id, "GET /projects/:id", "/projects/1", "failed", error="502")],
+            [Observed(project_id, "GET /projects/:id", "/projects/1", status, error="denied")],
         )
         db.commit()
+
+
+def test_a_denied_read_does_not_back_a_value(world: World) -> None:
+    project_id = world.project(1, "public")
+    unread(world, project_id, "forbidden")
 
     world.run()
 
     (evaluation,) = world.evaluations()
     assert evaluation.unknown_reasons == ["evidence_missing"]
+
+
+def test_a_failed_read_keeps_the_last_good_observation(world: World) -> None:
+    project_id = world.project(1, "public")
+    unread(world, project_id, "failed")
+
+    world.run()
+
+    (evaluation,) = world.evaluations()
+    assert (evaluation.outcome, evaluation.unknown_reasons) == ("fail", [])
 
 
 def test_a_new_version_continues_the_same_finding(world: World) -> None:

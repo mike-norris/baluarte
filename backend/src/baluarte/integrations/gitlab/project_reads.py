@@ -143,7 +143,9 @@ def collect_project_reads(
                 continue
             reason = STOPPED_BY_REJECTION if rejected else stopped.get(reader.key)
             if reason is not None:
-                observed = unread(reader, target, "failed", reason)
+                # Skipped after a 401 counts as denied, like the read that got it; skipped after
+                # repeated failures stays "failed", so the last good values still count.
+                observed = unread(reader, target, "forbidden" if rejected else "failed", reason)
             else:
                 try:
                     observed = reader.read(client, target, done)

@@ -311,7 +311,6 @@ def test_a_failed_capability_detection_counts_as_undetected(
         ("empty", "has no default branch (an empty repository)"),
         ("never_read", "has not been read yet"),
         ("forbidden", "could not be read (forbidden): the token may not read"),
-        ("failed", "could not be read (failed): GitLab returned 500"),
         ("renamed", "was last read for branch main, but the default branch is now trunk"),
     ],
 )
@@ -346,15 +345,6 @@ def test_branch_protection_that_is_not_known_is_unknown(
             "forbidden",
             "the token may not read /projects/100/protected_branches (403)",
         )
-    elif change == "failed":
-        observe_protection(
-            migrated_engine,
-            fresh,
-            100,
-            None,
-            "failed",
-            "GitLab returned 500 for /projects/100/protected_branches",
-        )
     else:
         set_default_branch(migrated_engine, gitlab_id, "trunk")
 
@@ -365,9 +355,12 @@ def test_branch_protection_that_is_not_known_is_unknown(
     assert result.observed is None and result.observed_at is None
 
 
-def test_a_later_successful_read_replaces_a_failed_one(migrated_engine: Engine, fresh: int) -> None:
+def test_a_failed_read_keeps_the_last_good_one_until_a_later_read(
+    migrated_engine: Engine, fresh: int
+) -> None:
+    # GitLab erroring or unreachable: the last read (unprotected) still decides.
     observe_protection(migrated_engine, fresh, 101, None, "failed", "GitLab returned 500")
-    assert rule(evaluate(migrated_engine, fresh, 101), BRANCH).outcome == "unknown"
+    assert rule(evaluate(migrated_engine, fresh, 101), BRANCH).outcome == "fail"
 
     observe_protection(migrated_engine, fresh, 101, protection("main", True))
 
