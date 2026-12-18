@@ -327,7 +327,8 @@ def test_a_rejected_token_stops_further_reads(migrated_engine: Engine) -> None:
 
     found = protections(migrated_engine)
     assert found[10].error == "GitLab rejected the token (401)"
-    assert {found[n].collection_status for n in (11, 12)} == {"failed"}
+    # Denied like the read that got the 401, so the last values read do not count.
+    assert {found[n].collection_status for n in (11, 12)} == {"forbidden"}
     assert found[11].error == "not read: GitLab rejected the token earlier in this collection"
     assert "/projects/11/protected_branches" not in fake.paths()
     assert "/projects/12/protected_branches" not in fake.paths()
