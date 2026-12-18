@@ -76,7 +76,7 @@ def test_the_seed_tells_a_whole_governance_story(sandbox_db: Engine) -> None:
         assert states["open"] >= 10 and states["excepted"] == 2
         open_findings = db.scalars(select(Finding).where(Finding.state == "open")).all()
         assert all(f.owner_user_id is not None for f in open_findings)
-        assert sum(f.due_on == NOW.date() for f in open_findings) == 1
+        assert sum(f.due_on == seeded.due_today for f in open_findings) == 1
         kinds = dict(
             db.execute(select(ChangeRecord.kind, func.count()).group_by(ChangeRecord.kind)).all()
         )
