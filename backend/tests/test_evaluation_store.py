@@ -314,15 +314,14 @@ def test_a_finding_resolves_on_pass_and_reopens_on_fail(world: World) -> None:
 def test_unknown_never_resolves_a_finding(world: World) -> None:
     project_id = world.project(1, "public")
     world.run()
-    world.observe(project_id, "private")
-    world.collection("failed", timedelta(minutes=1))
+    world.observe(project_id, None)
 
     world.run()
 
     (finding,) = world.findings()
     latest = world.evaluations()[-1]
     assert latest.outcome == "unknown"
-    assert latest.unknown_reasons == ["collection_failed"]
+    assert latest.unknown_reasons == ["value_unknown"]
     assert latest.observed is None
     # Still linked to the project's latest observation, as evidence of what was known.
     assert latest.observation_id is not None
@@ -371,21 +370,35 @@ def test_a_value_that_does_not_match_its_observation_is_unknown(world: World) ->
     assert project_id
 
 
-def test_an_unsuccessful_observation_does_not_back_a_value(world: World) -> None:
-    project_id = world.project(1, "public")
+def unread(world: World, project_id: int, status: str) -> None:
     with Session(world.engine) as db:
         record(
             db,
             world.instance_id,
             "project_id",
-            [Observed(project_id, "GET /projects/:id", "/projects/1", "failed", error="502")],
+            [Observed(project_id, "GET /projects/:id", "/projects/1", status, error="denied")],
         )
         db.commit()
+
+
+def test_a_denied_read_does_not_back_a_value(world: World) -> None:
+    project_id = world.project(1, "public")
+    unread(world, project_id, "forbidden")
 
     world.run()
 
     (evaluation,) = world.evaluations()
     assert evaluation.unknown_reasons == ["evidence_missing"]
+
+
+def test_a_failed_read_keeps_the_last_good_observation(world: World) -> None:
+    project_id = world.project(1, "public")
+    unread(world, project_id, "failed")
+
+    world.run()
+
+    (evaluation,) = world.evaluations()
+    assert (evaluation.outcome, evaluation.unknown_reasons) == ("fail", [])
 
 
 def test_a_new_version_continues_the_same_finding(world: World) -> None:

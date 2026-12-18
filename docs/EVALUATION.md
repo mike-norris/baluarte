@@ -56,10 +56,10 @@ All reasons that apply are kept in `unknown_reasons`. The first one, in this ord
 | 2 | `target_missing` | The last discovery did not find the project: it was deleted, or the token can no longer see it. |
 | 3 | `target_inaccessible` | GitLab denied access to the project at the last discovery. |
 | 4 | `collection_not_configured` | GitLab is not configured. |
-| 5 | `collection_failed` | The latest collection of the value's kind failed. An older success does not count. |
+| 5 | `collection_failed` | No longer set: a failed collection keeps judging the last values read. Kept for results stored before that. |
 | 6 | `collection_never` | That collection has never completed. |
-| 7 | `collection_stale` | Its last success is older than the stale limit: twice the sync interval, or 24 hours when scheduling is off. |
-| 8 | `target_collection_error` | The project has a `last_error`: the last collection could not confirm it. |
+| 7 | `collection_stale` | No longer set: an old collection keeps judging the last values read. Kept for results stored before that. |
+| 8 | `target_collection_error` | No longer set: a project the last collection could not confirm keeps its last values. Kept for results stored before that. |
 | 9 | `ancestry_incomplete` | Policy resolution could not follow every group above the project. A policy, or a nearer version overriding one that was found, may be missing. |
 | 10 | `capability_unknown` | The rule needs a capability probe that has not run. |
 | 11 | `security_policies_unread` | Security policy rules: the project's security policies have never been read, the last read failed (`forbidden`, `not_found`, `failed`), or the rule's policy type was not read (`unknown`). |
@@ -83,11 +83,12 @@ The order puts the most fundamental problem first:
 A `partial` collection run finished, but some resources could not be confirmed.
 
 - **Confirmed projects:** projects without a `last_error` were confirmed by that run and are evaluated normally.
-- **Unconfirmed projects:** a project that could not be confirmed keeps its `last_error` until it is next seen. It is `unknown` with `target_collection_error`, whatever the run's status.
+- **Unconfirmed projects:** a project that could not be confirmed keeps its `last_error` until it is next seen, and is judged on the values last read for it.
+- **Failed reads:** a read that failed (GitLab or GitHub unreachable, or erroring) does not hide the last good observation: results keep being judged on, and backed by, the last values read. A `forbidden` or `not_found` answer still counts.
 
 ### Collections
 
-Each rule type names the collection its value comes from. Only that collection's freshness matters. A failed group or capability collection does not make visibility results unknown. Ancestry problems are reported separately, through `ancestry_incomplete`.
+Each rule type names the collection its value comes from. Only whether that collection has ever completed (or is configured) matters: a failed or stale collection keeps judging the last values read. Ancestry problems are reported separately, through `ancestry_incomplete`.
 
 ## `gitlab.project.visibility`
 
@@ -322,19 +323,19 @@ The engine applies the unknown and unsupported handling above, so each rule type
 
 ## Security guarantees and their tests
 
-Baluarte never reports unknown, unsupported or stale state as compliant. The end-to-end tests in `backend/tests/test_outcome_guarantees.py` drive the real jobs (capability detection, group and project discovery with protection reads, and `policy.evaluate`) against a scripted GitLab and a real database, then check stored evaluations, findings, run counts and the API. Time is moved by shifting stored timestamps back against the database clock.
+Baluarte never reports unknown or unsupported state as compliant. Losing the connection to GitLab changes no outcome: rules keep being judged on the last values read, each result saying when they were read. The end-to-end tests in `backend/tests/test_outcome_guarantees.py` drive the real jobs (capability detection, group and project discovery with protection reads, and `policy.evaluate`) against a scripted GitLab and a real database, then check stored evaluations, findings, run counts and the API. Time is moved by shifting stored timestamps back against the database clock.
 
 | Guarantee | Test |
 | --- | --- |
 | A healthy collection decides every rule, and findings open on `fail`. | `test_a_healthy_collection_decides_every_rule` |
-| A failed collection (token rejected with 401, or a GitLab error) after a success makes every result `unknown` (`collection_failed`), resolves no finding, and `/gitlab/freshness` reports `failed`. | `test_a_failed_collection_after_a_success_decides_nothing` |
+| A failed collection (token rejected with 401, or a GitLab error) after a success keeps judging the last values read: outcomes and findings are unchanged, and `/gitlab/freshness` reports `failed`. | `test_a_failed_collection_keeps_judging_the_last_values_read` |
 | A token revoked during protection reads leaves protection `unknown` for every project, keeps the branch finding open, stops calling GitLab, and makes the run `partial`. | `test_a_token_revoked_during_protection_reads_leaves_protection_unknown` |
 | A denied (403) protection read is `unknown` with its reason, linked to the failed read as evidence. | `test_forbidden_protection_reads_are_unknown_with_their_reason` |
 | An undetected capability (probe denied, or detection failed) makes the rules that need it `unknown` (`capability_unknown`). | `test_an_undetected_capability_makes_its_rule_unknown`, `test_a_failed_capability_detection_leaves_every_capability_unknown` |
 | An unsupported capability is stored as `unsupported`: never `pass`, and it neither opens nor resolves a finding. No probe reports `unsupported` today, so the test stands in a snapshot that does. | `test_an_unsupported_capability_is_unsupported_not_compliant` |
-| A stale collection is `unknown` (`collection_stale`) even when the stored evidence says compliant. An open finding stays open and a resolved one is not reopened. | `test_a_stale_collection_is_unknown_even_when_the_evidence_said_pass` |
+| A stale collection keeps judging the last values read. Time alone neither reopens nor resolves a finding. | `test_a_stale_collection_keeps_judging_the_last_values_read` |
 | Old evaluation results are reported `stale` by `/evaluations/freshness`. | `test_old_evaluation_results_are_reported_stale` |
-| A project a partial discovery could not confirm is `unknown` (`target_collection_error`) and keeps its findings open. | `test_an_unconfirmed_project_in_a_partial_discovery_is_unknown` |
+| A project a partial discovery could not confirm keeps its last values and its findings. | `test_an_unconfirmed_project_in_a_partial_discovery_keeps_its_last_values` |
 | A missing or inaccessible project is still evaluated while it has open findings, as `unknown`, and they stay open. | `test_a_missing_or_inaccessible_project_keeps_its_findings_open` |
 | A gap in the group chain makes the project's rules `unknown` (`ancestry_incomplete`) and resolves nothing. | `test_a_gap_in_the_group_chain_is_unknown` |
 | Evidence changed after it was written (digest mismatch) never backs a `pass`, even when the inventory was changed to agree. | `test_tampered_evidence_never_backs_a_pass` |

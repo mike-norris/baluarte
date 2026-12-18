@@ -17,11 +17,11 @@ interface DataAgeProps {
 
 /**
  * How old the data on a page is, in one quiet line (docs/UX_REVIEW.md): a coloured dot, the
- * status and the age, with the explanation one click away. It opens by itself only when the
- * data cannot be trusted at all.
+ * status and the age, with the explanation one click away. It opens by itself only when Baluarte's
+ * own status cannot be read.
  */
 export function DataAge({ id, title, status, verb, at, children }: DataAgeProps) {
-  const broken = status === "failed" || status === "unknown";
+  const broken = status === "unknown";
   return (
     <details className="data-age mb-3" open={broken} aria-labelledby={id}>
       <summary className="d-flex flex-wrap align-items-center gap-2 text-secondary small">

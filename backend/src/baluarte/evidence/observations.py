@@ -68,11 +68,14 @@ def latest(
     source: str | None = None,
     *,
     sources: Sequence[str] | None = None,
+    keep_last_good: bool = False,
 ) -> Observation | None:
     """The most recent observation of a target; for the instance, pass the ``source``.
 
     ``sources`` limits the search to observations from any of those sources, for example a
     project's own fields (``PROJECT_SOURCES``) rather than its branch protection.
+    ``keep_last_good`` skips ``failed`` reads (GitLab unreachable or erroring) while an older
+    observation exists, so a lost connection keeps the last values read.
     """
     statement = select(Observation).where(
         Observation.instance_id == instance_id, _target(column, target_id)
@@ -81,6 +84,8 @@ def latest(
         statement = statement.where(Observation.source == source)
     if sources is not None:
         statement = statement.where(Observation.source.in_(sources))
+    if keep_last_good:
+        statement = statement.order_by((Observation.collection_status == "failed").asc())
     return db.scalars(
         statement.order_by(Observation.collected_at.desc(), Observation.id.desc()).limit(1)
     ).first()

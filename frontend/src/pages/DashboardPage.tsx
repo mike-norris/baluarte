@@ -39,9 +39,9 @@ function evaluationHeadline(report: EvaluationFreshness): string {
   const hours = Math.round(report.stale_after_minutes / 60);
   switch (report.status) {
     case "failed":
-      return "The latest policy evaluation failed. Results below may be out of date.";
+      return "The latest policy evaluation did not finish. Results below are from the last one that did.";
     case "stale":
-      return `Compliance results are stale: the last successful evaluation is more than ${String(hours)} hours old.`;
+      return `Results below are judged on the last values read; the last evaluation was more than ${String(hours)} hours ago.`;
     case "never":
       return "No policy evaluation has completed yet, so there are no compliance results.";
     case "not_configured":

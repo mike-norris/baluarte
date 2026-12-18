@@ -646,9 +646,14 @@ def test_findings_below_the_threshold_or_with_the_event_off_send_nothing(
 
 @pytest.mark.db
 def test_each_health_transition_is_notified_once_however_many_workers_see_it(
-    migrated_engine: Engine, gitlab_env: None, secret_key: None, links: None
+    migrated_engine: Engine,
+    gitlab_env: None,
+    secret_key: None,
+    links: None,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    from test_collection_health import add_run, all_kinds
+    monkeypatch.setenv("BALUARTE_GITLAB_SYNC_INTERVAL_MINUTES", "60")
+    from test_collection_health import all_kinds, clear_runs
 
     configure(migrated_engine)
     clock = [0.0]
@@ -662,33 +667,35 @@ def test_each_health_transition_is_notified_once_however_many_workers_see_it(
             worker()
 
     all_kinds(migrated_engine, "succeeded", 30)
-    check()
-    assert notifications(migrated_engine) == []
-
     for minutes in (20, 15, 10):
         all_kinds(migrated_engine, "failed", minutes, error="GitLab could not be reached")
     check()
-    check()
-    add_run(migrated_engine, "groups", "failed", 1)
-    check()
-    (unhealthy,) = notifications(migrated_engine)
-    assert unhealthy.event_type == "collection_unhealthy"
-    assert unhealthy.dedup_key == "collection:unhealthy:after-0"
-    assert "failed 3 times in a row" in unhealthy.body_text
-    assert f"{BASE}/" in unhealthy.body_text
+    # A lost connection to GitLab is never notified.
+    assert notifications(migrated_engine) == []
 
-    all_kinds(migrated_engine, "succeeded", 5)
+    clear_runs(migrated_engine)
+    all_kinds(migrated_engine, "succeeded", 130)
     check()
     check()
-    for minutes in (4, 3, 2):
-        all_kinds(migrated_engine, "failed", minutes)
+    (stopped,) = notifications(migrated_engine)
+    assert stopped.event_type == "collection_unhealthy"
+    assert stopped.dedup_key == "collection:unhealthy:after-0"
+    assert "Check that Baluarte's worker is running" in stopped.body_text
+    assert f"{BASE}/connections" in stopped.body_text
+
+    # Any attempt, even one that cannot reach GitLab, shows the worker is running again.
+    all_kinds(migrated_engine, "failed", 1)
+    check()
+    check()
+    clear_runs(migrated_engine)
+    all_kinds(migrated_engine, "succeeded", 125)
     check()
 
     kinds = [(n.event_type, n.dedup_key) for n in notifications(migrated_engine)]
     assert kinds == [
         ("collection_unhealthy", "collection:unhealthy:after-0"),
-        ("collection_recovered", f"collection:recovered:{unhealthy.id}"),
-        ("collection_unhealthy", f"collection:unhealthy:after-{unhealthy.id + 1}"),
+        ("collection_recovered", f"collection:recovered:{stopped.id}"),
+        ("collection_unhealthy", f"collection:unhealthy:after-{stopped.id + 1}"),
     ]
 
 

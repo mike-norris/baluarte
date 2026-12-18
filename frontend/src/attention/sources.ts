@@ -55,34 +55,17 @@ export function useAttentionMessages(user: CurrentUser): AttentionMessage[] {
     });
   }
 
-  if (alert) {
-    const failing = alert.reason === "failing";
-    const lastSuccess = alert.last_success_at
-      ? `The last successful collection was ${formatTime(alert.last_success_at)}.`
-      : "Collection has not succeeded yet.";
-    const check = failing
-      ? "Check that Baluarte can reach GitLab and that the token is valid."
-      : "Check that the Baluarte worker is running.";
-    const canManage = user.permissions.includes("settings:manage");
+  // Only Baluarte's own worker stopping; a lost provider connection never shows here.
+  if (alert && user.permissions.includes("settings:manage")) {
     messages.push({
       key: "collection",
-      level: failing ? alert.consecutive_failures : 1,
-      tone: "danger",
-      text: failing
-        ? `GitLab collection has failed ${String(alert.consecutive_failures)} times in a row` +
-          (alert.failing_since ? ` since ${formatTime(alert.failing_since)}.` : ".")
-        : "GitLab collection is overdue.",
-      detail: [
-        lastSuccess,
-        check,
-        alert.last_error ? `Last error: ${alert.last_error}` : null,
-        canManage ? null : "Tell your Baluarte administrator.",
-      ]
-        .filter(Boolean)
-        .join(" "),
-      action: canManage
-        ? { label: "Check the GitLab connection in Settings", to: "/settings" }
-        : { label: "Collection details", to: "/inventory" },
+      level: 1,
+      tone: "warning",
+      text: alert.last_run_at
+        ? `Baluarte's worker has not collected since ${formatTime(alert.last_run_at)}.`
+        : "Baluarte's worker has not collected.",
+      detail: "Check that Baluarte's worker is running.",
+      action: { label: "Connections", to: "/connections" },
     });
   }
 

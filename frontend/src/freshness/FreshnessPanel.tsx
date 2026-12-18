@@ -13,11 +13,11 @@ function headline(report: FreshnessReport): string {
   const hours = Math.round(report.stale_after_minutes / 60);
   switch (report.status) {
     case "failed":
-      return "The latest collection failed. The inventory below may be out of date.";
+      return "The latest collection could not finish. The inventory shows the last values read.";
     case "never":
       return "No collection has completed yet, so the inventory may be empty or incomplete.";
     case "stale":
-      return `Inventory data is stale: the last successful collection is more than ${String(hours)} hours old.`;
+      return `The last successful collection was more than ${String(hours)} hours ago. The inventory shows the last values read.`;
     case "partial":
       return "The latest collection finished, but some resources could not be confirmed.";
     case "fresh":

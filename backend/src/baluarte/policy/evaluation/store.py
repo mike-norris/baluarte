@@ -175,7 +175,12 @@ def _latest_observation(
             target,
             Observation.source.in_(evidence.sources),
         )
-        .order_by(Observation.collected_at.desc(), Observation.id.desc())
+        # A failed read (GitLab unreachable or erroring) does not hide the last good one.
+        .order_by(
+            (Observation.collection_status == "failed").asc(),
+            Observation.collected_at.desc(),
+            Observation.id.desc(),
+        )
         .limit(1)
     ).first()
 

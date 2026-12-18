@@ -18,6 +18,12 @@ the API or the database schema; the release notes say how to upgrade.
 
 ### Changed
 
+- **A lost connection changes nothing**: Baluarte is not a monitoring system. When GitLab or
+  GitHub cannot be reached, results keep being judged on the last values read (no more
+  `collection_failed`, `collection_stale` or `target_collection_error` unknowns), and there is no
+  warning, attention-strip message, notification or failing "collection health" check. Pages
+  show "Showing last values" in a neutral colour. The only alert left is Baluarte's own worker
+  stopping (no attempt in twice the interval), shown to administrators only.
 - **Icons** ([standard](docs/ICONS.md)): one `Icon` component with a phone-first size scale and
   the same 1.5 px line at every size. Common actions (Approve, Reject, Save, Export, Delete, Edit,
   Add and others) carry their icon. Each page and status has its own icon, and the controls

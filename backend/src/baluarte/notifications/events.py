@@ -203,14 +203,7 @@ def notify_collection_health(db: Session, alert: Any, base: str | None = None) -
     unhealthy_now = latest is not None and latest.event_type == "collection_unhealthy"
     url = base if base is not None else messages.public_url()
     if alert is not None and not unhealthy_now:
-        message = messages.collection_unhealthy(
-            url,
-            alert.reason,
-            alert.kinds,
-            alert.consecutive_failures,
-            alert.failing_since,
-            alert.last_success_at,
-        )
+        message = messages.collection_unhealthy(url, alert.kinds, alert.last_run_at)
         key = f"collection:unhealthy:after-{latest.id if latest is not None else 0}"
         return record(db, "collection_unhealthy", key, message, channels)
     if alert is None and unhealthy_now and latest is not None:

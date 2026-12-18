@@ -129,23 +129,21 @@ describe("data age", () => {
     expect(formatAge(null, now)).toBe("never");
   });
 
-  it("stays closed while data is only stale and opens when it cannot be trusted", () => {
+  it("stays closed while showing last values and opens only when status cannot be read", () => {
     const { rerender } = render(
-      <DataAge id="a" title="Collection status: Stale" status="stale" verb="collected" at={null}>
+      <DataAge id="a" title="Collection status" status="failed" verb="collected" at={null}>
         <p>details</p>
       </DataAge>,
     );
-    const group = screen.getByRole("group", { name: "Collection status: Stale" });
+    const group = screen.getByRole("group", { name: "Collection status" });
     expect(group).not.toHaveAttribute("open");
     expect(group).toHaveTextContent("· never collected");
 
     rerender(
-      <DataAge id="a" title="Collection status: Failed" status="failed" verb="collected" at={null}>
+      <DataAge id="a" title="Collection status" status="unknown" verb="collected" at={null}>
         <p>details</p>
       </DataAge>,
     );
-    expect(screen.getByRole("group", { name: "Collection status: Failed" })).toHaveAttribute(
-      "open",
-    );
+    expect(screen.getByRole("group", { name: "Collection status" })).toHaveAttribute("open");
   });
 });

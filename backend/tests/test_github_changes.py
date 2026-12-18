@@ -267,8 +267,8 @@ def test_unlisted_pull_requests_leave_the_rules_unknown(
     connection_id = collected_and_evaluated(migrated_engine, fake)
     found = results(migrated_engine, connection_id)
     assert found["reviewed"].outcome == "unknown"
-    # The only repository could not be listed, so the changes run failed (as on GitLab).
-    assert "changes collection failed" in found["reviewed"].reason
+    # Its changes were never read, so there are no last values to judge.
+    assert "could not be read (failed)" in found["reviewed"].reason
 
 
 def test_reviews_count_each_reviewers_latest_verdict() -> None:

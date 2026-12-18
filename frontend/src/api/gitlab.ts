@@ -67,14 +67,15 @@ export interface KindFreshness {
   failing_since?: string | null;
 }
 
-/** Collection is unhealthy: failing repeatedly, or overdue on its schedule. */
+/** Baluarte's worker has stopped: no collection attempt within the schedule. */
 export interface CollectionAlert {
-  reason: "failing" | "overdue";
+  reason: "overdue";
   kinds: CollectionKind[];
   consecutive_failures: number;
   failing_since: string | null;
   last_success_at: string | null;
   last_error: string | null;
+  last_run_at?: string | null;
   message: string;
 }
 
