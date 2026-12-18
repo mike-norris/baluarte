@@ -7,6 +7,27 @@ the API or the database schema; the release notes say how to upgrade.
 
 ## [Unreleased]
 
+## [0.5.0]
+
+The rest of M26's UI work ([roadmap](docs/ROADMAP.md#where-baluarte-stands)):
+- one icon standard, with Baluarte's own icons where Tabler has no familiar picture, and
+  home-screen icons;
+- every page checked on a phone, with 44 px touch targets;
+- the weekly digest's changes, "Show me" in help, and approve and next;
+- a lost connection to GitLab or GitHub no longer raises warnings: results keep the last values
+  read.
+
+Upgrade with `helm upgrade … --version 0.5.0`, or with `BALUARTE_VERSION=0.5.0` for Compose.
+
+### Upgrading
+
+- **No migrations and no new settings.** Back up the database as usual before upgrading.
+- **Collection alerts:** failed or stale collection no longer makes results unknown, notifies, or
+  fails the "collection health" check. The only alert left is the worker stopping, shown to
+  administrators. The freshness API's `alert.reason` is now always `overdue`.
+- **Addresses:** renamed pages move to `/inbox`, `/fixes`, `/merged-changes`, `/capex-opex`,
+  `/metrics` and `/own-security`. The old addresses redirect.
+
 ### Added
 
 - **Baluarte's own icons**: baselines, applying a baseline, drift, change sets, label plans,
@@ -1060,7 +1081,8 @@ by default.
   chart, or put Compose behind a TLS reverse proxy as described in docs/DEPLOYMENT.md.
 - The control mapping is guidance for an organization and its auditor, not a certification.
 
-[Unreleased]: https://github.com/mike-norris/baluarte/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/mike-norris/baluarte/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/mike-norris/baluarte/compare/v0.4.0...v0.5.0
 [0.2.0]: https://github.com/mike-norris/baluarte/compare/v0.1.1...v0.2.0
 [0.1.1]: https://github.com/mike-norris/baluarte/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/mike-norris/baluarte/releases/tag/v0.1.0
