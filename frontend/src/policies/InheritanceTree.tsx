@@ -1,3 +1,4 @@
+import { IconChevronDown, IconChevronRight } from "@tabler/icons-react";
 import { useId, useMemo, useState, type FormEvent } from "react";
 import { Link } from "react-router";
 
@@ -210,9 +211,9 @@ function Row({
               }}
               aria-expanded={expanded}
               aria-label={`Subgroups of ${node.group.full_path}`}
-              className="w-5 text-secondary"
+              className="btn btn-ghost-secondary btn-icon btn-sm"
             >
-              {expanded ? "▾" : "▸"}
+              <Icon icon={expanded ? IconChevronDown : IconChevronRight} />
             </button>
           ) : (
             <span className="w-5" aria-hidden="true" />

@@ -43,11 +43,27 @@ forces 1.5 at every size.
 
 ## Touch targets
 
-- **Touch screens** (`pointer: coarse`): buttons, navigation links, menu items and close buttons
-  are at least **44 × 44 px**. The phone bottom bar is 56 px tall.
+Phone first: every control can be tapped with a finger.
+
+- **Touch screens** (`pointer: coarse`) give these a target of at least **44 × 44 px**:
+  - buttons, navigation links, menu items, close buttons, dropdowns and text boxes
+  - disclosure toggles such as "More filters"
+  - checkbox and radio rows (the label is the target)
+  - links that are the target of a table row or list item, heading links, footer links and
+    links shown as badges
+
+  Links inside running sentences keep their size, as WCAG allows. The phone bottom bar is 56 px
+  tall, and its counts sit on the icon so every item keeps the same height.
 - **Mouse:** close buttons are at least **24 × 24 px**. Tabler's icon buttons are already 40 px.
-- A small control inside a chip, such as a picker's remove (×), takes `.hit-target`. Its invisible
-  tap area grows to 24 px, or 44 px on touch screens, without moving the layout.
+- A small control whose box must stay small, such as a picker's remove (×) or the data-status
+  pill in the header, takes `.hit-target`. Its invisible tap area grows to 24 px, or 44 px on
+  touch screens, without moving the layout. A small link that is not covered above takes `.tap`.
+- On phones the area tabs scroll sideways. The open tab scrolls into view, and the section headings
+  are hidden from the scrolling row.
+
+**Checked on a phone viewport:** every page, as the administrator, the developer and finance, at
+390 × 844 px with touch input and 3× pixels. No control is under 44 px, and no page scrolls
+sideways.
 
 ## Screen readers
 

@@ -24,6 +24,10 @@ the API or the database schema; the release notes say how to upgrade.
   without a familiar picture are listed for a designer. Touch screens get 44 px targets, and the
   mouse gets 24 px. GitLab and GitHub links show their mark, and every link that opens a new tab
   ends with an arrow and says so to screen readers.
+- **Phones** (checked on every page at 390 px with touch input): dropdowns, text boxes,
+  disclosure toggles, checkbox rows and row links are 44 px tall on touch screens. The bottom
+  bar's count sits on the icon, the open area tab scrolls into view, and code in compliance
+  checks wraps instead of running off the screen.
 - **Addresses** (M26, UX.8): renamed pages live at their new addresses: `/inbox`, `/fixes`,
   `/merged-changes`, `/capex-opex`, `/metrics` and `/own-security`. The old addresses, including
   `/remediation/<id>` and `/changes/<id>`, redirect, so bookmarks and links in earlier

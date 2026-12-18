@@ -22,6 +22,7 @@ import { outcomeLabels, outcomeMeaning, severityLabels } from "../findings/forma
 import { useFreshness } from "../freshness/context";
 import { PopulationNote } from "../freshness/PopulationNote";
 import { needsAttention, statusLabel } from "../freshness/status";
+import { plural } from "../plural";
 import { APPLY_VIEW } from "../policies/format";
 import { passSeries, weekDelta } from "../posture/trend";
 import { findingsPlanLink } from "../remediation/format";
@@ -336,7 +337,7 @@ function OpenFindings({ items, truncated }: { items: Finding[]; truncated: boole
                 <Link
                   to={findingsHref({ state: "open", policy, rule })}
 
-                  aria-label={`${prefix}${String(count)} open findings for ${policy} ${rule}`}
+                  aria-label={`${prefix}${plural(count, "open finding")} for ${policy} ${rule}`}
                 >
                   {`${prefix}${String(count)}`}
                 </Link>

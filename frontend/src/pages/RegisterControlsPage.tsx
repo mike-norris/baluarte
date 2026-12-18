@@ -136,18 +136,20 @@ function Coverage({ periodId }: { periodId: number | null }) {
                 <tr key={key}>
                   {canExport && (
                     <td>
-                      <input
-                        type="checkbox"
-                        className="form-check-input"
-                        aria-label={`Export ${frameworkLabel(row.framework)} ${row.control_id}`}
-                        checked={chosen.includes(key)}
-                        onChange={(event) => {
-                          const { checked } = event.target;
-                          setChosen((current) =>
-                            checked ? [...current, key] : current.filter((k) => k !== key),
-                          );
-                        }}
-                      />
+                      <label className="tap-check">
+                        <input
+                          type="checkbox"
+                          className="form-check-input"
+                          aria-label={`Export ${frameworkLabel(row.framework)} ${row.control_id}`}
+                          checked={chosen.includes(key)}
+                          onChange={(event) => {
+                            const { checked } = event.target;
+                            setChosen((current) =>
+                              checked ? [...current, key] : current.filter((k) => k !== key),
+                            );
+                          }}
+                        />
+                      </label>
                     </td>
                   )}
                   <td>
