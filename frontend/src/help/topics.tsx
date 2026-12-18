@@ -1352,6 +1352,42 @@ export const helpTopics: readonly HelpTopic[] = [
     ),
   },
   {
+    slug: "changes-to-request",
+    title: "Changes to request",
+    summary: "Turning open findings into changes to ask GitLab and GitHub administrators for.",
+    group: "Templates and bulk changes",
+    paths: ["/changes-to-request"],
+    body: (
+      <>
+        <p>
+          Many findings share one cause: a single instance setting can fail a rule on every project.
+          This page groups the open findings by the one change that clears them and says, for each
+          change, who makes it and where, with a link to the page in GitLab or GitHub.
+        </p>
+        <ul>
+          <li>
+            <strong>Changes to ask for</strong> clear their findings once the next collection shows
+            the change was made.
+          </li>
+          <li>
+            <strong>Past activity</strong>, such as changes merged without review, cannot be undone.
+            Those findings clear by themselves on the date shown, when the changes leave the
+            rule&apos;s window; an exception can cover them until then. Ask for the setting that
+            stops new ones.
+          </li>
+          <li>
+            <strong>Not a problem</strong> needs nobody: for example, projects that no longer exist
+            close their findings after three project discoveries miss them.
+          </li>
+        </ul>
+        <p>
+          Where Baluarte can make a change itself, such as making a project private or protecting a
+          default branch, the change links to <Link to="/fixes">Fixes</Link>.
+        </p>
+      </>
+    ),
+  },
+  {
     slug: "remediation",
     title: "Fixes",
     summary: "Planning, approving and applying fixes for failing findings.",

@@ -151,6 +151,7 @@ pages, so the two never appear together. No two pages share an icon.
 | Manager | `/manager` | `chart-histogram` |
 | Findings | `/findings` | `alert-triangle` |
 | Exceptions | `/exceptions` | `shield-half` |
+| Changes to request | `/changes-to-request` | `mail-forward` |
 | Fixes | `/fixes` | `tool` |
 | Merged changes | `/merged-changes` | `git-merge` |
 | Baselines | `/governance` | baseline (Baluarte) |

@@ -9,6 +9,12 @@ the API or the database schema; the release notes say how to upgrade.
 
 ### Added
 
+- **Changes to request** (M27.1, [ADR-0030](docs/architecture/ADR-0030-compliance-officer-platform.md)):
+  a new page in Fix groups the open findings by the one change that clears them, and says who
+  makes it (an instance administrator, a group owner, a security policy project maintainer, a
+  project maintainer) and where, with a link to the provider page. Past activity such as
+  unreviewed merges shows the date its findings clear by themselves. Through
+  `GET /api/v1/change-requests` ([CHANGES_TO_REQUEST.md](docs/CHANGES_TO_REQUEST.md)).
 - **Removed projects close their findings** (M27.1): a project GitLab or GitHub no longer returns,
   missing from three project discoveries in a row, has its open findings resolved as "project
   removed", kept in history. If it comes back, it is judged again.

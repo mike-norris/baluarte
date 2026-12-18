@@ -27,6 +27,7 @@ import {
   IconInbox,
   IconLayoutDashboard,
   IconListDetails,
+  IconMailForward,
   IconPaperclip,
   IconPlugConnected,
   IconReportMoney,
@@ -189,6 +190,13 @@ export const navItems: readonly NavItem[] = [
     group: "Fix",
     icon: IconAlertTriangle,
     phoneBar: true,
+  },
+  {
+    path: "/changes-to-request",
+    label: "Changes to request",
+    description: "Open findings grouped by the one change that clears them, with who and where.",
+    group: "Fix",
+    icon: IconMailForward,
   },
   {
     path: "/exceptions",

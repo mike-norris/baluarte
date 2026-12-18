@@ -13,6 +13,7 @@ from baluarte.api.v1 import (
     audit_events,
     audit_shipping,
     auth,
+    change_requests,
     change_sets,
     changes,
     classifications,
@@ -124,6 +125,7 @@ protected.include_router(policies.router)
 protected.include_router(policy_assignments.router)
 protected.include_router(policy_changes.router)
 protected.include_router(evaluations.router)
+protected.include_router(change_requests.router)
 protected.include_router(changes.router)
 protected.include_router(exceptions.router)
 protected.include_router(exports.router)
