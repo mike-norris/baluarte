@@ -278,6 +278,29 @@ Decided 2026-12-16 ([ADR-0029](architecture/ADR-0029-role-homes-and-areas.md)); 
 
 Acceptance: each sandbox persona's top tasks take fewer clicks and less time than in v0.3.0, measured the same way before and after, and no page shows a failing, missing or stale state without a next step.
 
+### M27 — The compliance officer's platform
+
+Decided 2026-12-18 ([ADR-0030](architecture/ADR-0030-compliance-officer-platform.md)). Baluarte is built for a Risk and Compliance Officer or Manager, who is its administrator and usually not technical. This milestone makes their work possible without reading rule IDs or YAML, and is the next release (v0.6.0).
+
+- The administrator's Home, navigation and words built for the compliance officer; a sandbox persona for them.
+- The organization's own controls: their IDs and names, mapped to framework controls and baseline rules, versioned, imported from a spreadsheet, and used in posture, assessments, gaps, reports and exports.
+- Baselines created and edited through a form that says each rule as a sentence; YAML stays as an advanced view.
+- Changes to request: findings grouped by the one change that clears them, with who makes it and where, whether it is a setting, past activity (with the date it clears) or not a problem; sent as text, an export or a GitLab issue, and marked done when the findings pass.
+- Evidence snapshots (provider settings as read, printable and saved as PDF, with digests) and page capture (one frame of a browser tab, with who, when, the confirmed address and a SHA-256).
+
+| Step | Delivers |
+|---|---|
+| M27.1 | Remedies for every rule type: the change, who, where, kind and clearing date; findings grouped by change on a Changes to request page; findings on projects that no longer exist shown as not a problem |
+| M27.2 | Change requests: copy, export and GitLab issues through the issue write switch; status tracked and set to done by the next evaluation; exceptions until past activity clears |
+| M27.3 | The organization's own controls: catalogue, versions, mapping to framework controls and rules, spreadsheet import; posture, assessments, gaps, reports and exports by the organization's IDs |
+| M27.4 | Baselines in plain language: a form per rule type writing the same YAML, with a preview of which projects would fail |
+| M27.5 | Evidence snapshots and page capture attached to evidence items and controls |
+| M27.6 | The compliance officer's Home and wording across Home, Posture, Findings and Evidence; sandbox persona, help and walk-through; acceptance |
+
+Acceptance: in the sandbox, the compliance officer persona, without reading a rule ID or YAML, adds their own control mapped to a framework control and a rule, adds a rule to a baseline through the form, turns every open finding into change requests addressed to the right people, sends one as a GitLab issue (switch on) and one as text, sees requests marked done after the next collection, and attaches a snapshot and a page capture to the control as evidence.
+
+Decisions (settled 2026-12-18; see the ADR): the administrator holds connections and compliance alike; the organization's mapping adds to the shipped one, which can be hidden with a reason; mapping changes that alter what counts as met need a second approval; requests go to GitLab issues first, then GitHub issues; findings on a project missing from 3 discoveries close as "project removed"; a page capture can support a control on its own.
+
 ## Each milestone also
 
 - Tests the behaviour that matters for its area, including isolation, authorization, partial failures and provider capability gaps.
