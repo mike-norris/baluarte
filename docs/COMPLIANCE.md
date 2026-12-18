@@ -75,7 +75,7 @@ Each control is a **setting** (met when its setting meets the requirement), a **
 | `tls-database` | check | CC6.7 | A.5.14, A.8.24 | SC-8 | The database connection is encrypted and `sslmode` is `require`, `verify-ca` or `verify-full` |
 | `tls-gitlab` | check | CC6.7 | A.5.14, A.8.24 | SC-8 | The GitLab URL is https |
 | `retention-running` | check | CC7.2 | A.5.33 | SI-12 | The retention job succeeded in the last 48 hours |
-| `collection-health` | check | CC7.1 | A.8.16 | CA-7 | GitLab is configured and there is no collection alert |
+| `collection-health` | check | CC7.1 | A.8.16 | CA-7 | GitLab is configured and Baluarte's worker is collecting (a lost connection to GitLab does not count) |
 | `inventory-population` | check | CC4.1 | A.8.16 | CA-7, CM-8 | The inventory covers the whole instance |
 | `log-shipping` | check, or attestation (90 days) | CC7.2 | A.8.15 | AU-4, AU-9 | [Audit shipping](#audit-log-shipping) is on and nothing has waited more than 15 minutes (no event waiting, or the oldest waiting is under 15 minutes old and a delivery succeeded in the last 15 minutes). Or shipping is off and a current attestation says the platform's log collector ships the `baluarte.audit` stream |
 | `backup-frequency` | setting | A1.2 | A.8.13 | CP-9 | `backup_interval_hours` meets the maximum |

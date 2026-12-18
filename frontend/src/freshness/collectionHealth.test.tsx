@@ -20,14 +20,15 @@ const admin: CurrentUser = {
   permissions: [...analyst.permissions, "settings:manage"],
 };
 
-const failing: CollectionAlert = {
-  reason: "failing",
+const stopped: CollectionAlert = {
+  reason: "overdue",
   kinds: ["capabilities", "groups", "projects"],
-  consecutive_failures: 4,
-  failing_since: "2026-10-31T19:00:47Z",
+  consecutive_failures: 0,
+  failing_since: null,
   last_success_at: "2026-10-31T18:00:50Z",
-  last_error: "GitLab could not be reached",
-  message: "GitLab collection has failed 4 times in a row.",
+  last_error: null,
+  last_run_at: "2026-10-31T18:00:50Z",
+  message: "No GitLab collection has run since 2026-10-31T18:00:50+00:00.",
 };
 
 const member: Population = {
@@ -68,53 +69,34 @@ describe("collection health in the attention strip", () => {
     vi.unstubAllGlobals();
   });
 
-  it("says since when collection has failed and when it last succeeded", async () => {
-    api(freshness({ alert: failing }), admin);
+  it("tells an administrator when the worker has stopped", async () => {
+    api(freshness({ alert: stopped }), admin);
     renderAt("/posture");
 
-    await screen.findByText(/GitLab collection has failed 4 times in a row since/);
+    await screen.findByText(/Baluarte's worker has not collected since/);
     const alert = screen.getByRole("region", { name: "Needs your attention" });
-    expect(alert).toHaveTextContent(/The last successful collection was/);
-    expect(alert).toHaveTextContent("Check that Baluarte can reach GitLab");
-    expect(alert).toHaveTextContent("Last error: GitLab could not be reached");
-    expect(
-      within(alert).getByRole("link", { name: "Check the GitLab connection in Settings" }),
-    ).toHaveAttribute("href", "/settings");
+    expect(alert).toHaveTextContent("Check that Baluarte's worker is running.");
+    expect(within(alert).getByRole("link", { name: "Connections" })).toHaveAttribute(
+      "href",
+      "/connections",
+    );
   });
 
-  it("points other roles to their administrator", async () => {
-    api(freshness({ alert: failing }));
+  it("shows nothing to other roles", async () => {
+    api(freshness({ alert: stopped, population: member }));
     renderAt("/inventory");
 
-    await screen.findByText(/has failed 4 times in a row/);
-    const alert = screen.getByRole("region", { name: "Needs your attention" });
-    expect(alert).toHaveTextContent("Tell your Baluarte administrator.");
-    expect(within(alert).queryByRole("link", { name: /Settings/ })).not.toBeInTheDocument();
-    expect(within(alert).getByRole("link", { name: "Collection details" })).toHaveAttribute(
-      "href",
-      "/inventory",
-    );
+    expect(await screen.findByLabelText("Inventory coverage")).toBeInTheDocument();
+    expect(screen.queryByText(/worker has not collected/)).not.toBeInTheDocument();
   });
 
-  it("explains an overdue collection", async () => {
-    api(
-      freshness({
-        alert: { ...failing, reason: "overdue", consecutive_failures: 0, failing_since: null },
-      }),
-    );
-    renderAt("/posture");
-
-    expect(await screen.findByText("GitLab collection is overdue.")).toBeInTheDocument();
-    expect(screen.getByText(/Check that the Baluarte worker is running/)).toBeInTheDocument();
-  });
-
-  it("is not shown while collection is healthy", async () => {
-    api(freshness({ alert: null, population: member }));
+  it("says nothing when GitLab cannot be reached", async () => {
+    api(freshness({ status: "failed", alert: null, population: member }), admin);
     renderAt("/posture");
 
     expect(await screen.findByLabelText("Inventory coverage")).toBeInTheDocument();
-    expect(screen.queryByText(/GitLab collection has failed/)).not.toBeInTheDocument();
-    expect(screen.queryByText(/GitLab collection is overdue/)).not.toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Needs your attention" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 });
 

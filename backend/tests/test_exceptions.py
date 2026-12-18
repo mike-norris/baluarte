@@ -183,7 +183,7 @@ def test_unknown_is_never_excepted(world: World, people: dict[str, int]) -> None
     assert world.findings() == []
 
 
-def test_stale_collection_is_not_excepted_but_keeps_a_waived_finding(
+def test_an_unknown_result_is_not_excepted_but_keeps_a_waived_finding(
     world: World, people: dict[str, int]
 ) -> None:
     project_id = world.project(1, "public")
@@ -192,13 +192,12 @@ def test_stale_collection_is_not_excepted_but_keeps_a_waived_finding(
     with Session(world.engine) as db:
         db.execute(text("DELETE FROM collection_run"))
         db.commit()
-    world.collection("succeeded", age=timedelta(days=30))
 
     world.run()
 
     latest = world.evaluations(project_id)[-1]
     assert (latest.outcome, latest.exception_id) == ("unknown", None)
-    assert "collection_stale" in latest.unknown_reasons
+    assert "collection_never" in latest.unknown_reasons
     # The exception is still in force, so the finding stays waived until a decided result.
     (finding,) = world.findings()
     assert (finding.state, finding.exception_id, finding.latest_outcome) == (

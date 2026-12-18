@@ -314,15 +314,14 @@ def test_a_finding_resolves_on_pass_and_reopens_on_fail(world: World) -> None:
 def test_unknown_never_resolves_a_finding(world: World) -> None:
     project_id = world.project(1, "public")
     world.run()
-    world.observe(project_id, "private")
-    world.collection("failed", timedelta(minutes=1))
+    world.observe(project_id, None)
 
     world.run()
 
     (finding,) = world.findings()
     latest = world.evaluations()[-1]
     assert latest.outcome == "unknown"
-    assert latest.unknown_reasons == ["collection_failed"]
+    assert latest.unknown_reasons == ["value_unknown"]
     assert latest.observed is None
     # Still linked to the project's latest observation, as evidence of what was known.
     assert latest.observation_id is not None

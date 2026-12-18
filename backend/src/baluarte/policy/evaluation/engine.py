@@ -37,11 +37,10 @@ VALUE_REASONS: frozenset[UnknownReason] = frozenset(
         + 1
     ]
 )
+# Failed or stale collections are not reasons: rules keep judging the last values read.
 _COLLECTION_REASONS: dict[str, UnknownReason] = {
     "not_configured": "collection_not_configured",
-    "failed": "collection_failed",
     "never": "collection_never",
-    "stale": "collection_stale",
 }
 
 
@@ -286,8 +285,6 @@ def unknown_reasons(
     collection_reason = _COLLECTION_REASONS.get(_collection(context, evaluator.collection).status)
     if collection_reason is not None:
         found.add(collection_reason)
-    if project is not None and project.last_error is not None:
-        found.add("target_collection_error")
     if context.ancestry == "incomplete":
         found.add("ancestry_incomplete")
     if evaluator.capability is not None and _capability(context, evaluator) == "unknown":

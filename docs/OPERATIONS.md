@@ -192,13 +192,15 @@ To restore, scale the API and worker to zero, restore the database with your pro
 
 ## Monitoring collection
 
-A failed collection is recorded, but nobody is told unless something watches for it. Baluarte gives two signals:
+Baluarte is not a monitoring system. Losing the connection to GitLab or GitHub, for a minute or a week, changes nothing a person has to act on: there is no warning, notification or failing self-check, and results keep being judged on the last values read, each with the time it was read. Collection retries on schedule and picks up where it left off. Most deployments sit on private networks where reach comes and goes.
 
-- **Logs:** the worker logs `event: gitlab.collection_unhealthy` (WARNING) once when collection starts failing or falls overdue, and `event: gitlab.collection_recovered` (WARNING) once when it recovers. Route the worker's JSON log to your log platform and alert on the first event. Each worker process logs its own transitions, so with several workers expect one event per worker.
+The one signal is that Baluarte's own worker has stopped: scheduled collection made no attempt at all in twice the interval. An attempt that cannot reach GitLab still counts as the worker running.
+
+- **Logs:** the worker logs `event: gitlab.collection_unhealthy` (WARNING) once when it finds collection has stopped, and `event: gitlab.collection_recovered` (WARNING) once when it runs again. Route the worker's JSON log to your log platform and alert on the first event. Each worker process logs its own transitions, so with several workers expect one event per worker.
 - **API:** `GET /api/v1/gitlab/freshness` returns `alert` (null while healthy). A probe can alert while it is non-null.
-- **Notifications:** with the collection health event on ([NOTIFICATIONS.md](NOTIFICATIONS.md)), one email or chat message when collection becomes unhealthy and one when it recovers, however many workers run.
+- **Notifications:** with the collection health event on ([NOTIFICATIONS.md](NOTIFICATIONS.md)), one email or chat message when collection stops and one when it runs again, however many workers run.
 
-Thresholds: `failing` after 3 failed runs in a row for any kind; `overdue` when scheduled and a kind's last success is older than twice the interval. Scheduled jobs retry after 1, 5 and 15 minutes, so a short network or GitLab outage recovers without an alert ([GITLAB_INTEGRATION.md](GITLAB_INTEGRATION.md#scheduling-and-freshness)).
+Threshold: `overdue` when scheduled and a kind's last attempt, of any outcome, is older than twice the interval. Scheduled jobs retry after 1, 5 and 15 minutes ([GITLAB_INTEGRATION.md](GITLAB_INTEGRATION.md#scheduling-and-freshness)).
 
 An auditor reads a gap in successful collection as a period in which the monitoring control did not operate. Keep the alert routed, and record the cause and fix of any outage.
 

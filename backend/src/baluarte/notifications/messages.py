@@ -275,39 +275,25 @@ def _when(moment: datetime | None) -> str:
 
 
 def collection_unhealthy(
-    base: str | None,
-    reason: str,
-    kinds: Sequence[str],
-    consecutive_failures: int,
-    failing_since: datetime | None,
-    last_success_at: datetime | None,
+    base: str | None, kinds: Sequence[str], last_run_at: datetime | None
 ) -> Message:
+    """Baluarte's worker has stopped collecting. A lost connection to GitLab never sends this."""
     what = ", ".join(kinds) or "collection"
-    if reason == "failing":
-        intro = (
-            f"GitLab collection of {what} has failed {_plural(consecutive_failures, 'time')} in "
-            f"a row since {_when(failing_since)} (UTC). Check that Baluarte can reach GitLab "
-            "and that the token is valid."
-        )
-    else:
-        intro = (
-            f"GitLab collection of {what} is overdue: it last succeeded at "
-            f"{_when(last_success_at)} (UTC). Check that the worker is running."
-        )
     return render(
-        "GitLab collection is unhealthy",
-        intro + " Findings and evidence are not current until it recovers.",
-        [Section(None, [Line("Collection status", link(base, "/"))])],
+        "Baluarte's worker has stopped",
+        f"No GitLab collection of {what} has run since {_when(last_run_at)} (UTC). "
+        "Check that Baluarte's worker is running.",
+        [Section(None, [Line("Collection status", link(base, "/connections"))])],
         base,
     )
 
 
 def collection_recovered(base: str | None, unhealthy_since: datetime | None) -> Message:
     return render(
-        "GitLab collection recovered",
-        "GitLab collection is healthy again"
-        + (f"; it was unhealthy since {_when(unhealthy_since)} (UTC)." if unhealthy_since else "."),
-        [Section(None, [Line("Collection status", link(base, "/"))])],
+        "Baluarte's worker is collecting again",
+        "GitLab collection is running again"
+        + (f"; it had stopped since {_when(unhealthy_since)} (UTC)." if unhealthy_since else "."),
+        [Section(None, [Line("Collection status", link(base, "/connections"))])],
         base,
     )
 

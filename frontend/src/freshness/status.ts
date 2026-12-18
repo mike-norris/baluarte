@@ -25,10 +25,11 @@ export function worst(statuses: readonly SignalStatus[]): SignalStatus {
   );
 }
 
+/** "failed" and "stale" are neutral: an unreachable provider needs no action. */
 export const freshnessLabels: Record<SignalStatus, string> = {
-  failed: "Failed",
+  failed: "Showing last values",
   never: "Never collected",
-  stale: "Stale",
+  stale: "Showing last values",
   partial: "Partial",
   fresh: "Up to date",
   not_configured: "Not configured",
@@ -39,23 +40,26 @@ export const freshnessLabels: Record<SignalStatus, string> = {
 /** Tabler's colour name for each status, for status dots in the Tabler shell. */
 export const freshnessColor: Record<SignalStatus, "danger" | "secondary" | "warning" | "success"> =
   {
-    failed: "danger",
     unknown: "danger",
     never: "secondary",
     not_configured: "secondary",
     checking: "secondary",
-    stale: "warning",
-    partial: "warning",
+    failed: "secondary",
+    stale: "secondary",
+    partial: "secondary",
     fresh: "success",
   };
 
-/** Statuses under which GitLab-derived data must not be read as current. */
+/** Only when Baluarte's own status cannot be read; a lost provider connection never is. */
 export function needsAttention(status: SignalStatus): boolean {
-  return status === "failed" || status === "stale" || status === "unknown";
+  return status === "unknown";
 }
 
 /** The status label for one source; "never" names what has never happened. */
 export function statusLabel(source: "collection" | "evaluation", status: SignalStatus): string {
   if (source === "evaluation" && status === "never") return "Never evaluated";
+  if (source === "evaluation" && (status === "stale" || status === "failed")) {
+    return "Showing last results";
+  }
   return freshnessLabels[status];
 }

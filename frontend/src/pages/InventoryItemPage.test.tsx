@@ -467,7 +467,7 @@ describe("a group's page", () => {
     expect(await screen.findByRole("heading", { name: "platform" })).toBeInTheDocument();
     expect(screen.getByText(/2 subgroups, 1 project directly/)).toBeInTheDocument();
     expect(screen.getByText(/group 7 is not readable with Baluarte's token/)).toBeInTheDocument();
-    expect(screen.getByText(/Stale/)).toBeInTheDocument();
+    expect(screen.getByText(/Showing last values/)).toBeInTheDocument();
     const inEffect = screen.getByRole("region", {
       name: "Baselines in effect",
     });

@@ -160,23 +160,7 @@ def test_the_rule_itself_ignores_the_archived_flag() -> None:
             "collection_not_configured",
             "GitLab is not configured, so nothing has been collected.",
         ),
-        (
-            context(status="failed"),
-            "collection_failed",
-            "The latest projects collection failed, so the inventory may be out of date.",
-        ),
         (context(status="never"), "collection_never", "No projects collection has completed yet."),
-        (
-            context(status="stale"),
-            "collection_stale",
-            "The projects inventory is stale: the last successful collection was "
-            "2026-10-28 06:00 UTC.",
-        ),
-        (
-            context(replace(PROJECT, last_error="GitLab returned 500 for /projects/100")),
-            "target_collection_error",
-            "The last collection could not confirm project platform/api.",
-        ),
         (
             context(ancestry="incomplete"),
             "ancestry_incomplete",
@@ -204,8 +188,24 @@ def test_each_unknown_reason(ctx: EvaluationContext, reason: str, message: str) 
 def test_unknown_never_hides_a_failing_value_as_a_fail_or_pass() -> None:
     public = replace(PROJECT, visibility="public")
 
-    for ctx in (context(public, status="stale"), context(public, ancestry="incomplete")):
+    for ctx in (context(public, status="never"), context(public, ancestry="incomplete")):
         assert evaluate_rule(VISIBILITY, POLICY, PRIVATE_ONLY, ctx).outcome == "unknown"
+
+
+@pytest.mark.parametrize(
+    "ctx",
+    [
+        context(status="failed"),
+        context(status="stale"),
+        context(replace(PROJECT, last_error="could not confirm: GitLab could not be reached")),
+    ],
+)
+def test_a_lost_connection_keeps_judging_the_last_values_read(ctx: EvaluationContext) -> None:
+    result = evaluate_rule(VISIBILITY, POLICY, NOT_PUBLIC, ctx)
+
+    assert (result.outcome, result.unknown_reasons) == ("pass", ())
+    assert result.observed == "private"
+    assert result.observed_at is not None
 
 
 @pytest.mark.parametrize(("status", "outcome"), [("fresh", "pass"), ("partial", "pass")])
@@ -213,12 +213,12 @@ def test_a_partial_collection_still_decides_confirmed_projects(status: str, outc
     assert evaluate_rule(VISIBILITY, POLICY, NOT_PUBLIC, context(status=status)).outcome == outcome
 
 
-def test_a_partial_collection_leaves_unconfirmed_projects_unknown() -> None:
+def test_a_partial_collection_judges_unconfirmed_projects_on_their_last_values() -> None:
     unconfirmed = replace(PROJECT, last_error="could not confirm: GitLab returned 502")
 
     result = evaluate_rule(VISIBILITY, POLICY, NOT_PUBLIC, context(unconfirmed, status="partial"))
 
-    assert result.unknown_reasons == ("target_collection_error",)
+    assert (result.outcome, result.unknown_reasons) == ("pass", ())
 
 
 def test_a_missing_collection_kind_counts_as_never_collected() -> None:
@@ -239,13 +239,8 @@ def test_every_reason_is_kept_in_precedence_order() -> None:
         VISIBILITY, POLICY, NOT_PUBLIC, context(worst, status="stale", ancestry="incomplete")
     )
 
-    assert result.unknown_reasons == (
-        "target_missing",
-        "collection_stale",
-        "target_collection_error",
-        "ancestry_incomplete",
-        "value_unknown",
-    )
+    # A stale collection and an unconfirmed project are not reasons: their last values count.
+    assert result.unknown_reasons == ("target_missing", "ancestry_incomplete", "value_unknown")
     assert result.reason.startswith("Project platform/api was not found")
 
 
@@ -326,9 +321,9 @@ def test_unsupported_outranks_a_value_gitlab_did_not_report() -> None:
 
 
 def test_target_and_collection_problems_outrank_unsupported() -> None:
-    ctx = context(status="stale", capabilities={"example_probe": "unsupported"})
+    ctx = context(status="never", capabilities={"example_probe": "unsupported"})
 
     result = evaluate_rule(NEEDS_PROBE, POLICY, NOT_PUBLIC, ctx)
 
     assert result.outcome == "unknown"
-    assert result.unknown_reasons == ("collection_stale",)
+    assert result.unknown_reasons == ("collection_never",)

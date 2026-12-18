@@ -1,5 +1,4 @@
 import { act, render, screen } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
 import { RouterProvider, createMemoryRouter } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -56,9 +55,9 @@ describe("header freshness indicator", () => {
   });
 
   it.each([
-    ["failed", "Failed"],
+    ["failed", "Showing last values"],
     ["never", "Never collected"],
-    ["stale", "Stale"],
+    ["stale", "Showing last values"],
     ["partial", "Partial"],
     ["fresh", "Up to date"],
     ["not_configured", "Not configured"],
@@ -70,28 +69,21 @@ describe("header freshness indicator", () => {
     expect(link).toHaveAttribute("href", "/inventory");
   });
 
-  it("announces failed and stale through a polite live region, but not healthy states", async () => {
+  it("does not announce a lost connection, which needs no action", async () => {
     let status: FreshnessReport["status"] = "fresh";
     api(() => json(freshness({ status })));
-    const user = userEvent.setup();
     const { router } = renderAt(NO_DATA_PAGE);
 
     await indicator("GitLab data: Up to date");
     expect(liveRegion()).toBeEmptyDOMElement();
 
-    status = "stale";
-    // Settings is hidden from analysts' navigation, and makes no API calls for them.
-    await act(() => router.navigate("/settings"));
-    await indicator("GitLab data: Stale");
-    expect(liveRegion()).toHaveTextContent("GitLab data is stale.");
-    const region = liveRegion();
-
-    // Another navigation re-checks; the same status leaves the region unchanged, so it is
-    // not announced again.
-    await user.click(screen.getByRole("link", { name: "Change" }));
-    await indicator("GitLab data: Stale");
-    expect(liveRegion()).toBe(region);
-    expect(region).toHaveTextContent("GitLab data is stale.");
+    for (const next of ["stale", "failed"] as const) {
+      status = next;
+      // Settings is hidden from analysts' navigation, and makes no API calls for them.
+      await act(() => router.navigate(next === "stale" ? "/settings" : "/inventory"));
+      await indicator("GitLab data: Showing last values");
+      expect(liveRegion()).toBeEmptyDOMElement();
+    }
   });
 
   it("shows status unknown when the check fails", async () => {
@@ -150,7 +142,7 @@ describe("header freshness indicator", () => {
       vi.advanceTimersByTime(REFRESH_INTERVAL_MS);
     });
 
-    await indicator("GitLab data: Failed");
+    await indicator("GitLab data: Showing last values");
     expect(freshnessCalls(calls)).toBe(before + 1);
   });
 
@@ -175,10 +167,10 @@ describe("collection context on GitLab-derived pages", () => {
   it.each(["/evidence"])("shows collection and evaluation status on %s", async (path) => {
     api(() => json(freshness({ status: "stale", collections: { projects: kind("stale") } })));
     renderAt(path);
-    await indicator("GitLab data: Stale");
+    await indicator("GitLab data: Showing last values");
 
     const note = await screen.findByRole("complementary", { name: "Data freshness" });
-    expect(note).toHaveTextContent("GitLab collection status: Stale");
+    expect(note).toHaveTextContent("GitLab collection status: Showing last values");
     expect(note).toHaveTextContent("Oldest successful collection: 29 Oct 2026, 06:00 UTC");
     expect(note).toHaveTextContent("Policy evaluation status: Up to date");
     expect(note).toHaveTextContent("Last successful evaluation: 29 Oct 2026, 06:12 UTC");
@@ -270,18 +262,16 @@ describe("header with evaluation freshness", () => {
     vi.unstubAllGlobals();
   });
 
-  it("shows a failed evaluation even when collection is fresh, linking to the dashboard", async () => {
+  it("shows a failed evaluation quietly, linking to the dashboard", async () => {
     api(
       () => json(freshness()),
       () => json(evaluationFreshness({ status: "failed" })),
     );
     renderAt(NO_DATA_PAGE);
 
-    const link = await indicator("GitLab data: Failed");
+    const link = await indicator("GitLab data: Showing last results");
     expect(link).toHaveAttribute("href", "/");
-    expect(liveRegion()).toHaveTextContent(
-      "The latest policy evaluation failed. Compliance results may be out of date.",
-    );
+    expect(liveRegion()).toBeEmptyDOMElement();
   });
 
   it("names an evaluation that never ran", async () => {
@@ -319,6 +309,9 @@ describe("header with evaluation freshness", () => {
     );
     renderAt(NO_DATA_PAGE);
 
-    expect(await indicator("GitLab data: Failed")).toHaveAttribute("href", "/inventory");
+    expect(await indicator("GitLab data: Showing last values")).toHaveAttribute(
+      "href",
+      "/inventory",
+    );
   });
 });

@@ -189,10 +189,10 @@ def test_doubt_about_the_project_outranks_an_unsupported_capability() -> None:
     unsupported: dict[str, CapabilityStatus] = {"protected_branches.read": "unsupported"}
 
     result = evaluate_rule(
-        DEFAULT_BRANCH_PROTECTED, POLICY, REQUIRED, context(PROJECT, unsupported, "stale")
+        DEFAULT_BRANCH_PROTECTED, POLICY, REQUIRED, context(PROJECT, unsupported, "never")
     )
 
-    assert (result.outcome, result.unknown_reasons) == ("unknown", ("collection_stale",))
+    assert (result.outcome, result.unknown_reasons) == ("unknown", ("collection_never",))
 
 
 def test_rejects_other_rule_types() -> None:

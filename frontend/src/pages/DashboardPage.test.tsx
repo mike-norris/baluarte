@@ -282,7 +282,7 @@ describe("dashboard", () => {
     ).toBeInTheDocument();
   });
 
-  it("alerts on a failed evaluation and shows its error", async () => {
+  it("shows a failed evaluation quietly, with its error", async () => {
     api({
       [EVALUATION_FRESHNESS]: () =>
         json(
@@ -298,12 +298,13 @@ describe("dashboard", () => {
     renderDashboard();
 
     expect(
-      await screen.findByRole("heading", { name: "Evaluation status: Failed" }),
+      await screen.findByRole("heading", { name: "Evaluation status: Showing last results" }),
     ).toBeInTheDocument();
-    const section = screen.getByRole("group", { name: "Evaluation status: Failed" });
-    expect(section).toHaveAttribute("open");
-    expect(within(section).getByRole("alert")).toHaveTextContent(
-      "The latest policy evaluation failed. Results below may be out of date.",
+    const section = screen.getByRole("group", { name: "Evaluation status: Showing last results" });
+    expect(section).not.toHaveAttribute("open");
+    expect(within(section).queryByRole("alert")).not.toBeInTheDocument();
+    expect(section).toHaveTextContent(
+      "The latest policy evaluation did not finish. Results below are from the last one that did.",
     );
     expect(section).toHaveTextContent("Last run failed: evaluation failed: database unavailable");
   });

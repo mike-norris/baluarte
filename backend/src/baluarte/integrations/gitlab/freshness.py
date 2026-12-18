@@ -1,9 +1,9 @@
 """Collection freshness: is each kind of GitLab data current, and did its last run succeed?
 
 A failed latest run is ``failed`` whatever succeeded before it, so a failure is never hidden behind
-an older success. The overall status is the worst kind's. ``alert`` tells operators collection is
-unhealthy rather than leaving them to notice a status: ``failing`` after ``FAILURE_ALERT_AFTER``
-failed runs, or ``overdue`` when no success came in ``stale_after`` (no worker running, say).
+an older success. The overall status is the worst kind's, and is information only: a lost
+connection to GitLab needs no action (docs/OPERATIONS.md). ``alert`` fires only when scheduled
+collection made no attempt at all in ``stale_after``, meaning no worker is running.
 Only an administrator's token sees the whole instance, which ``population`` reports.
 """
 
@@ -21,10 +21,6 @@ from baluarte.integrations.gitlab.settings import GitLabSettings
 Freshness = Literal["failed", "never", "stale", "partial", "fresh"]
 SEVERITY: tuple[Freshness, ...] = ("failed", "never", "stale", "partial", "fresh")
 UNSCHEDULED_STALE_AFTER = timedelta(hours=24)
-# Failed runs in a row, per kind, before collection counts as failing. Each attempt is a run, so
-# one scheduled collection whose retries all fail (three or four attempts) reaches it, while a
-# single failure that the next attempt recovers from does not.
-FAILURE_ALERT_AFTER = 3
 
 
 def stale_after(settings: GitLabSettings) -> timedelta:
@@ -58,12 +54,15 @@ class KindFreshness(BaseModel):
 
 
 class CollectionAlert(BaseModel):
-    reason: Literal["failing", "overdue"]
+    # Only "overdue" (no worker running); a lost connection never raises an alert.
+    reason: Literal["overdue"]
     kinds: list[str]
     consecutive_failures: int
     failing_since: datetime | None
     last_success_at: datetime | None
     last_error: str | None
+    # The latest collection attempt of any outcome, for "has not run since".
+    last_run_at: datetime | None = None
     message: str
 
 
@@ -245,58 +244,37 @@ def population(
 def alert(
     collections: dict[str, KindFreshness], scheduled: bool, limit: timedelta, now: datetime
 ) -> CollectionAlert | None:
-    """Whether collection is unhealthy; see the module docstring."""
-    failing = {
-        kind: c for kind, c in collections.items() if c.consecutive_failures >= FAILURE_ALERT_AFTER
-    }
-    overdue = (
-        {
-            kind: c
-            for kind, c in collections.items()
-            if c.last_success_at is not None and now - c.last_success_at > limit
-        }
-        if scheduled
-        else {}
-    )
-    affected = failing or overdue
-    if not affected:
+    """Whether the worker has stopped: scheduled collection made no attempt within ``limit``."""
+    if not scheduled:
         return None
-    reason: Literal["failing", "overdue"] = "failing" if failing else "overdue"
-    successes = [c.last_success_at for c in affected.values() if c.last_success_at is not None]
-    last_success_at = min(successes) if len(successes) == len(affected) else None
-    since = [c.failing_since for c in affected.values() if c.failing_since is not None]
-    failing_since = min(since) if since else None
-    latest = max(
-        (c.last_run for c in affected.values() if c.last_run is not None),
-        key=lambda run: (run.finished_at or run.started_at, run.id),
-        default=None,
-    )
-    last_error = latest.error if latest is not None and latest.status == "failed" else None
-    count = max(c.consecutive_failures for c in affected.values())
-    seen = (
-        f"last succeeded at {last_success_at.isoformat()}"
-        if last_success_at is not None
-        else "has not succeeded"
-    )
-    if reason == "failing":
-        message = (
-            f"GitLab collection has failed {count} times in a row"
-            + (f" since {failing_since.isoformat()}" if failing_since else "")
-            + f" and {seen}. Check that Baluarte can reach GitLab and that the token is valid."
-        )
-    else:
-        message = (
-            f"GitLab collection {seen}, more than "
-            f"{int(limit.total_seconds() // 60)} minutes ago. Check that the worker is running."
-        )
+
+    def attempted(c: KindFreshness) -> datetime | None:
+        run = c.last_run
+        return (run.finished_at or run.started_at) if run is not None else c.last_success_at
+
+    idle: dict[str, datetime] = {}
+    for kind, c in collections.items():
+        at = attempted(c)
+        if at is not None and now - at > limit and not c.running:
+            idle[kind] = at
+    if not idle:
+        return None
+    last = max(idle.values())
+    successes = [
+        success for kind in idle if (success := collections[kind].last_success_at) is not None
+    ]
     return CollectionAlert(
-        reason=reason,
-        kinds=sorted(affected),
-        consecutive_failures=count,
-        failing_since=failing_since,
-        last_success_at=last_success_at,
-        last_error=last_error,
-        message=message,
+        reason="overdue",
+        kinds=sorted(idle),
+        consecutive_failures=0,
+        failing_since=None,
+        last_success_at=min(successes) if len(successes) == len(idle) else None,
+        last_error=None,
+        last_run_at=last,
+        message=(
+            f"No GitLab collection has run since {last.isoformat()}, more than "
+            f"{int(limit.total_seconds() // 60)} minutes ago. Check that the worker is running."
+        ),
     )
 
 

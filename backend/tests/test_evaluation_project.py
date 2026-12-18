@@ -197,11 +197,8 @@ def fresh(migrated_engine: Engine, instance_id: int) -> int:
         (101, ("fail", ()), ("fail", ())),
         (102, ("unknown", ("value_unknown",)), ("pass", ())),
         (103, ("unknown", ("target_missing",)), ("unknown", ("target_missing",))),
-        (
-            104,
-            ("unknown", ("target_collection_error",)),
-            ("unknown", ("target_collection_error",)),
-        ),
+        # The last collection could not confirm it: judged on the values last read.
+        (104, ("pass", ()), ("pass", ())),
         # Namespace kind not recorded yet: its namespace is not a known group, so incomplete.
         (105, ("unknown", ("ancestry_incomplete",)), ("unknown", ("ancestry_incomplete",))),
         # A personal project resolves straight to the instance.
@@ -418,25 +415,19 @@ def test_every_effective_policy_is_evaluated_in_name_order(
 
 
 @pytest.mark.parametrize(
-    ("status", "age", "reason"),
-    [
-        ("failed", timedelta(minutes=5), "collection_failed"),
-        ("succeeded", timedelta(days=2), "collection_stale"),
-    ],
+    ("status", "age"),
+    [("failed", timedelta(minutes=5)), ("succeeded", timedelta(days=2))],
 )
-def test_collection_freshness_makes_every_project_unknown(
-    migrated_engine: Engine, instance_id: int, status: str, age: timedelta, reason: str
+def test_a_lost_connection_keeps_judging_the_last_values_read(
+    migrated_engine: Engine, instance_id: int, status: str, age: timedelta
 ) -> None:
     add_run(migrated_engine, instance_id, "projects", "succeeded", timedelta(days=3))
     add_run(migrated_engine, instance_id, "projects", status, age)
 
-    for gitlab_id in (100, 101):
+    for gitlab_id, outcome in ((100, "pass"), (101, "fail")):
         assert [
             result[2:] for result in outcomes(evaluate(migrated_engine, instance_id, gitlab_id))
-        ] == [
-            ("unknown", (reason,)),
-            ("unknown", (reason,)),
-        ]
+        ] == [(outcome, ()), (outcome, ())]
 
 
 def test_never_collected(migrated_engine: Engine, instance_id: int) -> None:
@@ -458,10 +449,7 @@ def test_a_partial_collection_decides_confirmed_projects(
     add_run(migrated_engine, instance_id, "projects", "partial", timedelta(minutes=5))
 
     assert [r[2] for r in outcomes(evaluate(migrated_engine, instance_id, 100))] == ["pass"] * 2
-    assert outcomes(evaluate(migrated_engine, instance_id, 104))[0][2:] == (
-        "unknown",
-        ("target_collection_error",),
-    )
+    assert outcomes(evaluate(migrated_engine, instance_id, 104))[0][2:] == ("pass", ())
 
 
 def test_other_collections_do_not_affect_visibility(migrated_engine: Engine, fresh: int) -> None:

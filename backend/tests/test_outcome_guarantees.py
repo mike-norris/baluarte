@@ -1,4 +1,5 @@
-"""End to end: unknown, unsupported and stale state is never reported as compliant (BAL-022).
+"""End to end: unknown and unsupported state is never reported as compliant (BAL-022), and losing
+the connection to GitLab changes no outcome: the last values read keep deciding.
 
 Each test drives the real job handlers through the worker against a scripted GitLab and a real
 database: capability detection, group discovery, project discovery (with default-branch
@@ -30,7 +31,6 @@ from baluarte.db.models import (
     EvaluationRun,
     Finding,
     GitLabProject,
-    Observation,
 )
 from baluarte.integrations.gitlab.branches import PROTECTION_SOURCE
 from baluarte.integrations.gitlab.instances import instance_for
@@ -237,27 +237,25 @@ def test_a_healthy_collection_decides_every_rule(pipeline: Pipeline) -> None:
 
 
 @pytest.mark.parametrize("status", [401, 500])
-def test_a_failed_collection_after_a_success_decides_nothing(
+def test_a_failed_collection_keeps_judging_the_last_values_read(
     pipeline: Pipeline, status: int
 ) -> None:
-    # GitLab now rejects the token (401) or errors (500). The site may well be fixed by now,
-    # but nothing confirms it.
+    # GitLab now rejects the token (401) or errors (500). Nothing new is read, so the values
+    # last read keep deciding; each result still says when they were read.
     pipeline.fake.set("/projects", httpx.Response(status, json={"message": "no"}))
     pipeline.run(DISCOVER_PROJECTS)
     assert pipeline.last_collection("projects").status == "failed"
     # A failed discovery queues no evaluation; one runs on schedule or on request.
     pipeline.evaluate()
 
-    for gitlab_id in (1, 2):
-        assert {r[0] for r in pipeline.latest(gitlab_id).values()} == {"unknown"}
-        assert all(r[1][0] == "collection_failed" for r in pipeline.latest(gitlab_id).values())
+    assert pipeline.latest(1) == {VISIBILITY: ("pass", []), BRANCH: ("pass", [])}
+    assert pipeline.latest(2) == {VISIBILITY: ("fail", []), BRANCH: ("fail", [])}
     assert pipeline.findings() == {
-        (2, VISIBILITY): ("open", "unknown"),
-        (2, BRANCH): ("open", "unknown"),
+        (2, VISIBILITY): ("open", "fail"),
+        (2, BRANCH): ("open", "fail"),
     }
-    assert pipeline.last_evaluation_run().counts["outcomes"] == {"unknown": 4}
+    assert pipeline.last_evaluation_run().counts["outcomes"] == {"pass": 2, "fail": 2}
     assert get(pipeline.engine, "/api/v1/gitlab/freshness")["status"] == "failed"
-    assert_nothing_reported_compliant(pipeline, 1, 2, whole_run=True)
 
 
 def test_a_token_revoked_during_protection_reads_leaves_protection_unknown(
@@ -356,9 +354,7 @@ def test_an_unsupported_capability_is_unsupported_not_compliant(
     assert (branch["outcome"], branch["observed"]) == ("unsupported", None)
 
 
-def test_a_stale_collection_is_unknown_even_when_the_evidence_said_pass(
-    pipeline: Pipeline,
-) -> None:
+def test_a_stale_collection_keeps_judging_the_last_values_read(pipeline: Pipeline) -> None:
     # Fix the site's visibility: its visibility finding resolves, its branch finding stays.
     pipeline.gitlab([API, SITE | {"visibility": "private"}])
     pipeline.collect()
@@ -371,25 +367,14 @@ def test_a_stale_collection_is_unknown_even_when_the_evidence_said_pass(
     pipeline.age(CollectionRun)
     pipeline.evaluate()
 
-    for gitlab_id in (1, 2):
-        assert all(
-            r == ("unknown", ["collection_stale"]) for r in pipeline.latest(gitlab_id).values()
-        )
-    # The resolved finding is not reopened, and the open one is not resolved.
+    assert pipeline.latest(1) == {VISIBILITY: ("pass", []), BRANCH: ("pass", [])}
+    assert pipeline.latest(2) == {VISIBILITY: ("pass", []), BRANCH: ("fail", [])}
+    # Nothing is reopened or resolved by the passing of time alone.
     assert pipeline.findings() == {
-        (2, VISIBILITY): ("resolved", "unknown"),
-        (2, BRANCH): ("open", "unknown"),
+        (2, VISIBILITY): ("resolved", "pass"),
+        (2, BRANCH): ("open", "fail"),
     }
-    # The evidence still says private and protected: it is not current, so it is not used.
-    with Session(pipeline.engine) as db:
-        payloads = db.scalars(
-            select(Observation.payload)
-            .join(GitLabProject, GitLabProject.id == Observation.project_id)
-            .where(GitLabProject.gitlab_id == 1, Observation.source == PROTECTION_SOURCE)
-        ).all()
-    assert payloads and payloads[-1]["protected"] is True
     assert get(pipeline.engine, "/api/v1/gitlab/freshness")["status"] == "stale"
-    assert_nothing_reported_compliant(pipeline, 1, 2, whole_run=True)
 
 
 def test_old_evaluation_results_are_reported_stale(pipeline: Pipeline) -> None:
@@ -400,17 +385,19 @@ def test_old_evaluation_results_are_reported_stale(pipeline: Pipeline) -> None:
     assert body["status"] == "stale"
 
 
-def test_an_unconfirmed_project_in_a_partial_discovery_is_unknown(pipeline: Pipeline) -> None:
+def test_an_unconfirmed_project_in_a_partial_discovery_keeps_its_last_values(
+    pipeline: Pipeline,
+) -> None:
     pipeline.gitlab([API])
     pipeline.fake.set("/projects/2", httpx.Response(500))
     pipeline.run(DISCOVER_PROJECTS)
 
     assert pipeline.last_collection("projects").status == "partial"
     assert pipeline.latest(1) == {VISIBILITY: ("pass", []), BRANCH: ("pass", [])}
-    assert {r[1][0] for r in pipeline.latest(2).values()} == {"target_collection_error"}
+    assert pipeline.latest(2) == {VISIBILITY: ("fail", []), BRANCH: ("fail", [])}
     assert pipeline.findings() == {
-        (2, VISIBILITY): ("open", "unknown"),
-        (2, BRANCH): ("open", "unknown"),
+        (2, VISIBILITY): ("open", "fail"),
+        (2, BRANCH): ("open", "fail"),
     }
 
 

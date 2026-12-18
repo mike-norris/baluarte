@@ -1,5 +1,5 @@
-"""Collection reliability: scheduled retries, the unhealthy alert and its log, and the population
-statement (which projects the inventory can cover)."""
+"""Collection reliability: scheduled retries, the worker-stopped alert and its log, and the
+population statement (which projects the inventory can cover)."""
 
 import logging
 from datetime import timedelta
@@ -21,7 +21,7 @@ from baluarte.integrations.gitlab.capabilities import (
     record_snapshot,
 )
 from baluarte.integrations.gitlab.client import GitLabClient
-from baluarte.integrations.gitlab.freshness import FAILURE_ALERT_AFTER, population, report
+from baluarte.integrations.gitlab.freshness import population, report
 from baluarte.integrations.gitlab.instances import instance_for
 from baluarte.integrations.gitlab.jobs import (
     CollectionHealth,
@@ -132,7 +132,7 @@ def test_manual_collection_keeps_the_short_backoff(
     assert queue.RETRY_DELAYS not in job.payload
 
 
-# The unhealthy alert
+# The worker-stopped alert: a lost connection never raises it
 
 
 def add_run(engine: Engine, kind: str, status: str, minutes_ago: float, **extra: Any) -> None:
@@ -163,79 +163,50 @@ def freshness(engine: Engine, interval: int = 60) -> Any:
 
 
 @pytest.mark.db
-def test_failures_below_the_threshold_raise_no_alert(migrated_engine: Engine) -> None:
-    all_kinds(migrated_engine, "succeeded", 30)
-    for minutes in range(FAILURE_ALERT_AFTER - 1):
-        all_kinds(migrated_engine, "failed", 20 - minutes, error="GitLab could not be reached")
+def test_failed_attempts_raise_no_alert(migrated_engine: Engine) -> None:
+    all_kinds(migrated_engine, "succeeded", 50)
+    for minutes in (30, 25, 20, 15, 10, 5):
+        all_kinds(migrated_engine, "failed", minutes, error="GitLab could not be reached")
 
     result = freshness(migrated_engine)
 
-    assert result.collections["groups"].consecutive_failures == FAILURE_ALERT_AFTER - 1
+    assert result.status == "failed"
+    assert result.collections["groups"].consecutive_failures == 6
     assert result.alert is None
 
 
 @pytest.mark.db
-def test_consecutive_failures_raise_a_failing_alert(migrated_engine: Engine) -> None:
-    all_kinds(migrated_engine, "succeeded", 50)
-    all_kinds(migrated_engine, "failed", 60, error="before the last success")
-    for minutes in (30, 25, 10):
-        all_kinds(migrated_engine, "failed", minutes, error=f"unreachable {minutes}")
-
-    result = freshness(migrated_engine)
-    alert = result.alert
-
-    assert alert is not None
-    assert alert.reason == "failing"
-    assert alert.kinds == ["capabilities", "groups", "projects"]
-    # Only failures after the last success count.
-    assert alert.consecutive_failures == 3
-    # The earliest failure across the failing kinds.
-    assert alert.failing_since == min(
-        c.failing_since for c in result.collections.values() if c.failing_since is not None
-    )
-    # The oldest last success across the failing kinds.
-    assert alert.last_success_at == min(
-        c.last_success_at for c in result.collections.values() if c.last_success_at is not None
-    )
-    assert alert.last_error == "unreachable 10"
-    assert "failed 3 times in a row" in alert.message
-    assert "Check that Baluarte can reach GitLab" in alert.message
-
-
-@pytest.mark.db
-def test_a_success_clears_the_alert(migrated_engine: Engine) -> None:
-    for minutes in (40, 30, 20):
-        all_kinds(migrated_engine, "failed", minutes)
-    assert freshness(migrated_engine).alert is not None
-
-    all_kinds(migrated_engine, "succeeded", 1)
+def test_never_succeeding_raises_no_alert(migrated_engine: Engine) -> None:
+    for minutes in (30, 20, 10):
+        add_run(migrated_engine, "projects", "failed", minutes)
 
     assert freshness(migrated_engine).alert is None
 
 
 @pytest.mark.db
-def test_never_succeeding_is_failing_too(migrated_engine: Engine) -> None:
-    for minutes in (30, 20, 10):
-        add_run(migrated_engine, "projects", "failed", minutes)
-
-    alert = freshness(migrated_engine).alert
-
-    assert alert is not None
-    assert (alert.reason, alert.kinds, alert.last_success_at) == ("failing", ["projects"], None)
-    assert "has not succeeded" in alert.message
-
-
-@pytest.mark.db
-def test_an_old_success_is_overdue_only_when_scheduled(migrated_engine: Engine) -> None:
-    # Two intervals of 60 minutes have passed since the last success, with no runs since.
+def test_no_attempt_in_two_intervals_means_the_worker_stopped(migrated_engine: Engine) -> None:
+    # Two intervals of 60 minutes have passed since the last attempt, with no runs since.
     all_kinds(migrated_engine, "succeeded", 121)
 
     alert = freshness(migrated_engine, interval=60).alert
 
     assert alert is not None and alert.reason == "overdue"
+    assert alert.kinds == ["capabilities", "groups", "projects"]
+    assert alert.last_run_at is not None and alert.last_success_at is not None
     assert "Check that the worker is running" in alert.message
     assert freshness(migrated_engine, interval=180).alert is None
     assert freshness(migrated_engine, interval=0).alert is None
+
+
+@pytest.mark.db
+def test_failed_attempts_count_as_the_worker_running(migrated_engine: Engine) -> None:
+    all_kinds(migrated_engine, "succeeded", 300)
+    all_kinds(migrated_engine, "failed", 130)
+    assert freshness(migrated_engine).alert is not None
+
+    all_kinds(migrated_engine, "failed", 1, error="GitLab could not be reached")
+
+    assert freshness(migrated_engine).alert is None
 
 
 # Transition logging
@@ -245,8 +216,14 @@ def events(caplog: pytest.LogCaptureFixture) -> list[str]:
     return [getattr(record, "event", "") for record in caplog.records if hasattr(record, "event")]
 
 
+def clear_runs(engine: Engine) -> None:
+    with Session(engine) as db:
+        db.execute(text("DELETE FROM collection_run"))
+        db.commit()
+
+
 @pytest.mark.db
-def test_unhealthy_and_recovered_are_each_logged_once(
+def test_stopped_and_running_again_are_each_logged_once(
     migrated_engine: Engine, gitlab_env: None, caplog: pytest.LogCaptureFixture
 ) -> None:
     clock = [0.0]
@@ -258,23 +235,22 @@ def test_unhealthy_and_recovered_are_each_logged_once(
         health()
 
     all_kinds(migrated_engine, "succeeded", 30)
-    check()
-    assert events(caplog) == []
-
     for minutes in (20, 15, 10):
         all_kinds(migrated_engine, "failed", minutes, error="GitLab could not be reached")
     check()
+    # Failing to reach GitLab is not unhealthy.
+    assert events(caplog) == []
+
+    clear_runs(migrated_engine)
+    all_kinds(migrated_engine, "failed", 130)
     check()
-    add_run(migrated_engine, "groups", "failed", 1)
     check()
     assert events(caplog) == [CollectionHealth.UNHEALTHY]
     unhealthy = next(r for r in caplog.records if getattr(r, "event", "") == health.UNHEALTHY)
     assert unhealthy.levelno == logging.WARNING
-    assert unhealthy.__dict__["reason"] == "failing"
-    # Logged when it became unhealthy, not again for the later failure.
-    assert unhealthy.__dict__["consecutive_failures"] == 3
+    assert unhealthy.__dict__["reason"] == "overdue"
 
-    all_kinds(migrated_engine, "succeeded", 0)
+    all_kinds(migrated_engine, "failed", 0)
     check()
     check()
     assert events(caplog) == [CollectionHealth.UNHEALTHY, CollectionHealth.RECOVERED]
@@ -284,8 +260,7 @@ def test_unhealthy_and_recovered_are_each_logged_once(
 def test_the_health_check_waits_between_checks(
     migrated_engine: Engine, gitlab_env: None, caplog: pytest.LogCaptureFixture
 ) -> None:
-    for minutes in (20, 15, 10):
-        all_kinds(migrated_engine, "failed", minutes)
+    all_kinds(migrated_engine, "succeeded", 130)
     health = CollectionHealth(migrated_engine, check_every=60, clock=lambda: 0.0)
     caplog.set_level(logging.WARNING, logger="baluarte.integrations.gitlab.jobs")
 

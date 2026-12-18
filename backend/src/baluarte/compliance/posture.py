@@ -323,7 +323,7 @@ def _collection_health(db: Session, context: Context) -> Result:
             report.alert.message,
             {"status": report.status, "reason": report.alert.reason},
         )
-    return Result("met", "Scheduled GitLab collection is succeeding.", {"status": report.status})
+    return Result("met", "Baluarte's worker is collecting on schedule.", {"status": report.status})
 
 
 def _inventory_population(db: Session, context: Context) -> Result:

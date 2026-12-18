@@ -294,7 +294,7 @@ describe("findings list", () => {
     expect(await screen.findByRole("rowheader", { name: "platform/p1" })).toBeInTheDocument();
   });
 
-  it("warns when evaluation is stale", async () => {
+  it("keeps showing results quietly when evaluation is stale", async () => {
     api({
       [EVALUATION_FRESHNESS]: () => json(evaluationFreshness({ status: "stale" })),
       [ALL]: () => page([finding(1)]),
@@ -302,10 +302,9 @@ describe("findings list", () => {
     renderAt("/findings");
 
     expect(
-      await screen.findByText(
-        "These results are not current compliance until an evaluation succeeds again.",
-      ),
+      await screen.findByRole("heading", { name: "Policy evaluation: Showing last results" }),
     ).toBeInTheDocument();
+    expect(screen.queryByText(/not current compliance/)).not.toBeInTheDocument();
   });
 });
 

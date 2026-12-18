@@ -110,10 +110,10 @@ function webhook(configured: boolean, relay: unknown = null) {
 afterEach(() => vi.unstubAllGlobals());
 
 describe("connection health", () => {
-  it("says in one sentence whether a connection works and what to do", () => {
+  it("says in one sentence whether a connection works, with nothing to do when it cannot", () => {
     expect(healthSentence(primary)).toBe("Working: everything was collected on schedule.");
     expect(healthSentence(second)).toBe(
-      "Capabilities collection failed: GitLab returned 401. Use Test connection, then Collect now.",
+      "Showing the last values read. The last capabilities collection did not finish: GitLab returned 401.",
     );
     expect(healthSentence({ ...primary, paused: true })).toMatch(/^Paused/);
   });
@@ -125,7 +125,7 @@ describe("ConnectionsPage", () => {
     renderAt("/connections");
 
     const eu = await screen.findByRole("region", { name: "EU GitLab" });
-    expect(within(eu).getAllByText("Failed")).toHaveLength(2); // the badge and capabilities
+    expect(within(eu).getAllByText("Showing last values")).toHaveLength(2); // badge, capabilities
     expect(within(eu).getByText("Added here")).toBeInTheDocument();
     expect(within(eu).getByText("Every 1 h")).toBeInTheDocument();
     expect(within(eu).getByText("GitLab returned 401")).toBeInTheDocument();

@@ -296,12 +296,12 @@ CONTROLS: tuple[Control, ...] = (
     ),
     Control(
         "collection-health",
-        "GitLab collection is healthy",
+        "GitLab collection is running",
         "Monitoring",
         "check",
-        "Scheduled collection from GitLab is succeeding, so findings reflect GitLab as it is.",
-        "Follow the collection alert on the dashboard: check that Baluarte can reach GitLab, "
-        "that the token is valid and that the worker is running.",
+        "Baluarte's worker collects from GitLab on schedule. A lost connection to GitLab does not "
+        "count against it: results keep being judged on the last values read.",
+        "Check that Baluarte's worker is running.",
         _maps(["CC7.1"], ["A.8.16"], ["CA-7"]),
     ),
     Control(

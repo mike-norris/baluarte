@@ -162,17 +162,20 @@ describe("inventory", () => {
 
     renderAt("/inventory");
 
-    expect(await screen.findByRole("alert")).toHaveTextContent(
-      "The latest collection failed. The inventory below may be out of date.",
-    );
-    expect(screen.getByText("Collection status: Failed")).toBeInTheDocument();
+    expect(
+      await screen.findByText(
+        "The latest collection could not finish. The inventory shows the last values read.",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(screen.getByText("Collection status: Showing last values")).toBeInTheDocument();
     expect(
       screen.getByText(/Last run failed: project discovery failed: GitLab rejected the token/),
     ).toBeInTheDocument();
   });
 
   it.each([
-    ["stale", "the last successful collection is more than 12 hours old"],
+    ["stale", "The last successful collection was more than 12 hours ago"],
     ["never", "No collection has completed yet"],
     ["partial", "some resources could not be confirmed"],
   ] as const)("explains a %s collection", async (status, text) => {

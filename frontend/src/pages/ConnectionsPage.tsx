@@ -431,13 +431,10 @@ export function healthSentence(connection: Connection): string {
     label,
     entry: connection.collections[kind],
   })).find(({ entry }) => entry?.status === "failed");
+  // Facts only: a provider that cannot be reached is retried on schedule, with nothing to do.
   if (failed) {
     const error = failed.entry?.last_run?.error;
-    const next =
-      connection.provider === "gitlab"
-        ? "Use Test connection, then Collect now."
-        : "Check the details, then Collect now.";
-    return `${failed.label} collection failed${error ? `: ${error}` : ""}. ${next}`;
+    return `Showing the last values read. The last ${failed.label.toLowerCase()} collection did not finish${error ? `: ${error}` : ""}.`;
   }
   switch (connection.health) {
     case "fresh":
@@ -446,7 +443,7 @@ export function healthSentence(connection: Connection): string {
       return "Not collected yet: the first collection runs on schedule, or use Collect now.";
     case "stale":
     case "partial":
-      return "Behind: some data is older than its schedule. Collect now, or check the details.";
+      return "Showing the last values read: some data is older than its schedule.";
     default:
       return "Status not known yet.";
   }
