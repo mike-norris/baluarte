@@ -216,11 +216,23 @@ To add one, draw it to the same grid using only `<path d="…">` elements, save 
 `custom-icons/`, and export it from `customIcons.ts`. A test checks that every file has an export
 and draws its paths.
 
-### Still needed
+## Home-screen and app icons
 
-Home-screen and app icons for phones and browsers: an `apple-touch-icon` (180 × 180 PNG), web app
-manifest icons (192 and 512 PNG, plus a maskable version), a PNG favicon fallback (32 × 32) and a
-monochrome pinned-tab mark. These come from the Baluarte mark (`frontend/public/baluarte-mark.svg`).
+Made from the Baluarte mark (`frontend/public/baluarte-mark.svg`) and served from
+`frontend/public/`:
+
+| File | Size | Use |
+| --- | --- | --- |
+| `baluarte-mark.svg` | any | Browser tab icon |
+| `favicon-32.png` | 32 × 32 | Tab icon for browsers without SVG icons |
+| `apple-touch-icon.png` | 180 × 180 | iPhone and iPad home screen, on the dark background |
+| `icon-192.png`, `icon-512.png` | 192, 512 | Android and desktop home screen, transparent |
+| `icon-maskable-512.png` | 512 × 512 | Android adaptive icon: the mark sits inside the safe zone on the dark background |
+
+`manifest.webmanifest` lists the home-screen icons. It keeps `"display": "browser"`, so a
+home-screen shortcut opens Baluarte in the browser as before. Safari's pinned tabs now use the
+tab icon, so there is no separate monochrome mark. If the mark changes, render these again from
+it at 512 px and scale down.
 
 ## Adding an icon
 
