@@ -1,8 +1,9 @@
 import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { RouterProvider, createMemoryRouter } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { whoText, type ChangeRequestPage } from "../api/changeRequests";
+import type { ChangeRequestPage, SavedRequest } from "../api/changeRequests";
 import { routes } from "../routes";
 import { analyst, json, mockApi } from "../test/api";
 import { EVALUATION_FRESHNESS, evaluationFreshness, freshness } from "../test/freshness";
@@ -16,6 +17,8 @@ const page: ChangeRequestPage = {
       change: "Shorten the instance's two-factor authentication grace period to 48 hours or less",
       who: "instance_admin",
       who_scope: "https://gitlab.example.test",
+      who_text: "A GitLab instance administrator",
+      saved: null,
       kind: "setting",
       severity: "high",
       baluarte_fix: false,
@@ -36,6 +39,15 @@ const page: ChangeRequestPage = {
       change: "Set visibility to private or internal",
       who: "project_maintainer",
       who_scope: "",
+      who_text: "A maintainer of each project",
+      saved: {
+        id: 7,
+        state: "sent",
+        sent_via: "export",
+        sent_at: "2026-12-18T10:00:00Z",
+        issue_url: null,
+        new_findings: 1,
+      },
       kind: "setting",
       severity: "high",
       baluarte_fix: true,
@@ -54,6 +66,8 @@ const page: ChangeRequestPage = {
       change: "Past changes reached the default branch without review",
       who: "project_maintainer",
       who_scope: "acme/web",
+      who_text: "A maintainer of acme/web",
+      saved: null,
       kind: "past_activity",
       severity: "high",
       baluarte_fix: false,
@@ -76,16 +90,6 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe("whoText", () => {
-  it("names the person by role and scope", () => {
-    expect(whoText("group_owner", "acme")).toBe("An owner of group acme");
-    expect(whoText("project_maintainer", "")).toBe("A maintainer of each project");
-    expect(whoText("policy_project_maintainer", "acme")).toBe(
-      "A maintainer of group acme's security policy project",
-    );
-  });
-});
-
 describe("ChangeRequestsPage", () => {
   it("lists each change with who makes it, where and what it clears", async () => {
     mockApi({
@@ -93,6 +97,7 @@ describe("ChangeRequestsPage", () => {
       "GET /api/v1/gitlab/freshness": () => json(freshness()),
       [EVALUATION_FRESHNESS]: () => json(evaluationFreshness()),
       "GET /api/v1/change-requests": () => json(page),
+      "GET /api/v1/change-requests/saved?state=active": () => json({ items: [] }),
     });
     const router = createMemoryRouter(routes, { initialEntries: ["/changes-to-request"] });
     render(<RouterProvider router={router} />);
@@ -128,6 +133,71 @@ describe("ChangeRequestsPage", () => {
       "/findings/30",
     );
     expect(screen.getByRole("heading", { name: "Past activity" })).toBeInTheDocument();
+  });
+
+  it("saves a change as a request and copies a saved one as text", async () => {
+    const user = userEvent.setup();
+    const planner = { ...analyst, permissions: [...analyst.permissions, "remediation:plan"] };
+    const saved: SavedRequest = {
+      id: 7,
+      key: "visibility",
+      change: "Set visibility to private or internal",
+      who: "project_maintainer",
+      who_scope: "",
+      who_text: "A maintainer of each project",
+      kind: "setting",
+      severity: "high",
+      clears_on: null,
+      state: "sent",
+      created_at: "2026-12-18T09:00:00Z",
+      created_by: "Ada Lovelace",
+      sent_via: "export",
+      sent_at: "2026-12-18T10:00:00Z",
+      sent_by: "Ada Lovelace",
+      issue_url: null,
+      done_at: null,
+      withdrawn_at: null,
+      withdrawn_by: null,
+      withdraw_note: null,
+      places: page.items[1]?.places ?? [],
+      open_findings: 6,
+      resolved_findings: 0,
+    };
+    const calls = mockApi({
+      "GET /api/v1/auth/me": () => json(planner),
+      "GET /api/v1/gitlab/freshness": () => json(freshness()),
+      [EVALUATION_FRESHNESS]: () => json(evaluationFreshness()),
+      "GET /api/v1/change-requests": () => json(page),
+      "GET /api/v1/change-requests/saved?state=active": () => json({ items: [saved] }),
+      "POST /api/v1/change-requests/saved": () => json(saved),
+      "GET /api/v1/change-requests/saved/7/message": () =>
+        json({ subject: saved.change, body: "Set visibility to private or internal\n\nWho: ..." }),
+      "POST /api/v1/change-requests/saved/7/sent": () => json(saved),
+    });
+    const router = createMemoryRouter(routes, { initialEntries: ["/changes-to-request"] });
+    render(<RouterProvider router={router} />);
+
+    const instance = await screen.findByRole("article", {
+      name: /two-factor authentication grace period/,
+    });
+    await user.click(within(instance).getByRole("button", { name: "Save as request" }));
+    const post = calls.find(
+      (c) => c.url === "/api/v1/change-requests/saved" && c.init?.method === "POST",
+    );
+    expect(post?.init?.body).toBe(JSON.stringify({ key: "two_factor:instance" }));
+
+    const [tracked] = await screen.findAllByRole("article", {
+      name: "Set visibility to private or internal",
+    });
+    if (!tracked) throw new Error("no request card");
+    expect(within(tracked).getByRole("button", { name: /Add 1 new finding/ })).toBeInTheDocument();
+    await user.click(within(tracked).getByRole("button", { name: "Copy as text" }));
+    expect(await screen.findByLabelText("Message")).toHaveValue(
+      "Set visibility to private or internal\n\nWho: ...",
+    );
+    await user.click(screen.getByRole("button", { name: "Copy and mark sent" }));
+    expect(await screen.findByText(/Recorded as sent|Copied and recorded/)).toBeInTheDocument();
+    expect(calls.some((c) => c.url === "/api/v1/change-requests/saved/7/sent")).toBe(true);
   });
 
   it("formats a day in UTC", () => {

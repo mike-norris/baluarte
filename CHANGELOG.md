@@ -9,6 +9,13 @@ the API or the database schema; the release notes say how to upgrade.
 
 ### Added
 
+- **Saved change requests** (M27.2): a change on Changes to request can be saved and followed
+  as a request. "Copy as text" shows a message for an email or chat, saying what, who, why and
+  where, and records it as sent; "Export as CSV" sends several. A request is marked done by the
+  evaluation after all its findings are resolved, and can be withdrawn with a note. For past
+  activity, "Request exceptions until it clears" asks for exceptions ending the day after the
+  findings clear by themselves. Migration 0079; every step audited
+  ([CHANGES_TO_REQUEST.md](docs/CHANGES_TO_REQUEST.md#saved-requests)).
 - **Changes to request** (M27.1, [ADR-0030](docs/architecture/ADR-0030-compliance-officer-platform.md)):
   a new page in Fix groups the open findings by the one change that clears them, and says who
   makes it (an instance administrator, a group owner, a security policy project maintainer, a

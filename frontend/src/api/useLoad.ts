@@ -55,3 +55,21 @@ export function useLoad<T>(key: string, load: (signal: AbortSignal) => Promise<T
     retry,
   };
 }
+
+/**
+ * As ``useLoad``, refetched when ``version`` changes while the last data for ``key`` stays shown,
+ * so a refresh after an action keeps the page, its scroll position and open dialogs.
+ */
+export function useKeptLoad<T>(
+  key: string,
+  version: number,
+  load: (signal: AbortSignal) => Promise<T>,
+): Loaded<T> {
+  const loaded = useLoad(`${key}@${String(version)}`, load);
+  const [kept, setKept] = useState<{ key: string; data: T } | null>(null);
+  if (loaded.data !== undefined && (kept?.key !== key || kept.data !== loaded.data)) {
+    setKept({ key, data: loaded.data });
+  }
+  const data = loaded.data ?? (kept?.key === key ? kept.data : undefined);
+  return { ...loaded, data, loading: data === undefined && loaded.loading };
+}

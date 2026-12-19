@@ -29,6 +29,8 @@ TABLES = {
     "captured_file",
     "change_cursor",
     "change_record",
+    "change_request",
+    "change_request_finding",
     "closed_issue",
     "collection_job",
     "collection_run",
