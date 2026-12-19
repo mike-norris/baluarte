@@ -445,3 +445,65 @@ def requests(rows: Iterable[Facts]) -> list[Request]:
             r.key,
         ),
     )
+
+
+def who_text(who: Who, scope: str) -> str:
+    """Who makes a change, in words; ``scope`` names the group, organization or project."""
+    match who:
+        case "instance_admin":
+            return "A GitLab instance administrator"
+        case "group_owner":
+            return f"An owner of group {scope}" if scope else "A group owner"
+        case "organization_owner":
+            return f"An owner of organization {scope}" if scope else "An organization owner"
+        case "policy_project_maintainer":
+            return (
+                f"A maintainer of group {scope}'s security policy project"
+                if scope
+                else "A maintainer of the group's security policy project"
+            )
+        case "project_maintainer":
+            return f"A maintainer of {scope}" if scope else "A maintainer of each project"
+        case "repository_admin":
+            return f"An admin of {scope}" if scope else "An admin of each repository"
+        case "nobody":
+            return "Nobody"
+
+
+def day_text(day: date) -> str:
+    return f"{day.day} {day:%b %Y}"
+
+
+def finding_ref(finding_id: int, base: str | None) -> str:
+    """A link to a finding when Baluarte's address ``base`` is known, else its number."""
+    return f"{base}/findings/{finding_id}" if base else f"#{finding_id}"
+
+
+def message(request: Request, base: str | None) -> tuple[str, str]:
+    """The subject and plain-text body asking for a request's change; ``base`` is Baluarte's
+    address, for links to the findings, when it is known."""
+    count = request.finding_count
+    lines = [
+        request.change,
+        "",
+        f"Who: {who_text(request.who, request.who_scope)}.",
+        f"Why: {count} open compliance finding{'' if count == 1 else 's'} "
+        f"({request.severity} severity) clear once this is done.",
+    ]
+    if request.kind == "past_activity":
+        lines.append(
+            "These record past changes, which cannot be undone; they clear by themselves"
+            + (f" on {day_text(request.clears_on)}" if request.clears_on else "")
+            + ". The setting below stops new ones."
+        )
+    lines += ["", "Where:"]
+    for place in request.places:
+        lines.append(f"- {place.label}" + (f": {place.url}" if place.url else ""))
+        if place.detail:
+            lines.append(f"  {place.detail}")
+        if place.clears_on and request.kind == "past_activity":
+            lines.append(f"  Clears on {day_text(place.clears_on)}.")
+        found = ", ".join(finding_ref(i, base) for i in sorted(place.finding_ids))
+        lines.append(f"  Finding{'' if len(place.finding_ids) == 1 else 's'}: {found}")
+    lines += ["", "Sent from Baluarte" + (f": {base}/changes-to-request" if base else ".")]
+    return request.change, "\n".join(lines)

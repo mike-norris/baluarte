@@ -43,6 +43,10 @@ OUTCOMES = ("pass", "fail", "unknown", "unsupported", "excepted")
 TARGET_TYPES = ("instance", "group", "project")
 SEVERITIES = ("low", "medium", "high", "critical")
 FINDING_STATES = ("open", "resolved", "excepted")
+# Change requests (M27.2): kinds that ask someone for something, states and how one was sent.
+CHANGE_REQUEST_KINDS = ("setting", "past_activity")
+CHANGE_REQUEST_STATES = ("open", "sent", "done", "withdrawn")
+CHANGE_REQUEST_CHANNELS = ("text", "export", "gitlab_issue", "github_issue")
 EXPORT_STATES = ("queued", "running", "succeeded", "failed")
 ROLES = ("admin", "analyst", "auditor", "manager", "finance")
 RUN_KINDS = (
@@ -5272,3 +5276,74 @@ class DeploymentEnvironment(Base):
     id: Mapped[int] = mapped_column(SmallInteger, primary_key=True)
     environment: Mapped[str] = mapped_column(Text)
     set_at: Mapped[datetime] = utc_now()
+
+
+class ChangeRequest(Base):
+    """A change asked of an administrator, saved from Changes to request (ADR-0030, M27.2).
+
+    ``open`` is saved, ``sent`` has gone out (``sent_via``, latest first), ``done`` was set by an
+    evaluation once none of its findings is open, ``withdrawn`` by a person with a note. The
+    change, who and where are copied when saved, so the request reads as it was sent. One open or
+    sent request per connection and change (``key``).
+    """
+
+    __tablename__ = "change_request"
+    __table_args__ = (
+        Index(
+            "uq_change_request_active",
+            "instance_id",
+            "key",
+            unique=True,
+            postgresql_where=text("state IN ('open', 'sent')"),
+        ),
+        one_of("kind", CHANGE_REQUEST_KINDS),
+        one_of("state", CHANGE_REQUEST_STATES),
+        one_of("sent_via", CHANGE_REQUEST_CHANNELS),
+        CheckConstraint("(sent_via IS NULL) = (sent_at IS NULL)", name="sent_complete"),
+        CheckConstraint("state <> 'sent' OR sent_at IS NOT NULL", name="sent_has_time"),
+        CheckConstraint("(state = 'done') = (done_at IS NOT NULL)", name="done_has_time"),
+        CheckConstraint(
+            "(state = 'withdrawn') = (withdrawn_at IS NOT NULL)"
+            " AND (withdrawn_at IS NULL) = (withdrawn_by_user_id IS NULL)",
+            name="withdrawn_complete",
+        ),
+    )
+
+    id: Mapped[int] = pk()
+    workspace_id: Mapped[int] = mapped_column(ForeignKey("workspace.id"), index=True)
+    instance_id: Mapped[int] = mapped_column(ForeignKey("gitlab_instance.id"), index=True)
+    key: Mapped[str] = mapped_column(Text)
+    change: Mapped[str] = mapped_column(Text)
+    who: Mapped[str] = mapped_column(Text)
+    who_scope: Mapped[str] = mapped_column(Text)
+    kind: Mapped[str] = mapped_column(Text)
+    severity: Mapped[str] = mapped_column(Text)
+    clears_on: Mapped[date | None] = mapped_column(Date)
+    state: Mapped[str] = mapped_column(Text, server_default="open")
+    created_by_user_id: Mapped[int] = mapped_column(ForeignKey("app_user.id"))
+    created_at: Mapped[datetime] = utc_now()
+    sent_via: Mapped[str | None] = mapped_column(Text)
+    sent_by_user_id: Mapped[int | None] = mapped_column(ForeignKey("app_user.id"))
+    sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    issue_url: Mapped[str | None] = mapped_column(Text)
+    done_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    withdrawn_by_user_id: Mapped[int | None] = mapped_column(ForeignKey("app_user.id"))
+    withdrawn_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    withdraw_note: Mapped[str | None] = mapped_column(Text)
+
+
+class ChangeRequestFinding(Base):
+    """A finding a change request clears, with the place it was listed under when saved."""
+
+    __tablename__ = "change_request_finding"
+
+    request_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("change_request.id", ondelete="CASCADE"), primary_key=True
+    )
+    finding_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("finding.id"), primary_key=True, index=True
+    )
+    place: Mapped[str] = mapped_column(Text)
+    url: Mapped[str | None] = mapped_column(Text)
+    detail: Mapped[str | None] = mapped_column(Text)
+    clears_on: Mapped[date | None] = mapped_column(Date)

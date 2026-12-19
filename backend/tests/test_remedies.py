@@ -1,7 +1,7 @@
 from datetime import UTC, date, datetime
 from typing import Any
 
-from baluarte.remedies import Facts, remedy, requests
+from baluarte.remedies import Facts, message, remedy, requests, who_text
 
 GITLAB = "https://gitlab.example.test"
 
@@ -209,3 +209,40 @@ def test_an_unknown_rule_type_is_worded_by_its_evaluation() -> None:
     assert found is not None
     assert found.change == "Reason from the evaluation."
     assert found.url == f"{GITLAB}/acme/web"
+
+
+def test_who_is_named_by_role_and_scope() -> None:
+    assert who_text("group_owner", "acme") == "An owner of group acme"
+    assert who_text("project_maintainer", "") == "A maintainer of each project"
+    assert who_text("instance_admin", GITLAB) == "A GitLab instance administrator"
+
+
+def test_a_message_says_what_who_why_and_where() -> None:
+    (request,) = requests([two_factor(1, "acme/web"), two_factor(2, "acme/api")])
+
+    subject, body = message(request, "https://baluarte.example.test")
+
+    assert subject == request.change
+    assert body.splitlines()[:4] == [
+        request.change,
+        "",
+        "Who: A GitLab instance administrator.",
+        "Why: 2 open compliance findings (high severity) clear once this is done.",
+    ]
+    assert (
+        "https://baluarte.example.test/findings/1, https://baluarte.example.test/findings/2" in body
+    )
+    assert body.endswith("Sent from Baluarte: https://baluarte.example.test/changes-to-request")
+
+
+def test_a_past_activity_message_says_when_it_clears() -> None:
+    newest = datetime(2026, 12, 1, tzinfo=UTC)
+    (request,) = requests(
+        [facts("gitlab.change.reviewed", expected={"window_days": 90}, newest_failure=newest)]
+    )
+
+    _, body = message(request, None)
+
+    assert "cannot be undone; they clear by themselves on 2 Mar 2027." in body
+    assert "  Finding: #1" in body
+    assert body.endswith("Sent from Baluarte.")

@@ -32,6 +32,22 @@ Findings whose remedies are the same change are one request: an instance setting
 - An `unknown` result on a project that is `missing` is **not a problem**: its findings close by themselves after three project discoveries miss it ([EVALUATION.md](EVALUATION.md#removed-projects)). Other `unknown` results ask for nothing and are counted as `cannot_tell`.
 - Requests are ordered: settings, then past activity, then not a problem; within each, the worst severity and the most findings first.
 
+## Saved requests
+
+Roadmap M27.2. A change worth following is saved as a request (`POST /api/v1/change-requests/saved` with its `key`; `remediation:plan`, held by administrators and analysts). Saving copies the change, who and where, with the findings it clears, so the request reads as it was sent (migration 0079, tables `change_request` and `change_request_finding`).
+
+- **States.** `open` (saved), `sent`, `done` and `withdrawn`. One open or sent request per connection and change; saving the change again adds the findings that appeared since ("Add new findings").
+- **Sending.**
+  - *As text:* the request's message (`GET …/saved/{id}/message`) says what to change, who makes it, why (how many findings, how severe), and where, with provider links and links to the findings when Baluarte's public address is set. "Copy as text" shows it, copies it, and records it as sent (`POST …/saved/{id}/sent`, `via: text`).
+  - *In an export:* `POST …/saved/export` returns the listed open and sent requests as CSV, one row per place; open ones among them are recorded as sent by export, and sent ones keep how they were sent. Cells a spreadsheet would read as formulas start with an apostrophe.
+  - Sending again records the latest way.
+- **Done.** After each successful evaluation, a request whose findings are all resolved is marked done. An excepted finding keeps it open: an exception is not a fix.
+- **Withdrawn.** With a note of 10 to 2,000 characters; it stays in history and its findings stay open.
+- **Exceptions until past activity clears.** For a past-activity request, "Request exceptions until it clears" asks for an exception to each rule and project of its open findings, ending the day after they clear by themselves (`POST …/saved/{id}/exceptions`; `exception:request`). Each needs someone else's approval, like any exception. Projects and rules that already have one, or whose clearing date is unknown or more than 365 days ahead, are skipped and listed with the reason.
+- **History.** Every step is an audit event: `change_request.saved`, `.extended`, `.sent`, `.withdrawn` and `.done` (by `system:change-requests`).
+- **Lists.** `GET /api/v1/change-requests/saved?state=active|done|withdrawn` lists them, newest first, with how many of their findings are resolved. On the page, each change shows its saved request, and **Saved requests** below lists them.
+- **Phones.** Requests are read on a phone and acted on from a larger screen.
+
 ## Next
 
-M27.2 sends requests (copied as text, exported, or opened as a GitLab issue through the issue write switch), records their status, and marks them done when their findings pass.
+M27.2 continues with requests opened as GitLab issues through the issue write switch, then GitHub issues.

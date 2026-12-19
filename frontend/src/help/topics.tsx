@@ -1384,6 +1384,13 @@ export const helpTopics: readonly HelpTopic[] = [
           Where Baluarte can make a change itself, such as making a project private or protecting a
           default branch, the change links to <Link to="/fixes">Fixes</Link>.
         </p>
+        <p>
+          Save a change to follow it as a request. &quot;Copy as text&quot; shows a message for an
+          email or chat and records that it was sent; &quot;Export as CSV&quot; sends several at
+          once. A request is done once every finding it lists is resolved, which the next evaluation
+          after the change shows. For past activity, &quot;Request exceptions until it clears&quot;
+          asks for exceptions that end the day after the findings clear by themselves.
+        </p>
       </>
     ),
   },

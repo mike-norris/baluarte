@@ -1,20 +1,23 @@
 import { IconCircleCheck } from "@tabler/icons-react";
+import { useState } from "react";
 import { Link } from "react-router";
 
 import {
   getChangeRequests,
   kindLabels,
-  whoText,
   type ChangeRequest,
   type RequestKind,
   type RequestPlace,
 } from "../api/changeRequests";
 import { providerLabels } from "../api/connections";
-import { useLoad } from "../api/useLoad";
+import { useKeptLoad } from "../api/useLoad";
 import { currentProvider } from "../api/workspace";
+import { CAN_SEND, RequestActions, savedText } from "../changeRequests/RequestActions";
+import { SavedRequests } from "../changeRequests/SavedRequests";
 import { ErrorMessage } from "../components/ErrorMessage";
 import { SeverityBadge } from "../findings/badges";
 import { plural } from "../plural";
+import { CapabilityGate, LARGER_SCREEN } from "../ui/CapabilityGate";
 import { EmptyState } from "../ui/EmptyState";
 import { ExternalLink } from "../ui/ExternalLink";
 import { Loading } from "../ui/Loading";
@@ -86,7 +89,7 @@ function PlaceList({ places, className }: { places: RequestPlace[]; className: s
   );
 }
 
-function RequestCard({ request }: { request: ChangeRequest }) {
+function RequestCard({ request, onChanged }: { request: ChangeRequest; onChanged: () => void }) {
   const shown = request.places.slice(0, SHOWN);
   const folded = request.places.slice(SHOWN);
   const places = request.places.length;
@@ -101,7 +104,7 @@ function RequestCard({ request }: { request: ChangeRequest }) {
         </div>
         <dl className="row mb-2 small">
           <dt className="col-sm-3">Who</dt>
-          <dd className="col-sm-9">{whoText(request.who, request.who_scope)}</dd>
+          <dd className="col-sm-9">{request.who_text}</dd>
           <dt className="col-sm-3">Clears</dt>
           <dd className="col-sm-9">
             {plural(request.finding_count, "finding")}
@@ -109,6 +112,18 @@ function RequestCard({ request }: { request: ChangeRequest }) {
             {request.clears_on && ` by ${formatDay(request.clears_on)}`}
             <span className="text-secondary">{` · ${kindLabels[request.kind]}`}</span>
           </dd>
+          {request.saved && (
+            <>
+              <dt className="col-sm-3">Request</dt>
+              <dd className="col-sm-9">
+                {`Request ${String(request.saved.id)}: ${savedText(
+                  request.saved.state,
+                  request.saved.sent_via,
+                  request.saved.sent_at,
+                )}`}
+              </dd>
+            </>
+          )}
         </dl>
         <PlaceList places={shown} className="mb-0" />
         {folded.length > 0 && (
@@ -122,6 +137,14 @@ function RequestCard({ request }: { request: ChangeRequest }) {
             Baluarte can make this change itself: <Link to="/fixes">plan a fix</Link>.
           </p>
         )}
+        {request.kind !== "not_a_problem" && (
+          <RequestActions
+            changeKey={request.key}
+            saved={request.saved && { ...request.saved, kind: request.kind }}
+            newFindings={request.saved?.new_findings ?? 0}
+            onChanged={onChanged}
+          />
+        )}
       </div>
     </article>
   );
@@ -129,7 +152,11 @@ function RequestCard({ request }: { request: ChangeRequest }) {
 
 /** Open findings as the changes that clear them: what, who and where (ADR-0030). */
 export function ChangeRequestsPage() {
-  const loaded = useLoad("change-requests", (signal) => getChangeRequests(signal));
+  const [version, setVersion] = useState(0);
+  const changed = () => {
+    setVersion((current) => current + 1);
+  };
+  const loaded = useKeptLoad("change-requests", version, (signal) => getChangeRequests(signal));
   const provider = providerLabels[currentProvider()] ?? "GitLab";
   const items = loaded.data?.items ?? [];
   const asks = items.filter((request) => request.kind !== "not_a_problem");
@@ -160,6 +187,15 @@ export function ChangeRequestsPage() {
               </>
             )}
           </p>
+          <CapabilityGate
+            capability="write"
+            permission={CAN_SEND}
+            fallback={
+              <p className="text-secondary small">{`Saving and sending requests: ${LARGER_SCREEN.toLowerCase()}`}</p>
+            }
+          >
+            {null}
+          </CapabilityGate>
           {items.length === 0 && (
             <EmptyState title="Nothing to request" icon={IconCircleCheck}>
               Every open finding is either passing or waiting to be judged.
@@ -175,11 +211,12 @@ export function ChangeRequestsPage() {
                 </h2>
                 <p className="text-secondary">{section.intro}</p>
                 {inSection.map((request) => (
-                  <RequestCard key={request.key} request={request} />
+                  <RequestCard key={request.key} request={request} onChanged={changed} />
                 ))}
               </section>
             );
           })}
+          <SavedRequests version={version} onChanged={changed} />
         </>
       )}
     </section>

@@ -14,6 +14,7 @@ from sqlalchemy import Engine, and_, exists, func, or_, select, update
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
+from baluarte import change_requests
 from baluarte.configuration.store import secret_stored
 from baluarte.connections import (
     CONNECTION,
@@ -255,6 +256,7 @@ def evaluate_all(
     if before is not None:
         _notify_new_findings(engine, run_id, instance_id, before)
     _propose_drift_fixes(engine, instance_id)
+    _close_done_requests(engine, instance_id)
     return run_id, tally
 
 
@@ -280,6 +282,19 @@ def _propose_drift_fixes(engine: Engine, instance_id: int) -> None:
             instance_id,
             type(exc).__name__,
         )
+
+
+def _close_done_requests(engine: Engine, instance_id: int) -> None:
+    """Mark done the change requests whose findings are all resolved. A failure never fails the
+    evaluation; the next run tries again."""
+    try:
+        with Session(engine) as db:
+            done = change_requests.close_done(db, instance_id)
+            db.commit()
+            if done:
+                logger.info("change requests done: %s", done)
+    except Exception as exc:
+        logger.warning("change requests not closed (%s)", type(exc).__name__)
 
 
 def _open_findings(db: Session, instance_id: int) -> set[int] | None:
