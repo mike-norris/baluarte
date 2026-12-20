@@ -124,6 +124,12 @@ export function getMessage(
 export interface IssueWrites {
   available: boolean;
   reason: string | null;
+  provider: "gitlab" | "github" | null;
+}
+
+/** "GitLab" or "GitHub": where requests open issues on the connection in use. */
+export function issueProvider(writes: IssueWrites | null): string {
+  return writes?.provider === "github" ? "GitHub" : "GitLab";
 }
 
 export function getIssueWrites(signal?: AbortSignal): Promise<IssueWrites> {

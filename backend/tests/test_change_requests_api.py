@@ -252,6 +252,7 @@ def test_a_request_opens_one_gitlab_issue_with_its_message(
     assert client.get("/api/v1/change-requests/issues").json() == {
         "available": True,
         "reason": None,
+        "provider": "gitlab",
     }
 
     response = client.post(

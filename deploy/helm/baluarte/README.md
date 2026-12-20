@@ -97,6 +97,7 @@ For evaluation only, `--set devDatabase.enabled=true` runs a single PostgreSQL p
 | `github.writes` | `false` | Allow approved fixes for findings to be applied to GitHub through the connection's App, once its Administration permission is Read and write (docs/GITHUB_FIXES.md) |
 | `github.templateWrites` | `false` | Allow approved change sets to be applied to GitHub through the same App (docs/GITHUB_CHANGE_SETS.md) |
 | `github.labelWrites` | `false` | Allow approved label plans to be applied to GitHub through the same App, which needs Issues Read and write (docs/GITHUB_CHANGE_SETS.md) |
+| `github.issueWrites` | `false` | Allow change requests to be opened as GitHub issues through the same App, which needs Issues Read and write (docs/CHANGES_TO_REQUEST.md) |
 | `gitlab.templateWrites` | `false` | Allow approved template change sets to be applied to GitLab with their own write token, entered in the web UI (docs/CONFIGURATION_TEMPLATES.md) |
 | `timeTracking.perPerson` | `true` | Show time per person to managers and administrators; `false` shows only totals (docs/TIME_TRACKING.md) |
 | `networkPolicy.enabled` | `true` | NetworkPolicies so that only the web pod accepts connections from outside the release (needs a CNI that enforces them) |

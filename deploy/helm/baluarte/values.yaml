@@ -244,6 +244,9 @@ github:
   # Allow approved label plans to be applied to GitHub through the same App, once its Issues
   # permission is Read and write (docs/GITHUB_CHANGE_SETS.md). Separate from gitlab.labelWrites.
   labelWrites: false
+  # Allow change requests to be opened as GitHub issues through the same App, once its Issues
+  # permission is Read and write (docs/CHANGES_TO_REQUEST.md). Separate from gitlab.issueWrites.
+  issueWrites: false
 
 # Time tracking (docs/TIME_TRACKING.md). perPerson false hides time per person everywhere:
 # only totals are shown.

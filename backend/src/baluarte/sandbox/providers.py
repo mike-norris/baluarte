@@ -451,7 +451,7 @@ def _timelog(
 
 
 class FictionalGitLab:
-    """Tidewater Ledger's GitLab, read-only."""
+    """Tidewater Ledger's GitLab, read-only but for change request issues."""
 
     def __init__(self, now: datetime) -> None:
         self.now = now
@@ -993,7 +993,7 @@ def github_repos() -> list[GitHubRepo]:
 
 
 class FictionalGitHub:
-    """Tidewater Ledger's GitHub organization, read-only."""
+    """Tidewater Ledger's GitHub organization, read-only but for change request issues."""
 
     def __init__(self, now: datetime) -> None:
         self.now = now
@@ -1006,6 +1006,23 @@ class FictionalGitHub:
     @property
     def transport(self) -> httpx.MockTransport:
         return httpx.MockTransport(self.handle)
+
+    def open_issue(self, name: str, request: httpx.Request) -> httpx.Response:
+        """A change request opened as an issue. Nothing is kept; the number comes from the title."""
+        repo = self.repos.get(name)
+        if repo is None:
+            return _json({"message": "Not Found"}, 404)
+        title = str(json.loads(request.content or b"{}").get("title", ""))
+        number = 500 + int(hashlib.sha256(title.encode()).hexdigest()[:4], 16) % 400
+        return _json(
+            {
+                "id": 80000 + number,
+                "number": number,
+                "title": title,
+                "html_url": f"{GITHUB_URL}/{name}/issues/{number}",
+            },
+            201,
+        )
 
     def repo(self, r: GitHubRepo) -> dict[str, Any]:
         def status(on: bool) -> dict[str, str]:
@@ -1088,6 +1105,9 @@ class FictionalGitHub:
         ]
 
     def handle(self, request: httpx.Request) -> httpx.Response:
+        opened = re.fullmatch(rf"/repos/{GITHUB_ORGANIZATION}/([^/]+)/issues", request.url.path)
+        if request.method == "POST" and opened:
+            return self.open_issue(opened[1], request)
         if request.method != "GET":
             return _json({"message": "Not Found"}, 404)
         answer = self.route(request.url.path, request.url.params)

@@ -67,8 +67,9 @@ you, is in [COMPLIANCE.md](COMPLIANCE.md).
    raise it, and turn the switch on, only while you apply fixes from Baluarte
    ([GITHUB_FIXES.md](GITHUB_FIXES.md)). Change sets on GitHub (`BALUARTE_GITHUB_TEMPLATE_WRITES`)
    use the same permission behind their own switch, and label plans on GitHub
-   (`BALUARTE_GITHUB_LABEL_WRITES`) need the App's Issues permission at Read and write
-   ([GITHUB_CHANGE_SETS.md](GITHUB_CHANGE_SETS.md)).
+   (`BALUARTE_GITHUB_LABEL_WRITES`) and change requests opened as GitHub issues
+   (`BALUARTE_GITHUB_ISSUE_WRITES`) need the App's Issues permission at Read and write
+   ([GITHUB_CHANGE_SETS.md](GITHUB_CHANGE_SETS.md), [CHANGES_TO_REQUEST.md](CHANGES_TO_REQUEST.md#github-issues)).
 6. **Map roles to dedicated identity provider groups**, and keep the admin group small. Review its
    membership at least quarterly; the operating profile's `access-review` attestation records it.
 7. **Leave development mode off.** `BALUARTE_DEVELOPMENT_MODE=true` lets one person decide their

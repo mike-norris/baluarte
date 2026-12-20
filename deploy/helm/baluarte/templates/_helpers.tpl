@@ -357,7 +357,8 @@ https://{{ .Values.ingress.host }}
 
 {{/* API and worker: whether approved label, issue and remediation plans and template change
 sets may be applied (docs/LABELS.md, docs/TIME_TRACKING.md, docs/REMEDIATION.md,
-docs/CONFIGURATION_TEMPLATES.md), and fixes on GitHub (docs/GITHUB_FIXES.md). */}}
+docs/CONFIGURATION_TEMPLATES.md), fixes on GitHub (docs/GITHUB_FIXES.md), and change requests
+opened as issues (docs/CHANGES_TO_REQUEST.md). */}}
 {{- define "baluarte.labelWritesEnv" -}}
 - name: BALUARTE_LABEL_WRITES
   value: {{ ternary "true" "false" (eq (toString .Values.gitlab.labelWrites) "true") | quote }}
@@ -373,6 +374,8 @@ docs/CONFIGURATION_TEMPLATES.md), and fixes on GitHub (docs/GITHUB_FIXES.md). */
   value: {{ ternary "true" "false" (eq (toString (dig "templateWrites" false (.Values.github | default dict))) "true") | quote }}
 - name: BALUARTE_GITHUB_LABEL_WRITES
   value: {{ ternary "true" "false" (eq (toString (dig "labelWrites" false (.Values.github | default dict))) "true") | quote }}
+- name: BALUARTE_GITHUB_ISSUE_WRITES
+  value: {{ ternary "true" "false" (eq (toString (dig "issueWrites" false (.Values.github | default dict))) "true") | quote }}
 {{- end }}
 
 {{/* Worker: the largest issue attachment captured as evidence (docs/ISSUE_REGISTER.md). */}}

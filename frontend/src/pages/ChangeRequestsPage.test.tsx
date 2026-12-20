@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { RouterProvider, createMemoryRouter } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import type { ChangeRequestPage, SavedRequest } from "../api/changeRequests";
+import { issueProvider, type ChangeRequestPage, type SavedRequest } from "../api/changeRequests";
 import { routes } from "../routes";
 import { analyst, json, mockApi } from "../test/api";
 import { EVALUATION_FRESHNESS, evaluationFreshness, freshness } from "../test/freshness";
@@ -100,7 +100,11 @@ describe("ChangeRequestsPage", () => {
       "GET /api/v1/change-requests": () => json(page),
       "GET /api/v1/change-requests/saved?state=active": () => json({ items: [] }),
       "GET /api/v1/change-requests/issues": () =>
-        json({ available: false, reason: "Opening GitLab issues is switched off." }),
+        json({
+          available: false,
+          reason: "Opening GitLab issues is switched off.",
+          provider: "gitlab",
+        }),
     });
     const router = createMemoryRouter(routes, { initialEntries: ["/changes-to-request"] });
     render(<RouterProvider router={router} />);
@@ -177,7 +181,8 @@ describe("ChangeRequestsPage", () => {
       "GET /api/v1/change-requests/saved/7/message": () =>
         json({ subject: saved.change, body: "Set visibility to private or internal\n\nWho: ..." }),
       "POST /api/v1/change-requests/saved/7/sent": () => json(saved),
-      "GET /api/v1/change-requests/issues": () => json({ available: true, reason: null }),
+      "GET /api/v1/change-requests/issues": () =>
+        json({ available: true, reason: null, provider: "gitlab" }),
       "POST /api/v1/change-requests/saved/7/issue": () =>
         json({
           ...saved,
@@ -224,6 +229,12 @@ describe("ChangeRequestsPage", () => {
       "href",
       "https://gitlab.example.test/acme/p1/-/issues/9",
     );
+  });
+
+  it("names where issues are opened by the connection's provider", () => {
+    expect(issueProvider({ available: true, reason: null, provider: "github" })).toBe("GitHub");
+    expect(issueProvider({ available: true, reason: null, provider: "gitlab" })).toBe("GitLab");
+    expect(issueProvider(null)).toBe("GitLab");
   });
 
   it("formats a day in UTC", () => {

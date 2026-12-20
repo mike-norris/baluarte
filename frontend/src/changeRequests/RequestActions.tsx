@@ -3,6 +3,7 @@ import { createContext, useContext, useState, type FormEvent } from "react";
 import {
   channelLabels,
   getMessage,
+  issueProvider,
   markSentAsText,
   openIssue,
   requestExceptions,
@@ -206,7 +207,7 @@ function NoteDialog({
   );
 }
 
-/** Whether requests can be opened as GitLab issues here; provided once by the page. */
+/** Whether requests can be opened as issues here; provided once by the page. */
 export const IssueWritesContext = createContext<IssueWrites | null>(null);
 
 function IssueDialog({
@@ -219,6 +220,8 @@ function IssueDialog({
   onClose: (opened: boolean) => void;
 }) {
   const csrf = useCsrf();
+  const provider = issueProvider(useContext(IssueWritesContext));
+  const place = provider === "GitHub" ? "repository" : "project";
   const [project, setProject] = useState<PickerOption[]>(
     suggested ? [{ value: suggested, label: suggested }] : [],
   );
@@ -242,7 +245,7 @@ function IssueDialog({
   return (
     <Dialog
       open
-      title="Open as GitLab issue"
+      title={`Open as ${provider} issue`}
       onClose={() => {
         onClose(opened !== null);
       }}
@@ -256,17 +259,17 @@ function IssueDialog({
         <form onSubmit={(event) => void send(event)}>
           <p className="text-secondary">
             Opens one issue whose title is the change and whose description is the request&apos;s
-            message, in the project where the people who make the change will see it.
+            message, in the {place} where the people who make the change will see it.
           </p>
           <div className="mb-3">
             <Picker
-              label="Project"
+              label={provider === "GitHub" ? "Repository" : "Project"}
               search={searchProjects}
               selected={project}
               onChange={setProject}
             />
           </div>
-          <SubmitButton busy={busy} reason={chosen ? null : "Choose a project."}>
+          <SubmitButton busy={busy} reason={chosen ? null : `Choose a ${place}.`}>
             Open issue
           </SubmitButton>
           {error && (
@@ -365,7 +368,7 @@ export function RequestActions({
                 }}
               >
                 <Icon icon={ACTION_ICONS.send} size="md" inButton />
-                Open as GitLab issue
+                {`Open as ${issueProvider(issues)} issue`}
               </button>
             )}
             {newFindings > 0 && changeKey && (
