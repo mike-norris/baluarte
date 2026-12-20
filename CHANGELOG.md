@@ -9,6 +9,12 @@ the API or the database schema; the release notes say how to upgrade.
 
 ### Added
 
+- **Our controls** (M27.3): the organization's own control catalogue, by its own IDs and names,
+  with an owner and how often each is checked. A control is met when every result of the
+  baseline rules chosen for it passes; the SOC 2, ISO 27001 and NIST 800-53 controls it maps to
+  are a crosswalk that never changes its status. Every change adds a version; changing what
+  counts as met needs a justification and, where review is required, someone else's approval
+  ([OWN_CONTROLS.md](docs/OWN_CONTROLS.md)).
 - **Change requests as GitHub issues** (M27.2): on a GitHub connection, "Open as GitHub issue"
   opens one issue in a repository you choose through the connection's App, with a token narrowed
   to Issues write on that repository. Behind its own switch, `BALUARTE_GITHUB_ISSUE_WRITES` (Helm

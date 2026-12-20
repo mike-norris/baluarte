@@ -12,6 +12,7 @@ import {
   type MappingChangeRequest,
   type MappingChangeState,
 } from "../api/controls";
+import type { OwnControlFields } from "../api/ownControls";
 import type { Person } from "../api/policies";
 import { personText } from "../policies/format";
 import {
@@ -41,6 +42,10 @@ export function frameworkLabel(framework: string): string {
   return frameworkLabels[framework as FrameworkId] ?? framework;
 }
 
+export function frameworkControlLabel(framework: string, controlId: string): string {
+  return `${frameworkLabel(framework)} ${controlId}`;
+}
+
 export const statusLabels: Record<ControlStatus, string> = {
   met: "Met",
   not_met: "Not met",
@@ -48,7 +53,7 @@ export const statusLabels: Record<ControlStatus, string> = {
   no_results: "No results",
   not_covered: "Not covered",
   not_applicable: "Not applicable",
-  manual: "Met outside GitLab",
+  manual: "Met outside Baluarte",
   review_overdue: "Review overdue",
 };
 
@@ -60,7 +65,7 @@ export const statusMeaning: Record<ControlStatus, string> = {
   no_results: "Rules are mapped, but no baseline in force has a rule of a mapped type.",
   not_covered: "No rule type counts toward this control. Map one, or record how it is met.",
   not_applicable: "The organization has recorded that this control is out of scope.",
-  manual: "The organization has recorded that this control is met outside GitLab.",
+  manual: "The organization has recorded that this control is met outside Baluarte.",
   review_overdue:
     "The organization's record that this control is out of scope or met elsewhere has passed its review date, so it no longer counts.",
 };
@@ -99,11 +104,25 @@ export function ruleTypeLabel(ruleType: string): string {
   return ruleTypeLabels[ruleType] ?? ruleType;
 }
 
+/** How an own control is met, in words: its rules, or its record of being met elsewhere. */
+export function decidedBy(version: OwnControlFields): string {
+  if (version.status_kind === "manual") return "Met outside Baluarte";
+  if (version.status_kind === "not_applicable") return "Not applicable";
+  if (version.rule_types.length === 0) return "No rules yet";
+  return version.rule_types.map(ruleTypeLabel).join(", ");
+}
+
+export function frameworkText(version: OwnControlFields): string {
+  return version.framework_controls
+    .map((ref) => frameworkControlLabel(ref.framework, ref.control_id))
+    .join(", ");
+}
+
 export const kindLabels: Record<MappingChangeKind, string> = {
   map: "Map a rule type",
   unmap: "Remove a built-in mapping",
   not_applicable: "Mark not applicable",
-  manual: "Record as met outside GitLab",
+  manual: "Record as met outside Baluarte",
   withdraw: "Withdraw a change",
 };
 
@@ -126,7 +145,7 @@ export function mappingChangeText(change: MappingChange): string {
     case "not_applicable":
       return `Mark ${control} not applicable`;
     case "manual":
-      return `Record ${control} as met outside GitLab`;
+      return `Record ${control} as met outside Baluarte`;
     case "withdraw":
       return change.supersedes_id === null
         ? `Withdraw an earlier change to ${control}`

@@ -1018,6 +1018,39 @@ export const helpTopics: readonly HelpTopic[] = [
     ),
   },
   {
+    slug: "own-controls",
+    title: "Our controls",
+    summary: "Your organization's own controls, the rules that decide them and their status.",
+    group: "Policies and findings",
+    paths: ["/own-controls"],
+    body: (
+      <>
+        <p>
+          <Link to="/own-controls">Our controls</Link> keeps your organization&apos;s own control
+          catalogue, by your own IDs and names, with an owner and how often each is checked.
+        </p>
+        <ul>
+          <li>
+            A control is <strong>met</strong> when every result of the baseline rules you chose for
+            it passes or is excepted, the same way framework controls are judged. Without rules it
+            is <strong>not covered</strong>, unless you record that it is met outside Baluarte or
+            not applicable, with a review date.
+          </li>
+          <li>
+            The SOC 2, ISO 27001 and NIST 800-53 controls you map it to are a crosswalk for reports
+            and exports. They never change whether your control is met.
+          </li>
+          <li>
+            Every change adds a version; nothing is overwritten. Changing which rules decide a
+            control, how it is met, or retiring it needs a reason and, where review is required,
+            someone else&apos;s approval. Names, descriptions, owners and how often it is checked
+            change at once.
+          </li>
+        </ul>
+      </>
+    ),
+  },
+  {
     slug: "controls",
     title: "Controls",
     summary: "SOC 2, ISO 27001 and NIST 800-53 controls, and how rules support them.",

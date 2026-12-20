@@ -96,13 +96,13 @@ describe("controls page", () => {
     expect(rows[0]).toHaveTextContent("9 pass, 3 fail, 1 unknown");
     expect(rows[1]).toHaveTextContent("Not covered");
     expect(rows[1]).toHaveTextContent("None");
-    expect(rows[2]).toHaveTextContent("Met outside GitLab");
+    expect(rows[2]).toHaveTextContent("Met outside Baluarte");
     expect(rows[2]).toHaveTextContent("Organization");
     expect(within(rows[0] as HTMLElement).getByRole("link", { name: "CC8.1" })).toHaveAttribute(
       "href",
       "/controls/soc2/CC8.1",
     );
-    expect(screen.getByText(/1 not met, 1 not covered, 1 met outside gitlab/)).toHaveTextContent(
+    expect(screen.getByText(/1 not met, 1 not covered, 1 met outside baluarte/)).toHaveTextContent(
       "mapping version 2026.11",
     );
     expect(screen.getByText(/Not a certification: your auditor decides/)).toBeInTheDocument();
@@ -430,16 +430,16 @@ describe("control detail", () => {
     });
     renderAt("/controls/soc2/CC6.1");
 
-    const decision = await screen.findByRole("region", { name: "Met outside GitLab" });
+    const decision = await screen.findByRole("region", { name: "Met outside Baluarte" });
     expect(decision).toHaveTextContent("Quarterly access reviews in the identity provider.");
     expect(decision).toHaveTextContent("Access review records");
     expect(decision).toHaveTextContent("2027-06-30");
     expect(screen.queryByRole("button", { name: "Mark not applicable" })).not.toBeInTheDocument();
 
-    await user.click(screen.getByRole("button", { name: "Withdraw “met outside GitLab”" }));
+    await user.click(screen.getByRole("button", { name: "Withdraw “met outside Baluarte”" }));
     const form = screen.getByRole("form", { name: "Withdraw a change: SOC 2 CC6.1" });
     expect(form).toHaveTextContent(
-      "Withdraws change 12: records the control as met outside GitLab.",
+      "Withdraws change 12: records the control as met outside Baluarte.",
     );
     await user.type(
       within(form).getByLabelText("Justification"),

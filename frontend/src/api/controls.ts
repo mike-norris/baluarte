@@ -49,7 +49,7 @@ export interface MappedRule {
   justification?: string | null;
 }
 
-/** The active change that marks a control not applicable or met outside GitLab. */
+/** The active change that marks a control not applicable or met outside Baluarte. */
 export interface ControlChangeRef {
   id: number;
   kind: "not_applicable" | "manual";
@@ -247,8 +247,8 @@ export const refusalReasons: Record<string, string> = {
   not_default: "only a pair from the built-in mapping can be removed",
   not_a_default_pair: "only a pair from the built-in mapping can be removed",
   not_mapped: "that rule type does not count toward this control",
-  status_exists: "the control is already marked not applicable or met outside GitLab",
-  control_status_exists: "the control is already marked not applicable or met outside GitLab",
+  status_exists: "the control is already marked not applicable or met outside Baluarte",
+  control_status_exists: "the control is already marked not applicable or met outside Baluarte",
   review_by_required: "a review date is required",
   review_by_past: "the review date must be in the future",
   review_by_too_far: "the review date must be at most 365 days ahead",

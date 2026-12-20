@@ -26,6 +26,7 @@ import {
   IconHome,
   IconInbox,
   IconLayoutDashboard,
+  IconListCheck,
   IconListDetails,
   IconMailForward,
   IconPaperclip,
@@ -313,6 +314,13 @@ export const navItems: readonly NavItem[] = [
     cluster: "Baselines",
     icon: IconGitPullRequest,
     section: false,
+  },
+  {
+    path: "/own-controls",
+    label: "Our controls",
+    description: "Your organization's own controls, the rules that decide them and their status.",
+    group: "Audit",
+    icon: IconListCheck,
   },
   {
     path: "/controls",

@@ -28,6 +28,8 @@ OPEN_STATES = ("proposed", "active")
 # How far ahead a not-applicable or manual control may be set for review.
 MAX_REVIEW_DAYS = 365
 
+ReviewReason = Literal["review_by_required", "review_by_past", "review_by_too_far"]
+
 # Why a change cannot be made, as API reason codes.
 Reason = Literal[
     "control_unknown",
@@ -130,7 +132,7 @@ def conflicts(db: Session, proposal: Proposal, exclude: int | None = None) -> li
         current = [o for o in others if o.kind in STATUS_KINDS and o.id != proposal.supersedes_id]
         if current:
             reasons.append("status_exists")
-        reasons.extend(_review_by_conflicts(db, proposal.review_by))
+        reasons.extend(review_by_conflicts(db, proposal.review_by))
     return reasons
 
 
@@ -156,7 +158,7 @@ def _supersede_conflicts(db: Session, proposal: Proposal, exclude: int | None) -
     return reasons
 
 
-def _review_by_conflicts(db: Session, review_by: date | None) -> list[Reason]:
+def review_by_conflicts(db: Session, review_by: date | None) -> list[ReviewReason]:
     if review_by is None:
         return ["review_by_required"]
     today: date = db.execute(select(func.current_date())).scalar_one()

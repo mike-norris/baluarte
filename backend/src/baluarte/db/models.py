@@ -97,6 +97,21 @@ MAX_JUSTIFICATION = 2000
 SCOPE_TARGET_TYPES = ("project", "group", "personal_namespaces")
 SCOPE_EXCLUSION_STATES = ("proposed", "active", "rejected", "ended")
 MAX_EVIDENCE_REF = 500
+# The organization's own controls (ADR-0030, M27.3).
+OWN_CONTROL_FREQUENCIES = (
+    "continuous",
+    "weekly",
+    "monthly",
+    "quarterly",
+    "semiannual",
+    "annual",
+)
+OWN_CONTROL_STATUS_KINDS = ("manual", "not_applicable")
+OWN_CONTROL_STATES = ("proposed", "active", "rejected", "superseded")
+MAX_OWN_CONTROL_KEY = 64
+MAX_OWN_CONTROL_NAME = 200
+MAX_OWN_CONTROL_DESCRIPTION = 4000
+MAX_OWN_CONTROL_OWNER = 200
 # Longest a compliance exception may last, from its request, and the length of its texts.
 MAX_COMPLIANCE_EXCEPTION_DAYS = 365
 MIN_STATEMENT = 10
@@ -5347,3 +5362,104 @@ class ChangeRequestFinding(Base):
     url: Mapped[str | None] = mapped_column(Text)
     detail: Mapped[str | None] = mapped_column(Text)
     clears_on: Mapped[date | None] = mapped_column(Date)
+
+
+class OwnControl(Base):
+    """One of the organization's own controls, by its own ID (ADR-0030, M27.3).
+
+    What it says lives in ``own_control_version``; this row only holds the ID, which never
+    changes. A trigger refuses ``UPDATE`` and ``DELETE``.
+    """
+
+    __tablename__ = "own_control"
+    __table_args__ = (
+        CheckConstraint(f"length(key) BETWEEN 1 AND {MAX_OWN_CONTROL_KEY}", name="key_length"),
+    )
+
+    id: Mapped[int] = pk()
+    key: Mapped[str] = mapped_column(Text, unique=True)
+    created_at: Mapped[datetime] = utc_now()
+
+
+class OwnControlVersion(Base):
+    """A version of an own control: its name, owner, how often it is checked, the baseline rule
+    types that decide whether it is met, the framework controls it maps to (a crosswalk that never
+    changes its status), and whether it is recorded as met elsewhere or not applicable.
+
+    A version that changes what counts as met (rule types, status record, retirement) waits for a
+    second person while review is required (the ``governance`` setting); others take effect at
+    once. The version in force is the latest ``active`` one; it becomes ``superseded`` when the
+    next takes effect. A trigger allows only ``proposed`` -> ``active`` | ``rejected`` and
+    ``active`` -> ``superseded``, changes nothing a version said, and rejects ``DELETE``. User IDs
+    are recorded values, like ``audit_event.actor``, and are not foreign keys.
+    """
+
+    __tablename__ = "own_control_version"
+    __table_args__ = (
+        UniqueConstraint("control_id", "version"),
+        Index(
+            "uq_own_control_version_proposed",
+            "control_id",
+            unique=True,
+            postgresql_where=text("state = 'proposed'"),
+        ),
+        one_of("frequency", OWN_CONTROL_FREQUENCIES),
+        one_of("status_kind", OWN_CONTROL_STATUS_KINDS),
+        one_of("state", OWN_CONTROL_STATES),
+        CheckConstraint(f"length(name) BETWEEN 1 AND {MAX_OWN_CONTROL_NAME}", name="name_length"),
+        CheckConstraint(
+            f"description IS NULL OR length(description) <= {MAX_OWN_CONTROL_DESCRIPTION}",
+            name="description_length",
+        ),
+        CheckConstraint(
+            f"owner IS NULL OR length(owner) BETWEEN 1 AND {MAX_OWN_CONTROL_OWNER}",
+            name="owner_length",
+        ),
+        CheckConstraint(
+            "justification IS NULL OR length(justification) "
+            f"BETWEEN {MIN_JUSTIFICATION} AND {MAX_JUSTIFICATION}",
+            name="justification_length",
+        ),
+        CheckConstraint(
+            f"evidence_ref IS NULL OR length(evidence_ref) BETWEEN 1 AND {MAX_EVIDENCE_REF}",
+            name="evidence_ref_length",
+        ),
+        CheckConstraint("(status_kind IS NULL) = (review_by IS NULL)", name="review_by_for_status"),
+        CheckConstraint(
+            "status_kind IS DISTINCT FROM 'manual' OR evidence_ref IS NOT NULL",
+            name="manual_has_evidence",
+        ),
+        CheckConstraint(
+            "(state = 'proposed') = (decided_at IS NULL)", name="decided_unless_proposed"
+        ),
+        CheckConstraint("(decided_at IS NULL) = (decided_by IS NULL)", name="decision_complete"),
+    )
+
+    id: Mapped[int] = pk()
+    control_id: Mapped[int] = mapped_column(ForeignKey("own_control.id"), index=True)
+    version: Mapped[int] = mapped_column(Integer)
+    name: Mapped[str] = mapped_column(Text)
+    description: Mapped[str | None] = mapped_column(Text)
+    owner: Mapped[str | None] = mapped_column(Text)
+    frequency: Mapped[str | None] = mapped_column(Text)
+    rule_types: Mapped[list[str]] = mapped_column(ARRAY(Text), server_default=text("'{}'::text[]"))
+    # [[framework, control_id], ...] from the catalogue.
+    framework_controls: Mapped[list[list[str]]] = mapped_column(
+        JSONB, server_default=text("'[]'::jsonb")
+    )
+    status_kind: Mapped[str | None] = mapped_column(Text)
+    evidence_ref: Mapped[str | None] = mapped_column(Text)
+    review_by: Mapped[date | None] = mapped_column(Date)
+    retired: Mapped[bool] = mapped_column(Boolean, server_default=text("false"))
+    justification: Mapped[str | None] = mapped_column(Text)
+    state: Mapped[str] = mapped_column(Text)
+    review_required: Mapped[bool] = mapped_column(Boolean)
+    self_approved: Mapped[bool] = mapped_column(Boolean, server_default=text("false"))
+    development_decision: Mapped[bool] = mapped_column(Boolean, server_default=text("false"))
+    proposed_by: Mapped[str] = mapped_column(Text)
+    proposed_by_user_id: Mapped[int | None] = mapped_column(BigInteger)
+    decided_by: Mapped[str | None] = mapped_column(Text)
+    decided_by_user_id: Mapped[int | None] = mapped_column(BigInteger)
+    decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    decision_note: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[datetime] = utc_now()

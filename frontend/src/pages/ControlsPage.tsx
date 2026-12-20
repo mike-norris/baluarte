@@ -98,7 +98,7 @@ export function nextStep(control: Control): { gap: string; label: string; to: st
     case "not_covered":
       return { gap: "No rule covers it", label: "Add evidence", to: evidence };
     case "manual":
-      return { gap: "Met outside GitLab", label: "Keep its evidence", to: evidence };
+      return { gap: "Met outside Baluarte", label: "Keep its evidence", to: evidence };
     default:
       return null;
   }

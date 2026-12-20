@@ -34,7 +34,7 @@ const help: Record<MappingChangeKind, string> = {
   not_applicable:
     "The control is shown as not applicable until the review date, then as review overdue.",
   manual:
-    "The control is shown as met outside GitLab until the review date, then as review overdue. Say where the evidence is kept.",
+    "The control is shown as met outside Baluarte until the review date, then as review overdue. Say where the evidence is kept.",
   withdraw: "The earlier change stops applying, and the mapping returns to what it was before it.",
 };
 

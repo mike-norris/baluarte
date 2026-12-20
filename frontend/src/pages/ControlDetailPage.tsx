@@ -51,7 +51,7 @@ function Decision({ control }: { control: ControlDetail }) {
   return (
     <section aria-labelledby="decision-title" className="rounded border p-3">
       <h2 id="decision-title" className="card-title">
-        {change.kind === "manual" ? "Met outside GitLab" : "Not applicable"}
+        {change.kind === "manual" ? "Met outside Baluarte" : "Not applicable"}
       </h2>
       <dl className="mt-2">
         <div>
@@ -352,7 +352,7 @@ function Actions({
                 id: decision.id,
                 text:
                   decision.kind === "manual"
-                    ? "records the control as met outside GitLab"
+                    ? "records the control as met outside Baluarte"
                     : "marks the control not applicable",
               },
             });
@@ -360,7 +360,7 @@ function Actions({
           className="btn"
         >
           {decision.kind === "manual"
-            ? "Withdraw “met outside GitLab”"
+            ? "Withdraw “met outside Baluarte”"
             : "Withdraw “not applicable”"}
         </button>
       )}

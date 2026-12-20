@@ -117,7 +117,7 @@ describe("baselines: rule coverage", () => {
       "href",
       "/controls/nist_800_53_moderate/IA-2(1)",
     );
-    expect(card).toHaveTextContent("(met outside GitLab)");
+    expect(card).toHaveTextContent("(met outside Baluarte)");
     expect(card).toHaveTextContent("They still need attestation or other evidence.");
   });
 
