@@ -47,6 +47,7 @@ const page: ChangeRequestPage = {
         sent_at: "2026-12-18T10:00:00Z",
         issue_url: null,
         new_findings: 1,
+        suggested_project: null,
       },
       kind: "setting",
       severity: "high",
@@ -98,6 +99,8 @@ describe("ChangeRequestsPage", () => {
       [EVALUATION_FRESHNESS]: () => json(evaluationFreshness()),
       "GET /api/v1/change-requests": () => json(page),
       "GET /api/v1/change-requests/saved?state=active": () => json({ items: [] }),
+      "GET /api/v1/change-requests/issues": () =>
+        json({ available: false, reason: "Opening GitLab issues is switched off." }),
     });
     const router = createMemoryRouter(routes, { initialEntries: ["/changes-to-request"] });
     render(<RouterProvider router={router} />);
@@ -162,6 +165,7 @@ describe("ChangeRequestsPage", () => {
       places: page.items[1]?.places ?? [],
       open_findings: 6,
       resolved_findings: 0,
+      suggested_project: "acme/p1",
     };
     const calls = mockApi({
       "GET /api/v1/auth/me": () => json(planner),
@@ -173,6 +177,13 @@ describe("ChangeRequestsPage", () => {
       "GET /api/v1/change-requests/saved/7/message": () =>
         json({ subject: saved.change, body: "Set visibility to private or internal\n\nWho: ..." }),
       "POST /api/v1/change-requests/saved/7/sent": () => json(saved),
+      "GET /api/v1/change-requests/issues": () => json({ available: true, reason: null }),
+      "POST /api/v1/change-requests/saved/7/issue": () =>
+        json({
+          ...saved,
+          sent_via: "gitlab_issue",
+          issue_url: "https://gitlab.example.test/acme/p1/-/issues/9",
+        }),
     });
     const router = createMemoryRouter(routes, { initialEntries: ["/changes-to-request"] });
     render(<RouterProvider router={router} />);
@@ -198,6 +209,21 @@ describe("ChangeRequestsPage", () => {
     await user.click(screen.getByRole("button", { name: "Copy and mark sent" }));
     expect(await screen.findByText(/Recorded as sent|Copied and recorded/)).toBeInTheDocument();
     expect(calls.some((c) => c.url === "/api/v1/change-requests/saved/7/sent")).toBe(true);
+    const closeButton = screen.getAllByRole("button", { name: "Close" }).at(-1);
+    if (closeButton) await user.click(closeButton);
+
+    const savedCard = screen
+      .getAllByRole("article", { name: "Set visibility to private or internal" })
+      .at(-1);
+    if (!savedCard) throw new Error("no saved card");
+    await user.click(within(savedCard).getByRole("button", { name: "Open as GitLab issue" }));
+    await user.click(await screen.findByRole("button", { name: "Open issue" }));
+    const issue = calls.find((c) => c.url === "/api/v1/change-requests/saved/7/issue");
+    expect(issue?.init?.body).toBe(JSON.stringify({ project: "acme/p1" }));
+    expect(await screen.findByRole("link", { name: /issues\/9/ })).toHaveAttribute(
+      "href",
+      "https://gitlab.example.test/acme/p1/-/issues/9",
+    );
   });
 
   it("formats a day in UTC", () => {

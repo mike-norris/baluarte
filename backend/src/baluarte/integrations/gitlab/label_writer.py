@@ -38,6 +38,11 @@ class LabelWriter(GitLabWriter):
             data["description"] = description
         return self._send("PUT", f"/{owner_type}s/{owner_id}/labels/{label_id}", data)
 
+    def create_issue(self, project_id: int, title: str, description: str) -> WriteResult:
+        return self._send(
+            "POST", f"/projects/{project_id}/issues", {"title": title, "description": description}
+        )
+
     def issue_label(self, project_id: int, iid: int, label: str, *, add: bool) -> WriteResult:
         """Add or remove one label on an issue, leaving its other labels as they are."""
         if not label or "," in label:

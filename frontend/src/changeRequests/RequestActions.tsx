@@ -1,25 +1,30 @@
-import { useState, type FormEvent } from "react";
+import { createContext, useContext, useState, type FormEvent } from "react";
 
 import {
   channelLabels,
   getMessage,
   markSentAsText,
+  openIssue,
   requestExceptions,
   saveRequest,
   withdrawRequest,
   type Channel,
   type ExceptionsResult,
+  type IssueWrites,
   type SavedState,
 } from "../api/changeRequests";
 import { useLoad } from "../api/useLoad";
 import { useAuth } from "../auth/context";
 import { plural } from "../plural";
+import { searchProjects } from "../inventory/pickers";
 import { formatTime } from "../time";
 import { CapabilityGate } from "../ui/CapabilityGate";
 import { Dialog } from "../ui/Dialog";
+import { ExternalLink } from "../ui/ExternalLink";
 import { SubmitButton } from "../ui/FormParts";
 import { Icon } from "../ui/Icon";
 import { ACTION_ICONS } from "../ui/icons";
+import { Picker, type PickerOption } from "../ui/Picker";
 
 export const CAN_SEND = "remediation:plan";
 const CAN_REQUEST_EXCEPTIONS = "exception:request";
@@ -201,6 +206,80 @@ function NoteDialog({
   );
 }
 
+/** Whether requests can be opened as GitLab issues here; provided once by the page. */
+export const IssueWritesContext = createContext<IssueWrites | null>(null);
+
+function IssueDialog({
+  id,
+  suggested,
+  onClose,
+}: {
+  id: number;
+  suggested: string | null;
+  onClose: (opened: boolean) => void;
+}) {
+  const csrf = useCsrf();
+  const [project, setProject] = useState<PickerOption[]>(
+    suggested ? [{ value: suggested, label: suggested }] : [],
+  );
+  const [busy, setBusy] = useState(false);
+  const [opened, setOpened] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const chosen = project[0]?.value ?? null;
+  async function send(event: FormEvent) {
+    event.preventDefault();
+    if (!chosen) return;
+    setBusy(true);
+    setError(null);
+    try {
+      setOpened((await openIssue(id, chosen, csrf)).issue_url);
+    } catch (failure) {
+      setError(errorText(failure));
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <Dialog
+      open
+      title="Open as GitLab issue"
+      onClose={() => {
+        onClose(opened !== null);
+      }}
+    >
+      {opened ? (
+        <p role="status" className="mb-0">
+          Issue opened: <ExternalLink href={opened}>{opened}</ExternalLink>. The request is recorded
+          as sent.
+        </p>
+      ) : (
+        <form onSubmit={(event) => void send(event)}>
+          <p className="text-secondary">
+            Opens one issue whose title is the change and whose description is the request&apos;s
+            message, in the project where the people who make the change will see it.
+          </p>
+          <div className="mb-3">
+            <Picker
+              label="Project"
+              search={searchProjects}
+              selected={project}
+              onChange={setProject}
+            />
+          </div>
+          <SubmitButton busy={busy} reason={chosen ? null : "Choose a project."}>
+            Open issue
+          </SubmitButton>
+          {error && (
+            <p role="alert" className="text-danger mt-3 mb-0">
+              {error}
+            </p>
+          )}
+        </form>
+      )}
+    </Dialog>
+  );
+}
+
 function exceptionsText(result: ExceptionsResult): string {
   const asked = result.requested.length
     ? `${plural(result.requested.length, "exception")} requested; each needs someone else's approval.`
@@ -213,6 +292,7 @@ interface SavedFacts {
   id: number;
   state: SavedState;
   kind: string;
+  suggested_project?: string | null;
 }
 
 /** Save a change as a request, or act on the request saved for it. */
@@ -228,7 +308,10 @@ export function RequestActions({
   onChanged: () => void;
 }) {
   const csrf = useCsrf();
-  const [dialog, setDialog] = useState<"message" | "withdraw" | "exceptions" | null>(null);
+  const issues = useContext(IssueWritesContext);
+  const [dialog, setDialog] = useState<"message" | "issue" | "withdraw" | "exceptions" | null>(
+    null,
+  );
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   async function save() {
@@ -273,6 +356,18 @@ export function RequestActions({
               <Icon icon={ACTION_ICONS.copy} size="md" inButton />
               Copy as text
             </button>
+            {issues?.available && (
+              <button
+                type="button"
+                className="btn"
+                onClick={() => {
+                  setDialog("issue");
+                }}
+              >
+                <Icon icon={ACTION_ICONS.send} size="md" inButton />
+                Open as GitLab issue
+              </button>
+            )}
             {newFindings > 0 && changeKey && (
               <button type="button" className="btn" disabled={busy} onClick={() => void save()}>
                 <Icon icon={ACTION_ICONS.add} size="md" inButton />
@@ -313,6 +408,16 @@ export function RequestActions({
         <p role="alert" className="text-danger small mt-2 mb-0">
           {error}
         </p>
+      )}
+      {saved && dialog === "issue" && (
+        <IssueDialog
+          id={saved.id}
+          suggested={saved.suggested_project ?? null}
+          onClose={(opened) => {
+            close();
+            if (opened) onChanged();
+          }}
+        />
       )}
       {saved && dialog === "message" && (
         <MessageDialog id={saved.id} onClose={close} onSent={onChanged} />

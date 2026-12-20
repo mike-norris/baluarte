@@ -14,7 +14,7 @@ import httpx
 from baluarte import __version__
 from baluarte.integrations.gitlab.settings import GitLabSettings
 from baluarte.logs import register_secret
-from baluarte.sandbox import refuse
+from baluarte.sandbox import refuse_network
 
 logger = logging.getLogger(__name__)
 
@@ -43,7 +43,8 @@ class GitLabWriter:
         token: str,
         transport: httpx.BaseTransport | None = None,
     ) -> None:
-        refuse("Writing to GitLab")
+        # The sandbox writes only to its in-process fictional GitLab (change request issues).
+        refuse_network("Writing to GitLab", transport)
         register_secret(token)
         self._http = httpx.Client(
             base_url=settings.api_url,

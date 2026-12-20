@@ -1,6 +1,10 @@
+import base64
+import os
 from datetime import UTC, datetime
+from pathlib import Path
 from typing import Any
 
+import httpx
 import pytest
 from fastapi.testclient import TestClient
 from oidc_fake import make_settings
@@ -9,6 +13,7 @@ from sqlalchemy.orm import Session
 from test_evaluation_store import World
 from test_findings_api import gitlab_env  # noqa: F401 - applies the GitLab settings
 
+from baluarte.api.v1.gitlab import gitlab_transport
 from baluarte.auth.dependencies import Principal, auth_settings, current_principal, database_engine
 from baluarte.auth.roles import Role
 from baluarte.db.models import AppUser, AuditEvent, ChangeRequest
@@ -196,3 +201,79 @@ def test_saving_needs_the_plan_permission(world: World) -> None:
     response = client.post("/api/v1/change-requests/saved", json={"key": item["key"]})
 
     assert response.status_code == 403
+
+
+@pytest.fixture
+def secret_key(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    key = tmp_path / "secret-key"
+    key.write_text(base64.b64encode(os.urandom(32)).decode() + "\n")
+    monkeypatch.setenv("BALUARTE_SECRET_KEY_FILE", str(key))
+    monkeypatch.delenv("BALUARTE_SECRET_KEY_PREVIOUS_FILE", raising=False)
+    monkeypatch.delenv("BALUARTE_ISSUE_WRITES", raising=False)
+
+
+def test_issues_are_refused_while_issue_writes_are_off(world: World, secret_key: None) -> None:
+    ana = user(world.engine)
+    world.project(1, "public")
+    world.run()
+    saved = save(world, ana)
+    client = client_as(world.engine, Role.ADMIN, user_id=ana)
+
+    writes = client.get("/api/v1/change-requests/issues").json()
+    refused = client.post(
+        f"/api/v1/change-requests/saved/{saved['id']}/issue", json={"project": "platform/p1"}
+    )
+
+    assert writes["available"] is False and "BALUARTE_ISSUE_WRITES" in writes["reason"]
+    assert refused.status_code == 409
+    assert saved["suggested_project"] == "platform/p1"
+
+
+def test_a_request_opens_one_gitlab_issue_with_its_message(
+    world: World, secret_key: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    ana = user(world.engine)
+    world.project(1, "public")
+    world.run()
+    saved = save(world, ana)
+    client = client_as(world.engine, Role.ADMIN, user_id=ana)
+    monkeypatch.setenv("BALUARTE_ISSUE_WRITES", "true")
+    stored = client.put("/api/v1/settings/label-write-token", json={"token": "glpat-write"})
+    assert stored.status_code == 200, stored.text
+    sent: list[httpx.Request] = []
+
+    def gitlab(request: httpx.Request) -> httpx.Response:
+        sent.append(request)
+        return httpx.Response(
+            201, json={"iid": 7, "web_url": "https://gitlab.example.test/platform/p1/-/issues/7"}
+        )
+
+    client.app.dependency_overrides[gitlab_transport] = lambda: httpx.MockTransport(gitlab)  # type: ignore[attr-defined]
+    assert client.get("/api/v1/change-requests/issues").json() == {
+        "available": True,
+        "reason": None,
+    }
+
+    response = client.post(
+        f"/api/v1/change-requests/saved/{saved['id']}/issue", json={"project": "platform/p1"}
+    )
+
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert (body["state"], body["sent_via"]) == ("sent", "gitlab_issue")
+    assert body["issue_url"] == "https://gitlab.example.test/platform/p1/-/issues/7"
+    (request,) = sent
+    assert (request.method, request.url.path) == ("POST", "/api/v4/projects/1/issues")
+    assert request.headers["PRIVATE-TOKEN"] == "glpat-write"
+    form = httpx.QueryParams(request.content.decode())
+    assert form["title"] == VISIBILITY
+    assert "- platform/p1:" in form["description"]
+    with Session(world.engine) as db:
+        actions = list(
+            db.scalars(
+                select(AuditEvent.action)
+                .where(AuditEvent.resource_type == "change_request")
+                .order_by(AuditEvent.id)
+            )
+        )
+    assert actions[-2:] == ["issues.write", "change_request.sent"]

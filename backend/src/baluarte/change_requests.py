@@ -131,6 +131,20 @@ def listed(db: Session, request_ids: Sequence[int]) -> dict[int, list[ChangeRequ
     return found
 
 
+def suggested_projects(db: Session, request_ids: Sequence[int]) -> dict[int, str]:
+    """The project of all a request's findings, by request, where they share one."""
+    paths: dict[int, set[str]] = {}
+    for request_id, path in db.execute(
+        select(ChangeRequestFinding.request_id, GitLabProject.path_with_namespace)
+        .join(Finding, Finding.id == ChangeRequestFinding.finding_id)
+        .join(GitLabProject, GitLabProject.id == Finding.project_id)
+        .where(ChangeRequestFinding.request_id.in_(request_ids))
+        .distinct()
+    ).tuples():
+        paths.setdefault(request_id, set()).add(path)
+    return {request_id: found.pop() for request_id, found in paths.items() if len(found) == 1}
+
+
 def save(
     db: Session, instance_id: int, request: remedies.Request, user_id: int, actor: str
 ) -> tuple[ChangeRequest, int]:
