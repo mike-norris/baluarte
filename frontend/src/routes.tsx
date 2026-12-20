@@ -78,6 +78,7 @@ const pages: Partial<Record<string, ReactNode>> = {
   "/manager": page(() => import("./pages/ManagerPage"), "ManagerPage"),
   "/evidence": page(() => import("./pages/EvidencePage"), "EvidencePage"),
   "/controls": page(() => import("./pages/ControlsPage"), "ControlsPage"),
+  "/own-controls": page(() => import("./pages/OwnControlsPage"), "OwnControlsPage"),
   "/exceptions": page(() => import("./pages/ExceptionsPage"), "ExceptionsPage"),
   "/fixes": page(() => import("./pages/RemediationPage"), "RemediationPage"),
   [GOVERNANCE]: page(() => import("./pages/BaselinesPage"), "BaselinesPage"),
@@ -239,6 +240,10 @@ export const routes: RouteObject[] = [
           {
             path: "/time/issue-plans/:planId",
             element: page(() => import("./pages/IssuePlanPage"), "IssuePlanPage"),
+          },
+          {
+            path: "/own-controls/:controlId",
+            element: page(() => import("./pages/OwnControlPage"), "OwnControlPage"),
           },
           {
             path: "/controls/:framework/:controlId",

@@ -10,7 +10,7 @@ from collections import defaultdict
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
 from datetime import date, datetime
-from typing import Any, Literal
+from typing import Any, Literal, Protocol
 
 from sqlalchemy import ColumnElement, and_, func, select
 from sqlalchemy.orm import Session, aliased
@@ -232,8 +232,18 @@ def _rule_counts(
     return by_type
 
 
+class StatusRecord(Protocol):
+    """A record that a control is not applicable or met outside GitLab, until ``review_by``."""
+
+    @property
+    def kind(self) -> str: ...
+
+    @property
+    def review_by(self) -> date | None: ...
+
+
 def status_of(
-    mapped: list[MappedRule], counts: Counts, change: ControlMappingChange | None, today: date
+    mapped: Sequence[object], counts: Counts, change: StatusRecord | None, today: date
 ) -> ControlStatus:
     if change is not None and change.kind == "not_applicable":
         overdue = change.review_by is not None and change.review_by < today

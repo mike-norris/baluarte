@@ -286,6 +286,7 @@ def seed_governance(engine: Engine, now: datetime) -> Seeded:
         items = governance.evidence(acting, now.date())
         governance.assessment(acting, now.date(), items)
         governance.templates(acting, result.gitlab_id)
+        governance.own_controls(acting, now.date())
         run_jobs(engine, jobs)
         seed_people_and_money(engine, acting, result.gitlab_id, now)
     finally:

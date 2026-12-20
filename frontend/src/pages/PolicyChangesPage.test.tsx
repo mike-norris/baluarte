@@ -222,7 +222,7 @@ describe("control mapping changes in the review queue", () => {
     expect(
       within(items[0] as HTMLElement).getByRole("link", { name: "View CC8.1" }),
     ).toHaveAttribute("href", "/controls/soc2/CC8.1");
-    expect(items[1]).toHaveTextContent("Record SOC 2 CC6.1 as met outside GitLab");
+    expect(items[1]).toHaveTextContent("Record SOC 2 CC6.1 as met outside Baluarte");
     expect(items[1]).toHaveTextContent("Access review records");
     expect(items[1]).toHaveTextContent("2027-06-30");
     expect(screen.getByRole("list", { name: "Changes waiting for review" })).toBeInTheDocument();
@@ -270,7 +270,7 @@ describe("control mapping changes in the review queue", () => {
 
     expect(
       await screen.findByText(
-        "Rejected: Record SOC 2 CC6.1 as met outside GitLab. The mapping did not change.",
+        "Rejected: Record SOC 2 CC6.1 as met outside Baluarte. The mapping did not change.",
       ),
     ).toBeInTheDocument();
     const [post] = sent(calls, "POST");

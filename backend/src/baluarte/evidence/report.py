@@ -903,7 +903,7 @@ def _detail_sections(data: ReportData, styles: _Styles) -> list[Flowable]:
         ),
         Paragraph("Organization mapping decisions", styles.h1),
         Paragraph(
-            "Controls this organization scoped out (not applicable) or meets outside GitLab "
+            "Controls this organization scoped out (not applicable) or meets outside Baluarte "
             "(manual), in force at the period's end.",
             styles.small,
         ),

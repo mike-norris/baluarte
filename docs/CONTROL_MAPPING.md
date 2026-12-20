@@ -186,6 +186,6 @@ Control status and the mapping can be read as of a past moment with `as_of`: the
 
 ## Limits
 
-- The catalogue is fixed; an organization cannot add its own controls or frameworks.
+- The framework catalogue is fixed; an organization keeps its own controls beside it ([OWN_CONTROLS.md](OWN_CONTROLS.md)) but cannot add frameworks.
 - Status is per control across the whole instance, not per project or group.
 - A mapping change takes effect for status and findings at once; it does not re-run evaluations, and exports made earlier keep the mapping they recorded.

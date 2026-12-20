@@ -80,6 +80,8 @@ TABLES = {
     "oidc_login",
     "org_budget",
     "org_unit",
+    "own_control",
+    "own_control_version",
     "period_close",
     "period_cost_line",
     "person",

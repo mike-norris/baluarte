@@ -109,7 +109,7 @@ describe("mapping change checks", () => {
     });
   });
 
-  it("requires where the evidence is for a control met outside GitLab", () => {
+  it("requires where the evidence is for a control met outside Baluarte", () => {
     expect(
       validateChange("soc2", "CC6.8", form({ kind: "manual", reviewBy: "2027-11-03" }), today),
     ).toEqual({
@@ -195,7 +195,7 @@ describe("refusal reasons", () => {
     );
     expect(refusalText({ reasons: [{ code: "some_new_reason" }] })).toBe("some new reason");
     expect(refusalText(["status_exists"])).toBe(
-      "the control is already marked not applicable or met outside GitLab",
+      "the control is already marked not applicable or met outside Baluarte",
     );
     expect(refusalText({ message: "The control changed." })).toBe("The control changed.");
     expect(refusalText("A plain sentence.")).toBe("A plain sentence.");

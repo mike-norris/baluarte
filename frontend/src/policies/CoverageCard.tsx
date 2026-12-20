@@ -16,7 +16,7 @@ import { plural } from "../plural";
 
 const statusChangeText = {
   not_applicable: "scoped out",
-  manual: "met outside GitLab",
+  manual: "met outside Baluarte",
 } as const;
 
 /** Why a missing rule type may not be usable here, when the capabilities say so. */

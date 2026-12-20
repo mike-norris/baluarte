@@ -251,3 +251,55 @@ def templates(acting: Acting, connection: int) -> None:
         },
         connection=connection,
     )
+
+
+def own_controls(acting: Acting, today: date) -> None:
+    """Tidewater Ledger's own controls: two decided by rules, one met outside Baluarte."""
+    alex = acting.as_("alex")
+    alex.call(
+        "POST",
+        "/own-controls",
+        {
+            "key": "CM-01",
+            "name": "Code changes are reviewed before release",
+            "owner": "Head of Engineering",
+            "frequency": "quarterly",
+            "rule_types": ["gitlab.change.reviewed", "gitlab.branch.default_protected"],
+            "framework_controls": [
+                {"framework": "soc2", "control_id": "CC8.1"},
+                {"framework": "iso27001", "control_id": "A.8.32"},
+            ],
+            "justification": "Our change policy: every change is reviewed and lands through a "
+            "protected default branch.",
+        },
+    )
+    alex.call(
+        "POST",
+        "/own-controls",
+        {
+            "key": "AC-03",
+            "name": "Source code is visible only to its team",
+            "owner": "Platform lead",
+            "frequency": "monthly",
+            "rule_types": ["gitlab.project.visibility"],
+            "framework_controls": [
+                {"framework": "soc2", "control_id": "CC6.1"},
+                {"framework": "iso27001", "control_id": "A.8.4"},
+            ],
+            "justification": "Repositories are private or internal unless the CTO approves.",
+        },
+    )
+    alex.call(
+        "POST",
+        "/own-controls",
+        {
+            "key": "HR-02",
+            "name": "Security awareness training is completed every year",
+            "owner": "People team",
+            "frequency": "annual",
+            "status_kind": "manual",
+            "evidence_ref": "HR system: training completion report (fictional)",
+            "review_by": (today + timedelta(days=180)).isoformat(),
+            "justification": "Training is tracked in the HR system, outside source control.",
+        },
+    )
