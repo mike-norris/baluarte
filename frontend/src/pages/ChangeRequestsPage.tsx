@@ -4,15 +4,21 @@ import { Link } from "react-router";
 
 import {
   getChangeRequests,
+  getIssueWrites,
   kindLabels,
   type ChangeRequest,
   type RequestKind,
   type RequestPlace,
 } from "../api/changeRequests";
 import { providerLabels } from "../api/connections";
-import { useKeptLoad } from "../api/useLoad";
+import { useKeptLoad, useLoad } from "../api/useLoad";
 import { currentProvider } from "../api/workspace";
-import { CAN_SEND, RequestActions, savedText } from "../changeRequests/RequestActions";
+import {
+  CAN_SEND,
+  IssueWritesContext,
+  RequestActions,
+  savedText,
+} from "../changeRequests/RequestActions";
 import { SavedRequests } from "../changeRequests/SavedRequests";
 import { ErrorMessage } from "../components/ErrorMessage";
 import { SeverityBadge } from "../findings/badges";
@@ -156,6 +162,7 @@ export function ChangeRequestsPage() {
   const changed = () => {
     setVersion((current) => current + 1);
   };
+  const issues = useLoad("change-request-issues", (signal) => getIssueWrites(signal));
   const loaded = useKeptLoad("change-requests", version, (signal) => getChangeRequests(signal));
   const provider = providerLabels[currentProvider()] ?? "GitLab";
   const items = loaded.data?.items ?? [];
@@ -169,7 +176,7 @@ export function ChangeRequestsPage() {
       {loaded.error && <ErrorMessage error={loaded.error} retry={loaded.retry} />}
       {loaded.loading && <Loading />}
       {loaded.data && (
-        <>
+        <IssueWritesContext value={issues.data ?? null}>
           <p>
             {asks.length === 0
               ? "No changes to ask for."
@@ -216,8 +223,13 @@ export function ChangeRequestsPage() {
               </section>
             );
           })}
+          {issues.data && !issues.data.available && (
+            <CapabilityGate capability="write" permission={CAN_SEND} fallback={<></>}>
+              <p className="text-secondary small mt-4">{`GitLab issues: ${issues.data.reason ?? ""}`}</p>
+            </CapabilityGate>
+          )}
           <SavedRequests version={version} onChanged={changed} />
-        </>
+        </IssueWritesContext>
       )}
     </section>
   );

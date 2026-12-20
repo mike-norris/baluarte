@@ -31,7 +31,7 @@ After the sandbox, M20 releases v0.2.0.
   - The API and worker refuse to start when the switch and the mark disagree: sandbox mode on a live database, or live mode on a sandbox database.
 - **Refused in the sandbox:**
   - adding, changing or testing a connection, and every collection job that would call a provider;
-  - provider writes of every kind (labels, issues, remediation, templates), whatever the write switches say;
+  - provider writes of every kind (labels, issues, remediation, templates), whatever the write switches say, with one exception: a change request opened as a GitLab issue is answered by the in-process fictional GitLab, with a made-up issue link, so nothing leaves the sandbox ([CHANGES_TO_REQUEST.md](CHANGES_TO_REQUEST.md#gitlab-issues));
   - notifications (recorded as not sent, with the reason), audit shipping, incoming webhooks (`404`) and evidence link checks;
   - OIDC and local-account sign-in.
 - **Labelled:**
@@ -85,7 +85,7 @@ After the sandbox, M20 releases v0.2.0.
 - **Refused in the sandbox:**
   - Changes to connections and collection, and GitLab diagnostics and discovery, answer `409` with code `sandbox`. Reading them works.
   - The setup routes and incoming webhooks answer `404`.
-  - Creating a GitLab or GitHub client, a GitLab writer, an OIDC client, a notification or audit shipping send, or an evidence link check raises a refusal (`409` with code `sandbox` from the API).
+  - Creating a GitLab or GitHub client, a GitLab writer that would reach the network, an OIDC client, a notification or audit shipping send, or an evidence link check raises a refusal (`409` with code `sandbox` from the API).
   - Every write switch reads as off.
   - The worker runs only evaluations and retention. Every other job fails at once, without retries, and the collection, shipping and notification schedules do not run.
   - Every HTTP request through httpx's own transports fails, as a last guard behind those refusals.

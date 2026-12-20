@@ -9,6 +9,12 @@ the API or the database schema; the release notes say how to upgrade.
 
 ### Added
 
+- **Change requests as GitLab issues** (M27.2): "Open as GitLab issue" opens one issue, the
+  change as its title and the request's message as its description, in a project you choose (the
+  findings' own project is suggested), and records the request as sent with the issue's address.
+  Behind `BALUARTE_ISSUE_WRITES` with the GitLab write token; sent once and audited as
+  `issues.write`. In the sandbox the fictional GitLab answers it, so nothing leaves the sandbox
+  ([CHANGES_TO_REQUEST.md](docs/CHANGES_TO_REQUEST.md#gitlab-issues)).
 - **Saved change requests** (M27.2): a change on Changes to request can be saved and followed
   as a request. "Copy as text" shows a message for an email or chat, saying what, who, why and
   where, and records it as sent; "Export as CSV" sends several. A request is marked done by the

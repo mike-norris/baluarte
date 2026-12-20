@@ -9,12 +9,14 @@ from dataclasses import asdict
 from datetime import UTC, date, datetime, time, timedelta
 from typing import Annotated, Literal
 
+import httpx
 from fastapi import APIRouter, Depends, HTTPException, Path, Response, status
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from baluarte import change_requests, remedies
+from baluarte import change_request_issues, change_requests, remedies
+from baluarte.api.v1.gitlab import gitlab_transport
 from baluarte.auth.dependencies import Principal, database, require
 from baluarte.auth.roles import Permission
 from baluarte.db.models import (
@@ -22,6 +24,7 @@ from baluarte.db.models import (
     ChangeRequest,
     ChangeRequestFinding,
     Finding,
+    GitLabInstance,
     GitLabProject,
 )
 from baluarte.evidence.export import cell
@@ -51,6 +54,7 @@ class SavedRef(BaseModel):
     sent_at: datetime | None
     issue_url: str | None
     new_findings: int = Field(description="Open findings of this change not yet in the request")
+    suggested_project: str | None
 
 
 class ChangeRequestOut(BaseModel):
@@ -97,6 +101,10 @@ class SavedOut(BaseModel):
     places: list[PlaceOut]
     open_findings: int
     resolved_findings: int
+    suggested_project: str | None = Field(
+        description="The project of all its findings, when they share one: where an issue goes "
+        "by default"
+    )
 
 
 class SavedPage(BaseModel):
@@ -105,6 +113,15 @@ class SavedPage(BaseModel):
 
 class SaveIn(BaseModel):
     key: Annotated[str, Field(min_length=1, max_length=2000)]
+
+
+class IssueIn(BaseModel):
+    project: Annotated[str, Field(min_length=1, max_length=1000, description="Project path")]
+
+
+class IssueWritesOut(BaseModel):
+    available: bool
+    reason: str | None
 
 
 class SentIn(BaseModel):
@@ -166,6 +183,7 @@ def list_change_requests(
     grouped, cannot_tell = change_requests.current(db, instance_id)
     saved = change_requests.active(db, instance_id)
     listed = change_requests.listed(db, [row.id for row in saved.values()])
+    suggested = change_requests.suggested_projects(db, [row.id for row in saved.values()])
     items = []
     for request in grouped:
         row = saved.get(request.key)
@@ -180,6 +198,7 @@ def list_change_requests(
                 sent_at=row.sent_at,
                 issue_url=row.issue_url,
                 new_findings=len(ids - known),
+                suggested_project=suggested.get(row.id),
             )
         items.append(
             ChangeRequestOut.model_validate(
@@ -200,6 +219,7 @@ def _saved_outs(db: Session, rows: list[ChangeRequest]) -> list[SavedOut]:
     states = dict(
         db.execute(select(Finding.id, Finding.state).where(Finding.id.in_(finding_ids))).all()
     )
+    suggested = change_requests.suggested_projects(db, [row.id for row in rows])
     names = display_names(
         db,
         [
@@ -240,6 +260,7 @@ def _saved_outs(db: Session, rows: list[ChangeRequest]) -> list[SavedOut]:
                 places=[PlaceOut.model_validate(asdict(place)) for place in request.places],
                 open_findings=len(ids) - resolved,
                 resolved_findings=resolved,
+                suggested_project=suggested.get(row.id),
             )
         )
     return outs
@@ -337,6 +358,65 @@ def read_message(
     request = change_requests.as_request(row, change_requests.listed(db, [row.id])[row.id])
     subject, body = remedies.message(request, public_url())
     return MessageOut(subject=subject, body=body)
+
+
+@router.get(
+    "/change-requests/issues",
+    response_model=IssueWritesOut,
+    summary="Whether requests can be opened as GitLab issues",
+    description="False with the reason when issue writes are switched off "
+    "(`BALUARTE_ISSUE_WRITES`), no write token is stored, the connection in use is not the "
+    "primary GitLab connection, or it is a GitHub connection.",
+)
+def issue_writes(
+    _: Annotated[Principal, Depends(require(Permission.FINDINGS_READ))],
+    db: Annotated[Session, Depends(database)],
+) -> IssueWritesOut:
+    instance_id = _connection(db)
+    instance = db.get(GitLabInstance, instance_id) if instance_id else None
+    reason = change_request_issues.unavailable(db, instance)
+    return IssueWritesOut(available=reason is None, reason=reason)
+
+
+@router.post(
+    "/change-requests/saved/{request_id}/issue",
+    response_model=SavedOut,
+    summary="Open a request as a GitLab issue",
+    description="Opens an issue in `project` (a monitored project of the connection) whose title "
+    "is the change and whose description is the request's message, then records the request as "
+    "sent with the issue's address. Sent once, never retried, and audited as `issues.write`. "
+    "Needs `BALUARTE_ISSUE_WRITES=true` and the GitLab write token. Requires the "
+    "`X-CSRF-Token` header.",
+    responses={
+        404: {"description": "No such change request, or no such project"},
+        409: {
+            "description": "The request is done or withdrawn, issue writes are not available, "
+            "or GitLab refused the issue"
+        },
+    },
+)
+def open_issue(
+    request_id: Annotated[int, Path(gt=0)],
+    body: IssueIn,
+    principal: Annotated[Principal, Depends(require(Permission.REMEDIATION_PLAN))],
+    db: Annotated[Session, Depends(database)],
+    transport: Annotated[httpx.BaseTransport | None, Depends(gitlab_transport)],
+) -> SavedOut:
+    row = _one(db, request_id)
+    project = db.scalars(
+        select(GitLabProject).where(
+            GitLabProject.instance_id == row.instance_id,
+            GitLabProject.path_with_namespace == body.project,
+            GitLabProject.state != "missing",
+        )
+    ).first()
+    if project is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "No such project in the inventory")
+    with _conflict_as_409():
+        change_request_issues.open_issue(
+            db, row, project, principal.user_id, principal.actor, transport
+        )
+    return _committed(db, row)
 
 
 @router.post(

@@ -32,6 +32,7 @@ export interface SavedRef {
   sent_at: string | null;
   issue_url: string | null;
   new_findings: number;
+  suggested_project: string | null;
 }
 
 export interface ChangeRequest {
@@ -88,6 +89,7 @@ export interface SavedRequest {
   places: RequestPlace[];
   open_findings: number;
   resolved_findings: number;
+  suggested_project: string | null;
 }
 
 export type SavedFilter = "active" | "done" | "withdrawn";
@@ -117,6 +119,19 @@ export function getMessage(
   signal?: AbortSignal,
 ): Promise<{ subject: string; body: string }> {
   return getJson(`${SAVED}/${String(id)}/message`, {}, signal);
+}
+
+export interface IssueWrites {
+  available: boolean;
+  reason: string | null;
+}
+
+export function getIssueWrites(signal?: AbortSignal): Promise<IssueWrites> {
+  return getJson("/api/v1/change-requests/issues", {}, signal);
+}
+
+export function openIssue(id: number, project: string, csrfToken: string): Promise<SavedRequest> {
+  return postJson(`${SAVED}/${String(id)}/issue`, { project }, csrfToken);
 }
 
 export function markSentAsText(id: number, csrfToken: string): Promise<SavedRequest> {

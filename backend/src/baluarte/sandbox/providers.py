@@ -19,6 +19,9 @@ import httpx
 GITLAB_URL = "https://gitlab.tidewater.invalid"
 GITHUB_ORGANIZATION = "tidewater-ledger-sandbox"
 GITHUB_URL = f"https://github.com/{GITHUB_ORGANIZATION}"
+# Neither secret is used: the fictional providers accept any request.
+GITLAB_TOKEN = "sandbox-fictional-gitlab-token"  # noqa: S105 (fictional, never sent)
+GITHUB_TOKEN = "sandbox-fictional-github-token"  # noqa: S105 (fictional, never sent)
 
 Json = Any
 
@@ -732,6 +735,9 @@ class FictionalGitLab:
     # Routing
 
     def handle(self, request: httpx.Request) -> httpx.Response:
+        opened = re.fullmatch(r"/api/v4/projects/(\d+)/issues", request.url.path)
+        if request.method == "POST" and opened:
+            return self.open_issue(int(opened[1]), request)
         if request.method not in ("GET", "POST") or (
             request.method == "POST" and request.url.path != "/api/graphql"
         ):
@@ -745,6 +751,25 @@ class FictionalGitLab:
             self.unanswered.append(path)
             return _json(NOT_FOUND, 404)
         return answer
+
+    def open_issue(self, project_id: int, request: httpx.Request) -> httpx.Response:
+        """The one write the sandbox answers: a change request opened as an issue. Nothing is
+        kept; the issue number comes from its title."""
+        project = self.projects.get(project_id)
+        if project is None:
+            return _json(NOT_FOUND, 404)
+        title = httpx.QueryParams(request.content.decode()).get("title", "")
+        iid = 500 + int(hashlib.sha256(title.encode()).hexdigest()[:4], 16) % 400
+        return _json(
+            {
+                "id": 70000 + iid,
+                "iid": iid,
+                "project_id": project_id,
+                "title": title,
+                "web_url": f"{GITLAB_URL}/{project.path}/-/issues/{iid}",
+            },
+            201,
+        )
 
     def route(self, path: str, params: httpx.QueryParams) -> httpx.Response | None:
         if path == "/version":

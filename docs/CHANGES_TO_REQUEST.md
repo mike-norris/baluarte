@@ -48,6 +48,14 @@ Roadmap M27.2. A change worth following is saved as a request (`POST /api/v1/cha
 - **Lists.** `GET /api/v1/change-requests/saved?state=active|done|withdrawn` lists them, newest first, with how many of their findings are resolved. On the page, each change shows its saved request, and **Saved requests** below lists them.
 - **Phones.** Requests are read on a phone and acted on from a larger screen.
 
+## GitLab issues
+
+- **Opening.** "Open as GitLab issue" (`POST /api/v1/change-requests/saved/{id}/issue` with a `project` path; `remediation:plan`) opens one issue in a monitored project of the connection: the title is the change and the description is the request's message. The project of all its findings, when they share one, is suggested (`suggested_project`); for an instance or group change, choose the project where the people who make it will see it.
+- **Recorded.** The request becomes sent `as a GitLab issue`, with the issue's address. The write is audited as `issues.write` with the path, GitLab's answer and the issue; a refusal is audited too and the request stays as it was.
+- **When it is available** (`GET /api/v1/change-requests/issues`): with `BALUARTE_ISSUE_WRITES=true` and the GitLab write token stored (the token label and issue plans use), on the primary GitLab connection, which the token belongs to. Otherwise the button is not shown and the page says why.
+- **Once.** `POST /projects/:id/issues` with a title and description only; it is never retried, and nothing else about the issue is changed afterwards. The issue's own state does not close the request: its findings do.
+- **Sandbox.** The fictional GitLab answers with a made-up issue link, so the step can be tried without anything leaving the sandbox.
+
 ## Next
 
-M27.2 continues with requests opened as GitLab issues through the issue write switch, then GitHub issues.
+GitHub issues for requests on a GitHub connection, when the GitHub App may write issues.

@@ -58,6 +58,8 @@ from baluarte.sandbox.acting import Acting
 from baluarte.sandbox.personas import PERSONAS, auth_settings
 from baluarte.sandbox.providers import (
     GITHUB_ORGANIZATION,
+    GITHUB_TOKEN,
+    GITLAB_TOKEN,
     GITLAB_URL,
     FictionalGitHub,
     FictionalGitLab,
@@ -67,9 +69,6 @@ from baluarte.settings import ConfigurationError
 logger = logging.getLogger(__name__)
 
 ACTOR = "sandbox-seed"
-# Neither secret is used: the fictional providers accept any request.
-GITLAB_TOKEN = "sandbox-fictional-gitlab-token"  # noqa: S105 (fictional, never sent)
-GITHUB_TOKEN = "sandbox-fictional-github-token"  # noqa: S105 (fictional, never sent)
 MAX_JOBS = 200
 
 GITLAB_BASELINE = """\
