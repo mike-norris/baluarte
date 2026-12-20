@@ -31,7 +31,7 @@ After the sandbox, M20 releases v0.2.0.
   - The API and worker refuse to start when the switch and the mark disagree: sandbox mode on a live database, or live mode on a sandbox database.
 - **Refused in the sandbox:**
   - adding, changing or testing a connection, and every collection job that would call a provider;
-  - provider writes of every kind (labels, issues, remediation, templates), whatever the write switches say, with one exception: a change request opened as a GitLab issue is answered by the in-process fictional GitLab, with a made-up issue link, so nothing leaves the sandbox ([CHANGES_TO_REQUEST.md](CHANGES_TO_REQUEST.md#gitlab-issues));
+  - provider writes of every kind (labels, issues, remediation, templates), whatever the write switches say, with one exception: a change request opened as a GitLab or GitHub issue is answered by the in-process fictional provider, with a made-up issue link, so nothing leaves the sandbox ([CHANGES_TO_REQUEST.md](CHANGES_TO_REQUEST.md#gitlab-issues));
   - notifications (recorded as not sent, with the reason), audit shipping, incoming webhooks (`404`) and evidence link checks;
   - OIDC and local-account sign-in.
 - **Labelled:**

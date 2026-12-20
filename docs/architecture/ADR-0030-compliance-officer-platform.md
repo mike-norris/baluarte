@@ -98,7 +98,10 @@ Settled 2026-12-18:
 - Every rule type needs a remedy definition and tests that group real evaluation reasons
   correctly. Remedies for past activity need the window and the date each failing change ages out.
 - Opening GitLab issues reuses the issue write path, its switch and its token; with the switch
-  off, requests are copied or exported instead.
+  off, requests are copied or exported instead. GitHub issues use the connection's App with a
+  token narrowed to Issues write on one repository, behind their own switch
+  (`BALUARTE_GITHUB_ISSUE_WRITES`): the App writes issues only once its Issues permission is Read
+  and write, the same permission label plans need, and never through a personal access token.
 - Page capture needs the `display-capture` permission for Baluarte's own pages in the
   `Permissions-Policy` header. Captured images are uploads, so the evidence size limit (25 MB),
   retention and access rules apply. A page capture is weaker evidence than a snapshot: it shows one

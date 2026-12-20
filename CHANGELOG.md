@@ -9,6 +9,11 @@ the API or the database schema; the release notes say how to upgrade.
 
 ### Added
 
+- **Change requests as GitHub issues** (M27.2): on a GitHub connection, "Open as GitHub issue"
+  opens one issue in a repository you choose through the connection's App, with a token narrowed
+  to Issues write on that repository. Behind its own switch, `BALUARTE_GITHUB_ISSUE_WRITES` (Helm
+  `github.issueWrites`), once the App's Issues permission is Read and write; sent once and audited
+  as `issues.write` ([CHANGES_TO_REQUEST.md](docs/CHANGES_TO_REQUEST.md#github-issues)).
 - **Change requests as GitLab issues** (M27.2): "Open as GitLab issue" opens one issue, the
   change as its title and the request's message as its description, in a project you choose (the
   findings' own project is suggested), and records the request as sent with the issue's address.

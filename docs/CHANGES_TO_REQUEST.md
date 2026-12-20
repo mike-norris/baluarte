@@ -56,6 +56,9 @@ Roadmap M27.2. A change worth following is saved as a request (`POST /api/v1/cha
 - **Once.** `POST /projects/:id/issues` with a title and description only; it is never retried, and nothing else about the issue is changed afterwards. The issue's own state does not close the request: its findings do.
 - **Sandbox.** The fictional GitLab answers with a made-up issue link, so the step can be tried without anything leaving the sandbox.
 
-## Next
+## GitHub issues
 
-GitHub issues for requests on a GitHub connection, when the GitHub App may write issues.
+- **Opening.** On a GitHub connection the same step reads "Open as GitHub issue" and the same route opens one issue in a monitored repository: `POST /repos/{owner}/{repo}/issues` with a `title` and `body` only. The request becomes sent `as a GitHub issue`, with the issue's address, audited as `issues.write` like GitLab.
+- **The App's permission.** It is written through the connection's GitHub App, with a token narrowed to `issues: write` and `metadata: read` for that one repository, the same token label plans use. The App's repository Issues permission must be Read and write; it stays read until an administrator raises it on GitHub and an owner accepts ([GITHUB_CHANGE_SETS.md](GITHUB_CHANGE_SETS.md)). A connection with a personal access token cannot open issues.
+- **Its own switch.** `BALUARTE_GITHUB_ISSUE_WRITES=true` (Helm `github.issueWrites`), separate from the GitLab `BALUARTE_ISSUE_WRITES` and from GitHub label plans. When it is off, the App lacks Issues write, or the connection does not use the App, the button is not shown and the page says why.
+- **Sandbox.** The fictional GitHub answers with a made-up issue link, as the fictional GitLab does.

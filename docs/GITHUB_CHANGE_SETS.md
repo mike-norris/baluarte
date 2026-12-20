@@ -99,7 +99,7 @@ GitHub labels belong to each repository, so a GitHub label plan's owners are the
 | `update` | `PATCH /repos/:owner/:repo/labels/:name` with `color`, `description` |
 
 - **Nothing is deleted**, as on GitLab. Duplicates, labels outside the taxonomy and renames whose name already exists are `manual`.
-- **Permission.** Labels need the App's repository `issues` permission at write. It stays read until an administrator raises it on GitHub and an owner accepts, shown on the connection page like Administration. A label token asks for `issues: write` and `metadata: read` for one repository.
+- **Permission.** Labels need the App's repository `issues` permission at write. It stays read until an administrator raises it on GitHub and an owner accepts, shown on the connection page like Administration. A label token asks for `issues: write` and `metadata: read` for one repository. Change requests opened as GitHub issues use the same permission and token, behind their own switch ([CHANGES_TO_REQUEST.md](CHANGES_TO_REQUEST.md#github-issues)).
 - **Its own switch.** `BALUARTE_GITHUB_LABEL_WRITES=true` (Helm `github.labelWrites`), separate from the GitLab `BALUARTE_LABEL_WRITES`. Refusals: `github_label_writes_disabled`, `github_app_required`, `github_issues_permission_missing`.
 - **Applying** follows GitLab label plans: each label read first, one write, read back, and the plan stops at the first failure with the remaining steps `not_run`. A label collection is queued afterwards.
 - At most 500 repositories per plan, as for groups and projects.

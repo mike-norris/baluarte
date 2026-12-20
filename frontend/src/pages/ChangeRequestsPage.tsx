@@ -5,6 +5,7 @@ import { Link } from "react-router";
 import {
   getChangeRequests,
   getIssueWrites,
+  issueProvider,
   kindLabels,
   type ChangeRequest,
   type RequestKind,
@@ -225,7 +226,7 @@ export function ChangeRequestsPage() {
           })}
           {issues.data && !issues.data.available && (
             <CapabilityGate capability="write" permission={CAN_SEND} fallback={<></>}>
-              <p className="text-secondary small mt-4">{`GitLab issues: ${issues.data.reason ?? ""}`}</p>
+              <p className="text-secondary small mt-4">{`${issueProvider(issues.data)} issues: ${issues.data.reason ?? ""}`}</p>
             </CapabilityGate>
           )}
           <SavedRequests version={version} onChanged={changed} />

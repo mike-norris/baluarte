@@ -18,17 +18,19 @@ import httpx
 
 from baluarte import __version__
 from baluarte.configuration.write_tokens import switch_on
-from baluarte.integrations.github.client import API_URL, API_VERSION, AppAuth
+from baluarte.integrations.github.client import API_URL, API_VERSION, AppAuth, TokenAuth
 from baluarte.integrations.gitlab.client import GitLabError
 from baluarte.integrations.gitlab.writer import WriteResult
-from baluarte.sandbox import refuse
+from baluarte.sandbox import refuse_network, sandbox_mode
 
 __all__ = [
+    "GITHUB_ISSUE_WRITES",
     "GITHUB_LABEL_WRITES",
     "GITHUB_TEMPLATE_WRITES",
     "GITHUB_WRITES",
     "RESTRICTED",
     "RULESET_RULES",
+    "GitHubIssueWriter",
     "GitHubLabelWriter",
     "GitHubTemplateWriter",
     "GitHubWriter",
@@ -42,6 +44,7 @@ logger = logging.getLogger(__name__)
 GITHUB_WRITES = "BALUARTE_GITHUB_WRITES"
 GITHUB_TEMPLATE_WRITES = "BALUARTE_GITHUB_TEMPLATE_WRITES"
 GITHUB_LABEL_WRITES = "BALUARTE_GITHUB_LABEL_WRITES"
+GITHUB_ISSUE_WRITES = "BALUARTE_GITHUB_ISSUE_WRITES"
 # The visibility levels a repository may be restricted to; internal exists on Enterprise Cloud.
 RESTRICTED = ("private", "internal")
 FULL_NAME = re.compile(r"^[A-Za-z0-9-]{1,39}/[A-Za-z0-9._-]{1,100}$")
@@ -61,6 +64,12 @@ def template_writes_enabled() -> bool:
 def label_writes_enabled() -> bool:
     """Whether this deployment allows label plans on GitHub (docs/GITHUB_CHANGE_SETS.md)."""
     return switch_on(GITHUB_LABEL_WRITES)
+
+
+def issue_writes_enabled() -> bool:
+    """Whether this deployment allows change requests to open GitHub issues
+    (docs/CHANGES_TO_REQUEST.md)."""
+    return switch_on(GITHUB_ISSUE_WRITES)
 
 
 def ruleset_name(branch: str) -> str:
@@ -118,13 +127,17 @@ def _ruleset(ruleset_id: int) -> str:
 class _RepositoryWriter:
     def __init__(
         self,
-        auth: AppAuth,
+        auth: AppAuth | TokenAuth,
         timeout_seconds: float = 15.0,
         transport: httpx.BaseTransport | None = None,
     ) -> None:
-        refuse("Writing to GitHub")
-        if auth.repository_id is None:
-            raise ValueError("a fix's token is minted for one repository")
+        # The sandbox writes only to its in-process fictional GitHub (change request issues).
+        refuse_network("Writing to GitHub", transport)
+        if isinstance(auth, AppAuth):
+            if auth.repository_id is None:
+                raise ValueError("a fix's token is minted for one repository")
+        elif not sandbox_mode():
+            raise ValueError("GitHub writes use the GitHub App")
         self._auth = auth
         self._http = httpx.Client(
             base_url=API_URL,
@@ -265,6 +278,15 @@ class GitHubLabelWriter(_RepositoryWriter):
             body["new_name"] = new_name
         path = f"/repos/{_full_name(full_name)}/labels/{quote(name, safe='')}"
         return self._send("PATCH", path, body)
+
+
+class GitHubIssueWriter(_RepositoryWriter):
+    """A change request opened as an issue: a title and a body, nothing else."""
+
+    def create_issue(self, full_name: str, title: str, body: str) -> WriteResult:
+        return self._send(
+            "POST", f"/repos/{_full_name(full_name)}/issues", {"title": title, "body": body}
+        )
 
 
 def _color(color: str) -> str:

@@ -16,6 +16,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from baluarte import change_request_issues, change_requests, remedies
+from baluarte.api.v1.connections import github_transport
 from baluarte.api.v1.gitlab import gitlab_transport
 from baluarte.auth.dependencies import Principal, database, require
 from baluarte.auth.roles import Permission
@@ -116,12 +117,17 @@ class SaveIn(BaseModel):
 
 
 class IssueIn(BaseModel):
-    project: Annotated[str, Field(min_length=1, max_length=1000, description="Project path")]
+    project: Annotated[
+        str, Field(min_length=1, max_length=1000, description="Project or repository path")
+    ]
 
 
 class IssueWritesOut(BaseModel):
     available: bool
     reason: str | None
+    provider: Literal["gitlab", "github"] | None = Field(
+        description="Where issues are opened: the provider of the connection in use"
+    )
 
 
 class SentIn(BaseModel):
@@ -363,10 +369,11 @@ def read_message(
 @router.get(
     "/change-requests/issues",
     response_model=IssueWritesOut,
-    summary="Whether requests can be opened as GitLab issues",
-    description="False with the reason when issue writes are switched off "
-    "(`BALUARTE_ISSUE_WRITES`), no write token is stored, the connection in use is not the "
-    "primary GitLab connection, or it is a GitHub connection.",
+    summary="Whether requests can be opened as issues",
+    description="False with the reason when issue writes are not available on the connection in "
+    "use. GitLab: `BALUARTE_ISSUE_WRITES` is off, no write token is stored, or it is not the "
+    "primary GitLab connection. GitHub: `BALUARTE_GITHUB_ISSUE_WRITES` is off, the connection "
+    "does not use the GitHub App, or the App's Issues permission is not Read and write.",
 )
 def issue_writes(
     _: Annotated[Principal, Depends(require(Permission.FINDINGS_READ))],
@@ -375,23 +382,27 @@ def issue_writes(
     instance_id = _connection(db)
     instance = db.get(GitLabInstance, instance_id) if instance_id else None
     reason = change_request_issues.unavailable(db, instance)
-    return IssueWritesOut(available=reason is None, reason=reason)
+    return IssueWritesOut(
+        available=reason is None,
+        reason=reason,
+        provider=instance.provider if instance else None,  # type: ignore[arg-type]
+    )
 
 
 @router.post(
     "/change-requests/saved/{request_id}/issue",
     response_model=SavedOut,
-    summary="Open a request as a GitLab issue",
-    description="Opens an issue in `project` (a monitored project of the connection) whose title "
-    "is the change and whose description is the request's message, then records the request as "
-    "sent with the issue's address. Sent once, never retried, and audited as `issues.write`. "
-    "Needs `BALUARTE_ISSUE_WRITES=true` and the GitLab write token. Requires the "
+    summary="Open a request as a GitLab or GitHub issue",
+    description="Opens an issue in `project` (a monitored project or repository of the "
+    "connection) whose title is the change and whose description is the request's message, then "
+    "records the request as sent with the issue's address. Sent once, never retried, and audited "
+    "as `issues.write`. See `GET /change-requests/issues` for when it is available. Requires the "
     "`X-CSRF-Token` header.",
     responses={
         404: {"description": "No such change request, or no such project"},
         409: {
             "description": "The request is done or withdrawn, issue writes are not available, "
-            "or GitLab refused the issue"
+            "or the provider refused the issue"
         },
     },
 )
@@ -400,9 +411,11 @@ def open_issue(
     body: IssueIn,
     principal: Annotated[Principal, Depends(require(Permission.REMEDIATION_PLAN))],
     db: Annotated[Session, Depends(database)],
-    transport: Annotated[httpx.BaseTransport | None, Depends(gitlab_transport)],
+    gitlab: Annotated[httpx.BaseTransport | None, Depends(gitlab_transport)],
+    github: Annotated[httpx.BaseTransport | None, Depends(github_transport)],
 ) -> SavedOut:
     row = _one(db, request_id)
+    on_github = db.get_one(GitLabInstance, row.instance_id).provider == "github"
     project = db.scalars(
         select(GitLabProject).where(
             GitLabProject.instance_id == row.instance_id,
@@ -414,7 +427,7 @@ def open_issue(
         raise HTTPException(status.HTTP_404_NOT_FOUND, "No such project in the inventory")
     with _conflict_as_409():
         change_request_issues.open_issue(
-            db, row, project, principal.user_id, principal.actor, transport
+            db, row, project, principal.user_id, principal.actor, github if on_github else gitlab
         )
     return _committed(db, row)
 
