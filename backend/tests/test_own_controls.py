@@ -231,3 +231,127 @@ def test_the_triggers_keep_controls_and_versions_append_only(world: World) -> No
     owner = "(SELECT control_id FROM own_control_version WHERE id = :id)"
     refused(f"UPDATE own_control SET key = 'x' WHERE id = {owner}")  # noqa: S608
     refused(f"DELETE FROM own_control WHERE id = {owner}")  # noqa: S608
+
+
+# Import --------------------------------------------------------------------------------------
+
+IMPORT = f"{OWN}/import"
+
+
+def imported(engine: Engine, controls: list[dict[str, Any]], **body: Any) -> Any:
+    return analyst(engine).post(IMPORT, json={"controls": controls, **body})
+
+
+def test_reading_a_spreadsheet_returns_its_rows_and_stores_nothing(world: World) -> None:
+    response = analyst(world.engine).post(
+        f"{IMPORT}/read",
+        params={"filename": "controls.csv"},
+        content=b"ID,Name\nAC-01,Visible code\n",
+        headers={"Content-Type": "application/octet-stream"},
+    )
+    unreadable = analyst(world.engine).post(
+        f"{IMPORT}/read",
+        params={"filename": "controls.xls"},
+        content=b"\xd0\xcf\x11\xe0",
+        headers={"Content-Type": "application/octet-stream"},
+    )
+
+    assert response.status_code == 200, response.text
+    assert response.json() == {"rows": [["ID", "Name"], ["AC-01", "Visible code"]]}
+    assert unreadable.status_code == 422
+    assert (
+        auditor(world.engine).post(f"{IMPORT}/read", params={"filename": "c.csv"}).status_code
+        == 403
+    )
+
+
+def test_an_import_adds_new_ids_changes_others_and_leaves_the_same_alone(world: World) -> None:
+    world.project(1, "public")
+    world.run()
+    assert add(world.engine).status_code == 201
+    same: dict[str, Any] = {**REVIEWED}
+    renamed: dict[str, Any] = {**REVIEWED, "key": "AC-02", "name": "Old name"}
+    assert add(world.engine, **renamed).status_code == 201
+
+    dry = imported(
+        world.engine,
+        [
+            same,
+            {**renamed, "name": "New name"},
+            {"key": "AC-03", "name": "Ruled", "rule_types": [VISIBILITY]},
+        ],
+        justification=WHY,
+        dry_run=True,
+    )
+    assert dry.status_code == 200, dry.text
+    assert own_controls(world.engine).keys() == {"AC-01", "AC-02"}
+
+    response = imported(
+        world.engine,
+        [
+            same,
+            {**renamed, "name": "New name"},
+            {"key": "AC-03", "name": "Ruled", "rule_types": [VISIBILITY]},
+        ],
+        justification=WHY,
+    )
+
+    assert response.status_code == 200, response.text
+    assert response.json() == dry.json() | {"applied": True}
+    assert [
+        (r["key"], r["action"], r["changes_met"], r["state"]) for r in response.json()["rows"]
+    ] == [
+        ("AC-01", "unchanged", False, None),
+        ("AC-02", "change", False, "active"),
+        ("AC-03", "add", True, "active"),
+    ]
+    found = own_controls(world.engine)
+    assert found["AC-02"]["version"]["name"] == "New name"
+    assert found["AC-02"]["version"]["justification"] is None
+    assert found["AC-03"]["version"]["justification"] == WHY
+    assert found["AC-03"]["status"] == "not_met"
+
+
+def test_an_import_with_any_conflict_changes_nothing_and_names_every_row(world: World) -> None:
+    rows: list[dict[str, Any]] = [
+        {"key": "AC-01", "name": "Fine"},
+        {"key": "AC-02", "name": "Twice"},
+        {"key": "AC-02", "name": "Twice again"},
+        {"key": "AC-03", "name": "Ruled", "rule_types": [VISIBILITY]},
+        {"key": "AC-04", "name": "Unknown", "rule_types": ["gitlab.nothing"]},
+    ]
+
+    response = imported(world.engine, rows)
+
+    assert response.status_code == 409
+    detail = response.json()["detail"]
+    assert detail["code"] == "import_refused"
+    assert [(r["key"], [c["code"] for c in r["reasons"]]) for r in detail["rows"]] == [
+        ("AC-01", []),
+        ("AC-02", ["key_repeated"]),
+        ("AC-02", ["key_repeated"]),
+        ("AC-03", ["justification_required"]),
+        ("AC-04", ["rule_type_unknown", "justification_required"]),
+    ]
+    assert own_controls(world.engine) == {}
+    assert actions(world.engine) == []
+
+
+def test_with_review_imported_rules_wait_and_pending_controls_are_refused(world: World) -> None:
+    require_review(world.engine)
+
+    first = imported(
+        world.engine,
+        [{"key": "AC-01", "name": "Ruled", "rule_types": [VISIBILITY]}],
+        justification=WHY,
+    )
+    again = imported(
+        world.engine,
+        [{"key": "AC-01", "name": "Renamed", "rule_types": [VISIBILITY]}],
+        justification=WHY,
+    )
+
+    assert first.json()["rows"][0]["state"] == "proposed"
+    assert own_controls(world.engine)["AC-01"]["pending"]["rule_types"] == [VISIBILITY]
+    assert again.status_code == 409
+    assert again.json()["detail"]["rows"][0]["reasons"][0]["code"] == "pending"

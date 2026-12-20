@@ -5,13 +5,14 @@ need ``policy:write``; a version is decided by someone other than its proposer.
 """
 
 from datetime import date, datetime
-from typing import Annotated
+from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Path, status
+from fastapi import APIRouter, Depends, HTTPException, Path, Query, Request, status
 from pydantic import BaseModel, Field, model_validator
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from baluarte.api.uploads import read_upload
 from baluarte.api.v1.controls import (
     ApproveIn,
     AsOf,
@@ -42,6 +43,7 @@ from baluarte.db.models import (
     OwnControlVersion,
 )
 from baluarte.policy.changes import review_required
+from baluarte.spreadsheet import MAX_BYTES, MAX_ROWS, Unreadable, read_table
 from baluarte.users import display_names
 
 router = APIRouter(tags=["own controls"])
@@ -113,6 +115,42 @@ class ControlIn(VersionIn):
             description="The organization's own control ID, such as AC-01; it never changes",
         ),
     ]
+
+
+class TableOut(BaseModel):
+    rows: list[list[str]] = Field(description="The first sheet's rows, headings first")
+
+
+class ImportIn(BaseModel):
+    controls: list[ControlIn] = Field(
+        min_length=1,
+        max_length=MAX_ROWS,
+        description="One per row; a row's own `justification` is ignored",
+    )
+    justification: (
+        Annotated[str, Field(min_length=MIN_JUSTIFICATION, max_length=MAX_JUSTIFICATION)] | None
+    ) = Field(None, description="Goes on every version that changes what counts as met")
+    dry_run: bool = Field(False, description="Report what would happen and change nothing")
+
+
+class ReasonOut(BaseModel):
+    code: str
+    message: str
+
+
+class ImportedOut(BaseModel):
+    key: str
+    action: Literal["add", "change", "unchanged"]
+    changes_met: bool
+    state: own.VersionState | None = Field(
+        description="The new version's state: `proposed` when it waits for review"
+    )
+    reasons: list[ReasonOut]
+
+
+class ImportOut(BaseModel):
+    applied: bool
+    rows: list[ImportedOut]
 
 
 class VersionOut(BaseModel):
@@ -341,6 +379,76 @@ def create_own_control(
     except ChangeConflict as error:
         raise _conflict(error) from None
     return _committed(db, row)
+
+
+@router.post(
+    "/own-controls/import/read",
+    response_model=TableOut,
+    summary="Read a spreadsheet of controls",
+    description="The request body is the file itself (`Content-Type: application/octet-stream`), "
+    "a CSV or Excel (.xlsx) file of at most 2 MiB, with its name in `filename`. Returns the first "
+    "sheet's rows as text, dates as ISO dates; nothing is stored. Requires the `X-CSRF-Token` "
+    "header.",
+    responses={
+        413: {"description": "Larger than 2 MiB"},
+        422: {"description": "Empty, or not a CSV or .xlsx file"},
+    },
+)
+async def read_own_control_table(
+    request: Request,
+    _: Annotated[Principal, Depends(require(Permission.POLICY_WRITE))],
+    filename: Annotated[str, Query(min_length=1, max_length=255)],
+) -> TableOut:
+    content = await read_upload(request, MAX_BYTES, "A spreadsheet is at most 2 MiB")
+    try:
+        return TableOut(rows=read_table(content, filename))
+    except Unreadable as error:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(error)) from None
+
+
+@router.post(
+    "/own-controls/import",
+    response_model=ImportOut,
+    summary="Import own controls",
+    description="Adds a control for each new ID and a version for each changed one; a row the "
+    "same as the version in force is left alone and controls not listed are untouched. All or "
+    "nothing: when any row conflicts, nothing changes and the answer is 409 with every row in "
+    "`detail.rows`. With `dry_run`, says what would happen and changes nothing. Requires the "
+    "`X-CSRF-Token` header. Audited as `own_control.changed` per version.",
+    responses={409: {"description": "A row conflicts; nothing was imported"}},
+)
+def import_own_controls(
+    body: ImportIn,
+    principal: Annotated[Principal, Depends(require(Permission.POLICY_WRITE))],
+    db: Annotated[Session, Depends(database)],
+) -> ImportOut:
+    results = own.import_rows(
+        db, [(c.key, c.draft()) for c in body.controls], body.justification, _actor(principal)
+    )
+    rows = [
+        ImportedOut(
+            key=r.key,
+            action=r.action,
+            changes_met=r.changes_met,
+            state=r.state,
+            reasons=[ReasonOut(code=c, message=own.MESSAGES[c]) for c in r.reasons],
+        )
+        for r in results
+    ]
+    refused = any(r.reasons for r in results)
+    if body.dry_run or refused:
+        db.rollback()
+    if body.dry_run:
+        return ImportOut(applied=False, rows=rows)
+    if refused:
+        detail = {
+            "code": "import_refused",
+            "message": "Nothing was imported: some rows conflict.",
+            "rows": [row.model_dump() for row in rows],
+        }
+        raise HTTPException(status.HTTP_409_CONFLICT, detail=detail)
+    db.commit()
+    return ImportOut(applied=True, rows=rows)
 
 
 @router.post(

@@ -90,6 +90,71 @@ describe("OwnControlsPage", () => {
     });
   });
 
+  it("imports a spreadsheet after showing what each row does", async () => {
+    const user = userEvent.setup();
+    const rows = [
+      ["ID", "Name", "Rules"],
+      ["AC-01", "Code is visible only to its team", "Project visibility"],
+      ["CM-02", "Changes are reviewed", "Changes reviewed"],
+    ];
+    const dry = {
+      applied: false,
+      rows: [
+        { key: "AC-01", action: "unchanged", changes_met: false, state: null, reasons: [] },
+        {
+          key: "CM-02",
+          action: "add",
+          changes_met: true,
+          state: null,
+          reasons: [{ code: "justification_required", message: "Needs a justification." }],
+        },
+      ],
+    };
+    const done = {
+      applied: true,
+      rows: [dry.rows[0], { ...dry.rows[1], state: "proposed", reasons: [] }],
+    };
+    const calls = mockApi({
+      "GET /api/v1/auth/me": () => json(analyst),
+      "GET /api/v1/gitlab/freshness": () => json(freshness()),
+      [EVALUATION_FRESHNESS]: () => json(evaluationFreshness()),
+      "GET /api/v1/own-controls": () =>
+        json({ evaluation_run_id: 4, review_required: true, controls: [control] }),
+      "POST /api/v1/own-controls/import/read*": () => json({ rows }),
+      "POST /api/v1/own-controls/import": (init) =>
+        json((JSON.parse(String(init?.body)) as { dry_run: boolean }).dry_run ? dry : done),
+    });
+    const router = createMemoryRouter(routes, { initialEntries: ["/own-controls"] });
+    render(<RouterProvider router={router} />);
+
+    await screen.findByRole("table", { name: "Your controls" });
+    await user.click(screen.getByRole("button", { name: "Import a spreadsheet" }));
+    const file = new File(["ID,Name\n"], "controls.csv", { type: "text/csv" });
+    await user.upload(screen.getByLabelText(/^Spreadsheet/), file);
+
+    const preview = await screen.findByRole("table", { name: "What importing does" });
+    expect(within(preview).getByText("No change")).toBeInTheDocument();
+    expect(within(preview).getByText("Add; changes what counts as met")).toBeInTheDocument();
+    expect(within(preview).queryByText("Needs a justification.")).not.toBeInTheDocument();
+    const button = screen.getByRole("button", { name: "Import" });
+    await user.type(screen.getByLabelText("Why"), "Our change policy requires a reviewer.");
+    await user.click(button);
+
+    expect(
+      await screen.findByText("Imported: 1 added, 0 changed, 1 unchanged. 1 wait for review."),
+    ).toBeInTheDocument();
+    const sent = calls.filter((c) => c.url === "/api/v1/own-controls/import");
+    const last = JSON.parse(String(sent.at(-1)?.init?.body)) as Record<string, unknown>;
+    expect(last).toMatchObject({
+      dry_run: false,
+      justification: "Our change policy requires a reviewer.",
+      controls: [
+        { key: "AC-01", rule_types: ["gitlab.project.visibility"] },
+        { key: "CM-02", rule_types: ["gitlab.change.reviewed"] },
+      ],
+    });
+  });
+
   it("tells which changes alter what counts as met", () => {
     expect(changesMet({ ...fields, name: "Renamed" }, fields)).toBe(false);
     expect(changesMet({ ...fields, rule_types: [] }, fields)).toBe(true);

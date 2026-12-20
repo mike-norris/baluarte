@@ -12,6 +12,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from baluarte.api.uploads import read_upload
 from baluarte.auth.dependencies import Principal, database, require
 from baluarte.auth.roles import Permission
 from baluarte.compliance.catalogue import FrameworkId
@@ -327,19 +328,10 @@ async def upload_file(
     db: Annotated[Session, Depends(database)],
     filename: Annotated[str, Query(min_length=1, max_length=255)],
 ) -> ItemOut:
-    declared = request.headers.get("content-length")
-    if declared is not None and declared.isdigit() and int(declared) > MAX_EVIDENCE_FILE_BYTES:
-        raise HTTPException(status.HTTP_413_CONTENT_TOO_LARGE, "A file is at most 25 MiB")
-    chunks: list[bytes] = []
-    size = 0
-    async for chunk in request.stream():
-        size += len(chunk)
-        if size > MAX_EVIDENCE_FILE_BYTES:
-            raise HTTPException(status.HTTP_413_CONTENT_TOO_LARGE, "A file is at most 25 MiB")
-        chunks.append(chunk)
+    content = await read_upload(request, MAX_EVIDENCE_FILE_BYTES, "A file is at most 25 MiB")
     row = _found(db, item_id, principal)
     try:
-        service.attach(db, row, b"".join(chunks), filename, _actor(principal))
+        service.attach(db, row, content, filename, _actor(principal))
     except EvidenceRefused as error:
         raise _refused(error) from None
     except NotAllowed as error:

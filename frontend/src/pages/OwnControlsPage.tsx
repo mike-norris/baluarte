@@ -10,6 +10,7 @@ import {
 import { useKeptLoad } from "../api/useLoad";
 import { ErrorMessage } from "../components/ErrorMessage";
 import { decidedBy, frameworkText } from "../controls/format";
+import { ImportControlsDialog, importSummary } from "../controls/ImportControlsDialog";
 import { OwnControlForm } from "../controls/OwnControlForm";
 import { StatusBadge } from "../controls/StatusBadge";
 import { Badge } from "../ui/Badge";
@@ -18,6 +19,7 @@ import { EmptyState } from "../ui/EmptyState";
 import { Icon } from "../ui/Icon";
 import { ACTION_ICONS } from "../ui/icons";
 import { Loading } from "../ui/Loading";
+import { Notice } from "../ui/Notice";
 import { PageHeader } from "../ui/PageHeader";
 import { ResponsiveTable, type Column } from "../ui/ResponsiveTable";
 
@@ -74,6 +76,8 @@ const columns: Column<OwnControl>[] = [
 export function OwnControlsPage() {
   const [version, setVersion] = useState(0);
   const [adding, setAdding] = useState(false);
+  const [importing, setImporting] = useState(false);
+  const [imported, setImported] = useState<string | null>(null);
   const loaded = useKeptLoad("own-controls", version, (signal) => listOwnControls(signal));
 
   let body;
@@ -106,6 +110,18 @@ export function OwnControlsPage() {
           <CapabilityGate capability="write" permission="policy:write" fallback={<></>}>
             <button
               type="button"
+              className="btn"
+              disabled={!loaded.data}
+              onClick={() => {
+                setImported(null);
+                setImporting(true);
+              }}
+            >
+              <Icon icon={ACTION_ICONS.upload} size="md" inButton />
+              Import a spreadsheet
+            </button>
+            <button
+              type="button"
               className="btn btn-primary"
               onClick={() => {
                 setAdding(true);
@@ -117,7 +133,25 @@ export function OwnControlsPage() {
           </CapabilityGate>
         }
       />
+      {imported && (
+        <Notice tone="success" role="status">
+          {imported}
+        </Notice>
+      )}
       <div className="card">{body}</div>
+      {importing && loaded.data && (
+        <ImportControlsDialog
+          current={loaded.data.controls}
+          onClose={() => {
+            setImporting(false);
+          }}
+          onDone={(result) => {
+            setImporting(false);
+            setImported(importSummary(result));
+            setVersion((n) => n + 1);
+          }}
+        />
+      )}
       {adding && (
         <OwnControlForm
           onClose={() => {
