@@ -71,6 +71,10 @@ Audited as `own_control.changed`, `own_control.approved` and `own_control.reject
 
 A conflict is 409 with `{code, message, reasons: [{code, message}]}`: `key_taken`, `rule_type_unknown`, `framework_control_unknown`, `justification_required`, `evidence_ref_required`, `review_by_required`, `review_by_past`, `review_by_too_far`, `pending`, `unchanged`, `retired` or, in an import, `key_repeated`, or `not_proposed` when the version was already decided. Deciding your own version is 403 with code `own_change`.
 
+## Evidence
+
+An evidence item can support own controls directly, recorded with the control's version in force when it was linked ([evidence items](EVIDENCE_MANAGEMENT.md#evidence-items-m152)). A control's page lists its evidence: items linked to it, and items linked to a framework control it maps to, in any framework version, shown as "via" that control. **Add evidence** there opens the evidence form with the control chosen. `GET /api/v1/evidence-items?own_control=ID` gives the same list.
+
 ## Sandbox
 
-The sandbox's organization has three controls: two decided by rules and mapped to SOC 2 and ISO 27001, and one met outside Baluarte with a review date.
+The sandbox's organization has three controls: two decided by rules and mapped to SOC 2 and ISO 27001, and one met outside Baluarte with a review date. The accepted access review also supports AC-03 directly; CM-01 reaches the change board minutes through SOC 2 CC8.1.

@@ -1047,6 +1047,11 @@ export const helpTopics: readonly HelpTopic[] = [
             change at once.
           </li>
           <li>
+            A control&apos;s page lists its <strong>evidence</strong>: items added for it, and items
+            for the framework controls it maps to. <strong>Add evidence</strong> there starts an
+            evidence item for the control.
+          </li>
+          <li>
             <strong>Import a spreadsheet</strong> (CSV or Excel) to add or change many at once.
             Start from the template: one control per row with your ID, name, owner, frequency, the
             rules that decide it (by name) and framework controls such as &quot;SOC 2 CC8.1&quot;.
@@ -1799,7 +1804,7 @@ export const helpTopics: readonly HelpTopic[] = [
           screenshot of a setting outside GitLab. In{" "}
           <Link to="/evidence-items">Evidence, Evidence items</Link>, add it as a file (PDF, image,
           text, CSV, JSON, Word, Excel or PowerPoint, up to 25 MiB) or as a link, and name the
-          controls it supports.
+          controls it supports: your own controls, framework controls, or both.
         </p>
         <p>
           An item starts as a draft that only you can change. Submit it, and someone else with

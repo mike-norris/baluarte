@@ -16,7 +16,10 @@ the API or the database schema; the release notes say how to upgrade.
   counts as met needs a justification and, where review is required, someone else's approval
   ([OWN_CONTROLS.md](docs/OWN_CONTROLS.md)). Controls can be imported from a CSV or Excel
   spreadsheet, starting from a template, with a preview of what each row does; all rows or none
-  ([importing](docs/OWN_CONTROLS.md#importing-a-spreadsheet)).
+  ([importing](docs/OWN_CONTROLS.md#importing-a-spreadsheet)). Evidence items can support your
+  own controls directly, kept with the control's version at the time; a control's page lists its
+  evidence, including items for the framework controls it maps to
+  ([evidence](docs/OWN_CONTROLS.md#evidence)).
 - **Change requests as GitHub issues** (M27.2): on a GitHub connection, "Open as GitHub issue"
   opens one issue in a repository you choose through the connection's App, with a token narrowed
   to Issues write on that repository. Behind its own switch, `BALUARTE_GITHUB_ISSUE_WRITES` (Helm

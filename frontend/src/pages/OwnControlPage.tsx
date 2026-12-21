@@ -13,6 +13,7 @@ import { useKeptLoad } from "../api/useLoad";
 import { useAuth } from "../auth/context";
 import { ErrorMessage } from "../components/ErrorMessage";
 import { changePerson, decidedBy, frameworkText, ruleTypeLabel } from "../controls/format";
+import { OwnControlEvidence } from "../controls/OwnControlEvidence";
 import { OwnControlForm } from "../controls/OwnControlForm";
 import { StatusBadge } from "../controls/StatusBadge";
 import { canWritePolicies } from "../policies/format";
@@ -196,6 +197,7 @@ export function OwnControlPage() {
           </div>
         </div>
       )}
+      <OwnControlEvidence id={control.key} version={control.version} />
       <div className="card">
         <div className="card-body">
           <h2 className="card-title">Versions</h2>

@@ -19,6 +19,7 @@ import {
   type EvidenceState,
   type Freshness,
 } from "../api/evidenceItems";
+import { listOwnControls } from "../api/ownControls";
 import { useLoad } from "../api/useLoad";
 import { useAuth } from "../auth/context";
 import { ErrorMessage } from "../components/ErrorMessage";
@@ -26,9 +27,11 @@ import { frameworkLabel } from "../controls/format";
 import { formatTime } from "../time";
 import { Badge, type Tone } from "../ui/Badge";
 import { EmptyState } from "../ui/EmptyState";
+import { listSearch } from "../ui/listSearch";
 import { Loading } from "../ui/Loading";
 import { Notice } from "../ui/Notice";
 import { PageHeader } from "../ui/PageHeader";
+import { Picker, type PickerOption } from "../ui/Picker";
 import { ACTION_ICONS } from "../ui/icons";
 import { Icon } from "../ui/Icon";
 
@@ -67,10 +70,20 @@ function person(ref: { display_name: string | null; user_id: number }): string {
 }
 
 function controlText(item: EvidenceItem): string {
-  return item.controls
-    .map((c) => `${frameworkLabel(c.framework)} ${c.control_id} (${c.version})`)
-    .join(", ");
+  return [
+    ...item.own_controls.map((c) => c.key),
+    ...item.controls.map((c) => `${frameworkLabel(c.framework)} ${c.control_id} (${c.version})`),
+  ].join(", ");
 }
+
+/** The organization's own controls in force, to link an item to. */
+const searchOwnControls = listSearch(async (signal) =>
+  (await listOwnControls(signal)).controls.map((control) => ({
+    value: control.key,
+    label: control.key,
+    detail: control.version.name,
+  })),
+);
 
 /** Add an evidence item as a draft: a file (uploaded next) or a reference. */
 function AddForm({ onAdded }: { onAdded: (item: EvidenceItem) => void }) {
@@ -79,6 +92,7 @@ function AddForm({ onAdded }: { onAdded: (item: EvidenceItem) => void }) {
   const [params] = useSearchParams();
   const askedFramework = params.get("framework");
   const askedControl = params.get("control");
+  const askedOwn = params.get("own_control");
   const [kind, setKind] = useState<EvidenceKind>("file");
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
@@ -88,6 +102,9 @@ function AddForm({ onAdded }: { onAdded: (item: EvidenceItem) => void }) {
   const [framework, setFramework] = useState<string>(askedFramework ?? "soc2");
   const [controls, setControls] = useState<ControlInput[]>(
     askedFramework && askedControl ? [{ framework: askedFramework, control_id: askedControl }] : [],
+  );
+  const [ownControls, setOwnControls] = useState<PickerOption[]>(
+    askedOwn ? [{ value: askedOwn, label: askedOwn }] : [],
   );
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -114,6 +131,7 @@ function AddForm({ onAdded }: { onAdded: (item: EvidenceItem) => void }) {
           period_end: null,
           restricted,
           controls,
+          own_controls: ownControls.map((option) => option.value),
           ...(kind === "reference" ? { url: url.trim() } : {}),
         },
         csrf,
@@ -123,6 +141,7 @@ function AddForm({ onAdded }: { onAdded: (item: EvidenceItem) => void }) {
       setUrl("");
       setValidUntil("");
       setControls([]);
+      setOwnControls([]);
       onAdded(item);
     } catch (failure) {
       setError(message(failure));
@@ -204,8 +223,16 @@ function AddForm({ onAdded }: { onAdded: (item: EvidenceItem) => void }) {
           }}
         />
       </label>
+      <Picker
+        label="Our controls it supports"
+        hint="Your organization's own controls, by your IDs."
+        search={searchOwnControls}
+        selected={ownControls}
+        onChange={setOwnControls}
+        multiple
+      />
       <fieldset>
-        <legend className="form-label">Controls it supports</legend>
+        <legend className="form-label">Framework controls it supports</legend>
         <div className="d-flex flex-wrap gap-2 align-items-end">
           <label className="form-label mb-0">
             Framework

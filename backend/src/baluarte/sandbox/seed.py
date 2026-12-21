@@ -283,10 +283,10 @@ def seed_governance(engine: Engine, now: datetime) -> Seeded:
         with Session(engine) as db:
             result.due_today = database_today(db)
         governance.finding_owners(acting, result.gitlab_id, result.github_id, result.due_today)
+        governance.own_controls(acting, now.date())
         items = governance.evidence(acting, now.date())
         governance.assessment(acting, now.date(), items)
         governance.templates(acting, result.gitlab_id)
-        governance.own_controls(acting, now.date())
         run_jobs(engine, jobs)
         seed_people_and_money(engine, acting, result.gitlab_id, now)
     finally:

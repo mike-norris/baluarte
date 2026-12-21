@@ -46,6 +46,7 @@ TABLES = {
     "evaluation_run",
     "evidence_item",
     "evidence_item_control",
+    "evidence_item_own_control",
     "exchange_rate",
     "export_job",
     "finding",
