@@ -188,6 +188,7 @@ describe("TimesheetsPage", () => {
             minutes: 45,
             submitted_at: "2026-11-30T09:00:00Z",
             changed_by: [],
+            own: false,
           },
         ]),
       "GET /api/v1/time-capture/timesheets?on=2026-11-23&person_id=1": () =>
@@ -254,7 +255,7 @@ describe("TimesheetsPage", () => {
     expect(screen.getByText(/by the approver, who also changed entries\./)).toBeInTheDocument();
   });
 
-  it("approves the routine timesheets together after one confirmation", async () => {
+  it("approves the routine timesheets together after one confirmation, leaving out your own", async () => {
     const user = userEvent.setup();
     const sheet = (id: number, extra: Partial<QueueItem> = {}): QueueItem => ({
       id,
@@ -267,6 +268,7 @@ describe("TimesheetsPage", () => {
       minutes: 2400,
       submitted_at: "2026-11-30T09:00:00Z",
       changed_by: [],
+      own: false,
       ...extra,
     });
     const queue = [
@@ -274,8 +276,9 @@ describe("TimesheetsPage", () => {
       sheet(2),
       sheet(3, { submitted_at: "2026-12-05T09:00:00Z" }),
       sheet(4, { version: 2 }),
+      sheet(5, { own: true }),
     ];
-    expect(queue.map(onTime)).toEqual([true, true, false, false]);
+    expect(queue.map(onTime)).toEqual([true, true, false, false, true]);
     const calls = mockApi({
       "GET /api/v1/auth/me": () => json(analyst),
       "GET /api/v1/gitlab/freshness": () => json(freshness()),
@@ -288,6 +291,7 @@ describe("TimesheetsPage", () => {
     render(<RouterProvider router={router} />);
 
     await user.click(await screen.findByRole("button", { name: "Approve all on time (2)" }));
+    expect(screen.getByText("Your own")).toBeInTheDocument();
     expect(screen.getByText("Approve 2 timesheets without opening each?")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Approve 2" }));
     expect(await screen.findByText("Approved 2 timesheets submitted on time.")).toBeInTheDocument();

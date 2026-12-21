@@ -220,4 +220,19 @@ describe("AssessmentsPage", () => {
     await screen.findByRole("table", { name: "Assessments" });
     expect(screen.queryByRole("form", { name: "Assess a control" })).not.toBeInTheDocument();
   });
+
+  it("starts assessments only on a larger screen, but reviews them on phones", async () => {
+    vi.stubGlobal("matchMedia", (query: string) => ({
+      matches: query.includes("max-width: 767.98px"),
+      media: query,
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+    }));
+    api(writer);
+    renderPage();
+
+    await screen.findByRole("table", { name: "Assessments" });
+    expect(screen.getByText("Assessments are started on a larger screen.")).toBeInTheDocument();
+    expect(screen.queryByRole("form", { name: "Assess a control" })).not.toBeInTheDocument();
+  });
 });

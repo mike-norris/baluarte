@@ -27,6 +27,7 @@ import { ErrorMessage } from "../components/ErrorMessage";
 import { frameworkLabel } from "../controls/format";
 import { formatTime } from "../time";
 import { Badge, type Tone } from "../ui/Badge";
+import { CapabilityGate } from "../ui/CapabilityGate";
 import { EmptyState } from "../ui/EmptyState";
 import { Loading } from "../ui/Loading";
 import { Notice } from "../ui/Notice";
@@ -554,14 +555,21 @@ export function AssessmentsPage() {
         </p>
       )}
       {canWrite && (
-        <StartForm
-          onStarted={(a) => {
-            changed(
-              `Started an assessment of ${a.own_control?.key ?? a.control?.control_id ?? ""}.`,
-              a,
-            );
-          }}
-        />
+        <CapabilityGate
+          capability="write"
+          fallback={
+            <p className="text-secondary small">Assessments are started on a larger screen.</p>
+          }
+        >
+          <StartForm
+            onStarted={(a) => {
+              changed(
+                `Started an assessment of ${a.own_control?.key ?? a.control?.control_id ?? ""}.`,
+                a,
+              );
+            }}
+          />
+        </CapabilityGate>
       )}
       {open.data && (
         <AssessmentDetail

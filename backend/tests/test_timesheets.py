@@ -393,10 +393,9 @@ def test_approvers_and_administrators_decide_their_own_timesheet(
     # An approver and an administrator do, recorded as their own decision.
     own = send(lead, "GET", f"{SHEETS}?on={monday}", None, 200)
     assert own["can_decide_as"] == "self"
-    assert {i["person_id"] for i in send(lead, "GET", f"{SHEETS}/queue", None, 200)} == {
-        dev_person["id"],
-        lead_person["id"],
-    }
+    assert {
+        (i["person_id"], i["own"]) for i in send(lead, "GET", f"{SHEETS}/queue", None, 200)
+    } == {(dev_person["id"], False), (lead_person["id"], True)}
     approved = send(lead, "POST", f"{SHEETS}/{sheets['lead']['id']}/approve", {}, 200)
     assert approved["current"]["decided_as"] == "self"
     assert approved["decisions"][-1]["changed_by_decider"] is False

@@ -226,7 +226,8 @@ export function onTime(item: QueueItem): boolean {
   return Date.parse(item.submitted_at) < deadline;
 }
 
-/** One decision for the routine timesheets, confirmed first; the rest are reviewed one by one. */
+/** One decision for the routine timesheets, confirmed first; the rest, and the caller's own, are
+ * reviewed one by one. */
 function ApproveOnTime({
   items,
   csrf,
@@ -236,7 +237,7 @@ function ApproveOnTime({
   csrf: string;
   onChanged: (text: string) => void;
 }) {
-  const routine = items.filter(onTime);
+  const routine = items.filter((item) => onTime(item) && !item.own);
   const [asking, setAsking] = useState(false);
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
@@ -301,8 +302,8 @@ function ApproveOnTime({
             {`Approve all on time (${String(routine.length)})`}
           </button>
           <span className="text-secondary small">
-            First submissions sent within two days of the period's end. Corrections and late ones
-            are reviewed one by one.
+            First submissions sent within two days of the period's end. Corrections, late ones and
+            your own are reviewed one by one.
           </span>
         </>
       )}
@@ -371,6 +372,7 @@ export function TimesheetsPage() {
                     {item.changed_by.length > 0 && (
                       <Badge tone="warning">{`Changed by ${item.changed_by.join(", ")}`}</Badge>
                     )}
+                    {item.own && <Badge tone="info">Your own</Badge>}
                     <button
                       type="button"
                       className="btn btn-sm ms-auto"

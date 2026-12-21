@@ -210,4 +210,19 @@ describe("EvidenceItemsPage", () => {
     await screen.findByRole("table", { name: "Evidence items" });
     expect(screen.queryByRole("form", { name: "Add evidence" })).not.toBeInTheDocument();
   });
+
+  it("adds evidence only on a larger screen, but reviews it on phones", async () => {
+    vi.stubGlobal("matchMedia", (query: string) => ({
+      matches: query.includes("max-width: 767.98px"),
+      media: query,
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+    }));
+    api(manager);
+    renderPage();
+
+    await screen.findByRole("table", { name: "Evidence items" });
+    expect(screen.getByText("Evidence is added on a larger screen.")).toBeInTheDocument();
+    expect(screen.queryByRole("form", { name: "Add evidence" })).not.toBeInTheDocument();
+  });
 });
