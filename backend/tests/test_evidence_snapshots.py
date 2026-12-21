@@ -15,6 +15,7 @@ from test_evidence_items import CC81, ITEMS, analyst, auditor, client, upload
 
 from baluarte.auth.roles import Role
 from baluarte.db.models import EvidenceCapture, EvidenceItem, Observation
+from baluarte.evidence.snapshots import SETTINGS_SOURCES
 from baluarte.integrations.gitlab.client import GitLabClient
 from baluarte.integrations.gitlab.projects import PROJECT_SOURCES, discover_projects
 from baluarte.integrations.gitlab.runs import finish_run, start_run
@@ -63,10 +64,11 @@ def test_a_snapshot_is_a_draft_pdf_of_the_settings_as_read(discovered: Engine) -
         "ops/tool",
         None,
     )
-    assert capture["sources"]
+    # The project itself, from discovery's listing, is always among them.
+    assert PROJECT_SOURCES[0] in {s["source"] for s in capture["sources"]}
     with Session(discovered) as db:
         for source in capture["sources"]:
-            assert source["source"] in PROJECT_SOURCES
+            assert source["source"] in SETTINGS_SOURCES
             observation = db.get(Observation, source["observation_id"])
             assert observation is not None
             assert observation.payload_digest == source["payload_digest"]
@@ -83,7 +85,9 @@ def test_a_snapshot_is_a_draft_pdf_of_the_settings_as_read(discovered: Engine) -
 
 def test_a_decided_snapshot_s_capture_never_changes(discovered: Engine) -> None:
     api = analyst(discovered)
-    item = api.post(SNAPSHOTS, json={"gitlab_id": 12, "title": "Visibility"}).json()
+    item = api.post(
+        SNAPSHOTS, json={"gitlab_id": 12, "title": "Visibility", "controls": [CC81]}
+    ).json()
     assert api.post(f"{ITEMS}/{item['id']}/submit").status_code == 200
     assert auditor(discovered).post(f"{ITEMS}/{item['id']}/accept", json={}).status_code == 200
 
@@ -109,7 +113,10 @@ def test_deleting_a_draft_snapshot_removes_its_capture(discovered: Engine) -> No
 
 def test_snapshots_need_a_known_project_and_evidence_manage(discovered: Engine) -> None:
     assert (
-        analyst(discovered).post(SNAPSHOTS, json={"gitlab_id": 99, "title": "x"}).status_code == 404
+        analyst(discovered)
+        .post(SNAPSHOTS, json={"gitlab_id": 99, "title": "Visibility"})
+        .status_code
+        == 404
     )
     manager = client(discovered, 4, Role.MANAGER)
-    assert manager.post(SNAPSHOTS, json={"gitlab_id": 12, "title": "x"}).status_code == 403
+    assert manager.post(SNAPSHOTS, json={"gitlab_id": 12, "title": "Visibility"}).status_code == 403
