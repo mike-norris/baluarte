@@ -38,8 +38,11 @@ import {
   emptyBaseline,
   formProblems,
   fromDocument,
+  readableRules,
   recommendedBaseline,
   ruleKeyTypes,
+  severityLabels,
+  toDocument,
   toYaml,
   withRecommendedRules,
   type BaselineForm,
@@ -174,12 +177,48 @@ function YamlHelp() {
           self-review on production environments.
         </li>
         <li>
+          Rule <code className="font-monospace">gitlab.labels.consistent</code> with optional{" "}
+          <code className="font-monospace">ignore</code>, drift kinds that don&apos;t count:
+          missing, misplaced, misnamed, color, description, duplicate, unknown_label.
+        </li>
+        <li>
+          Rule <code className="font-monospace">github.repository.security_features</code> with{" "}
+          <code className="font-monospace">features</code>: one or more of secret_scanning,
+          secret_scanning_push_protection, dependabot_security_updates and code_scanning.
+        </li>
+        <li>
           Each rule has a unique <code className="font-monospace">id</code> and an optional{" "}
           <code className="font-monospace">severity</code> (low, medium, high or critical) and{" "}
           <code className="font-monospace">description</code>.
         </li>
       </ul>
     </details>
+  );
+}
+
+/** The baseline as it would read once saved: one sentence per rule, updated as the form changes. */
+function PlainWords({ form }: { form: BaselineForm }) {
+  const id = useId();
+  const rules = readableRules(toDocument(form));
+  return (
+    <section aria-labelledby={`${id}-words`} className="card card-body">
+      <h2 id={`${id}-words`} className="fw-semibold">
+        In plain words
+      </h2>
+      {rules.length === 0 ? (
+        <p className="text-secondary mb-0">No rules yet. Switch on or add a rule above.</p>
+      ) : (
+        <ul className="mb-0 stack-1">
+          {rules.map((rule) => (
+            <li key={rule.id}>
+              {`${rule.sentence}. `}
+              <span className="text-secondary small">{severityLabels[rule.severity]}</span>
+              {rule.detail && <div className="text-secondary small">{rule.detail}</div>}
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
   );
 }
 
@@ -341,7 +380,10 @@ function Editor({
       )}
 
       {yaml === null ? (
-        <RuleForm form={form} onChange={setForm} nameLocked={existing !== null} added={added} />
+        <>
+          <RuleForm form={form} onChange={setForm} nameLocked={existing !== null} added={added} />
+          <PlainWords form={form} />
+        </>
       ) : (
         <div className="stack-2">
           <label className="d-block fw-medium" htmlFor={`${id}-source`}>

@@ -142,7 +142,9 @@ The two GitLab security policy rules need GitLab Ultimate. They are switched on 
 
 `gitlab.labels.consistent` follows the label taxonomy ([LABELS.md](LABELS.md)) and is not part of the recommended baseline. GitLab Free cannot require approvals on its own, so `merge-request-approvals` can fail on Free; set `min_approvals: 0` there to check only the approval settings.
 
-A saved baseline whose latest version lacks recommended rules offers **Add recommended rules** on the Baselines list (desktop, `policy:write`). It opens the editor with that version plus the missing recommended rules switched on, each marked **Added**; rules already in the version keep their settings, and a recommended rule whose `id` is already taken gets a numeric suffix. Saving proposes a new version like any other edit, under the same review rules. A version the form can't show (for example one with a label consistency rule) opens as YAML and nothing is added.
+A saved baseline whose latest version lacks recommended rules offers **Add recommended rules** on the Baselines list (desktop, `policy:write`). It opens the editor with that version plus the missing recommended rules switched on, each marked **Added**; rules already in the version keep their settings, and a recommended rule whose `id` is already taken gets a numeric suffix. Saving proposes a new version like any other edit, under the same review rules. A version the form can't show (for example one with two rules of the same type) opens as YAML and nothing is added.
+
+The form covers every rule type, including label consistency (with the drift kinds it ignores) and GitHub security features (which features must be on; judged on GitHub connections only). Under the form, **In plain words** says each rule as a sentence, with its severity and details, and changes as the form does: "Every change to a default branch over the last 90 days was approved by at least 1 person other than its author". The saved baseline page reads the same sentences. **Edit as YAML (advanced)** shows the same document; the form writes exactly that YAML.
 
 ## Rule coverage
 
