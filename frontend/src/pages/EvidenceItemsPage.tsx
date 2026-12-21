@@ -5,6 +5,7 @@ import { ControlField } from "../controls/ControlField";
 import { frameworkIds, type FrameworkId } from "../api/controls";
 import {
   addEvidenceItem,
+  addSnapshot,
   deleteEvidenceItem,
   evidenceAction,
   fileHref,
@@ -14,16 +15,19 @@ import {
   stateLabels,
   uploadEvidenceFile,
   type ControlInput,
+  type EvidenceCapture,
   type EvidenceItem,
   type EvidenceKind,
   type EvidenceState,
   type Freshness,
 } from "../api/evidenceItems";
 import { listOwnControls } from "../api/ownControls";
+import { searchProjectIds } from "../inventory/pickers";
 import { useLoad } from "../api/useLoad";
 import { useAuth } from "../auth/context";
 import { ErrorMessage } from "../components/ErrorMessage";
 import { frameworkLabel } from "../controls/format";
+import { plural } from "../plural";
 import { formatTime } from "../time";
 import { Badge, type Tone } from "../ui/Badge";
 import { CapabilityGate } from "../ui/CapabilityGate";
@@ -77,6 +81,14 @@ function controlText(item: EvidenceItem): string {
   ].join(", ");
 }
 
+function captureText(capture: EvidenceCapture): string {
+  const when = formatTime(capture.captured_at);
+  if (capture.method === "snapshot") {
+    return `Snapshot of ${capture.subject}'s settings, ${when}, from ${plural(capture.sources.length, "read")} by Baluarte`;
+  }
+  return `Capture of a page, ${when}; its address, ${capture.page_url ?? ""}, was confirmed by the person who captured it`;
+}
+
 /** The organization's own controls in force, to link an item to. */
 const searchOwnControls = listSearch(async (signal) =>
   (await listOwnControls(signal)).controls.map((control) => ({
@@ -86,7 +98,13 @@ const searchOwnControls = listSearch(async (signal) =>
   })),
 );
 
-/** Add an evidence item as a draft: a file (uploaded next) or a reference. */
+const kindLabels = {
+  file: "A file to upload",
+  reference: "A link to a document elsewhere",
+  snapshot: "A snapshot of a project's settings",
+} as const;
+
+/** Add an evidence item as a draft: a file (uploaded next), a reference or a snapshot. */
 function AddForm({ onAdded }: { onAdded: (item: EvidenceItem) => void }) {
   const { csrf } = usePermissions();
   // An evidence gap links here with the control it is missing evidence for.
@@ -94,7 +112,8 @@ function AddForm({ onAdded }: { onAdded: (item: EvidenceItem) => void }) {
   const askedFramework = params.get("framework");
   const askedControl = params.get("control");
   const askedOwn = params.get("own_control");
-  const [kind, setKind] = useState<EvidenceKind>("file");
+  const [kind, setKind] = useState<EvidenceKind | "snapshot">("file");
+  const [project, setProject] = useState<PickerOption[]>([]);
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [url, setUrl] = useState("");
@@ -122,27 +141,32 @@ function AddForm({ onAdded }: { onAdded: (item: EvidenceItem) => void }) {
     setBusy(true);
     setError(null);
     try {
-      const item = await addEvidenceItem(
-        {
-          kind,
-          title: title.trim(),
-          description: description.trim(),
-          valid_until: validUntil || null,
-          period_start: null,
-          period_end: null,
-          restricted,
-          controls,
-          own_controls: ownControls.map((option) => option.value),
-          ...(kind === "reference" ? { url: url.trim() } : {}),
-        },
-        csrf,
-      );
+      const fields = {
+        title: title.trim(),
+        description: description.trim(),
+        valid_until: validUntil || null,
+        period_start: null,
+        period_end: null,
+        restricted,
+        controls,
+        own_controls: ownControls.map((option) => option.value),
+      };
+      let item: EvidenceItem;
+      if (kind === "snapshot") {
+        item = await addSnapshot({ ...fields, gitlab_id: Number(project[0]?.value) }, csrf);
+      } else {
+        item = await addEvidenceItem(
+          { ...fields, kind, ...(kind === "reference" ? { url: url.trim() } : {}) },
+          csrf,
+        );
+      }
       setTitle("");
       setDescription("");
       setUrl("");
       setValidUntil("");
       setControls([]);
       setOwnControls([]);
+      setProject([]);
       onAdded(item);
     } catch (failure) {
       setError(message(failure));
@@ -160,7 +184,7 @@ function AddForm({ onAdded }: { onAdded: (item: EvidenceItem) => void }) {
       <h2 className="card-title">Add evidence</h2>
       <fieldset>
         <legend className="form-label">Kind</legend>
-        {(["file", "reference"] as const).map((value) => (
+        {(["file", "reference", "snapshot"] as const).map((value) => (
           <label key={value} className="form-check form-check-inline">
             <input
               type="radio"
@@ -171,9 +195,7 @@ function AddForm({ onAdded }: { onAdded: (item: EvidenceItem) => void }) {
                 setKind(value);
               }}
             />
-            <span className="form-check-label">
-              {value === "file" ? "A file to upload" : "A link to a document elsewhere"}
-            </span>
+            <span className="form-check-label">{kindLabels[value]}</span>
           </label>
         ))}
       </fieldset>
@@ -200,6 +222,15 @@ function AddForm({ onAdded }: { onAdded: (item: EvidenceItem) => void }) {
           }}
         />
       </label>
+      {kind === "snapshot" && (
+        <Picker
+          label="Project or repository"
+          hint="Saves a PDF of its settings exactly as last read, with when each was read and its digest."
+          search={searchProjectIds}
+          selected={project}
+          onChange={setProject}
+        />
+      )}
       {kind === "reference" && (
         <label className="form-label">
           Address
@@ -286,10 +317,15 @@ function AddForm({ onAdded }: { onAdded: (item: EvidenceItem) => void }) {
         <button
           type="submit"
           className="btn btn-primary"
-          disabled={busy || title.trim().length < 3 || (kind === "reference" && !url.trim())}
+          disabled={
+            busy ||
+            title.trim().length < 3 ||
+            (kind === "reference" && !url.trim()) ||
+            (kind === "snapshot" && project.length === 0)
+          }
         >
           <Icon icon={ACTION_ICONS.add} size="md" inButton />
-          Add as draft
+          {kind === "snapshot" ? "Save snapshot as draft" : "Add as draft"}
         </button>
       </div>
     </form>
@@ -367,6 +403,12 @@ function ItemDetail({
             </dd>
           </>
         )}
+        {item.capture && (
+          <>
+            <dt className="col-sm-3">How it was made</dt>
+            <dd className="col-sm-9">{captureText(item.capture)}</dd>
+          </>
+        )}
         {item.reviewed_by && (
           <>
             <dt className="col-sm-3">Reviewed by</dt>
@@ -388,7 +430,7 @@ function ItemDetail({
         </p>
       )}
       <div className="btn-list">
-        {canManage && own && draft && item.kind === "file" && (
+        {canManage && own && draft && item.kind === "file" && !item.capture && (
           <label className="btn">
             {item.sha256 ? "Replace file" : "Upload file"}
             <input

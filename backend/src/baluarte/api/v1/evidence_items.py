@@ -23,11 +23,15 @@ from baluarte.db.models import (
     MAX_EVIDENCE_URL,
     MAX_OWN_CONTROL_KEY,
     CapturedFile,
+    EvidenceCapture,
     EvidenceItem,
+    GitLabProject,
 )
 from baluarte.evidence import items as service
+from baluarte.evidence import snapshots
 from baluarte.evidence.items import Actor, ControlRef, EvidenceRefused, Fields, NotAllowed
 from baluarte.users import display_names
+from baluarte.workspaces import current_connection_id
 
 router = APIRouter(tags=["evidence"])
 
@@ -83,6 +87,31 @@ class NewItemIn(ItemIn):
     supersedes_id: int | None = None
 
 
+class SnapshotIn(ItemIn):
+    # The project or repository, by its provider ID in the current connection.
+    gitlab_id: Annotated[int, Field(ge=1)]
+
+
+class CaptureSource(BaseModel):
+    observation_id: int
+    source: str
+    source_ref: str | None
+    collected_at: datetime
+    status: str
+    payload_digest: str | None
+
+
+class CaptureOut(BaseModel):
+    """How Baluarte made the item's file: a snapshot of settings, or a page capture."""
+
+    method: Literal["snapshot", "page"]
+    subject: str
+    # A page capture's address, as the person who captured it confirmed it.
+    page_url: str | None
+    captured_at: datetime
+    sources: list[CaptureSource]
+
+
 class DecisionIn(BaseModel):
     note: Annotated[str | None, Field(max_length=2000)] = None
 
@@ -121,6 +150,7 @@ class ItemOut(BaseModel):
     reviewed_at: datetime | None
     review_note: str | None
     development_review: bool
+    capture: CaptureOut | None = None
 
 
 class ItemsPage(BaseModel):
@@ -153,6 +183,12 @@ def _outs(db: Session, rows: Sequence[EvidenceItem]) -> list[ItemOut]:
     links = service.controls_of(db, ids)
     own_links = service.own_controls_of(db, ids)
     newer = service.superseded_by(db, ids)
+    captures = {
+        row.evidence_item_id: row
+        for row in db.scalars(
+            select(EvidenceCapture).where(EvidenceCapture.evidence_item_id.in_(ids))
+        )
+    }
     names = display_names(
         db,
         (
@@ -206,9 +242,22 @@ def _outs(db: Session, rows: Sequence[EvidenceItem]) -> list[ItemOut]:
             reviewed_at=row.reviewed_at,
             review_note=row.review_note,
             development_review=row.development_review,
+            capture=_capture(captures.get(row.id)),
         )
         for row in rows
     ]
+
+
+def _capture(row: EvidenceCapture | None) -> CaptureOut | None:
+    if row is None:
+        return None
+    return CaptureOut(
+        method=row.method,  # type: ignore[arg-type]
+        subject=row.subject,
+        page_url=row.page_url,
+        captured_at=row.captured_at,
+        sources=[CaptureSource.model_validate(source) for source in row.sources],
+    )
 
 
 def _out(db: Session, row: EvidenceItem) -> ItemOut:
@@ -303,6 +352,43 @@ def add_item(
 ) -> ItemOut:
     try:
         row = service.create(db, body.kind, _fields(body), _actor(principal), body.supersedes_id)
+    except EvidenceRefused as error:
+        raise _refused(error) from None
+    db.commit()
+    return _out(db, row)
+
+
+@router.post(
+    "/evidence-items/snapshots",
+    response_model=ItemOut,
+    status_code=status.HTTP_201_CREATED,
+    summary="Save a snapshot of a project's settings as a draft evidence item",
+    description="A PDF of the project's or repository's settings exactly as the provider's API "
+    "last reported them, with when each was read and its SHA-256 digest, stored as a draft file "
+    "item marked as a snapshot (its file can't be replaced). `gitlab_id` is the provider's ID in "
+    "the current connection. 404 for an unknown project, 422 when nothing has been read for it "
+    "yet. Requires the `X-CSRF-Token` header. Audited.",
+    responses={404: {"description": "No connection, or no such project"}},
+)
+def add_snapshot(
+    body: SnapshotIn,
+    principal: Annotated[Principal, Depends(require(Permission.EVIDENCE_MANAGE))],
+    db: Annotated[Session, Depends(database)],
+) -> ItemOut:
+    instance_id = current_connection_id(db)
+    project = None
+    if instance_id is not None:
+        project = db.scalars(
+            select(GitLabProject).where(
+                GitLabProject.instance_id == instance_id, GitLabProject.gitlab_id == body.gitlab_id
+            )
+        ).first()
+    if project is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "No such project")
+    try:
+        row = snapshots.take(
+            db, project, _fields(body.model_copy(update={"url": None})), _actor(principal)
+        )
     except EvidenceRefused as error:
         raise _refused(error) from None
     db.commit()

@@ -77,6 +77,21 @@ As built (M15.2):
 | `POST /api/v1/evidence-items/{id}/accept`, `/reject` | `evidence:review` + CSRF | Body `{note?}`; a rejection needs the note. 403 for one's own outside development mode |
 | `POST /api/v1/evidence-items/{id}/check` | `evidence:manage` + CSRF | 409 `check_not_allowed` unless https and an allowed host |
 
+## Evidence snapshots (M27.5)
+
+For anything Baluarte collects, a **snapshot** is the preferred evidence: a PDF of a project's or repository's settings exactly as the provider's API last reported them ([ADR-0030](architecture/ADR-0030-compliance-officer-platform.md)).
+
+- In **Evidence, Evidence items**, choose **A snapshot of a project's settings**, pick the project, and give a title, controls and **Fresh until** as for any item. **Save snapshot as draft** stores the PDF on a draft file item; from there it is submitted and reviewed like any other.
+- The PDF lists each setting read (the project itself, branch protection, approval rules, members, access tokens, two-factor settings of its groups, security policies, security features, release protections and labels, whichever have been read) with when it was read, its status and the SHA-256 digest of what was read, then prints each one as read. Activity (changes, issues, time) is not a setting and is left out. Failed reads are skipped while an older good read exists. A payload over 2,000 lines is cut in print; its digest still covers all of it. The same snapshot always gives the same bytes, and a sandbox snapshot says it is fictional.
+- `evidence_capture` records how the item's file was made: the method (`snapshot`), the project, when, and each observation's ID, source, endpoint, read time, status and digest, so a reviewer can trace every section back to the stored observation. It is written with the draft, never changed, and removed only with a draft (a trigger). A snapshot's file can't be replaced (409 `captured`).
+- The item shows **How it was made**: a snapshot of the project's settings, when, and from how many reads.
+
+| Method and path | Permission | Notes |
+|---|---|---|
+| `POST /api/v1/evidence-items/snapshots` | `evidence:manage` + CSRF | The fields of `POST /api/v1/evidence-items` without `kind`, `url` and `supersedes_id`, plus `gitlab_id`, the project's provider ID in the current connection. 201 with a draft file item whose `capture` describes the snapshot; 404 for an unknown project; 422 `nothing_read` when nothing has been read for it yet |
+
+Every evidence item now has `capture` (null unless Baluarte made its file): `method`, `subject`, `page_url`, `captured_at` and `sources`.
+
 ## Control assessments (M15.3)
 
 - An **assessment** names a framework version, a control, a period, the assessor and a conclusion: `effective`, `partially_effective`, `not_effective` or `not_tested`, with a narrative of what was tested and how.

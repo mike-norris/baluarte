@@ -33,6 +33,7 @@ from baluarte.db.models import (
     AssessmentCitation,
     CapturedFile,
     ControlAssessment,
+    EvidenceCapture,
     EvidenceItem,
     EvidenceItemControl,
     EvidenceItemOwnControl,
@@ -507,6 +508,8 @@ def attach(db: Session, item: EvidenceItem, content: bytes, filename: str, by: A
     _own_draft(item, by)
     if item.kind != "file":
         raise EvidenceRefused("not_a_file", "A reference has no file")
+    if db.get(EvidenceCapture, item.id) is not None:
+        raise EvidenceRefused("captured", "A snapshot's or capture's file can't be replaced")
     if not content:
         raise EvidenceRefused("empty", "The file is empty", invalid=True)
     if len(content) > MAX_EVIDENCE_FILE_BYTES:

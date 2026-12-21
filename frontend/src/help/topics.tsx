@@ -1813,6 +1813,13 @@ export const helpTopics: readonly HelpTopic[] = [
           controls it supports: your own controls, framework controls, or both.
         </p>
         <p>
+          For a setting Baluarte reads, choose{" "}
+          <strong>A snapshot of a project&apos;s settings</strong> instead: Baluarte saves a PDF of
+          the project&apos;s settings exactly as it last read them, with when each was read and its
+          SHA-256 digest. This is the strongest evidence for a setting, and its file can&apos;t be
+          replaced.
+        </p>
+        <p>
           An item starts as a draft that only you can change. Submit it, and someone else with
           review permission accepts or rejects it; an accepted item never changes, and a correction
           is a new item that supersedes it. Set <strong>Fresh until</strong> to the day the evidence

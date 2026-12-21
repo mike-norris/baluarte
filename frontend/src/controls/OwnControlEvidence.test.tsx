@@ -80,6 +80,7 @@ function evidence(id: number, title: string, links: Partial<EvidenceItem>): Evid
     reviewed_at: null,
     review_note: null,
     development_review: false,
+    capture: null,
     ...links,
   };
 }
