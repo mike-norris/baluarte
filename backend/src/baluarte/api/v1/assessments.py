@@ -17,6 +17,7 @@ from baluarte.compliance.catalogue import FrameworkId
 from baluarte.db.models import (
     ASSESSMENT_NARRATIVE,
     MAX_CITATION_RATIONALE,
+    MAX_OWN_CONTROL_KEY,
     AssessmentCitation,
     ControlAssessment,
 )
@@ -47,6 +48,12 @@ class ControlLink(BaseModel):
     title: str
 
 
+class OwnControlLink(BaseModel):
+    key: str
+    version: int = Field(description="The control's version in force when the assessment began")
+    name: str
+
+
 class DraftIn(BaseModel):
     period_start: date
     period_end: date
@@ -57,12 +64,27 @@ class DraftIn(BaseModel):
 
 
 class NewAssessmentIn(DraftIn):
-    framework: FrameworkId
-    control_id: Annotated[str, Field(min_length=1, max_length=20)]
+    framework: FrameworkId | None = None
+    control_id: Annotated[str | None, Field(min_length=1, max_length=20)] = None
     # The framework version; the current one when omitted.
     version: Annotated[str | None, Field(min_length=1, max_length=40)] = None
+    own_control: Annotated[str | None, Field(min_length=1, max_length=MAX_OWN_CONTROL_KEY)] = Field(
+        None, description="An own control's ID, instead of `framework` and `control_id`"
+    )
     # An approved assessment of the same control this one supersedes.
     supersedes_id: int | None = None
+
+    @model_validator(mode="after")
+    def _one_control(self) -> "NewAssessmentIn":
+        framework = self.framework is not None and self.control_id is not None
+        if framework == (self.own_control is not None):
+            raise ValueError("give either framework and control_id, or own_control")
+        return self
+
+    def ref(self) -> ControlRef | service.OwnRef:
+        if self.own_control is not None:
+            return service.OwnRef(self.own_control)
+        return ControlRef(str(self.framework), str(self.control_id), self.version)
 
 
 class CitationIn(BaseModel):
@@ -95,7 +117,8 @@ class CitationOut(BaseModel):
 
 class AssessmentOut(BaseModel):
     id: int
-    control: ControlLink
+    control: ControlLink | None = Field(description="The framework control, or null")
+    own_control: OwnControlLink | None = Field(description="The own control, or null")
     period_start: date
     period_end: date
     conclusion: Conclusion
@@ -154,6 +177,7 @@ def outs(db: Session, rows: Sequence[ControlAssessment]) -> list[AssessmentOut]:
     shown = service.cited_records(db, [c for group in cited.values() for c in group])
     newer = service.superseded_by(db, ids)
     controls = service.labels(db, [row.framework_control_id for row in rows])
+    owned = service.own_labels(db, [row.own_control_version_id for row in rows])
     names = display_names(
         db, [row.assessor_user_id for row in rows] + [row.reviewed_by_user_id for row in rows]
     )
@@ -163,7 +187,8 @@ def outs(db: Session, rows: Sequence[ControlAssessment]) -> list[AssessmentOut]:
 
     out: list[AssessmentOut] = []
     for row in rows:
-        label = controls[row.framework_control_id]
+        label = controls.get(row.framework_control_id or 0)
+        own_label = owned.get(row.own_control_version_id or 0)
         out.append(
             AssessmentOut(
                 id=row.id,
@@ -172,7 +197,14 @@ def outs(db: Session, rows: Sequence[ControlAssessment]) -> list[AssessmentOut]:
                     version=label.version,
                     control_id=label.control_id,
                     title=label.title,
-                ),
+                )
+                if label
+                else None,
+                own_control=OwnControlLink(
+                    key=own_label.key, version=own_label.version, name=own_label.name
+                )
+                if own_label
+                else None,
                 period_start=row.period_start,
                 period_end=row.period_end,
                 conclusion=row.conclusion,  # type: ignore[arg-type]
@@ -216,14 +248,15 @@ def _draft(body: DraftIn) -> service.Draft:
     "/assessments",
     response_model=AssessmentsPage,
     summary="Control assessments",
-    description="Newest first (at most 500), with their citations. Filter by `state` and by "
-    "`control` (`framework:control_id`, any version).",
+    description="Newest first (at most 500), with their citations. Filter by `state`, by "
+    "`control` (`framework:control_id`, any version) and by `own_control` (an own control ID).",
 )
 def list_assessments(
     _: Annotated[Principal, Depends(require(Permission.EVIDENCE_READ))],
     db: Annotated[Session, Depends(database)],
     state: State | None = None,
     control: Annotated[str | None, Query(max_length=60)] = None,
+    own_control: Annotated[str | None, Query(max_length=MAX_OWN_CONTROL_KEY)] = None,
 ) -> AssessmentsPage:
     ref = None
     if control is not None:
@@ -231,7 +264,8 @@ def list_assessments(
         if match is None:
             raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "control is framework:id")
         ref = ControlRef(match["framework"], match["control"])
-    return AssessmentsPage(items=outs(db, service.assessments(db, state=state, control=ref)))
+    found = service.assessments(db, state=state, control=ref, own_control=own_control)
+    return AssessmentsPage(items=outs(db, found))
 
 
 @router.get(
@@ -252,10 +286,11 @@ def read_assessment(
     response_model=AssessmentOut,
     status_code=status.HTTP_201_CREATED,
     summary="Start an assessment of a control as a draft",
-    description="The control in the current framework version unless `version` is given, the "
-    "period, the conclusion and a narrative of what was tested and how. `supersedes_id` names "
-    "an approved assessment of the same control this one replaces. Requires the `X-CSRF-Token` "
-    "header. Audited.",
+    description="The control in the current framework version unless `version` is given, or an "
+    "own control by its ID (`own_control`, recorded with its version in force), the period, the "
+    "conclusion and a narrative of what was tested and how. `supersedes_id` names an approved "
+    "assessment of the same control this one replaces. Requires the `X-CSRF-Token` header. "
+    "Audited.",
 )
 def add_assessment(
     body: NewAssessmentIn,
@@ -265,7 +300,7 @@ def add_assessment(
     try:
         row = service.create(
             db,
-            ControlRef(body.framework, body.control_id, body.version),
+            body.ref(),
             _draft(body),
             _actor(principal),
             body.supersedes_id,

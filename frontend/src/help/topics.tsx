@@ -1049,7 +1049,8 @@ export const helpTopics: readonly HelpTopic[] = [
           <li>
             A control&apos;s page lists its <strong>evidence</strong>: items added for it, and items
             for the framework controls it maps to. <strong>Add evidence</strong> there starts an
-            evidence item for the control.
+            evidence item for the control. Its <strong>assessments</strong> are listed there too;
+            <strong>Assess this control</strong> starts one.
           </li>
           <li>
             <strong>Import a spreadsheet</strong> (CSV or Excel) to add or change many at once.
@@ -1833,8 +1834,8 @@ export const helpTopics: readonly HelpTopic[] = [
         <p>
           Baluarte's automated status says what it observed. An assessment says what a person
           concluded. In <Link to="/assessments">Evidence, Assessments</Link>, assess a control for a
-          period: choose a conclusion (effective, partially effective, not effective or not tested)
-          and say what was tested and how.
+          period: one of your own controls or a framework control. Choose a conclusion (effective,
+          partially effective, not effective or not tested) and say what was tested and how.
         </p>
         <p>
           Then cite the evidence, each with why it supports the conclusion: accepted evidence items,

@@ -472,7 +472,7 @@ def read_control(
 
 
 def _assessment(db: Session, row: ControlAssessment, automated: str) -> AssessmentSummary:
-    label = assessments.labels(db, [row.framework_control_id])[row.framework_control_id]
+    [label] = assessments.labels(db, [row.framework_control_id]).values()
     return AssessmentSummary(
         id=row.id,
         framework_version=label.version,

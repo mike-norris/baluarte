@@ -185,6 +185,8 @@ def evidence(acting: Acting, today: date) -> dict[str, int]:
 
 
 def assessment(acting: Acting, today: date, items: dict[str, int]) -> None:
+    """An approved assessment of SOC 2 CC6.2, and one of the organization's AC-03 waiting for
+    review."""
     sam = acting.as_("sam")
     drafted = sam.call(
         "POST",
@@ -222,6 +224,37 @@ def assessment(acting: Acting, today: date, items: dict[str, int]) -> None:
         f"/assessments/{drafted['id']}/approve",
         {"note": "Agree: partially effective until the ledger findings close."},
     )
+    sam = acting.as_("sam")
+    own = sam.call(
+        "POST",
+        "/assessments",
+        {
+            "own_control": "AC-03",
+            "period_start": (today - timedelta(days=95)).isoformat(),
+            "period_end": (today - timedelta(days=5)).isoformat(),
+            "conclusion": "partially_effective",
+            "narrative": (
+                "The quarterly access review covered every repository holding source code. The "
+                "visibility rule still fails where a project is more open than its team; those "
+                "findings have owners and deadlines."
+            ),
+        },
+    )
+    sam.call(
+        "POST",
+        f"/assessments/{own['id']}/citations",
+        {
+            "kind": "evidence_item",
+            "target_id": items["access_review"],
+            "rationale": "The access review linked to AC-03, accepted by the auditor.",
+        },
+    )
+    sam.call(
+        "POST",
+        f"/assessments/{own['id']}/citations",
+        {"kind": "control_status", "rationale": "AC-03's status from its rules."},
+    )
+    sam.call("POST", f"/assessments/{own['id']}/submit")
 
 
 def templates(acting: Acting, connection: int) -> None:

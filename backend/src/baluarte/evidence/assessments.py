@@ -17,9 +17,9 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from baluarte.audit import record
-from baluarte.controls import versions
+from baluarte.controls import own, versions
 from baluarte.controls.catalogue import control as catalogue_control
-from baluarte.controls.posture import posture
+from baluarte.controls.posture import Counts, posture
 from baluarte.db.models import (
     ASSESSMENT_CONCLUSIONS,
     ASSESSMENT_NARRATIVE,
@@ -32,6 +32,8 @@ from baluarte.db.models import (
     FrameworkControl,
     FrameworkVersion,
     Observation,
+    OwnControl,
+    OwnControlVersion,
     TemplateChangeSet,
 )
 from baluarte.evidence.items import Actor, ControlRef, EvidenceRefused, NotAllowed, visible
@@ -43,7 +45,15 @@ __all__ = [
     "ControlRef",
     "EvidenceRefused",
     "NotAllowed",
+    "OwnRef",
 ]
+
+
+@dataclass(frozen=True)
+class OwnRef:
+    """An own control, by the organization's ID."""
+
+    key: str
 
 
 @dataclass(frozen=True)
@@ -62,6 +72,13 @@ class ControlLabel:
     title: str
 
 
+@dataclass(frozen=True)
+class OwnLabel:
+    key: str
+    version: int
+    name: str
+
+
 def _audit(
     db: Session, by: Actor, action: str, assessment: ControlAssessment, **details: object
 ) -> None:
@@ -73,6 +90,7 @@ def _audit(
         resource_id=str(assessment.id),
         details={
             "framework_control_id": assessment.framework_control_id,
+            **({"own_control_id": assessment.own_control_id} if assessment.own_control_id else {}),
             "conclusion": assessment.conclusion,
             "state": assessment.state,
             **details,
@@ -83,8 +101,22 @@ def _audit(
 # --- reading ---------------------------------------------------------------------------------
 
 
-def labels(db: Session, framework_control_ids: Iterable[int]) -> dict[int, ControlLabel]:
-    ids = list(set(framework_control_ids))
+def own_labels(db: Session, version_ids: Iterable[int | None]) -> dict[int, OwnLabel]:
+    ids = list({i for i in version_ids if i is not None})
+    if not ids:
+        return {}
+    rows = db.execute(
+        select(
+            OwnControlVersion.id, OwnControl.key, OwnControlVersion.version, OwnControlVersion.name
+        )
+        .join(OwnControl, OwnControl.id == OwnControlVersion.control_id)
+        .where(OwnControlVersion.id.in_(ids))
+    ).all()
+    return {row[0]: OwnLabel(row[1], row[2], row[3]) for row in rows}
+
+
+def labels(db: Session, framework_control_ids: Iterable[int | None]) -> dict[int, ControlLabel]:
+    ids = list({i for i in framework_control_ids if i is not None})
     if not ids:
         return {}
     rows = db.execute(
@@ -116,12 +148,22 @@ def _framework_control_ids(db: Session, ref: ControlRef) -> list[int]:
     )
 
 
+def _own_control_id(db: Session, key: str) -> int | None:
+    return db.scalar(select(OwnControl.id).where(OwnControl.key == key))
+
+
 def assessments(
-    db: Session, *, state: str | None = None, control: ControlRef | None = None
+    db: Session,
+    *,
+    state: str | None = None,
+    control: ControlRef | None = None,
+    own_control: str | None = None,
 ) -> list[ControlAssessment]:
     query = select(ControlAssessment).order_by(ControlAssessment.id.desc()).limit(500)
     if state is not None:
         query = query.where(ControlAssessment.state == state)
+    if own_control is not None:
+        query = query.where(ControlAssessment.own_control_id == _own_control_id(db, own_control))
     if control is not None:
         query = query.where(
             ControlAssessment.framework_control_id.in_(_framework_control_ids(db, control))
@@ -155,15 +197,17 @@ def superseded_by(db: Session, assessment_ids: Iterable[int]) -> dict[int, int]:
     return {old: new for old, new in rows if old is not None}
 
 
-def latest_approved(db: Session, ref: ControlRef) -> ControlAssessment | None:
+def latest_approved(db: Session, ref: ControlRef | OwnRef) -> ControlAssessment | None:
     """The latest approved assessment of a control (any version, unless one is named) that no
     approved assessment supersedes, by the end of its period and then by ID."""
+    target = (
+        ControlAssessment.own_control_id == _own_control_id(db, ref.key)
+        if isinstance(ref, OwnRef)
+        else ControlAssessment.framework_control_id.in_(_framework_control_ids(db, ref))
+    )
     found = db.scalars(
         select(ControlAssessment)
-        .where(
-            ControlAssessment.framework_control_id.in_(_framework_control_ids(db, ref)),
-            ControlAssessment.state == "approved",
-        )
+        .where(target, ControlAssessment.state == "approved")
         .order_by(ControlAssessment.period_end.desc(), ControlAssessment.id.desc())
     ).all()
     replaced = superseded_by(db, [a.id for a in found])
@@ -205,16 +249,43 @@ def _control_id(db: Session, ref: ControlRef) -> int:
     return row.id
 
 
+def _own_version(db: Session, ref: OwnRef) -> OwnControlVersion:
+    """The version in force of an own control that is not retired."""
+    control_id = _own_control_id(db, ref.key.strip())
+    current = own.in_force(db, control_id) if control_id is not None else None
+    if current is None:
+        raise EvidenceRefused(
+            "unknown_own_control", f"None of your controls has the ID {ref.key}", invalid=True
+        )
+    if current.retired:
+        raise EvidenceRefused("retired_own_control", f"{ref.key} is retired", invalid=True)
+    return current
+
+
 def create(
-    db: Session, ref: ControlRef, draft: Draft, by: Actor, supersedes_id: int | None = None
+    db: Session,
+    ref: ControlRef | OwnRef,
+    draft: Draft,
+    by: Actor,
+    supersedes_id: int | None = None,
 ) -> ControlAssessment:
     cleaned = _clean(draft)
-    framework_control_id = _control_id(db, ref)
+    framework_control_id: int | None = None
+    own_control_id: int | None = None
+    own_version_id: int | None = None
+    if isinstance(ref, OwnRef):
+        own_version = _own_version(db, ref)
+        own_control_id, own_version_id = own_version.control_id, own_version.id
+    else:
+        framework_control_id = _control_id(db, ref)
     if supersedes_id is not None:
         earlier = db.get(ControlAssessment, supersedes_id)
         if earlier is None or earlier.state != "approved":
             raise EvidenceRefused("supersedes", "Only an approved assessment can be superseded")
-        if earlier.framework_control_id != framework_control_id:
+        if (earlier.framework_control_id, earlier.own_control_id) != (
+            framework_control_id,
+            own_control_id,
+        ):
             raise EvidenceRefused(
                 "supersedes", "A later assessment supersedes one of the same control and version"
             )
@@ -223,6 +294,8 @@ def create(
     assessment = ControlAssessment(
         workspace_id=current_workspace_id(db),
         framework_control_id=framework_control_id,
+        own_control_id=own_control_id,
+        own_control_version_id=own_version_id,
         period_start=cleaned.period_start,
         period_end=cleaned.period_end,
         conclusion=cleaned.conclusion,
@@ -268,10 +341,35 @@ def _digest(value: Any) -> str:
     ).hexdigest()
 
 
-def status_snapshot(db: Session, framework_control_id: int) -> dict[str, Any]:
+def _counts(counts: Counts) -> dict[str, int]:
+    return {
+        "pass": counts.passed,
+        "fail": counts.fail,
+        "unknown": counts.unknown,
+        "excepted": counts.excepted,
+        "projects": len(counts.projects),
+    }
+
+
+def _own_snapshot(db: Session, assessment: ControlAssessment) -> dict[str, Any]:
+    found = own.posture(db, current_connection_id(db), include_retired=True)
+    match = next(p for p in found.controls if p.control.id == assessment.own_control_id)
+    return {
+        "own_control": match.control.key,
+        "version": match.version.version,
+        "status": match.status,
+        "evaluation_run_id": found.evaluation_run_id,
+        "counts": _counts(match.counts),
+        "taken_at": datetime.now(UTC).isoformat(timespec="seconds"),
+    }
+
+
+def status_snapshot(db: Session, assessment: ControlAssessment) -> dict[str, Any]:
     """The control's automated status now, from the latest evaluation run of the connection in
     use, as the citation records it."""
-    label = labels(db, [framework_control_id])[framework_control_id]
+    if assessment.framework_control_id is None:
+        return _own_snapshot(db, assessment)
+    [label] = labels(db, [assessment.framework_control_id]).values()
     item = catalogue_control(label.framework, label.control_id)
     if item is None:
         raise EvidenceRefused(
@@ -284,13 +382,7 @@ def status_snapshot(db: Session, framework_control_id: int) -> dict[str, Any]:
         "control_id": label.control_id,
         "status": state.status,
         "evaluation_run_id": found.evaluation_run_id,
-        "counts": {
-            "pass": state.counts.passed,
-            "fail": state.counts.fail,
-            "unknown": state.counts.unknown,
-            "excepted": state.counts.excepted,
-            "projects": len(state.counts.projects),
-        },
+        "counts": _counts(state.counts),
         "taken_at": datetime.now(UTC).isoformat(timespec="seconds"),
     }
 
@@ -321,7 +413,7 @@ def cite(
         raise EvidenceRefused("kind", "Choose what to cite", invalid=True)
     citation = AssessmentCitation(assessment_id=assessment.id, kind=kind, rationale=why)
     if kind == "control_status":
-        snapshot = status_snapshot(db, assessment.framework_control_id)
+        snapshot = status_snapshot(db, assessment)
         citation.snapshot = snapshot
         citation.digest = _digest(snapshot)
     elif target_id is None:

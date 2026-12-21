@@ -75,6 +75,10 @@ A conflict is 409 with `{code, message, reasons: [{code, message}]}`: `key_taken
 
 An evidence item can support own controls directly, recorded with the control's version in force when it was linked ([evidence items](EVIDENCE_MANAGEMENT.md#evidence-items-m152)). A control's page lists its evidence: items linked to it, and items linked to a framework control it maps to, in any framework version, shown as "via" that control. **Add evidence** there opens the evidence form with the control chosen. `GET /api/v1/evidence-items?own_control=ID` gives the same list.
 
+## Assessments
+
+An assessment can be of an own control, recorded with the control's version in force when it began ([control assessments](EVIDENCE_MANAGEMENT.md#control-assessments-m153)); it is reviewed by someone other than the assessor like any other. Citing the automated status records the control's status from its rules. A control's page lists its assessments, and **Assess this control** opens the assessment form with the control chosen. `GET /api/v1/assessments?own_control=ID` gives the same list.
+
 ## Sandbox
 
-The sandbox's organization has three controls: two decided by rules and mapped to SOC 2 and ISO 27001, and one met outside Baluarte with a review date. The accepted access review also supports AC-03 directly; CM-01 reaches the change board minutes through SOC 2 CC8.1.
+The sandbox's organization has three controls: two decided by rules and mapped to SOC 2 and ISO 27001, and one met outside Baluarte with a review date. The accepted access review also supports AC-03 directly; CM-01 reaches the change board minutes through SOC 2 CC8.1. An assessment of AC-03, partially effective, waits for review.

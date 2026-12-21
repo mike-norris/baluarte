@@ -325,3 +325,110 @@ def test_retention_keeps_what_an_assessment_cites(migrated_engine: Engine) -> No
         details = retention.expire(db)
         db.commit()
     assert details["deleted"]["evidence_item_file"] == 1
+
+
+# Own controls (M27.3) ------------------------------------------------------------------------
+
+OWN = "/api/v1/own-controls"
+
+
+def own_control(engine: Engine, key: str, **body: Any) -> dict[str, Any]:
+    response = analyst(engine).post(OWN, json={"key": key, "name": f"Control {key}", **body})
+    assert response.status_code == 201, response.text
+    return dict(response.json())
+
+
+def own_start(api: TestClient, key: str, **body: Any) -> Any:
+    return api.post(
+        ASSESSMENTS,
+        json={
+            "own_control": key,
+            "period_start": "2026-07-01",
+            "period_end": "2026-09-30",
+            "conclusion": "effective",
+            "narrative": NARRATIVE,
+            **body,
+        },
+    )
+
+
+def test_an_own_control_is_assessed_under_its_version_and_cites_its_status(
+    migrated_engine: Engine,
+) -> None:
+    own_control(migrated_engine, "CM-01")
+    api = analyst(migrated_engine)
+    started = own_start(api, "CM-01")
+    assert started.status_code == 201, started.text
+    assessment = started.json()
+    assert assessment["control"] is None
+    assert assessment["own_control"] == {"key": "CM-01", "version": 1, "name": "Control CM-01"}
+
+    [cited] = cite_status(api, assessment["id"])["citations"]
+    assert cited["snapshot"]["own_control"] == "CM-01"
+    assert cited["snapshot"]["version"] == 1
+    assert cited["snapshot"]["status"] == "not_covered"
+    assert api.post(f"{ASSESSMENTS}/{assessment['id']}/submit").status_code == 200
+    decided = auditor(migrated_engine).post(f"{ASSESSMENTS}/{assessment['id']}/approve", json={})
+    assert decided.status_code == 200, decided.text
+
+    listed = auditor(migrated_engine).get(ASSESSMENTS, params={"own_control": "CM-01"})
+    assert [a["id"] for a in listed.json()["items"]] == [assessment["id"]]
+    assert (
+        auditor(migrated_engine).get(ASSESSMENTS, params={"own_control": "XX-1"}).json()["items"]
+        == []
+    )
+    later = own_start(api, "CM-01", supersedes_id=assessment["id"])
+    assert later.status_code == 201, later.text
+    framework = start(api)
+    wrong = own_start(api, "CM-01", supersedes_id=framework["id"])
+    assert wrong.status_code == 409
+
+
+def test_an_assessment_names_exactly_one_known_control(migrated_engine: Engine) -> None:
+    own_control(migrated_engine, "CM-01")
+    api = analyst(migrated_engine)
+    both = own_start(api, "CM-01", **CC81)
+    neither = api.post(
+        ASSESSMENTS,
+        json={
+            "period_start": "2026-07-01",
+            "period_end": "2026-09-30",
+            "conclusion": "effective",
+            "narrative": NARRATIVE,
+        },
+    )
+    unknown = own_start(api, "XX-1")
+
+    assert both.status_code == 422
+    assert neither.status_code == 422
+    assert unknown.status_code == 422
+    assert unknown.json()["detail"]["code"] == "unknown_own_control"
+    with migrated_engine.connect() as connection:
+        with pytest.raises(DBAPIError, match="one_control"):
+            with connection.begin():
+                connection.execute(
+                    text(
+                        "UPDATE control_assessment SET framework_control_id = NULL WHERE id = :id"
+                    ),
+                    {"id": start(api)["id"]},
+                )
+
+
+def test_a_submitted_own_control_assessment_keeps_its_control(migrated_engine: Engine) -> None:
+    own_control(migrated_engine, "CM-01")
+    other = own_control(migrated_engine, "CM-02")
+    api = analyst(migrated_engine)
+    assessment = own_start(api, "CM-01").json()
+    cite_status(api, assessment["id"])
+    assert api.post(f"{ASSESSMENTS}/{assessment['id']}/submit").status_code == 200
+
+    with migrated_engine.connect() as connection:
+        with pytest.raises(DBAPIError, match="cannot change"):
+            with connection.begin():
+                connection.execute(
+                    text(
+                        "UPDATE control_assessment SET own_control_version_id = :version "
+                        "WHERE id = :id"
+                    ),
+                    {"id": assessment["id"], "version": other["id"]},
+                )

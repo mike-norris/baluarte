@@ -161,7 +161,8 @@ def report(
     }
     per_control: dict[int, list[ControlAssessment]] = {}
     for a in in_force:
-        per_control.setdefault(a.framework_control_id, []).append(a)
+        if a.framework_control_id is not None:
+            per_control.setdefault(a.framework_control_id, []).append(a)
 
     out: list[ControlGaps] = []
     for row in rows:

@@ -29,7 +29,10 @@ export interface Citation {
 
 export interface Assessment {
   id: number;
-  control: { framework: string; version: string; control_id: string; title: string };
+  /** The framework control assessed, or null for an own control. */
+  control: { framework: string; version: string; control_id: string; title: string } | null;
+  /** The own control assessed, with its version when the assessment began. */
+  own_control: { key: string; version: number; name: string } | null;
   period_start: string;
   period_end: string;
   conclusion: Conclusion;
@@ -47,9 +50,11 @@ export interface Assessment {
   citations: Citation[];
 }
 
+/** A framework control (``framework`` and ``control_id``), or an own control by its ID. */
 export interface AssessmentInput {
-  framework: string;
-  control_id: string;
+  framework?: string;
+  control_id?: string;
+  own_control?: string;
   period_start: string;
   period_end: string;
   conclusion: Conclusion;
@@ -58,12 +63,16 @@ export interface AssessmentInput {
 }
 
 export function listAssessments(
-  filters: { state?: AssessmentState | null; control?: string | null },
+  filters: { state?: AssessmentState | null; control?: string | null; ownControl?: string | null },
   signal?: AbortSignal,
 ): Promise<{ items: Assessment[] }> {
   return getJson(
     ASSESSMENTS,
-    { state: filters.state ?? null, control: filters.control ?? null },
+    {
+      state: filters.state ?? null,
+      control: filters.control ?? null,
+      own_control: filters.ownControl ?? null,
+    },
     signal,
   );
 }
