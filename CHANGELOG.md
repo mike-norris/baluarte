@@ -9,6 +9,11 @@ the API or the database schema; the release notes say how to upgrade.
 
 ### Added
 
+- **Time for others:** a person's approver or an administrator reviews, changes and submits the
+  person's time for them, from **Timesheets**. Each entry shows who changed it, and an approval by
+  someone who also changed entries says so. Approvers, managers and administrators may approve
+  their own timesheet, recorded as their own
+  ([time for others](docs/TIME_CAPTURE.md#time-for-others)).
 - **Our controls** (M27.3): the organization's own control catalogue, by its own IDs and names,
   with an owner and how often each is checked. A control is met when every result of the
   baseline rules chosen for it passes; the SOC 2, ISO 27001 and NIST 800-53 controls it maps to

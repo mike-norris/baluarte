@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Link, useParams, useSearchParams } from "react-router";
 import { WorkItemField as WorkItemPicker } from "../ui/WorkItemField";
 
 import { getPeriod, listLeaveTypes, type LeaveType } from "../api/calendars";
@@ -243,11 +244,14 @@ function AddEntry({
   categories,
   leaveTypes,
   onChanged,
+  personId = null,
 }: {
   csrf: string;
   categories: WorkCategory[];
   leaveTypes: LeaveType[];
   onChanged: (message: string) => void;
+  /** Someone else's time, written on their behalf. */
+  personId?: number | null;
 }) {
   const { problems, busy, run } = useChange();
   const [day, setDay] = useState(isoDay(new Date()));
@@ -282,6 +286,7 @@ function AddEntry({
                 description: description.trim() || null,
               },
               csrf,
+              personId,
             ),
           ).then((ok) => {
             if (ok) {
@@ -368,11 +373,13 @@ function WeekGrid({
   days,
   categories,
   onChanged,
+  personId = null,
 }: {
   csrf: string;
   days: readonly string[];
   categories: WorkCategory[];
   onChanged: (message: string) => void;
+  personId?: number | null;
 }) {
   const work = categories.filter((item) => !item.is_leave);
   const { problems, busy, run } = useChange();
@@ -402,6 +409,7 @@ function WeekGrid({
                 description: null,
               },
               csrf,
+              personId,
             );
             // Saved days leave the grid at once, so a retry after a refusal never repeats them.
             setCells((current) =>
@@ -481,31 +489,39 @@ function Period({
   categories,
   leaveTypes,
   onChanged,
+  personId = null,
+  initialDay,
 }: {
   csrf: string;
   version: number;
   categories: WorkCategory[];
   leaveTypes: LeaveType[];
   onChanged: (message: string) => void;
+  personId?: number | null;
+  initialDay?: string | undefined;
 }) {
-  const [on, setOn] = useState(isoDay(new Date()));
+  const [on, setOn] = useState(initialDay ?? isoDay(new Date()));
   const { problems, busy, run } = useChange();
   const period = useLoad(`my-period-${on}`, (signal) => getPeriod(signal, on));
   const range = period.data?.current;
-  const key = range ? `${range.start}-${range.end}#${String(version)}` : "none";
+  const key = range
+    ? `${String(personId ?? "me")}-${range.start}-${range.end}#${String(version)}`
+    : "none";
   const found = useLoad(`my-records-${key}`, (signal) =>
-    range ? listRecords(range.start, range.end, signal) : Promise.resolve(null),
+    range ? listRecords(range.start, range.end, signal, personId) : Promise.resolve(null),
   );
   const expected = useLoad(`my-expected-${key}`, (signal) =>
-    range ? getMyExpected(range.start, range.end, signal) : Promise.resolve(null),
+    range ? getMyExpected(range.start, range.end, signal, personId) : Promise.resolve(null),
   );
   const sheet = useLoad(`my-timesheet-${key}`, (signal) =>
-    range ? getTimesheet(range.start, null, signal) : Promise.resolve(null),
+    range ? getTimesheet(range.start, personId, signal) : Promise.resolve(null),
   );
 
   if (period.error) return <ErrorMessage error={period.error} retry={period.retry} />;
   if (found.error) return <ErrorMessage error={found.error} retry={found.retry} />;
-  if (!range || !found.data || !expected.data) return <Loading label="Loading your time…" />;
+  if (!range || !found.data || !expected.data) {
+    return <Loading label={personId ? "Loading their time…" : "Loading your time…"} />;
+  }
   const items = found.data.items;
   const leaveNames = new Map(leaveTypes.map((item) => [item.key, item.name]));
   return (
@@ -543,7 +559,13 @@ function Period({
         <ErrorMessage error={sheet.error} retry={sheet.retry} />
       ) : sheet.data ? (
         <div className="rounded border p-3 mb-3">
-          <TimesheetPanel view={sheet.data} csrf={csrf} review={false} onChanged={onChanged} />
+          <TimesheetPanel
+            view={sheet.data}
+            csrf={csrf}
+            review={false}
+            onBehalf={personId !== null}
+            onChanged={onChanged}
+          />
         </div>
       ) : null}
       <WeekGrid
@@ -551,6 +573,7 @@ function Period({
         days={workingDays(expected.data.days)}
         categories={categories}
         onChanged={onChanged}
+        personId={personId}
       />
       <Problems messages={problems} />
       <ul className="list-unstyled stack-2">
@@ -582,13 +605,16 @@ function Period({
                       </span>
                       {item.source === "timer" && <Badge tone="info">Timer</Badge>}
                       {item.flagged && <Badge tone="warning">Stopped after a day</Badge>}
+                      {item.changed_by && (
+                        <Badge tone="secondary">{`Changed by ${item.changed_by}`}</Badge>
+                      )}
                       <button
                         type="button"
                         className="btn btn-sm ms-auto"
                         disabled={busy}
                         aria-label={`Remove ${duration(item.minutes)} on ${item.work_date}`}
                         onClick={() =>
-                          void run(() => removeRecord(item.id, csrf)).then((ok) => {
+                          void run(() => removeRecord(item.id, csrf, personId)).then((ok) => {
                             if (ok) onChanged(`${duration(item.minutes)} was removed.`);
                           })
                         }
@@ -666,6 +692,79 @@ export function MyTimePage() {
         categories={categories.data}
         leaveTypes={leave.data}
         onChanged={changed}
+      />
+    </div>
+  );
+}
+
+/**
+ * A person's time, reviewed and changed on their behalf by their approver or an administrator:
+ * entries for a period, the timesheet to submit or decide, and expected time. No timer.
+ */
+export function PersonTimePage() {
+  const csrf = useCsrf();
+  const personId = Number(useParams().personId);
+  const [params] = useSearchParams();
+  const initialDay = params.get("on") ?? undefined;
+  const [version, setVersion] = useState(0);
+  const [message, setMessage] = useState<string | null>(null);
+  const sheet = useLoad(`person-time-${String(personId)}`, (signal) =>
+    getTimesheet(initialDay ?? isoDay(new Date()), personId, signal),
+  );
+  const categories = useLoad("my-categories", (signal) => listCategories(signal));
+  const leave = useLoad("my-leave-types", (signal) => listLeaveTypes(false, signal));
+
+  function changed(text: string) {
+    setMessage(text);
+    setVersion((value) => value + 1);
+  }
+
+  const name = sheet.data?.person;
+  const header = (
+    <PageHeader
+      title={name ? `Time for ${name}` : "Time"}
+      subtitle="Review, change and submit their time. Each change shows who made it, here and in their own time."
+      actions={
+        <Link to="/timesheets" className="btn">
+          Back to timesheets
+        </Link>
+      }
+    />
+  );
+  const failed = [sheet, categories, leave].find((load) => load.error);
+  if (failed?.error || !sheet.data || !categories.data || !leave.data) {
+    return (
+      <div className="stack-3">
+        {header}
+        {failed?.error ? (
+          <ErrorMessage error={failed.error} retry={failed.retry} />
+        ) : (
+          <Loading label="Loading…" />
+        )}
+      </div>
+    );
+  }
+  return (
+    <div className="stack-3">
+      {header}
+      <p role="status" className="text-success-emphasis">
+        {message ?? ""}
+      </p>
+      <Period
+        csrf={csrf}
+        version={version}
+        categories={categories.data}
+        leaveTypes={leave.data}
+        onChanged={changed}
+        personId={personId}
+        initialDay={initialDay}
+      />
+      <AddEntry
+        csrf={csrf}
+        categories={categories.data}
+        leaveTypes={leave.data}
+        onChanged={changed}
+        personId={personId}
       />
     </div>
   );

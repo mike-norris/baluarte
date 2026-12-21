@@ -263,6 +263,16 @@ def _not_found() -> HTTPException:
     return HTTPException(status.HTTP_404_NOT_FOUND, "No such person")
 
 
+def reads_time_of(db: Session, principal: Principal, person: Person) -> bool:
+    """The person themselves, one of their approvers or an administrator of the deployment."""
+    admin = Permission.SETTINGS_MANAGE in principal.permissions and principal.in_default_workspace
+    return (
+        person.user_id == principal.user_id
+        or admin
+        or person.id in people.approves(db, principal.user_id)
+    )
+
+
 def actors(
     db: Session, pairs: Sequence[tuple[str | None, int | None]]
 ) -> dict[tuple[str, int | None], Actor]:
@@ -782,19 +792,21 @@ def end_approver(
 @router.get(
     "/{person_id}/expected",
     response_model=ExpectedOut,
-    summary="A person's expected time per day (the current period by default)",
+    summary="A person's expected time per day (the current period by default), for them, their "
+    "approvers and administrators",
 )
 def person_expected(
     person_id: PersonId,
-    principal: Admin,
+    principal: Signed,
     db: Annotated[Session, Depends(database)],
     start: date | None = None,
     end: date | None = None,
 ) -> ExpectedOut:
+    person = db.get(Person, person_id)
+    if person is None or not reads_time_of(db, principal, person):
+        raise _not_found()
     try:
-        return _expected(db, people.get(db, person_id), start, end)
-    except people.UnknownPerson as error:
-        raise _not_found() from error
+        return _expected(db, person, start, end)
     except people.PeopleRefused as error:
         raise _refused(error) from error
 

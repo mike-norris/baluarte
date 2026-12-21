@@ -201,7 +201,7 @@ def test_a_timesheet_is_submitted_rejected_approved_and_corrected(migrated_engin
     approved = send(lead, "POST", f"{SHEETS}/{v2['id']}/approve", {}, 200)
     assert approved["current"]["state"] == "approved"
     assert approved["current"]["decided_as"] == "primary"
-    assert approved["can_correct"] is False  # the approver is not the person
+    assert approved["can_correct"] is True  # the approver may open one for the person
 
     # A log removed in GitLab after approval is a difference, never applied.
     with Session(migrated_engine) as db:
@@ -287,3 +287,127 @@ def test_others_cannot_read_or_decide_a_timesheet(migrated_engine: Engine) -> No
     # An administrator steps in, recorded as such.
     approved = send(boss, "POST", f"{SHEETS}/{sheet['id']}/approve", {"reason": "Lead away"}, 200)
     assert approved["current"]["decided_as"] == "administrator"
+
+
+def test_an_approver_changes_and_submits_time_for_their_person(migrated_engine: Engine) -> None:
+    boss = admin(migrated_engine, user(migrated_engine, "boss"))
+    dev_id = user(migrated_engine, "dev")
+    lead_id = user(migrated_engine, "lead")
+    other_id = user(migrated_engine, "other")
+    dev_person = post(boss, "", {"display_name": "Dev", "time_zone": "UTC", "user_id": dev_id})
+    pid = dev_person["id"]
+    post(boss, f"/{pid}/approvers", {"user_id": lead_id, "role": "primary"})
+    dev = client_as(migrated_engine, dev_id, Role.ANALYST)
+    lead = client_as(migrated_engine, lead_id, Role.ANALYST)
+    other = client_as(migrated_engine, other_id, Role.ANALYST)
+    monday = last_week()
+    mine = send(
+        dev,
+        "POST",
+        f"{TIME}/records",
+        {"work_date": str(monday), "minutes": 30, "category": "meeting"},
+        201,
+    )
+    assert mine["changed_by"] is None
+
+    # Someone who neither approves the person nor administers cannot write their time.
+    entry = {"work_date": str(monday), "minutes": 60, "category": "meeting"}
+    assert (
+        other.post(f"{TIME}/records?person_id={pid}", json=entry, headers=HEADERS).status_code
+        == 404
+    )
+    assert (
+        other.post(
+            f"{SHEETS}/submit?person_id={pid}", json={"on": str(monday)}, headers=HEADERS
+        ).status_code
+        == 404
+    )
+
+    expected = f"/api/v1/people/{pid}/expected?start={monday}&end={monday}"
+    assert other.get(expected).status_code == 404
+    assert len(send(lead, "GET", expected, None, 200)["days"]) == 1
+
+    # The approver adds and changes entries; each says who did it.
+    added = send(lead, "POST", f"{TIME}/records?person_id={pid}", entry, 201)
+    assert added["changed_by"] == "Lead"
+    changed = send(
+        lead,
+        "PUT",
+        f"{TIME}/records/{mine['id']}?person_id={pid}",
+        {"work_date": str(monday), "minutes": 45, "category": "meeting"},
+        200,
+    )
+    assert changed["changed_by"] == "Lead"
+    listed = send(dev, "GET", f"{TIME}/records?start={monday}&end={monday}", None, 200)
+    assert sorted(r["minutes"] for r in listed["items"]) == [45, 60]
+    view = send(dev, "GET", f"{SHEETS}?on={monday}", None, 200)
+    assert view["changed_by"] == ["Lead"]
+
+    # The approver submits it and approves it; the approval says they changed it.
+    preview = send(lead, "GET", f"{SHEETS}?person_id={pid}&on={monday}", None, 200)
+    assert preview["can_submit"] is True
+    submitted = send(lead, "POST", f"{SHEETS}/submit?person_id={pid}", {"on": str(monday)}, 200)
+    sheet = submitted["current"]
+    assert (sheet["state"], sheet["minutes"]) == ("submitted", 105)
+    [item] = send(lead, "GET", f"{SHEETS}/queue", None, 200)
+    assert (item["id"], item["changed_by"]) == (sheet["id"], ["Lead"])
+    approved = send(lead, "POST", f"{SHEETS}/{sheet['id']}/approve", {}, 200)
+    assert approved["current"]["decided_as"] == "primary"
+    by_action = {d["action"]: d for d in approved["decisions"]}
+    assert by_action["submitted"]["by"]["user_id"] == lead_id
+    assert by_action["approved"]["changed_by_decider"] is True
+    assert by_action["submitted"]["changed_by_decider"] is False
+
+    # The approver can open a correction for the person too.
+    opened = send(lead, "POST", f"{SHEETS}/{sheet['id']}/correct", {"reason": "Wrong day"}, 201)
+    assert opened["current"]["state"] == "open"
+
+
+def test_approvers_and_administrators_decide_their_own_timesheet(
+    migrated_engine: Engine,
+) -> None:
+    boss_id = user(migrated_engine, "boss")
+    boss = admin(migrated_engine, boss_id)
+    dev_id = user(migrated_engine, "dev")
+    lead_id = user(migrated_engine, "lead")
+    dev_person = post(boss, "", {"display_name": "Dev", "time_zone": "UTC", "user_id": dev_id})
+    lead_person = post(boss, "", {"display_name": "Lead", "time_zone": "UTC", "user_id": lead_id})
+    boss_person = post(boss, "", {"display_name": "Boss", "time_zone": "UTC", "user_id": boss_id})
+    post(boss, f"/{dev_person['id']}/approvers", {"user_id": lead_id, "role": "primary"})
+    dev = client_as(migrated_engine, dev_id, Role.ANALYST)
+    lead = client_as(migrated_engine, lead_id, Role.ANALYST)
+    monday = last_week()
+    entry = {"work_date": str(monday), "minutes": 30, "category": "meeting"}
+    sheets = {}
+    for name, api in (("dev", dev), ("lead", lead), ("boss", boss)):
+        send(api, "POST", f"{TIME}/records", entry, 201)
+        sheets[name] = send(api, "POST", f"{SHEETS}/submit", {"on": str(monday)}, 200)["current"]
+
+    # Someone who approves nobody still cannot decide their own.
+    assert (
+        send(dev, "POST", f"{SHEETS}/{sheets['dev']['id']}/approve", {}, 403)["detail"]["code"]
+        == "not_your_decision"
+    )
+    assert send(dev, "GET", f"{SHEETS}/queue", None, 200) == []
+
+    # An approver and an administrator do, recorded as their own decision.
+    own = send(lead, "GET", f"{SHEETS}?on={monday}", None, 200)
+    assert own["can_decide_as"] == "self"
+    assert {i["person_id"] for i in send(lead, "GET", f"{SHEETS}/queue", None, 200)} == {
+        dev_person["id"],
+        lead_person["id"],
+    }
+    approved = send(lead, "POST", f"{SHEETS}/{sheets['lead']['id']}/approve", {}, 200)
+    assert approved["current"]["decided_as"] == "self"
+    assert approved["decisions"][-1]["changed_by_decider"] is False
+    approved = send(boss, "POST", f"{SHEETS}/{sheets['boss']['id']}/approve", {}, 200)
+    assert approved["current"]["decided_as"] == "self"
+    assert boss_person["id"] == approved["person_id"]
+    # A manager by role, approving nobody, decides their own too.
+    manager_id = user(migrated_engine, "manager")
+    post(boss, "", {"display_name": "Manager", "time_zone": "UTC", "user_id": manager_id})
+    manager = client_as(migrated_engine, manager_id, Role.MANAGER)
+    send(manager, "POST", f"{TIME}/records", entry, 201)
+    mine = send(manager, "POST", f"{SHEETS}/submit", {"on": str(monday)}, 200)["current"]
+    rejected = send(manager, "POST", f"{SHEETS}/{mine['id']}/reject", {"reason": "Not done"}, 200)
+    assert rejected["versions"][0]["decided_as"] == "self"

@@ -13,12 +13,12 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from baluarte import people
-from baluarte.api.v1.people import Admin, Signed, _by, _refused
+from baluarte.api.v1.people import Admin, Signed, _by, _refused, reads_time_of
 from baluarte.auth.dependencies import Principal, database
-from baluarte.auth.roles import Permission
 from baluarte.db.models import LeaveType, Person, TimeRecord, TimeTimer, WorkCategory
 from baluarte.people import PeopleRefused
 from baluarte.timecapture import calendars, records
+from baluarte.users import display_names
 
 router = APIRouter(prefix="/time-capture", tags=["time capture"])
 
@@ -70,6 +70,8 @@ class RecordOut(BaseModel):
     timer_id: int | None
     # The timer ran more than a day and was stopped at the end of its first day.
     flagged: bool
+    # Who last entered or changed it, when not the person: their approver or an administrator.
+    changed_by: str | None
     created_at: datetime
     updated_at: datetime
 
@@ -134,6 +136,17 @@ def _target(view: records.TargetView | None) -> TargetOut | None:
 def _records(db: Session, rows: list[TimeRecord]) -> list[RecordOut]:
     categories, leave = _keys(db)
     targets = records.describe(db, rows)
+    owners = dict(
+        db.execute(
+            select(Person.id, Person.user_id).where(Person.id.in_({r.person_id for r in rows}))
+        ).all()
+    )
+    others = {
+        r.id: r.updated_by_user_id
+        for r in rows
+        if r.updated_by_user_id is not None and r.updated_by_user_id != owners[r.person_id]
+    }
+    names = display_names(db, others.values())
     return [
         RecordOut(
             id=r.id,
@@ -146,6 +159,7 @@ def _records(db: Session, rows: list[TimeRecord]) -> list[RecordOut]:
             source=r.source,
             timer_id=r.timer_id,
             flagged=r.flagged,
+            changed_by=(names.get(others[r.id]) or "someone else") if r.id in others else None,
             created_at=r.created_at,
             updated_at=r.updated_at,
         )
@@ -211,14 +225,28 @@ def _readable(db: Session, principal: Principal, person_id: int | None) -> Perso
         person = people.get(db, person_id)
     except people.UnknownPerson as error:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "No such person") from error
-    admin = Permission.SETTINGS_MANAGE in principal.permissions and principal.in_default_workspace
-    if not (
-        person.user_id == principal.user_id
-        or admin
-        or person.id in people.approves(db, principal.user_id)
-    ):
+    if not reads_time_of(db, principal, person):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "No such person")
     return person
+
+
+def _writable(db: Session, principal: Principal, person_id: int | None) -> Person:
+    """The person whose time is written: the caller's own by default; another active person's
+    for one of their approvers or an administrator of the deployment, on their behalf."""
+    if person_id is None:
+        return _me(db, principal)
+    person = _readable(db, principal, person_id)
+    if person.user_id == principal.user_id:
+        return _me(db, principal)
+    if not person.active:
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            detail={"code": "inactive", "message": f"{person.display_name} is deactivated"},
+        )
+    return person
+
+
+ForPerson = Annotated[int | None, Query(gt=0, description="Someone else's, on their behalf")]
 
 
 def _entry(body: RecordIn) -> records.Entry:
@@ -325,8 +353,10 @@ def list_records(
     status_code=status.HTTP_201_CREATED,
     summary="Record time",
 )
-def create_record(body: RecordIn, principal: Signed, db: Db) -> RecordOut:
-    person = _me(db, principal)
+def create_record(
+    body: RecordIn, principal: Signed, db: Db, person_id: ForPerson = None
+) -> RecordOut:
+    person = _writable(db, principal, person_id)
     try:
         row = records.create(db, person, _entry(body), _by(principal))
     except PeopleRefused as error:
@@ -338,8 +368,10 @@ def create_record(body: RecordIn, principal: Signed, db: Db) -> RecordOut:
 
 
 @router.put("/records/{record_id}", response_model=RecordOut, summary="Change an entry")
-def update_record(record_id: RecordId, body: RecordIn, principal: Signed, db: Db) -> RecordOut:
-    person = _me(db, principal)
+def update_record(
+    record_id: RecordId, body: RecordIn, principal: Signed, db: Db, person_id: ForPerson = None
+) -> RecordOut:
+    person = _writable(db, principal, person_id)
     try:
         row = records.update(db, person, record_id, _entry(body), _by(principal))
     except records.UnknownRecord as error:
@@ -353,8 +385,10 @@ def update_record(record_id: RecordId, body: RecordIn, principal: Signed, db: Db
 
 
 @router.post("/records/{record_id}/remove", response_model=RecordOut, summary="Remove an entry")
-def remove_record(record_id: RecordId, principal: Signed, db: Db) -> RecordOut:
-    person = _me(db, principal)
+def remove_record(
+    record_id: RecordId, principal: Signed, db: Db, person_id: ForPerson = None
+) -> RecordOut:
+    person = _writable(db, principal, person_id)
     try:
         row = records.remove(db, person, record_id, _by(principal))
     except records.UnknownRecord as error:

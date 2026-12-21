@@ -27,7 +27,7 @@ Time is effort data and personal data. It is never mapped to a control, never ju
   - `provider`: imported logs count; native entries on issues are refused, so the same work is never counted twice. Work outside issues is entered in Baluarte.
   - `baluarte`: native entries count; imported logs are shown beside them but not counted.
   - A change takes effect from a date, never backwards across an approved timesheet.
-- **Time approver**: normally the person's manager, with an optional backup, assigned by an administrator, each with a history (`assigned_at`, `ended_at`). An approver never approves their own timesheet; in development mode they may, recorded as `development_review`, as elsewhere.
+- **Time approver**: normally the person's manager, with an optional backup, assigned by an administrator, each with a history (`assigned_at`, `ended_at`). Approvers, managers and administrators may approve their own timesheet, recorded as `self` ([time for others](#time-for-others)); others never do.
 - Administrators manage people (`settings:manage`); a person sees their own record. Audited as `person.*`.
 
 As built (M16.1):
@@ -98,7 +98,7 @@ As built (M16.1):
 | `POST /api/v1/calendars/leave-types`, `PATCH /api/v1/calendars/leave-types/{key}` | `settings:manage` + CSRF | `key` (lower-case, up to 40), `name`, `paid`; on PATCH, `archived` too. 409 `key_taken`; 422 `key` |
 | `POST /api/v1/people/{id}/schedules` | `settings:manage` + CSRF | `schedule_id`, `effective_from`. 409 `archived` or `unknown_schedule` |
 | `POST /api/v1/people/{id}/calendars` | `settings:manage` + CSRF | `calendar_id` (null for none), `effective_from`. 409 `archived` or `unknown_calendar` |
-| `GET /api/v1/people/{id}/expected?start=&end=`, `GET /api/v1/people/me/expected` | `settings:manage`; signed in for `me` | Expected minutes per day, the current period by default; at most three years |
+| `GET /api/v1/people/{id}/expected?start=&end=`, `GET /api/v1/people/me/expected` | the person, their approvers and administrators; signed in for `me` | Expected minutes per day, the current period by default; at most three years |
 
 ## Native time (M16.3)
 
@@ -113,7 +113,7 @@ As built (M16.1):
 
 ### As built (M16.3)
 
-- **Who records:** a signed-in user records their own time once an administrator has made them an active person. Their approvers, and administrators of the deployment, read it (`?person_id=`); no one records for someone else.
+- **Who records:** a signed-in user records their own time once an administrator has made them an active person. Their approvers, and administrators of the deployment, read it (`?person_id=`) and may record, change and remove entries on their behalf ([time for others](#time-for-others)).
 - **Work categories** are seeded with development and review (both need a work item), meeting, support, training, administration and leave. Administrators add, rename and archive them on the Calendars page. A key never changes, and leave never has a work item.
 - **Work items** are written as GitLab references and resolved against the inventory, case-insensitively: `group/project`, `group/project#12` (an issue), `group/project!3` (a merge request) or `group&5` (an epic). The project or group must be in the inventory; the issue number is not checked. A path on more than one connection needs `connection_id`. An issue's title is shown when the register has it. Forms find them by title with the work item search (M21.3, [Forms and actions](FORMS_AND_ACTIONS.md#as-built-m213)); a reference typed in full still works.
 - **Entries** are kept to the minute, at most 24 hours per person and day. Work can be dated up to today, and leave (the `leave` category with a leave type) up to a year ahead. An entry is changed while open and removed by marking it, never deleted (trigger). Locking submitted and approved periods comes with timesheets (M16.4).
@@ -132,8 +132,8 @@ As built (M16.1):
 | `GET /api/v1/time-capture/categories?archived=` | signed in | |
 | `POST /api/v1/time-capture/categories`, `PATCH .../categories/{key}` | `settings:manage` + CSRF | `key`, `name`, `needs_work_item`; on PATCH, `archived` too. 409 `key_taken` or `leave_has_no_item` |
 | `GET /api/v1/time-capture/records?person_id=&start=&end=` | signed in: own; another's for their approvers and administrators | The current period by default; `minutes` totals the range |
-| `POST /api/v1/time-capture/records`, `PUT .../records/{id}` | the person + CSRF | `work_date`, `minutes`, `category`, `leave_type`, `reference`, `connection_id`, `description`. 422 `needs_work_item`, `leave_type`, `future`, `day_full`, `reference`; 409 `provider_source`, `unknown_item`, `ambiguous`, `archived`, `no_person` |
-| `POST /api/v1/time-capture/records/{id}/remove` | the person + CSRF | |
+| `POST /api/v1/time-capture/records`, `PUT .../records/{id}` | the person, their approvers and administrators (`?person_id=`) + CSRF | `work_date`, `minutes`, `category`, `leave_type`, `reference`, `connection_id`, `description`. 422 `needs_work_item`, `leave_type`, `future`, `day_full`, `reference`; 409 `provider_source`, `unknown_item`, `ambiguous`, `archived`, `no_person` |
+| `POST /api/v1/time-capture/records/{id}/remove` | the same | |
 | `GET /api/v1/time-capture/timer` | the person | The running timer, and any entries written by expiring it |
 | `POST /api/v1/time-capture/timer/start` | the person + CSRF | `category`, `reference`, `connection_id`, `description`; returns the replaced timer's entries. 422 `leave_timer` |
 | `POST /api/v1/time-capture/timer/stop`, `.../timer/discard` | the person + CSRF | 409 `no_timer` |
@@ -145,7 +145,7 @@ As built (M16.1):
 - **Submitting** fixes the entries:
   - Each counted entry is copied into `timesheet_line`, with its digest and the rounding applied.
   - An imported log is copied as GitLab reported it at submission.
-- **Approving** is the assigned approver's (or backup's) decision, never the person's own. An administrator may step in, and that is audited.
+- **Approving** is the assigned approver's (or backup's) decision. An administrator may step in, and that is audited. Approvers, managers and administrators may approve their own ([time for others](#time-for-others)).
 - **Corrections after approval**:
   - The person opens a correction: a new version of the timesheet with a reason.
   - It is submitted and approved again.
@@ -167,7 +167,7 @@ As built (M16.1):
 - **Rounding:** `timesheet_round_minutes` in the time tracking settings (Settings, Time tracking) is off by default, or 5, 6, 10, 15 or 30. Each line is rounded to the nearest unit, halves up, and a line never rounds to nothing. A settings update now keeps any field it does not send.
 - **Locking:** while the latest version of a period is submitted or approved, entries on its days are refused (`period_locked`), as are changes and removals. Stopping a timer into such a day is refused too. A timer that is replaced or expires leaves those days out, and the audit event lists them.
 - **Deciding:**
-  - The person's primary approver or backup decides, in the role they hold. Otherwise an administrator of the deployment may, recorded as `administrator`. Nobody decides their own timesheet (403 `not_your_decision`).
+  - The person's primary approver or backup decides, in the role they hold. Otherwise an administrator of the deployment may, recorded as `administrator`. Only approvers, managers and administrators decide their own timesheet, recorded as `self`; anyone else gets 403 `not_your_decision`.
   - Rejecting needs a reason. The rejected version is kept, and a new open version follows it, still a correction if the rejected one was.
 - **Corrections:** the person opens a correction of their approved version with a reason. That reopens the period. Approving the correction marks the old version `superseded`.
 - **Differences:**
@@ -181,11 +181,21 @@ As built (M16.1):
 | Endpoint | Who | Notes |
 |---|---|---|
 | `GET /api/v1/time-capture/timesheets?person_id=&on=` | the person, their approvers and administrators | The period holding `on` (default today): every version, the current lines (fixed, or as they stand), totals, expected minutes, differences, decisions and what the caller may do |
-| `GET /api/v1/time-capture/timesheets/queue` | signed in | Submitted timesheets the caller may decide; every one for an administrator; never their own |
-| `POST /api/v1/time-capture/timesheets/submit` | the person + CSRF | `on`. 409 `too_early`, `already_submitted` or `approved` |
+| `GET /api/v1/time-capture/timesheets/queue` | signed in | Submitted timesheets the caller may decide; every one for an administrator; their own for approvers, managers and administrators. `changed_by` names others who changed the entries |
+| `POST /api/v1/time-capture/timesheets/submit` | the person, their approvers and administrators (`?person_id=`) + CSRF | `on`. 409 `too_early`, `already_submitted` or `approved` |
 | `POST /api/v1/time-capture/timesheets/{id}/approve` | approver, backup or administrator + CSRF | `reason` (optional). 403 `not_your_decision`; 409 `not_submitted` |
 | `POST /api/v1/time-capture/timesheets/{id}/reject` | the same | `reason` (required, 422 `reason`); a new open version follows |
-| `POST /api/v1/time-capture/timesheets/{id}/correct` | the person + CSRF | `reason` (required). 409 `not_approved` |
+| `POST /api/v1/time-capture/timesheets/{id}/correct` | the person, their approvers and administrators + CSRF | `reason` (required). 409 `not_approved` |
+
+## Time for others
+
+Decided 2026-12-21, changing M16.3 and M16.4.
+
+- **Recording for someone:** a person's approver (primary or backup) and administrators of the deployment review, add, change and remove the person's entries, and submit or open a correction of their timesheet, with `?person_id=`. The usual rules apply: a locked period stays locked, so a submitted timesheet is rejected before it is changed.
+- **Who changed what:** each entry gives `changed_by`, the name of whoever last entered or changed it when that was not the person. A timesheet, and its queue item, list in `changed_by` everyone other than the person who entered, changed or removed entries in the period. The person sees both in My time.
+- **Approving time you changed:** allowed. The approval is recorded with `changed_by_decider` (migration `0083`), shown as "who also changed entries" and audited.
+- **Deciding your own timesheet:** administrators, holders of the manager role and anyone who approves someone's time may approve or reject their own, recorded as `self` and audited. It waits in their own queue. Everyone else still cannot.
+- **The UI:** on **Timesheets**, a person's name in the team grid and **Open their time** in a review open their time at `/timesheets/people/{id}`: the period, its entries with who changed them, the week grid, Add entry and the timesheet to submit. There is no timer there.
 
 ## Missing and unallocated time (M16.5)
 

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useSearchParams } from "react-router";
+import { Link, useSearchParams } from "react-router";
 
 import {
   decideTimesheet,
@@ -40,7 +40,21 @@ function Review({
   );
   if (found.error) return <ErrorMessage error={found.error} retry={found.retry} />;
   if (!found.data) return <Loading label="Loading the timesheet…" rows={2} />;
-  return <TimesheetPanel view={found.data} csrf={csrf} review onChanged={onChanged} />;
+  return (
+    <div className="stack-2">
+      <TimesheetPanel view={found.data} csrf={csrf} review onChanged={onChanged} />
+      <div>
+        <Link to={personTime(item.person_id, item.period_start)} className="btn btn-sm">
+          Open their time
+        </Link>
+      </div>
+    </div>
+  );
+}
+
+/** Where an approver or administrator reviews and changes a person's time. */
+export function personTime(personId: number, on?: string): string {
+  return `/timesheets/people/${String(personId)}${on ? `?on=${on}` : ""}`;
 }
 
 const GRID_PERIODS = 6;
@@ -104,7 +118,7 @@ function TeamGrid({ periods }: { periods: readonly PeriodStatus[] }) {
           {people.map((row) => (
             <tr key={row.id}>
               <th scope="row" className="fw-medium">
-                {row.name}
+                <Link to={personTime(row.id)}>{row.name}</Link>
               </th>
               {starts.map((start) => (
                 <td key={start}>
@@ -354,6 +368,9 @@ export function TimesheetsPage() {
                       {item.corrects_id ? ", a correction" : ""} · {duration(item.minutes ?? 0)} ·
                       submitted {formatTime(item.submitted_at)}
                     </span>
+                    {item.changed_by.length > 0 && (
+                      <Badge tone="warning">{`Changed by ${item.changed_by.join(", ")}`}</Badge>
+                    )}
                     <button
                       type="button"
                       className="btn btn-sm ms-auto"

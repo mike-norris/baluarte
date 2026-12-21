@@ -4,6 +4,7 @@ import { RouterProvider, createMemoryRouter } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { MissingTime, QueueItem, TimesheetView } from "../api/timecapture";
+import { TimesheetPanel } from "../components/TimesheetPanel";
 import { routes } from "../routes";
 import { onTime } from "./TimesheetsPage";
 import { analyst, json, mockApi } from "../test/api";
@@ -65,6 +66,7 @@ const view: TimesheetView = {
   decisions: [],
   can_submit: false,
   can_correct: false,
+  changed_by: [],
   can_decide_as: "primary",
 };
 
@@ -101,6 +103,7 @@ describe("TimesheetsPage", () => {
             corrects_id: null,
             minutes: 45,
             submitted_at: "2026-11-30T09:00:00Z",
+            changed_by: ["Ada Lovelace"],
           },
         ]),
       "GET /api/v1/time-capture/timesheets?on=2026-11-23&person_id=5": () => json(view),
@@ -120,6 +123,11 @@ describe("TimesheetsPage", () => {
       await screen.findByRole("heading", { name: "Timesheets", level: 1 }),
     ).toBeInTheDocument();
     expect(await screen.findByText("Dev One")).toBeInTheDocument();
+    expect(screen.getByText("Changed by Ada Lovelace")).toBeInTheDocument();
+    expect(await screen.findByRole("link", { name: "Open their time" })).toHaveAttribute(
+      "href",
+      "/timesheets/people/5?on=2026-11-23",
+    );
     expect(screen.getByRole("button", { name: "Close" })).toHaveAttribute("aria-expanded", "true");
     expect(
       await screen.findByText(/Logged in GitLab, acme\/web#7 \(rounded to 45 min\)/),
@@ -136,6 +144,116 @@ describe("TimesheetsPage", () => {
     expect(await screen.findByText("Dev One's timesheet was rejected.")).toBeInTheDocument();
   });
 
+  it("lets an approver decide their own timesheet, recorded as their own", async () => {
+    const user = userEvent.setup();
+    let approved: unknown = null;
+    const own: TimesheetView = { ...view, person: "Ada Lovelace", can_decide_as: "self" };
+    const done: TimesheetView = {
+      ...own,
+      current: {
+        ...submitted,
+        state: "approved",
+        decided_at: "2026-11-30T12:00:00Z",
+        decided_as: "self",
+      },
+      decisions: [
+        {
+          timesheet_id: submitted.id,
+          version: 2,
+          action: "approved",
+          by: { actor: "user:1", user_id: 1, display_name: "Ada Lovelace" },
+          acting_as: "self",
+          reason: null,
+          digest: null,
+          changed_by_decider: false,
+          decided_at: "2026-11-30T12:00:00Z",
+        },
+      ],
+      can_decide_as: null,
+    };
+    mockApi({
+      "GET /api/v1/auth/me": () => json(analyst),
+      "GET /api/v1/gitlab/freshness": () => json(freshness()),
+      [EVALUATION_FRESHNESS]: () => json(evaluationFreshness()),
+      "GET /api/v1/time-capture/timesheets/queue": () =>
+        json([
+          {
+            id: submitted.id,
+            person_id: 1,
+            person: "Ada Lovelace",
+            period_start: "2026-11-23",
+            period_end: "2026-11-29",
+            version: 2,
+            corrects_id: null,
+            minutes: 45,
+            submitted_at: "2026-11-30T09:00:00Z",
+            changed_by: [],
+          },
+        ]),
+      "GET /api/v1/time-capture/timesheets?on=2026-11-23&person_id=1": () =>
+        json(approved ? done : own),
+      "GET /api/v1/time-capture/timesheets/missing": () => json(noneMissing),
+      [`POST /api/v1/time-capture/timesheets/${String(submitted.id)}/approve`]: (init) => {
+        approved = JSON.parse(String(init?.body));
+        return json(done);
+      },
+    });
+    const router = createMemoryRouter(routes, {
+      initialEntries: [`/timesheets?open=${String(submitted.id)}`],
+    });
+    render(<RouterProvider router={router} />);
+
+    expect(await screen.findByText(/This is your own timesheet/)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Approve" }));
+    expect(approved).toEqual({ reason: null });
+    expect(await screen.findByText("Ada Lovelace's timesheet was approved.")).toBeInTheDocument();
+  });
+
+  it("says who approved and whether they changed entries too", () => {
+    const approvedBy = (decidedAs: "self" | "primary", changed: boolean): TimesheetView => ({
+      ...view,
+      current: {
+        ...submitted,
+        state: "approved",
+        decided_at: "2026-11-30T12:00:00Z",
+        decided_as: decidedAs,
+      },
+      decisions: [
+        {
+          timesheet_id: submitted.id,
+          version: 2,
+          action: "approved",
+          by: { actor: "user:1", user_id: 1, display_name: "Ada Lovelace" },
+          acting_as: decidedAs,
+          reason: null,
+          digest: null,
+          changed_by_decider: changed,
+          decided_at: "2026-11-30T12:00:00Z",
+        },
+      ],
+      can_decide_as: null,
+    });
+    const { unmount } = render(
+      <TimesheetPanel
+        view={approvedBy("self", false)}
+        csrf="x"
+        review={false}
+        onChanged={vi.fn()}
+      />,
+    );
+    expect(screen.getByText(/by the person themselves\./)).toBeInTheDocument();
+    unmount();
+    render(
+      <TimesheetPanel
+        view={approvedBy("primary", true)}
+        csrf="x"
+        review={false}
+        onChanged={vi.fn()}
+      />,
+    );
+    expect(screen.getByText(/by the approver, who also changed entries\./)).toBeInTheDocument();
+  });
+
   it("approves the routine timesheets together after one confirmation", async () => {
     const user = userEvent.setup();
     const sheet = (id: number, extra: Partial<QueueItem> = {}): QueueItem => ({
@@ -148,6 +266,7 @@ describe("TimesheetsPage", () => {
       corrects_id: null,
       minutes: 2400,
       submitted_at: "2026-11-30T09:00:00Z",
+      changed_by: [],
       ...extra,
     });
     const queue = [

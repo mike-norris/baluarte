@@ -242,6 +242,10 @@ export const routes: RouteObject[] = [
             element: page(() => import("./pages/IssuePlanPage"), "IssuePlanPage"),
           },
           {
+            path: "/timesheets/people/:personId",
+            element: page(() => import("./pages/MyTimePage"), "PersonTimePage"),
+          },
+          {
             path: "/own-controls/:controlId",
             element: page(() => import("./pages/OwnControlPage"), "OwnControlPage"),
           },

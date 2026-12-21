@@ -2092,11 +2092,18 @@ export const helpTopics: readonly HelpTopic[] = [
           <li>
             <strong>Deciding:</strong> <Link to="/timesheets">Timesheets</Link> lists those waiting
             for you. The person&apos;s approver or backup decides; an administrator may step in, and
-            that is recorded. Nobody decides their own timesheet.
+            that is recorded. Approvers, managers and administrators may decide their own timesheet,
+            recorded as their own; nobody else may.
           </li>
           <li>
             <strong>Rejecting</strong> needs a reason. The rejected version is kept, and a new open
             version lets the person fix their entries and submit again.
+          </li>
+          <li>
+            <strong>Changing someone&apos;s time:</strong> a person&apos;s approver or an
+            administrator opens their time from the team grid or a review, and adds, changes or
+            removes entries and submits for them. Each entry shows who changed it, and an approval
+            by someone who changed entries says so.
           </li>
           <li>
             <strong>Corrections:</strong> the person opens a correction of an approved timesheet

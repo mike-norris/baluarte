@@ -28,6 +28,7 @@ from baluarte.api.v1 import register_mappings as register_mappings_api
 from baluarte.api.v1 import remediation as remediation_api
 from baluarte.api.v1 import scope as scope_api
 from baluarte.api.v1 import template_drift as template_drift_api
+from baluarte.api.v1 import timesheets as timesheets_api
 from baluarte.auth.dependencies import Principal, current_principal, database
 from baluarte.auth.roles import Permission
 from baluarte.compliance import exceptions as compliance_exceptions
@@ -449,9 +450,14 @@ def _classifications(principal: Principal, db: Session) -> tuple[list[_Draft], b
 
 
 def _timesheets(principal: Principal, db: Session) -> tuple[list[_Draft], bool]:
-    # As on the timesheets page: an approver's people, or everyone's for an administrator.
-    admin = Permission.SETTINGS_MANAGE in principal.permissions and principal.in_default_workspace
-    rows = timesheets.queue(db, principal.user_id, admin)
+    # As on the timesheets page: an approver's people, or everyone's for an administrator, and
+    # their own for those who decide it.
+    rows = timesheets.queue(
+        db,
+        principal.user_id,
+        timesheets_api._admin(principal),
+        timesheets_api._decides_own(db, principal),
+    )
     people = {
         person.id: person
         for person in db.scalars(select(Person).where(Person.id.in_({r.person_id for r in rows})))
