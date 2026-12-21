@@ -469,12 +469,16 @@ def posture(
     run: EvaluationRun | None = None,
     where: Sequence[ColumnElement[bool]] = (),
     include_retired: bool = False,
+    results_as_of: datetime | None = None,
 ) -> OwnPostures:
     """Each own control's status from the latest evaluation run (or ``run``), with the version
-    and monitoring scope in force then. ``where`` narrows the projects (``GitLabProject``)."""
+    and monitoring scope in force then. ``where`` narrows the projects (``GitLabProject``).
+    ``results_as_of`` reads the run and monitoring scope at that time instead, keeping the
+    versions of ``as_of``."""
+    results_at = results_as_of or as_of
     if run is None:
-        run = latest_run(db, instance_id, as_of)
-    by_type = _rule_counts(db, run, as_of, where)
+        run = latest_run(db, instance_id, results_at)
+    by_type = _rule_counts(db, run, results_at, where)
     today: date = (
         as_of.date() if as_of is not None else db.execute(select(func.current_date())).scalar_one()
     )

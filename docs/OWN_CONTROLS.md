@@ -7,8 +7,8 @@ An organization keeps its own control catalogue in Baluarte: its own control IDs
 | Step | Delivers | Status |
 |---|---|---|
 | M27.3a | Own controls: versions, the rules that decide them, the framework crosswalk, status, and review of what counts as met | Done |
-| M27.3b | Import from a spreadsheet | Planned |
-| M27.3c | Posture, assessments, evidence gaps, reports and exports read by the organization's own IDs | Planned |
+| M27.3b | Import from a spreadsheet | Done |
+| M27.3c | Posture, assessments, evidence gaps, reports and exports read by the organization's own IDs | Done |
 
 ## What a control says
 
@@ -78,6 +78,12 @@ An evidence item can support own controls directly, recorded with the control's 
 ## Assessments
 
 An assessment can be of an own control, recorded with the control's version in force when it began ([control assessments](EVIDENCE_MANAGEMENT.md#control-assessments-m153)); it is reviewed by someone other than the assessor like any other. Citing the automated status records the control's status from its rules. A control's page lists its assessments, and **Assess this control** opens the assessment form with the control chosen. `GET /api/v1/assessments?own_control=ID` gives the same list.
+
+## Evidence gaps, exports and the auditor report
+
+- **Evidence gaps.** **Our controls** on the Evidence gaps page (`GET /api/v1/evidence-gaps?framework=own`) lists each control that is not retired, as it reads now, with the same four gaps as a framework control ([evidence gaps](EVIDENCE_MANAGEMENT.md#evidence-gaps-m154)). Its evidence is the accepted items linked to it and those linked to a framework control it maps to, in any framework version; its assessments are its own; its collected results are those of its rules in the evaluation run in force at the period's end. Each row gives the framework controls it maps to (`maps_to`) and links to the control's page, its evidence form and its assessment form.
+- **Evidence packages.** A package carries approved assessments of own controls with `framework` `own`, the control's version as `framework_version` and its ID as `control_id`; an item's `controls` lists its own controls as `own/<version>:<ID>`. A package for one framework, or one of its controls, includes the own controls that map to it, and their items; a package without a framework includes every own control. `evidence_gaps.csv` adds a row per own control (framework `own`, with `maps_to`): those mapped to the package's framework, or every one, and the manifest's `evidence_management.own_evidence_gaps` counts them by gap.
+- **Auditor report.** The PDF adds **Our controls** when some own controls map to its framework: each with its name, owner, status from its own rules in the report's evaluation run, the framework controls it maps to, and its pass and fail counts. It reads the versions in force at the period's end, so the same evidence still gives the same report.
 
 ## Sandbox
 

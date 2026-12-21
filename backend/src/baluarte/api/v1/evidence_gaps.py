@@ -33,9 +33,14 @@ class ControlGapsOut(BaseModel):
     # The latest approved assessment in force for the period, if any.
     assessment_id: int | None
     conclusion: str | None
+    # For an own control: the framework controls it maps to, as "framework:control_id".
+    maps_to: list[str]
+    # For an own control: its ID in Baluarte, for its page.
+    own_id: int | None
 
 
 class GapReportOut(BaseModel):
+    # "own" for the organization's own controls, whose version is empty.
     framework: str
     version: str
     period_start: date
@@ -53,20 +58,25 @@ class GapReportOut(BaseModel):
     summary="Evidence gaps per control for a framework version and period",
     description="Each control of the framework version (the current one unless `version` is "
     "given) with its gaps for the period: `missing`, `stale`, `inaccessible` and `incomplete`. "
-    "Computed from the records as they stand; nothing is stored. A period is at most three "
-    "years.",
+    "`framework=own` reads the organization's own controls instead, with evidence linked to "
+    "them or to a framework control they map to. Computed from the records as they stand; "
+    "nothing is stored. A period is at most three years.",
     responses={422: {"description": "A bad period or an unknown version"}},
 )
 def read_gaps(
     _: Annotated[Principal, Depends(require(Permission.EVIDENCE_READ))],
     db: Annotated[Session, Depends(database)],
-    framework: FrameworkId,
+    framework: FrameworkId | Literal["own"],
     period_start: date,
     period_end: date,
     version: Annotated[str | None, Query(min_length=1, max_length=40)] = None,
 ) -> GapReportOut:
     try:
-        found = service.report(db, framework, version, period_start, period_end)
+        found = (
+            service.own_report(db, period_start, period_end)
+            if framework == service.OWN
+            else service.report(db, framework, version, period_start, period_end)
+        )
     except EvidenceRefused as error:
         raise HTTPException(
             status.HTTP_422_UNPROCESSABLE_CONTENT,
@@ -93,6 +103,8 @@ def read_gaps(
                 collected_results=c.collected_results,
                 assessment_id=c.assessment_id,
                 conclusion=c.conclusion,
+                maps_to=c.maps_to,
+                own_id=c.own_id,
             )
             for c in found.controls
         ],

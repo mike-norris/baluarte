@@ -16,9 +16,14 @@ export interface ControlGaps {
   collected_results: number;
   assessment_id: number | null;
   conclusion: string | null;
+  /** For an own control: the framework controls it maps to, as "framework:control_id". */
+  maps_to: string[];
+  /** For an own control: its ID in Baluarte, for its page. */
+  own_id: number | null;
 }
 
 export interface GapReport {
+  /** "own" for the organization's own controls, whose version is empty. */
   framework: string;
   version: string;
   period_start: string;

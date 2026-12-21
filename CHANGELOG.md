@@ -26,7 +26,10 @@ the API or the database schema; the release notes say how to upgrade.
   evidence, including items for the framework controls it maps to
   ([evidence](docs/OWN_CONTROLS.md#evidence)). Assessments can be of your own controls, under the
   control's version at the time, and cite its status from its rules
-  ([assessments](docs/OWN_CONTROLS.md#assessments)).
+  ([assessments](docs/OWN_CONTROLS.md#assessments)). Evidence gaps can be read by your own
+  controls, evidence packages carry their assessments and gap rows, and the auditor report lists
+  your controls mapped to its framework
+  ([gaps, exports and the report](docs/OWN_CONTROLS.md#evidence-gaps-exports-and-the-auditor-report)).
 - **Change requests as GitHub issues** (M27.2): on a GitHub connection, "Open as GitHub issue"
   opens one issue in a repository you choose through the connection's App, with a token narrowed
   to Issues write on that repository. Behind its own switch, `BALUARTE_GITHUB_ISSUE_WRITES` (Helm

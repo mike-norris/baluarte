@@ -1887,6 +1887,11 @@ export const helpTopics: readonly HelpTopic[] = [
           a period counts for any. Controls you decided are not applicable show no gaps. The report
           is worked out from the records as they stand and is not stored.
         </p>
+        <p>
+          Choose <strong>Our controls</strong> instead of a framework to see your own controls. A
+          control's evidence is what is linked to it, plus what is linked to the framework controls
+          it maps to.
+        </p>
       </>
     ),
   },
