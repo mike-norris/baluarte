@@ -33,6 +33,8 @@ const report: GapReport = {
       collected_results: 0,
       assessment_id: null,
       conclusion: null,
+      maps_to: [],
+      own_id: null,
     },
     {
       control_id: "CC8.1",
@@ -46,6 +48,8 @@ const report: GapReport = {
       collected_results: 12,
       assessment_id: 7,
       conclusion: "effective",
+      maps_to: [],
+      own_id: null,
     },
   ],
 };
@@ -102,5 +106,53 @@ describe("EvidenceGapsPage", () => {
     await user.selectOptions(screen.getByLabelText("Show"), "");
     expect(within(table).getByRole("link", { name: "CC8.1" })).toBeInTheDocument();
     expect(within(table).getByText("Assessment 7")).toBeInTheDocument();
+  });
+
+  it("reads our own controls, linking to their pages and forms", async () => {
+    const user = userEvent.setup();
+    const period = lastQuarter(new Date());
+    const query = `period_start=${period.start}&period_end=${period.end}`;
+    mockApi({
+      "GET /api/v1/auth/me": () => json(analyst),
+      "GET /api/v1/gitlab/freshness": () => json(freshness()),
+      [EVALUATION_FRESHNESS]: () => json(evaluationFreshness()),
+      [`GET /api/v1/evidence-gaps?framework=soc2&${query}`]: () => json(report),
+      [`GET /api/v1/evidence-gaps?framework=own&${query}`]: () =>
+        json({
+          ...report,
+          framework: "own",
+          version: "",
+          controls: [
+            {
+              ...report.controls[0],
+              control_id: "CM-01",
+              title: "Changes are reviewed",
+              area: "",
+              maps_to: ["soc2:CC8.1"],
+              own_id: 3,
+            },
+          ],
+        }),
+    });
+    const router = createMemoryRouter(routes, { initialEntries: ["/evidence-gaps"] });
+    render(<RouterProvider router={router} />);
+    await screen.findByRole("table", { name: "Evidence gaps" });
+
+    await user.selectOptions(screen.getByLabelText("Framework"), "own");
+    const table = await screen.findByRole("table", { name: "Evidence gaps" });
+    expect(await within(table).findByRole("link", { name: "CM-01" })).toHaveAttribute(
+      "href",
+      "/own-controls/3",
+    );
+    expect(within(table).getByText("Maps to SOC 2 CC8.1")).toBeInTheDocument();
+    expect(within(table).getByRole("link", { name: "Add evidence" })).toHaveAttribute(
+      "href",
+      "/evidence-items?own_control=CM-01",
+    );
+    expect(within(table).getByRole("link", { name: "Start assessment" })).toHaveAttribute(
+      "href",
+      `/assessments?own_control=CM-01&from=${period.start}&to=${period.end}`,
+    );
+    expect(screen.getByText(/Your controls as they read now/)).toBeInTheDocument();
   });
 });

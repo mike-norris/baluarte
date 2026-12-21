@@ -14,14 +14,26 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import Engine, func, select
 from sqlalchemy.orm import Session
-from test_assessments import ASSESSMENTS, NARRATIVE
+from test_assessments import ASSESSMENTS, NARRATIVE, own_control, own_start
 from test_change_evidence import (  # noqa: F401
     Changes,
     gitlab_env,
     stamp,
     world,
 )
-from test_evidence_items import ANA, BEA, CY, PDF, accepted, add, analyst, auditor, client, upload
+from test_evidence_items import (
+    ANA,
+    BEA,
+    CC81,
+    CY,
+    PDF,
+    accepted,
+    add,
+    analyst,
+    auditor,
+    client,
+    upload,
+)
 
 from baluarte.auth.roles import Role
 from baluarte.db.models import Observation
@@ -161,6 +173,50 @@ def test_an_assessed_control_is_exported_and_verified_offline(
     report = verified(archive, tmp_path)
     assert report.failures == []
     assert report.passed > 0
+
+
+def test_own_controls_mapped_to_the_scope_are_exported(
+    world: Changes,  # noqa: F811
+    tmp_path: Path,
+) -> None:
+    world.run()
+    engine = world.engine
+    own_control(engine, "CM-01", framework_controls=[CC81])
+    own_control(engine, "AC-01")
+    mapped = accepted(engine, controls=[], own_controls=["CM-01"], valid_until=None)
+    unmapped = accepted(engine, controls=[], own_controls=["AC-01"], valid_until=None)
+    api = analyst(engine)
+    started = own_start(api, "CM-01", period_start=str(START), period_end=str(TODAY))
+    assert started.status_code == 201, started.text
+    ident = started.json()["id"]
+    cited = api.post(
+        f"{ASSESSMENTS}/{ident}/citations",
+        json={"kind": "evidence_item", "target_id": mapped["id"], "rationale": "The minutes."},
+    )
+    assert cited.status_code == 201, cited.text
+    assert api.post(f"{ASSESSMENTS}/{ident}/submit").status_code == 200
+    assert auditor(engine).post(f"{ASSESSMENTS}/{ident}/approve", json={}).status_code == 200
+
+    archive = package(engine, auditor(engine))
+    [row] = rows(archive, "assessments.csv")
+    assert (row["id"], row["framework"], row["framework_version"]) == (str(ident), "own", "1")
+    assert (row["control_id"], row["control_title"]) == ("CM-01", "Control CM-01")
+    items = {r["id"]: r for r in rows(archive, "evidence_items.csv")}
+    assert items[str(mapped["id"])]["controls"] == "own/1:CM-01"
+    assert str(unmapped["id"]) not in items
+    own_gaps = [r for r in rows(archive, "evidence_gaps.csv") if r["framework"] == "own"]
+    assert [(r["control_id"], r["maps_to"], r["gaps"]) for r in own_gaps] == [
+        ("CM-01", "soc2:CC8.1", "")
+    ]
+    management = json.loads(archive.read("manifest.json"))["evidence_package"][
+        "evidence_management"
+    ]
+    assert management["own_evidence_gaps"] == {
+        "maps_to_framework": "soc2",
+        "controls": 1,
+        "by_gap": {"missing": 0, "stale": 0, "inaccessible": 0, "incomplete": 0},
+    }
+    assert verified(archive, tmp_path).failures == []
 
 
 def test_restricted_items_are_left_out_for_those_who_may_not_read_them(

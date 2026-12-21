@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Link } from "react-router";
 
 import { frameworkIds } from "../api/controls";
-import { gapLabels, getEvidenceGaps, type Gap } from "../api/evidenceGaps";
+import { gapLabels, getEvidenceGaps, type ControlGaps, type Gap } from "../api/evidenceGaps";
 import { useLoad } from "../api/useLoad";
 import { ErrorMessage } from "../components/ErrorMessage";
 import { frameworkLabel } from "../controls/format";
@@ -19,6 +19,7 @@ const gapTones: Record<Gap, Tone> = {
 };
 
 const GAPS = Object.keys(gapLabels) as Gap[];
+const OWN = "own";
 
 /** The control, and for an assessment the period, a gap's next step starts from. */
 function gapQuery(
@@ -27,7 +28,9 @@ function gapQuery(
   from?: string,
   to?: string,
 ): string {
-  const query = new URLSearchParams({ framework: framework ?? "", control });
+  const query = new URLSearchParams(
+    framework === OWN ? { own_control: control } : { framework: framework ?? "", control },
+  );
   if (from && to) {
     query.set("from", from);
     query.set("to", to);
@@ -43,6 +46,22 @@ export function lastQuarter(today: Date): { start: string; end: string } {
   const start = new Date(Date.UTC(year, first, 1));
   const end = new Date(Date.UTC(year, first + 3, 0));
   return { start: start.toISOString().slice(0, 10), end: end.toISOString().slice(0, 10) };
+}
+
+function controlPath(framework: string, c: ControlGaps): string {
+  return framework === OWN
+    ? `/own-controls/${String(c.own_id ?? "")}`
+    : `/controls/${framework}/${c.control_id}`;
+}
+
+/** "framework:control_id" references as "SOC 2 CC8.1, ...". */
+function mapsToLabel(refs: string[]): string {
+  return refs
+    .map((ref) => {
+      const [framework = "", control = ""] = ref.split(":");
+      return `${frameworkLabel(framework)} ${control}`;
+    })
+    .join(", ");
 }
 
 /** Missing, stale, inaccessible and incomplete evidence for each control of a framework, for a
@@ -91,6 +110,7 @@ export function EvidenceGapsPage() {
                 {frameworkLabel(id)}
               </option>
             ))}
+            <option value={OWN}>Our controls</option>
           </select>
         </label>
         <label className="form-label mb-0">
@@ -152,13 +172,24 @@ export function EvidenceGapsPage() {
             ))}
           </ul>
           <p className="text-secondary">
-            {`${frameworkLabel(loaded.data.framework)} ${loaded.data.version}. `}
+            {loaded.data.framework === OWN
+              ? "Your controls as they read now, with evidence linked to them or to a framework control they map to. "
+              : `${frameworkLabel(loaded.data.framework)} ${loaded.data.version}. `}
             {loaded.data.collected_at
               ? `Collected evidence from the evaluation run finished ${formatTime(loaded.data.collected_at)}.`
               : "No evaluation run had finished by the end of the period."}
           </p>
           {rows.length === 0 ? (
-            <p>No controls to show.</p>
+            <p>
+              {loaded.data.framework === OWN && loaded.data.controls.length === 0 ? (
+                <>
+                  You have no controls of your own yet. Add them on{" "}
+                  <Link to="/own-controls">Our controls</Link>.
+                </>
+              ) : (
+                "No controls to show."
+              )}
+            </p>
           ) : (
             <div className="table-responsive">
               <table className="table card-table" aria-label="Evidence gaps">
@@ -175,10 +206,15 @@ export function EvidenceGapsPage() {
                   {rows.map((c) => (
                     <tr key={c.control_id}>
                       <td>
-                        <Link to={`/controls/${loaded.data?.framework ?? ""}/${c.control_id}`}>
+                        <Link to={controlPath(loaded.data?.framework ?? "", c)}>
                           {c.control_id}
                         </Link>
                         <div className="text-secondary small">{c.title}</div>
+                        {c.maps_to.length > 0 && (
+                          <div className="text-secondary small">
+                            {`Maps to ${mapsToLabel(c.maps_to)}`}
+                          </div>
+                        )}
                       </td>
                       <td>
                         {c.gaps.length === 0

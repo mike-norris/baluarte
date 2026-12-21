@@ -34,7 +34,7 @@ from baluarte.db.models import (
 )
 from baluarte.evidence import report
 from baluarte.evidence import verify as verify_tool
-from baluarte.evidence.report import Capped, ControlRow, NotMet, ReportData, render
+from baluarte.evidence.report import Capped, ControlRow, NotMet, OwnRow, ReportData, render
 from baluarte.workspaces import default_workspace_id, workspace_of
 
 pytestmark = pytest.mark.db
@@ -440,6 +440,32 @@ def test_the_same_evidence_gives_the_same_report(world: Changes) -> None:
 
     assert first.headers["X-Baluarte-Report-Id"] != second.headers["X-Baluarte-Report-Id"]
     assert normalized(first) == normalized(second)
+
+
+def test_own_controls_mapped_to_the_framework_get_their_own_section() -> None:
+    data = sample_data("plain")
+    assert "Our controls" not in flat(pdf_text(render(data)))
+
+    mapped = replace(
+        data,
+        own_controls=[
+            OwnRow(
+                key="CM-01",
+                name="Changes are reviewed",
+                owner="",
+                status="not_met",
+                maps_to=["CC8.1"],
+                passed=3,
+                failed=1,
+            )
+        ],
+    )
+    content = flat(pdf_text(render(mapped)))
+    assert "Our controls" in content
+    assert "CM-01" in content
+    assert "Changes are reviewed" in content
+    assert "Not set" in content
+    assert "it does not change a framework control's status" in content
 
 
 def test_rendering_is_byte_for_byte_deterministic() -> None:

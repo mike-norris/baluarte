@@ -6,8 +6,8 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import Engine, text
-from test_assessments import ASSESSMENTS, NARRATIVE, start
-from test_evidence_items import accepted, analyst, auditor
+from test_assessments import ASSESSMENTS, NARRATIVE, own_control, own_start, start
+from test_evidence_items import CC81, accepted, analyst, auditor
 
 pytestmark = pytest.mark.db
 
@@ -134,3 +134,51 @@ def test_bad_periods_and_versions_are_refused(migrated_engine: Engine) -> None:
     assert unknown.status_code == 422
     assert unknown.json()["detail"]["code"] == "version"
     assert gaps(api, framework="nist_800_53_moderate")["version"] == "rev5-moderate"
+
+
+def test_own_controls_read_evidence_linked_directly_or_through_their_crosswalk(
+    migrated_engine: Engine,
+) -> None:
+    own_control(migrated_engine, "AC-01", owner="Security team")
+    own_control(migrated_engine, "CM-01", framework_controls=[CC81])
+    own_control(migrated_engine, "XX-01")
+    review = accepted(
+        migrated_engine, controls=[], own_controls=["AC-01"], valid_until="2027-01-01"
+    )
+    accepted(migrated_engine, valid_until="2026-08-01")
+
+    found = gaps(analyst(migrated_engine), framework="own")
+    assert found["framework"] == "own"
+    assert found["version"] == ""
+    assert [c["control_id"] for c in found["controls"]] == ["AC-01", "CM-01", "XX-01"]
+    direct = control(found, "AC-01")
+    assert direct["title"] == "Control AC-01"
+    assert direct["area"] == "Security team"
+    assert direct["own_id"] is not None
+    assert direct["status"] == "not_covered"
+    assert (direct["accepted_items"], direct["fresh_items"]) == (1, 1)
+    assert direct["gaps"] == ["incomplete"]
+    via = control(found, "CM-01")
+    assert via["maps_to"] == ["soc2:CC8.1"]
+    assert (via["accepted_items"], via["fresh_items"]) == (1, 0)
+    assert via["gaps"] == ["stale", "incomplete"]
+    assert control(found, "XX-01")["gaps"] == ["missing", "incomplete"]
+    assert found["summary"]["incomplete"] == 3
+
+    api = analyst(migrated_engine)
+    started = own_start(api, "AC-01")
+    assert started.status_code == 201, started.text
+    assessment = started.json()
+    cited = api.post(
+        f"{ASSESSMENTS}/{assessment['id']}/citations",
+        json={"kind": "evidence_item", "target_id": review["id"], "rationale": "The review."},
+    )
+    assert cited.status_code == 201, cited.text
+    assert api.post(f"{ASSESSMENTS}/{assessment['id']}/submit").status_code == 200
+    approved = auditor(migrated_engine).post(f"{ASSESSMENTS}/{assessment['id']}/approve", json={})
+    assert approved.status_code == 200, approved.text
+    entry = control(gaps(analyst(migrated_engine), framework="own"), "AC-01")
+    assert entry["gaps"] == []
+    assert entry["assessment_id"] == assessment["id"]
+    # A framework report is unchanged by the own control's assessment.
+    assert control(gaps(analyst(migrated_engine)), "CC8.1")["assessment_id"] is None

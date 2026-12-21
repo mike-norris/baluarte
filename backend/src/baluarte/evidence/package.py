@@ -205,7 +205,9 @@ evidence_items.csv     Accepted evidence items for the period and every item an 
 evidence/files/        Each included item's file, named by the SHA-256 of its bytes.
 evidence_gaps.csv      For a package naming a framework: each control of its current version
                        with its evidence gaps for the period (missing, stale, inaccessible,
-                       incomplete).
+                       incomplete). Then the organization's own controls (framework "own"):
+                       those mapped to the package's framework, or every one when it names
+                       none, with the framework controls each maps to.
 {report}manifest.json          Every file with its SHA-256 and row count, and evidence_package: the
                        period, evaluation run, seed, sampling algorithm and sampled IDs.
 SHA256SUMS             SHA-256 of every file, including manifest.json.
@@ -360,6 +362,7 @@ class EvidencePackage(EvidenceExport):
         self.reader = reader or bundle.Reader(user_id=None, reviewer=False)
         self.records = bundle.Bundle()
         self.gap_report: gaps.GapReport | None = None
+        self.own_gap_report: gaps.GapReport | None = None
         self.gap_refusal: str | None = None
 
     # Scope ----------------------------------------------------------------------------------
@@ -467,8 +470,8 @@ class EvidencePackage(EvidenceExport):
         counts["assessments"] = len(self.records.assessments)
         counts["assessment_evidence"] = len(self.records.citations)
         counts["evidence_items"] = len(self.records.items)
-        if self.gap_report is not None:
-            counts["evidence_gaps"] = len(self.gap_report.controls)
+        if self._gap_reports:
+            counts["evidence_gaps"] = sum(len(r.controls) for r in self._gap_reports)
         self._load_change_sets()
         bundle.mark_change_sets(self.records, {row.id for row in self._sets})
         counts["change_sets"] = len(self._sets)
@@ -501,6 +504,16 @@ class EvidencePackage(EvidenceExport):
                 self.gap_report = gaps.report(self.db, named, None, first, last)
             except EvidenceRefused as error:
                 self.gap_refusal = str(error)
+        try:
+            mine = gaps.own_report(self.db, first, last, maps_to_framework=named)
+        except EvidenceRefused as error:
+            self.gap_refusal = str(error)
+        else:
+            self.own_gap_report = mine if mine.controls else None
+
+    @property
+    def _gap_reports(self) -> list[gaps.GapReport]:
+        return [r for r in (self.gap_report, self.own_gap_report) if r is not None]
 
     def framework_versions(self) -> Iterator[dict[str, Any]]:
         yield from (_safe(row) for row in self.records.framework_versions)
@@ -515,8 +528,8 @@ class EvidencePackage(EvidenceExport):
         yield from (_safe(row) for row in self.records.items)
 
     def evidence_gaps(self) -> Iterator[dict[str, Any]]:
-        if self.gap_report is not None:
-            yield from (_safe(row) for row in bundle.gap_rows(self.gap_report))
+        for found in self._gap_reports:
+            yield from (_safe(row) for row in bundle.gap_rows(found))
 
     # Change sets ----------------------------------------------------------------------
 
@@ -830,7 +843,7 @@ class EvidencePackage(EvidenceExport):
             ("assessments", self.assessments),
             ("assessment_evidence", self.assessment_evidence),
             ("evidence_items", self.evidence_items),
-            *([("evidence_gaps", self.evidence_gaps)] if self.gap_report is not None else []),
+            *([("evidence_gaps", self.evidence_gaps)] if self._gap_reports else []),
             *found[at:],
         ]
 
@@ -990,6 +1003,13 @@ class EvidencePackage(EvidenceExport):
                 if self.gap_report is not None
                 else None,
                 "evidence_gaps_refused": self.gap_refusal,
+                "own_evidence_gaps": {
+                    "maps_to_framework": self.request.framework or self.request.report,
+                    "controls": len(self.own_gap_report.controls),
+                    "by_gap": gaps.summary(self.own_gap_report.controls),
+                }
+                if self.own_gap_report is not None
+                else None,
             },
             "limitations": [*LIMITATIONS, *bundle.LIMITATIONS],
         }

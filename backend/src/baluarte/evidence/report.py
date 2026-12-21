@@ -13,7 +13,7 @@ import io
 import re
 import threading
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from importlib import resources
 from typing import TYPE_CHECKING, Any
@@ -46,6 +46,7 @@ from baluarte import __version__
 from baluarte.compliance import catalogue as operating
 from baluarte.compliance.catalogue import FRAMEWORKS, FrameworkId
 from baluarte.controls import catalogue as control_catalogue
+from baluarte.controls import own
 from baluarte.controls.posture import ControlStatus, posture
 from baluarte.controls.posture import effective as effective_mapping
 from baluarte.db.models import (
@@ -185,6 +186,19 @@ class ControlRow:
 
 
 @dataclass(frozen=True)
+class OwnRow:
+    """One of the organization's own controls mapped to the report's framework."""
+
+    key: str
+    name: str
+    owner: str
+    status: str
+    maps_to: list[str]
+    passed: int
+    failed: int
+
+
+@dataclass(frozen=True)
 class NotMet:
     control_id: str
     title: str
@@ -225,6 +239,7 @@ class ReportData:
     mapping_version: str
     mapping_changes: int
     population: str = ""
+    own_controls: list[OwnRow] = field(default_factory=list)
 
 
 def _host(url: str) -> str:
@@ -376,7 +391,37 @@ class ReportBuilder:
             mapping_version=control_catalogue.MAPPING_VERSION,
             mapping_changes=changes,
             population=redact_value(meta_population.statement) if meta_population else "",
+            own_controls=self._own_controls(),
         )
+
+    def _own_controls(self) -> list[OwnRow]:
+        """Own controls mapped to this framework, with their versions in force at the period's
+        end, judged by the same run."""
+        found = own.posture(
+            self.db,
+            self.snapshot.instance_id,
+            as_of=self.to,
+            run=self.snapshot.run,
+            where=self.snapshot._project_scope(),
+        )
+        rows: list[OwnRow] = []
+        for state in found.controls:
+            mapped = sorted(c for f, c in state.version.framework_controls if f == self.framework)
+            if not mapped:
+                continue
+            name, owner = redact_value([state.version.name, state.version.owner or ""])
+            rows.append(
+                OwnRow(
+                    key=state.control.key,
+                    name=name,
+                    owner=owner,
+                    status=state.status,
+                    maps_to=mapped,
+                    passed=state.counts.passed,
+                    failed=state.counts.fail,
+                )
+            )
+        return rows
 
     # Sections ------------------------------------------------------------------------------
 
@@ -868,6 +913,39 @@ def _controls(data: ReportData, styles: _Styles) -> list[Flowable]:
     ]
 
 
+def _own_controls(data: ReportData, styles: _Styles) -> list[Flowable]:
+    if not data.own_controls:
+        return []
+    rows = [
+        [
+            row.key,
+            row.name,
+            row.owner or "Not set",
+            STATUS_LABELS.get(row.status, row.status),
+            ", ".join(row.maps_to),
+            str(row.passed),
+            str(row.failed),
+        ]
+        for row in data.own_controls
+    ]
+    return [
+        Paragraph("Our controls", styles.h1),
+        Paragraph(
+            f"The organization's own controls mapped to {data.framework_name}, as they read at "
+            "the period's end, each judged by the results of its own rules in the same "
+            "evaluation run. The mapping is a crosswalk: it does not change a framework "
+            "control's status.",
+            styles.small,
+        ),
+        _table(
+            styles,
+            ["Control", "Name", "Owner", "Status", "Maps to", "Pass", "Fail"],
+            rows,
+            [1.1, 3.0, 1.8, 1.3, 2.2, 0.75, 0.7],
+        ),
+    ]
+
+
 def _not_met(data: ReportData, styles: _Styles) -> list[Flowable]:
     out: list[Flowable] = [Paragraph("Not met", styles.h1)]
     if not data.not_met:
@@ -1038,6 +1116,7 @@ def _build(data: ReportData, total: int | None) -> tuple[bytes, int]:
             [
                 *_summary(data, styles),
                 *_controls(data, styles),
+                *_own_controls(data, styles),
                 *_not_met(data, styles),
                 *_detail_sections(data, styles),
                 *_appendix(data, styles),

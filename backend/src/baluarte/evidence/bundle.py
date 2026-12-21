@@ -1,8 +1,9 @@
 """Evidence management records for an export (docs/EVIDENCE_MANAGEMENT.md).
 
 Restricted items are included only for those who may read them, otherwise listed in
-``withheld_items``. Cited observations join the export's so their digests can be checked offline
-by ``baluarte-verify-export``.
+``withheld_items``. Assessments of the organization's own controls read ``framework`` "own", the
+control's version and its ID. Cited observations join the export's so their digests can be
+checked offline by ``baluarte-verify-export``.
 """
 
 import json
@@ -15,12 +16,14 @@ from typing import Any
 from sqlalchemy import ColumnElement, and_, or_, select, tuple_
 from sqlalchemy.orm import Session
 
+from baluarte.controls import own
 from baluarte.db.models import (
     AssessmentCitation,
     ChangeRecord,
     ControlAssessment,
     EvidenceItem,
     EvidenceItemControl,
+    EvidenceItemOwnControl,
     FrameworkControl,
     FrameworkVersion,
 )
@@ -122,7 +125,9 @@ GAP_COLUMNS = (
     "collected_results",
     "assessment_id",
     "conclusion",
+    "maps_to",
 )
+OWN = "own"
 ABSENT_REASONS = {
     "restricted": "The evidence item is restricted and the requester may not read it.",
     "change_set_not_exported": "The change set is not in this export; the digest fixes which "
@@ -210,6 +215,27 @@ def _control_rows(
     return list(db.scalars(statement))
 
 
+def _own_rows(
+    db: Session, framework: str | None, controls: Sequence[tuple[str, str]] | None
+) -> list[int] | None:
+    """The own controls in scope, or None for every one: those whose version in force maps to
+    one of ``controls``, else to ``framework``. An empty ``controls`` means none."""
+    if controls is not None and not controls:
+        return []
+    if framework is None and controls is None:
+        return None
+    wanted = set(controls or ())
+
+    def in_scope(f: str, c: str) -> bool:
+        return (f, c) in wanted if controls is not None else f == framework
+
+    return [
+        owned.id
+        for owned, version in own.versions_in_force(db)
+        if any(in_scope(f, c) for f, c in version.framework_controls)
+    ]
+
+
 def collect(
     db: Session,
     *,
@@ -220,8 +246,8 @@ def collect(
     controls: Sequence[tuple[str, str]] | None = None,
 ) -> Bundle:
     """The records for an export's scope. ``controls`` (framework, control ID) narrows to those
-    controls, else ``framework`` to one framework, else every control. ``today`` dates the
-    items' freshness."""
+    controls, else ``framework`` to one framework, else every control; own controls are in scope
+    when they map to one in scope. ``today`` dates the items' freshness."""
     bundle = Bundle()
     for version in db.scalars(select(FrameworkVersion).order_by(FrameworkVersion.id)):
         bundle.framework_versions.append(
@@ -237,30 +263,51 @@ def collect(
             }
         )
     rows = _control_rows(db, framework, controls)
+    own_rows = _own_rows(db, framework, controls)
 
     # Approved assessments for the period.
+    framework_scope: ColumnElement[bool] = ControlAssessment.framework_control_id.is_not(None)
+    if rows is not None:
+        framework_scope = ControlAssessment.framework_control_id.in_(rows)
+    own_scope: ColumnElement[bool] = ControlAssessment.own_control_id.is_not(None)
+    if own_rows is not None:
+        own_scope = ControlAssessment.own_control_id.in_(own_rows)
     approved = select(ControlAssessment).where(
-        ControlAssessment.framework_control_id.is_not(None),
+        or_(framework_scope, own_scope),
         ControlAssessment.state == "approved",
         _overlaps(ControlAssessment.period_start, ControlAssessment.period_end, period),
     )
-    if rows is not None:
-        approved = approved.where(ControlAssessment.framework_control_id.in_(rows))
     found = list(db.scalars(approved.order_by(ControlAssessment.id)))
     labels = assessment_records.labels(db, [a.framework_control_id for a in found])
+    own_labels = assessment_records.own_labels(db, [a.own_control_version_id for a in found])
     replaced = assessment_records.superseded_by(db, [a.id for a in found])
     cited = assessment_records.citations(db, [a.id for a in found])
     for a in found:
-        if a.framework_control_id is None:
+        if a.framework_control_id is not None:
+            label = labels[a.framework_control_id]
+            framework_id, framework_version, control_id, control_title = (
+                label.framework,
+                label.version,
+                label.control_id,
+                label.title,
+            )
+        elif a.own_control_version_id is not None:
+            mine = own_labels[a.own_control_version_id]
+            framework_id, framework_version, control_id, control_title = (
+                OWN,
+                str(mine.version),
+                mine.key,
+                mine.name,
+            )
+        else:
             continue
-        label = labels[a.framework_control_id]
         bundle.assessments.append(
             {
                 "id": a.id,
-                "framework": label.framework,
-                "framework_version": label.version,
-                "control_id": label.control_id,
-                "control_title": label.title,
+                "framework": framework_id,
+                "framework_version": framework_version,
+                "control_id": control_id,
+                "control_title": control_title,
                 "period_start": _iso(a.period_start),
                 "period_end": _iso(a.period_end),
                 "conclusion": a.conclusion,
@@ -287,10 +334,17 @@ def collect(
     )
     if rows is not None:
         statement = statement.where(
-            EvidenceItem.id.in_(
-                select(EvidenceItemControl.evidence_item_id).where(
-                    EvidenceItemControl.framework_control_id.in_(rows)
-                )
+            or_(
+                EvidenceItem.id.in_(
+                    select(EvidenceItemControl.evidence_item_id).where(
+                        EvidenceItemControl.framework_control_id.in_(rows)
+                    )
+                ),
+                EvidenceItem.id.in_(
+                    select(EvidenceItemOwnControl.evidence_item_id).where(
+                        EvidenceItemOwnControl.own_control_id.in_(own_rows or [])
+                    )
+                ),
             )
         )
     chosen = {item.id: item for item in db.scalars(statement)}
@@ -309,6 +363,7 @@ def collect(
         else:
             bundle.withheld_items.append(item.id)
     links = item_records.controls_of(db, [i.id for i in visible_items])
+    own_links = item_records.own_controls_of(db, [i.id for i in visible_items])
     newer = item_records.superseded_by(db, [i.id for i in visible_items])
     for item in visible_items:
         with_file = item.file_sha256 is not None
@@ -320,7 +375,12 @@ def collect(
                 "kind": item.kind,
                 "title": item.title,
                 "description": item.description,
-                "controls": ";".join(f"{f}/{v}:{c}" for f, v, c in links.get(item.id, [])),
+                "controls": ";".join(
+                    [
+                        *(f"{f}/{v}:{c}" for f, v, c in links.get(item.id, [])),
+                        *(f"{OWN}/{v}:{key}" for key, v, _ in own_links.get(item.id, [])),
+                    ]
+                ),
                 "period_start": _iso(item.period_start),
                 "period_end": _iso(item.period_end),
                 "valid_until": _iso(item.valid_until),
@@ -422,6 +482,7 @@ def gap_rows(report: Any) -> list[dict[str, Any]]:
             "collected_results": c.collected_results,
             "assessment_id": c.assessment_id,
             "conclusion": c.conclusion,
+            "maps_to": ";".join(c.maps_to),
         }
         for c in report.controls
     ]
