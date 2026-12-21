@@ -1126,7 +1126,8 @@ export const helpTopics: readonly HelpTopic[] = [
           <li>
             Adjust values where your organization differs, then propose it.{" "}
             <strong>In plain words</strong>, under the form, says each rule as a sentence as you
-            change it.
+            change it, and <strong>Preview on current data</strong> shows which projects it would
+            fail before you save.
           </li>
           <li>Assign it to the GitLab instance, or to the groups it should cover.</li>
           <li>With review on, another person approves each change before it takes effect.</li>

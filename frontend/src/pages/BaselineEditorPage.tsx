@@ -33,6 +33,7 @@ import {
   securityPoliciesReadable,
   SECURITY_POLICIES_OFF,
 } from "../policies/coverage";
+import { DraftPreviewPanel } from "../policies/DraftPreview";
 import { RuleForm } from "../policies/RuleForm";
 import {
   emptyBaseline,
@@ -406,6 +407,14 @@ function Editor({
             {`${String(bytes)} of ${String(MAX_SOURCE_BYTES)} bytes${tooLarge ? ": too large to save" : ""}.`}
           </p>
         </div>
+      )}
+
+      {session.status === "signed_in" && (
+        <DraftPreviewPanel
+          source={source}
+          document={yaml === null ? toDocument(form) : null}
+          csrfToken={session.user.csrf_token}
+        />
       )}
 
       {!existing && (

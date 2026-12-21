@@ -21,6 +21,7 @@ from baluarte.auth.dependencies import Principal, database, require
 from baluarte.auth.roles import Permission
 from baluarte.db.models import GitLabInstance, Policy
 from baluarte.policy import coverage as rule_coverage
+from baluarte.policy import preview as draft_preview
 from baluarte.policy.changes import Actor, ChangeConflict, propose_version
 from baluarte.policy.loader import MAX_SOURCE_BYTES, PolicyInvalid, parse_policy
 from baluarte.policy.schema import NAME_PATTERN
@@ -143,6 +144,70 @@ def validate(
         yaml_digest=parsed.digest,
         rule_ids=[rule.id for rule in parsed.document.spec.rules],
     )
+
+
+class FailingOut(BaseModel):
+    gitlab_id: int
+    path: str
+    rule_ids: list[str]
+
+
+class RuleTallyOut(BaseModel):
+    rule_id: str
+    fail: int
+    # Unknown or unsupported.
+    unknown: int
+    passed: int
+
+
+class PreviewOut(BaseModel):
+    evaluated_at: datetime
+    # Projects the draft's scope covers, and how many were judged (at most 500, by path).
+    in_scope: int
+    judged: int
+    # Judged projects by verdict: fail when a rule fails, else unknown when one is unknown.
+    by_verdict: dict[Literal["fail", "unknown", "pass"], int]
+    rules: list[RuleTallyOut]
+    # Failing projects by path, at most 100.
+    failing: list[FailingOut]
+
+
+@router.post(
+    "/preview",
+    response_model=PreviewOut,
+    summary="Which projects a draft baseline would fail",
+    description="Judges the draft's rules now against the collected data for every active, "
+    "unarchived, monitored project of the current connection its scope covers, as if it were "
+    "applied to the whole connection, and stores nothing. No exceptions apply. At most 500 "
+    "projects are judged, by path. 422 with `errors` when the YAML is invalid; 404 without a "
+    "connection. Requires the `X-CSRF-Token` header.",
+    responses={
+        404: {"description": "No connection is configured"},
+        422: {"description": "The baseline is invalid"},
+    },
+)
+def preview(
+    body: PolicySource,
+    _: Annotated[Principal, Depends(require(Permission.POLICY_WRITE))],
+    db: Annotated[Session, Depends(database)],
+) -> PreviewOut:
+    instance = _instance(db)
+    if instance is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "No connection is configured")
+    try:
+        parsed = parse_policy(body.source_yaml)
+    except PolicyInvalid as invalid:
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail={
+                "code": "invalid",
+                "message": "Fix the baseline first: "
+                + "; ".join(f"{e.path}: {e.message}" for e in invalid.errors),
+                "errors": [e.model_dump() for e in _errors(invalid)],
+            },
+        ) from None
+    found = draft_preview.preview(db, instance, parsed)
+    return PreviewOut.model_validate(found, from_attributes=True)
 
 
 def _summary(policy: Policy, found: dict[int, Review]) -> VersionSummary:

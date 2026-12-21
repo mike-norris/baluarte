@@ -206,3 +206,38 @@ describe("baseline editor: in plain words", () => {
     ).toBeInTheDocument();
   });
 });
+
+describe("baseline editor: preview", () => {
+  it("shows which projects the draft would fail, and says when the draft changed since", async () => {
+    const user = userEvent.setup();
+    const calls = api({
+      "POST /api/v1/policies/preview": () =>
+        json({
+          evaluated_at: "2026-12-21T10:00:00Z",
+          in_scope: 3,
+          judged: 3,
+          by_verdict: { fail: 1, unknown: 0, pass: 2 },
+          rules: [{ rule_id: "project-visibility", fail: 1, unknown: 0, passed: 2 }],
+          failing: [{ gitlab_id: 12, path: "ops/tool", rule_ids: ["project-visibility"] }],
+        }),
+    });
+    renderAt("/governance/baselines/new?start=recommended");
+
+    const panel = await screen.findByRole("region", { name: "Which projects would fail" });
+    await user.click(within(panel).getByRole("button", { name: "Preview on current data" }));
+    expect(
+      await within(panel).findByText(/1 would fail, 0 can't be judged yet, 2 would pass/),
+    ).toBeInTheDocument();
+    const failing = within(panel).getByRole("list", { name: "Projects that would fail" });
+    expect(within(failing).getByRole("link", { name: "ops/tool" })).toHaveAttribute(
+      "href",
+      "/inventory/projects/12",
+    );
+    expect(within(failing).getByText("Projects are not public")).toBeInTheDocument();
+    const sent = calls.find((call) => call.url === "/api/v1/policies/preview");
+    expect(JSON.parse(String(sent?.init?.body))).toHaveProperty("source_yaml");
+
+    await user.click(screen.getByRole("checkbox", { name: "Public" }));
+    expect(within(panel).getByText(/changed since this preview/)).toBeInTheDocument();
+  });
+});
