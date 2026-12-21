@@ -284,6 +284,13 @@ export function getMe(signal?: AbortSignal): Promise<Me> {
   return getJson("/api/v1/people/me", undefined, signal);
 }
 
-export function getMyExpected(start: string, end: string, signal?: AbortSignal): Promise<Expected> {
-  return getJson("/api/v1/people/me/expected", { start, end }, signal);
+/** Expected time per day: your own, or a person you approve (or anyone, for administrators). */
+export function getMyExpected(
+  start: string,
+  end: string,
+  signal?: AbortSignal,
+  personId?: number | null,
+): Promise<Expected> {
+  const who = personId ? String(personId) : "me";
+  return getJson(`/api/v1/people/${who}/expected`, { start, end }, signal);
 }

@@ -7,6 +7,7 @@ import {
   getTimesheet,
   stateLabels,
   submitTimesheet,
+  type DecidedAs,
   type SheetDifference,
   type SheetLine,
   type TimesheetView,
@@ -27,7 +28,12 @@ const actionLabels = {
   correction_opened: "Correction opened",
 } as const;
 
-const asLabels = { primary: "approver", backup: "backup", administrator: "administrator" } as const;
+const asLabels: Record<DecidedAs, string> = {
+  primary: "approver",
+  backup: "backup",
+  administrator: "administrator",
+  self: "person themselves",
+};
 
 function describe(line: SheetLine): string {
   const what = line.kind === "imported" ? "Logged in GitLab" : (line.category ?? "");
@@ -93,11 +99,14 @@ export function TimesheetPanel({
   csrf,
   review,
   onChanged,
+  onBehalf = false,
 }: {
   view: TimesheetView;
   csrf: string;
   review: boolean;
   onChanged: (message: string) => void;
+  /** Shown to the person's approver or an administrator, who submits it for them. */
+  onBehalf?: boolean;
 }) {
   const [problems, setProblems] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
@@ -110,6 +119,9 @@ export function TimesheetPanel({
     ? view.versions.find((item) => item.id === current.corrects_id)
     : undefined;
   const imported = view.lines.filter((line) => line.kind === "imported");
+  const approval = [...view.decisions]
+    .reverse()
+    .find((item) => item.action === "approved" && item.timesheet_id === current?.id);
 
   async function act(action: () => Promise<unknown>, message: string) {
     setBusy(true);
@@ -149,13 +161,24 @@ export function TimesheetPanel({
         <p className="mb-0">
           Approved {formatTime(current.decided_at)} by the{" "}
           {current.decided_as ? asLabels[current.decided_as] : "approver"}
+          {approval?.changed_by_decider ? ", who also changed entries" : ""}
           {current.decision_reason ? `: ${current.decision_reason}` : ""}.
+        </p>
+      )}
+      {view.changed_by.length > 0 && (
+        <p className="text-warning-emphasis mb-0">
+          Entries in this period were entered, changed or removed by {view.changed_by.join(", ")}.
+        </p>
+      )}
+      {view.can_decide_as === "self" && (
+        <p className="text-secondary mb-0">
+          This is your own timesheet. You may decide it; the decision is recorded as your own.
         </p>
       )}
       {current?.state === "open" && rejected && (
         <p className="text-warning-emphasis mb-0">
-          Version {String(rejected.version)} was rejected: {rejected.decision_reason}. Fix your
-          entries and submit again.
+          Version {String(rejected.version)} was rejected: {rejected.decision_reason}. Fix{" "}
+          {onBehalf ? "the" : "your"} entries and submit again.
         </p>
       )}
       {current?.corrects_id && corrected && (
@@ -218,7 +241,7 @@ export function TimesheetPanel({
             disabled={busy}
             onClick={() =>
               void act(
-                () => submitTimesheet(view.period_start, csrf),
+                () => submitTimesheet(view.period_start, csrf, onBehalf ? view.person_id : null),
                 `The timesheet for ${view.period_start} to ${view.period_end} was submitted.`,
               )
             }

@@ -16,13 +16,14 @@ from sqlalchemy.orm import Session
 from baluarte import people
 from baluarte.api.v1.controls import Person as Actor
 from baluarte.api.v1.people import Signed, _by, _refused, actors
-from baluarte.api.v1.time_records import _me, _readable
+from baluarte.api.v1.time_records import ForPerson, _readable, _writable
 from baluarte.auth.dependencies import Principal, database
-from baluarte.auth.roles import Permission
+from baluarte.auth.roles import Permission, Role
 from baluarte.db.models import Person, Timesheet
 from baluarte.people import PeopleRefused
 from baluarte.timecapture import calendars, missing, timesheets
 from baluarte.timetracking import settings as time_settings
+from baluarte.users import display_names
 
 router = APIRouter(prefix="/time-capture/timesheets", tags=["time capture"])
 
@@ -58,6 +59,8 @@ class DecisionOut(BaseModel):
     acting_as: str | None
     reason: str | None
     digest: str | None
+    # An approval by someone who also entered, changed or removed the person's entries.
+    changed_by_decider: bool
     decided_at: datetime
 
 
@@ -99,6 +102,8 @@ class TimesheetOut(BaseModel):
     # in the version it corrects. Kept after approval, so a correction stays explained.
     corrections: list[DifferenceOut]
     decisions: list[DecisionOut]
+    # Others (approvers, administrators) who entered, changed or removed entries in the period.
+    changed_by: list[str]
     can_submit: bool
     can_correct: bool
     # As what the caller may decide the submitted version, or null.
@@ -115,6 +120,8 @@ class QueueItem(BaseModel):
     corrects_id: int | None
     minutes: int | None
     submitted_at: datetime | None
+    # Others who entered, changed or removed the person's entries in the period.
+    changed_by: list[str]
 
 
 class DayIn(BaseModel):
@@ -132,6 +139,17 @@ class ReasonIn(BaseModel):
 
 def _admin(principal: Principal) -> bool:
     return Permission.SETTINGS_MANAGE in principal.permissions and principal.in_default_workspace
+
+
+def _decides_own(db: Session, principal: Principal) -> bool:
+    return timesheets.may_decide_own(
+        db, principal.user_id, _admin(principal), Role.MANAGER in principal.roles
+    )
+
+
+def _changed_by(db: Session, person: Person, start: date, end: date) -> list[str]:
+    names = display_names(db, timesheets.changed_by(db, person, start, end))
+    return sorted(name or "someone else" for name in names.values())
 
 
 def _line(line: timesheets.Line, rounded: int) -> LineOut:
@@ -212,11 +230,12 @@ def _view(
     steps = timesheets.decisions(db, [v.id for v in all_versions])
     named = actors(db, [(d.actor, d.user_id) for d in steps])
     number = {v.id: v.version for v in all_versions}
-    own = person.user_id == principal.user_id
     decide_as: str | None = None
     if current is not None and current.state == "submitted":
         try:
-            decide_as = timesheets.acting_as(db, current, principal.user_id, _admin(principal))
+            decide_as = timesheets.acting_as(
+                db, current, principal.user_id, _admin(principal), _decides_own(db, principal)
+            )
         except timesheets.NotYourDecision:
             decide_as = None
     return TimesheetOut(
@@ -248,15 +267,17 @@ def _view(
                 acting_as=d.acting_as,
                 reason=d.reason,
                 digest=d.digest,
+                changed_by_decider=d.changed_by_decider,
                 decided_at=d.decided_at,
             )
             for d in steps
         ],
-        can_submit=own
-        and person.active
+        changed_by=_changed_by(db, person, start, end),
+        # Whoever reads it (the person, their approvers, administrators) may submit or correct it.
+        can_submit=person.active
         and (current is None or current.state == "open")
         and people.today_in(person.time_zone) >= end,
-        can_correct=own and person.active and current is not None and current.state == "approved",
+        can_correct=person.active and current is not None and current.state == "approved",
         can_decide_as=decide_as,
     )
 
@@ -275,31 +296,31 @@ def get_timesheet(
 
 @router.get("/queue", response_model=list[QueueItem], summary="Timesheets waiting for you")
 def get_queue(principal: Signed, db: Db) -> list[QueueItem]:
-    rows = timesheets.queue(db, principal.user_id, _admin(principal))
-    names = dict(
-        db.execute(
-            select(Person.id, Person.display_name).where(Person.id.in_({r.person_id for r in rows}))
-        ).all()
-    )
+    rows = timesheets.queue(db, principal.user_id, _admin(principal), _decides_own(db, principal))
+    persons = {
+        p.id: p
+        for p in db.scalars(select(Person).where(Person.id.in_({r.person_id for r in rows})))
+    }
     return [
         QueueItem(
             id=r.id,
             person_id=r.person_id,
-            person=names.get(r.person_id, ""),
+            person=persons[r.person_id].display_name,
             period_start=r.period_start,
             period_end=r.period_end,
             version=r.version,
             corrects_id=r.corrects_id,
             minutes=r.minutes,
             submitted_at=r.submitted_at,
+            changed_by=_changed_by(db, persons[r.person_id], r.period_start, r.period_end),
         )
         for r in rows
     ]
 
 
-@router.post("/submit", response_model=TimesheetOut, summary="Submit your timesheet")
-def submit(body: DayIn, principal: Signed, db: Db) -> TimesheetOut:
-    person = _me(db, principal)
+@router.post("/submit", response_model=TimesheetOut, summary="Submit a timesheet")
+def submit(body: DayIn, principal: Signed, db: Db, person_id: ForPerson = None) -> TimesheetOut:
+    person = _writable(db, principal, person_id)
     day = body.on or people.today_in(person.time_zone)
     try:
         timesheets.submit(db, person, day, _by(principal))
@@ -316,7 +337,13 @@ def _decided(
     step = timesheets.approve if approve else timesheets.reject
     try:
         sheet = step(
-            db, timesheet_id, principal.user_id, _admin(principal), _by(principal), body.reason
+            db,
+            timesheet_id,
+            principal.user_id,
+            _admin(principal),
+            _by(principal),
+            body.reason,
+            _decides_own(db, principal),
         )
     except timesheets.UnknownTimesheet as error:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "No such timesheet") from error
@@ -327,7 +354,7 @@ def _decided(
             detail={
                 "code": "not_your_decision",
                 "message": "Only the person's approver, their backup or an administrator decides "
-                "this timesheet, and never their own",
+                "this timesheet; only approvers, managers and administrators decide their own",
             },
         ) from error
     except PeopleRefused as error:
@@ -356,10 +383,18 @@ def reject(timesheet_id: SheetId, body: ReasonIn, principal: Signed, db: Db) -> 
     "/{timesheet_id}/correct",
     response_model=TimesheetOut,
     status_code=status.HTTP_201_CREATED,
-    summary="Open a correction of your approved timesheet",
+    summary="Open a correction of an approved timesheet",
 )
 def correct(timesheet_id: SheetId, body: ReasonIn, principal: Signed, db: Db) -> TimesheetOut:
-    person = _me(db, principal)
+    sheet_row = db.get(Timesheet, timesheet_id)
+    if sheet_row is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "No such timesheet")
+    try:
+        person = _writable(db, principal, sheet_row.person_id)
+    except HTTPException as error:
+        if error.status_code == status.HTTP_404_NOT_FOUND:
+            raise HTTPException(status.HTTP_404_NOT_FOUND, "No such timesheet") from error
+        raise
     try:
         sheet = timesheets.correct(db, person, timesheet_id, body.reason, _by(principal))
     except timesheets.UnknownTimesheet as error:

@@ -32,6 +32,8 @@ export interface TimeRecord {
   timer_id: number | null;
   /** The timer ran more than a day and was stopped at the end of its first day. */
   flagged: boolean;
+  /** Who last entered or changed it, when not the person: their approver or an administrator. */
+  changed_by: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -131,20 +133,36 @@ export function listCategories(signal?: AbortSignal, archived = false): Promise<
   return getJson(`${BASE}/categories`, archived ? { archived: "true" } : undefined, signal);
 }
 
+/** `?person_id=` for someone else's time, written on their behalf; nothing for your own. */
+function forPerson(personId: number | null | undefined): string {
+  return personId ? `?person_id=${String(personId)}` : "";
+}
+
 export function listRecords(
   start: string | null,
   end: string | null,
   signal?: AbortSignal,
+  personId?: number | null,
 ): Promise<Records> {
-  return getJson(`${BASE}/records`, start && end ? { start, end } : undefined, signal);
+  const params: Record<string, string> = start && end ? { start, end } : {};
+  if (personId) params.person_id = String(personId);
+  return getJson(`${BASE}/records`, params, signal);
 }
 
-export function createRecord(body: NewRecord, csrf: string): Promise<TimeRecord> {
-  return send<TimeRecord>("POST", "/records", body, csrf);
+export function createRecord(
+  body: NewRecord,
+  csrf: string,
+  personId?: number | null,
+): Promise<TimeRecord> {
+  return send<TimeRecord>("POST", `/records${forPerson(personId)}`, body, csrf);
 }
 
-export function removeRecord(id: number, csrf: string): Promise<TimeRecord> {
-  return send<TimeRecord>("POST", `/records/${String(id)}/remove`, {}, csrf);
+export function removeRecord(
+  id: number,
+  csrf: string,
+  personId?: number | null,
+): Promise<TimeRecord> {
+  return send<TimeRecord>("POST", `/records/${String(id)}/remove${forPerson(personId)}`, {}, csrf);
 }
 
 export function getTimer(signal?: AbortSignal): Promise<TimerState> {
@@ -191,9 +209,12 @@ export interface SheetVersion {
   digest: string | null;
   submitted_at: string | null;
   decided_at: string | null;
-  decided_as: "primary" | "backup" | "administrator" | null;
+  decided_as: DecidedAs | null;
   decision_reason: string | null;
 }
+
+/** "self": an approver, manager or administrator deciding their own timesheet. */
+export type DecidedAs = "primary" | "backup" | "administrator" | "self";
 
 export interface SheetDecision {
   timesheet_id: number;
@@ -203,6 +224,8 @@ export interface SheetDecision {
   acting_as: string | null;
   reason: string | null;
   digest: string | null;
+  /** An approval by someone who also entered, changed or removed the person's entries. */
+  changed_by_decider: boolean;
   decided_at: string;
 }
 
@@ -223,9 +246,11 @@ export interface TimesheetView {
   /** What the shown version changed in the version it corrects, kept after approval. */
   corrections: SheetDifference[];
   decisions: SheetDecision[];
+  /** Others (approvers, administrators) who entered, changed or removed entries in the period. */
+  changed_by: string[];
   can_submit: boolean;
   can_correct: boolean;
-  can_decide_as: "primary" | "backup" | "administrator" | null;
+  can_decide_as: DecidedAs | null;
 }
 
 export interface QueueItem {
@@ -238,6 +263,7 @@ export interface QueueItem {
   corrects_id: number | null;
   minutes: number | null;
   submitted_at: string | null;
+  changed_by: string[];
 }
 
 export const stateLabels: Record<TimesheetState, string> = {
@@ -266,8 +292,12 @@ export function getTimesheetQueue(signal?: AbortSignal): Promise<QueueItem[]> {
   return getJson(`${SHEETS}/queue`, undefined, signal);
 }
 
-export function submitTimesheet(on: string, csrf: string): Promise<TimesheetView> {
-  return send<TimesheetView>("POST", "/timesheets/submit", { on }, csrf);
+export function submitTimesheet(
+  on: string,
+  csrf: string,
+  personId?: number | null,
+): Promise<TimesheetView> {
+  return send<TimesheetView>("POST", `/timesheets/submit${forPerson(personId)}`, { on }, csrf);
 }
 
 export function decideTimesheet(

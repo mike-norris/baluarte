@@ -176,6 +176,7 @@ describe("MyTimePage", () => {
           decisions: [],
           can_submit: false,
           can_correct: false,
+          changed_by: [],
           can_decide_as: null,
         }),
       "POST /api/v1/time-capture/records": (init) => {
@@ -229,5 +230,110 @@ describe("MyTimePage", () => {
     const router = createMemoryRouter(routes, { initialEntries: ["/my-time"] });
     render(<RouterProvider router={router} />);
     expect(await screen.findByText(/You are not set up to record time yet/)).toBeInTheDocument();
+  });
+
+  it("lets an approver change, add and submit someone's time on their behalf", async () => {
+    const user = userEvent.setup();
+    const posted: Record<string, unknown> = {};
+    const sheet = {
+      person_id: 5,
+      person: "Dev One",
+      period_start: "2026-11-30",
+      period_end: "2026-12-06",
+      current: null,
+      versions: [],
+      shown: null,
+      lines: [],
+      minutes: 90,
+      rounded_minutes: 90,
+      expected_minutes: 480,
+      differences: [],
+      corrections: [],
+      decisions: [],
+      changed_by: ["Ada Lovelace"],
+      can_submit: true,
+      can_correct: false,
+      can_decide_as: null,
+    };
+    const post = (key: string) => (init?: RequestInit) => {
+      posted[key] = JSON.parse(String(init?.body));
+      return key === "submit" ? json(sheet) : json({}, 201);
+    };
+    mockApi({
+      "GET /api/v1/auth/me": () => json(me),
+      "GET /api/v1/gitlab/freshness": () => json(freshness()),
+      [EVALUATION_FRESHNESS]: () => json(evaluationFreshness()),
+      "GET /api/v1/time-capture/categories": () => json(categories),
+      "GET /api/v1/calendars/leave-types?archived=false": () => json([]),
+      "GET /api/v1/calendars/period?on=2026-11-30": () => json(period),
+      "GET /api/v1/time-capture/timesheets?on=2026-11-30&person_id=5": () => json(sheet),
+      "GET /api/v1/time-capture/records?start=2026-11-30&end=2026-12-06&person_id=5": () =>
+        json({
+          person_id: 5,
+          start: "2026-11-30",
+          end: "2026-12-06",
+          minutes: 90,
+          items: [
+            {
+              id: 1,
+              work_date: "2026-11-30",
+              minutes: 90,
+              category: "meeting",
+              leave_type: null,
+              target: null,
+              description: null,
+              source: "manual",
+              timer_id: null,
+              flagged: false,
+              changed_by: "Ada Lovelace",
+              created_at: "2026-11-30T10:00:00Z",
+              updated_at: "2026-11-30T10:00:00Z",
+            },
+          ],
+        }),
+      "GET /api/v1/people/5/expected?start=2026-11-30&end=2026-12-06": () =>
+        json({
+          person_id: 5,
+          start: "2026-11-30",
+          end: "2026-12-06",
+          expected_minutes: 480,
+          days: days.map((day, index) => ({
+            day,
+            schedule_id: 1,
+            scheduled_minutes: index < 1 ? 480 : 0,
+            holiday: null,
+            expected_minutes: index < 1 ? 480 : 0,
+          })),
+        }),
+      "POST /api/v1/time-capture/records?person_id=5": post("record"),
+      "POST /api/v1/time-capture/records/1/remove?person_id=5": post("remove"),
+      "POST /api/v1/time-capture/timesheets/submit?person_id=5": post("submit"),
+    });
+    const router = createMemoryRouter(routes, {
+      initialEntries: ["/timesheets/people/5?on=2026-11-30"],
+    });
+    render(<RouterProvider router={router} />);
+
+    expect(
+      await screen.findByRole("heading", { name: "Time for Dev One", level: 1 }),
+    ).toBeInTheDocument();
+    expect(await screen.findByText("Changed by Ada Lovelace")).toBeInTheDocument();
+    expect(
+      screen.getByText(/Entries in this period were entered, changed or removed by Ada Lovelace/),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Timer" })).not.toBeInTheDocument();
+
+    await user.type(screen.getByLabelText("Time"), "0:30");
+    await user.click(screen.getByRole("button", { name: "Add" }));
+    expect(posted.record).toMatchObject({ minutes: 30 });
+    await user.click(
+      await screen.findByRole("button", { name: "Remove 1 h 30 min on 2026-11-30" }),
+    );
+    expect(posted.remove).toEqual({});
+    await user.click(await screen.findByRole("button", { name: "Submit timesheet" }));
+    expect(posted.submit).toEqual({ on: "2026-11-30" });
+    expect(
+      await screen.findByText("The timesheet for 2026-11-30 to 2026-12-06 was submitted."),
+    ).toBeInTheDocument();
   });
 });

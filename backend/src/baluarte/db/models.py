@@ -4084,7 +4084,8 @@ class Timesheet(Base):
         ),
         CheckConstraint(
             "(state IN ('approved', 'rejected', 'superseded')) = (decided_at IS NOT NULL)"
-            " AND (decided_as IS NULL OR decided_as IN ('primary', 'backup', 'administrator'))"
+            " AND (decided_as IS NULL"
+            " OR decided_as IN ('primary', 'backup', 'administrator', 'self'))"
             " AND (state <> 'rejected' OR decision_reason IS NOT NULL)",
             name="decision_fields",
         ),
@@ -4168,6 +4169,8 @@ class TimesheetDecision(Base):
     acting_as: Mapped[str | None] = mapped_column(Text)
     reason: Mapped[str | None] = mapped_column(Text)
     digest: Mapped[str | None] = mapped_column(Text)
+    # An approval by someone who also entered, changed or removed the person's entries.
+    changed_by_decider: Mapped[bool] = mapped_column(Boolean, server_default=text("false"))
     decided_at: Mapped[datetime] = utc_now()
 
 

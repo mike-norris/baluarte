@@ -1,9 +1,9 @@
 """Timesheets (docs/TIME_CAPTURE.md#timesheets-m164).
 
-Submitted lines are fixed with a digest. Nobody decides their own timesheet. Rejected and
-corrected versions are kept, never overwritten. A GitLab log that changes or disappears after
-approval is listed as a difference to correct, never applied. Every step is audited as
-``timesheet.*``.
+Submitted lines are fixed with a digest. Only approvers, managers and administrators decide
+their own timesheet, recorded as ``self``. Rejected and corrected versions are kept, never
+overwritten. A GitLab log that changes or disappears after approval is listed as a difference
+to correct, never applied. Every step is audited as ``timesheet.*``.
 """
 
 import hashlib
@@ -24,6 +24,7 @@ from baluarte.db.models import (
     Person,
     PersonIdentity,
     TimeEntry,
+    TimeRecord,
     Timesheet,
     TimesheetDecision,
     TimesheetLine,
@@ -35,7 +36,7 @@ from baluarte.timecapture import calendars, records
 from baluarte.timetracking import settings as time_settings
 
 MAX_REASON = 2000
-ActingAs = Literal["primary", "backup", "administrator"]
+ActingAs = Literal["primary", "backup", "administrator", "self"]
 
 
 class TimesheetRefused(PeopleRefused):
@@ -295,6 +296,7 @@ def _decide(
     *,
     acting_as: str | None = None,
     reason: str | None = None,
+    changed_by_decider: bool = False,
 ) -> None:
     db.add(
         TimesheetDecision(
@@ -305,6 +307,7 @@ def _decide(
             acting_as=acting_as,
             reason=reason,
             digest=sheet.digest,
+            changed_by_decider=changed_by_decider,
         )
     )
     db.flush()
@@ -322,6 +325,7 @@ def _decide(
             "digest": sheet.digest,
             "minutes": sheet.minutes,
             "acting_as": acting_as,
+            "changed_by_decider": changed_by_decider,
             "corrects_id": sheet.corrects_id,
         },
     )
@@ -423,10 +427,19 @@ def submit(db: Session, person: Person, day: date, by: Actor) -> Timesheet:
     return sheet
 
 
-def acting_as(db: Session, sheet: Timesheet, user_id: int, admin: bool) -> ActingAs:
-    """As what the user may decide the timesheet, or NotYourDecision."""
+def may_decide_own(db: Session, user_id: int, admin: bool, manager: bool) -> bool:
+    """Administrators, managers and anyone who approves someone's time decide their own."""
+    return admin or manager or bool(people.approves(db, user_id))
+
+
+def acting_as(
+    db: Session, sheet: Timesheet, user_id: int, admin: bool, own: bool = False
+) -> ActingAs:
+    """As what the user may decide the timesheet, or NotYourDecision (``own``: may_decide_own)."""
     person = db.get_one(Person, sheet.person_id)
     if person.user_id == user_id:
+        if own:
+            return "self"
         raise NotYourDecision
     for row in people.approvers(db, [person.id])[person.id]:
         if row.ended_at is None and row.approver_user_id == user_id:
@@ -445,11 +458,33 @@ def _submitted(db: Session, timesheet_id: int) -> Timesheet:
     return sheet
 
 
+def changed_by(db: Session, person: Person, start: date, end: date) -> set[int]:
+    """Users other than the person who entered, changed or removed their entries in the period."""
+    rows = db.execute(
+        select(
+            TimeRecord.created_by_user_id,
+            TimeRecord.updated_by_user_id,
+            TimeRecord.removed_by_user_id,
+        )
+        .where(TimeRecord.person_id == person.id, TimeRecord.work_date.between(start, end))
+        .distinct()
+    ).all()
+    return {user for row in rows for user in row if user is not None and user != person.user_id}
+
+
 def approve(
-    db: Session, timesheet_id: int, user_id: int, admin: bool, by: Actor, reason: str | None
+    db: Session,
+    timesheet_id: int,
+    user_id: int,
+    admin: bool,
+    by: Actor,
+    reason: str | None,
+    own: bool = False,
 ) -> Timesheet:
     sheet = _submitted(db, timesheet_id)
-    role = acting_as(db, sheet, user_id, admin)
+    role = acting_as(db, sheet, user_id, admin, own)
+    person = db.get_one(Person, sheet.person_id)
+    edited = user_id in changed_by(db, person, sheet.period_start, sheet.period_end)
     now = datetime.now(UTC)
     if sheet.corrects_id is not None:
         old = db.get_one(Timesheet, sheet.corrects_id, with_for_update=True)
@@ -463,16 +498,30 @@ def approve(
     sheet.decided_as = role
     sheet.decision_reason = _reason(reason, False, "approval")
     db.flush()
-    _decide(db, sheet, "approved", by, acting_as=role, reason=sheet.decision_reason)
+    _decide(
+        db,
+        sheet,
+        "approved",
+        by,
+        acting_as=role,
+        reason=sheet.decision_reason,
+        changed_by_decider=edited,
+    )
     return sheet
 
 
 def reject(
-    db: Session, timesheet_id: int, user_id: int, admin: bool, by: Actor, reason: str | None
+    db: Session,
+    timesheet_id: int,
+    user_id: int,
+    admin: bool,
+    by: Actor,
+    reason: str | None,
+    own: bool = False,
 ) -> Timesheet:
     """Reject a submitted version, with a reason; a new open version follows it."""
     sheet = _submitted(db, timesheet_id)
-    role = acting_as(db, sheet, user_id, admin)
+    role = acting_as(db, sheet, user_id, admin, own)
     sheet.state = "rejected"
     sheet.decided_at = datetime.now(UTC)
     sheet.decided_by_user_id = user_id
@@ -510,13 +559,16 @@ def correct(
     return opened
 
 
-def queue(db: Session, user_id: int, admin: bool) -> list[Timesheet]:
+def queue(db: Session, user_id: int, admin: bool, own: bool = False) -> list[Timesheet]:
     """Submitted timesheets the user may decide: their people's, or everyone's for an
-    administrator, never their own."""
+    administrator, and their own if ``own``."""
     statement = select(Timesheet).where(Timesheet.state == "submitted")
-    own = db.scalar(select(Person.id).where(Person.user_id == user_id))
-    if own is not None:
-        statement = statement.where(Timesheet.person_id != own)
+    mine = db.scalar(select(Person.id).where(Person.user_id == user_id))
+    if mine is not None and not own:
+        statement = statement.where(Timesheet.person_id != mine)
     if not admin:
-        statement = statement.where(Timesheet.person_id.in_(people.approves(db, user_id) or [0]))
+        allowed = people.approves(db, user_id)
+        if own and mine is not None:
+            allowed.append(mine)
+        statement = statement.where(Timesheet.person_id.in_(allowed or [0]))
     return list(db.scalars(statement.order_by(Timesheet.submitted_at, Timesheet.id)))
