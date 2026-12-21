@@ -18,8 +18,9 @@ the API or the database schema; the release notes say how to upgrade.
   ([page capture](docs/EVIDENCE_MANAGEMENT.md#page-capture-m275)).
 - **Baselines in plain language** (M27.4): the baseline form says each rule as a sentence, under
   **In plain words**, as you change it, and now covers every rule type, including label
-  consistency and GitHub security features, so no baseline needs YAML
-  ([POLICY_ENGINE.md](docs/POLICY_ENGINE.md)).
+  consistency and GitHub security features, so no baseline needs YAML. **Preview on current
+  data** shows which projects a draft would fail, and which rules, before it is saved; nothing
+  is stored ([POLICY_ENGINE.md](docs/POLICY_ENGINE.md)).
 - **Time for others:** a person's approver or an administrator reviews, changes and submits the
   person's time for them, from **Timesheets**. Each entry shows who changed it, and an approval by
   someone who also changed entries says so. Approvers, managers and administrators may approve

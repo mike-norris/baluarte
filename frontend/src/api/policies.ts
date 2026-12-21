@@ -159,6 +159,29 @@ export async function validatePolicy(sourceYaml: string, csrfToken: string): Pro
   return result;
 }
 
+/** Which projects a draft baseline would fail, judged now; nothing is stored. */
+export interface DraftPreview {
+  evaluated_at: string;
+  /** Projects the draft's scope covers, and how many were judged (at most 500, by path). */
+  in_scope: number;
+  judged: number;
+  by_verdict: { fail: number; unknown: number; pass: number };
+  rules: { rule_id: string; fail: number; unknown: number; passed: number }[];
+  /** Failing projects by path, at most 100. */
+  failing: { gitlab_id: number; path: string; rule_ids: string[] }[];
+}
+
+export async function previewPolicy(sourceYaml: string, csrfToken: string): Promise<DraftPreview> {
+  const result = await sendJson<DraftPreview>(
+    "POST",
+    "/api/v1/policies/preview",
+    { source_yaml: sourceYaml },
+    csrfToken,
+  );
+  if (result === null) throw new ApiError(204, "The API returned no content.");
+  return result;
+}
+
 export interface Saved {
   version: PolicyVersion;
   /** False when the source was identical to the latest version, which is returned instead. */

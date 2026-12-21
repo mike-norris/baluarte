@@ -5,7 +5,7 @@ reads collection freshness (``collection_contexts``) and capabilities (``capabil
 once, so a batch of projects shares one reading. Persisting the results is BAL-021.
 """
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import replace
 from datetime import datetime, timedelta
 from typing import Literal, get_args
@@ -76,6 +76,7 @@ from baluarte.policy.evaluation.model import (
 from baluarte.policy.evaluation.security_policy import APPROVAL_POLICY, SCAN_EXECUTION_POLICY
 from baluarte.policy.evaluation.visibility import VISIBILITY
 from baluarte.policy.loader import parse_policy
+from baluarte.policy.schema import Rule
 from baluarte.releases import practices as release_practices
 
 # Rule types that can be evaluated; adding a rule type adds its evaluator here. Rules of other
@@ -404,11 +405,35 @@ def evaluate_project(
             yaml_digest=policy.yaml_digest,
         )
         in_force.append((ref, parse_policy(policy.source_yaml).document.spec.rules))
+    return evaluate_rules(
+        db,
+        project,
+        resolution.ancestry,
+        in_force,
+        collections,
+        capabilities,
+        evaluated_at,
+        provider,
+    )
+
+
+def evaluate_rules(
+    db: Session,
+    project: GitLabProject,
+    ancestry: Literal["complete", "incomplete"],
+    in_force: Sequence[tuple[PolicyRef, Sequence[Rule]]],
+    collections: Mapping[str, CollectionContext],
+    capabilities: Mapping[str, CapabilityStatus] | None = None,
+    evaluated_at: datetime | None = None,
+    provider: str = "gitlab",
+) -> list[RuleResult]:
+    """Results for every rule with an evaluator, in order, whether or not its policy is saved:
+    a draft is judged the same way (``baluarte.policy.preview``)."""
     types = {rule.type for _, rules in in_force for rule in rules}
     context = project_context(
         db,
         project,
-        resolution.ancestry,
+        ancestry,
         collections,
         capabilities,
         evaluated_at,
