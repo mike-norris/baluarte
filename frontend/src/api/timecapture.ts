@@ -264,6 +264,8 @@ export interface QueueItem {
   minutes: number | null;
   submitted_at: string | null;
   changed_by: string[];
+  /** The caller's own timesheet, decided as themselves. */
+  own: boolean;
 }
 
 export const stateLabels: Record<TimesheetState, string> = {

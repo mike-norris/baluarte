@@ -12,7 +12,7 @@ the API or the database schema; the release notes say how to upgrade.
 - **Time for others:** a person's approver or an administrator reviews, changes and submits the
   person's time for them, from **Timesheets**. Each entry shows who changed it, and an approval by
   someone who also changed entries says so. Approvers, managers and administrators may approve
-  their own timesheet, recorded as their own
+  their own timesheet, recorded as their own and never included in *Approve all on time*
   ([time for others](docs/TIME_CAPTURE.md#time-for-others)).
 - **Our controls** (M27.3): the organization's own control catalogue, by its own IDs and names,
   with an owner and how often each is checked. A control is met when every result of the

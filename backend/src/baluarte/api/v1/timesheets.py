@@ -122,6 +122,8 @@ class QueueItem(BaseModel):
     submitted_at: datetime | None
     # Others who entered, changed or removed the person's entries in the period.
     changed_by: list[str]
+    # The caller's own timesheet, decided as themselves.
+    own: bool
 
 
 class DayIn(BaseModel):
@@ -313,6 +315,7 @@ def get_queue(principal: Signed, db: Db) -> list[QueueItem]:
             minutes=r.minutes,
             submitted_at=r.submitted_at,
             changed_by=_changed_by(db, persons[r.person_id], r.period_start, r.period_end),
+            own=persons[r.person_id].user_id == principal.user_id,
         )
         for r in rows
     ]
