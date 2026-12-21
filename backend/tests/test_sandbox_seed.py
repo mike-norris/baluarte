@@ -84,7 +84,15 @@ def test_the_seed_tells_a_whole_governance_story(sandbox_db: Engine) -> None:
         assert count(db, RegisterIssue) >= 9
         assert count(db, PolicyException, PolicyException.state == "approved") == 2
         assert sorted(db.scalars(select(EvidenceItem.state))) == ["accepted", "submitted"]
-        assert db.scalars(select(ControlAssessment.state)).all() == ["approved"]
+        assert sorted(db.scalars(select(ControlAssessment.state))) == ["approved", "submitted"]
+        assert (
+            db.scalar(
+                select(func.count(ControlAssessment.id)).where(
+                    ControlAssessment.own_control_id.is_not(None)
+                )
+            )
+            == 1
+        )
         assert db.scalars(select(TemplateChangeSet.state)).all() == ["proposed"]
         # Decisions were made by the personas, through the API.
         actors = set(

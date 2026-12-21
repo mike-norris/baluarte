@@ -363,7 +363,7 @@ def test_an_own_control_is_assessed_under_its_version_and_cites_its_status(
     assert assessment["control"] is None
     assert assessment["own_control"] == {"key": "CM-01", "version": 1, "name": "Control CM-01"}
 
-    cited = cite_status(api, assessment["id"])
+    [cited] = cite_status(api, assessment["id"])["citations"]
     assert cited["snapshot"]["own_control"] == "CM-01"
     assert cited["snapshot"]["version"] == 1
     assert cited["snapshot"]["status"] == "not_covered"
