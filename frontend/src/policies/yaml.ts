@@ -199,6 +199,60 @@ export interface TriggererRule {
   description: string;
 }
 
+export const drifts = [
+  "missing",
+  "misplaced",
+  "misnamed",
+  "color",
+  "description",
+  "duplicate",
+  "unknown_label",
+] as const;
+export type Drift = (typeof drifts)[number];
+
+export const driftLabels: Record<Drift, string> = {
+  missing: "Missing labels",
+  misplaced: "Labels in the wrong place",
+  misnamed: "Misnamed labels",
+  color: "Wrong colour",
+  description: "Wrong description",
+  duplicate: "Duplicates",
+  unknown_label: "Labels not in the taxonomy",
+};
+
+/** Labels follow the label taxonomy in force, apart from the drift kinds ignored. */
+export interface LabelsRule {
+  enabled: boolean;
+  id: string;
+  ignore: Drift[];
+  severity: Severity;
+  description: string;
+}
+
+export const features = [
+  "secret_scanning",
+  "secret_scanning_push_protection",
+  "dependabot_security_updates",
+  "code_scanning",
+] as const;
+export type Feature = (typeof features)[number];
+
+export const featureLabels: Record<Feature, string> = {
+  secret_scanning: "Secret scanning",
+  secret_scanning_push_protection: "Push protection",
+  dependabot_security_updates: "Dependabot security updates",
+  code_scanning: "Code scanning",
+};
+
+/** GitHub repositories have each chosen security feature on. */
+export interface GitHubFeaturesRule {
+  enabled: boolean;
+  id: string;
+  features: Feature[];
+  severity: Severity;
+  description: string;
+}
+
 export const MIN_WINDOW_DAYS = 1;
 export const MAX_WINDOW_DAYS = 365;
 export const DEFAULT_WINDOW_DAYS = 90;
@@ -227,6 +281,10 @@ export interface BaselineForm {
   release: ReleaseRule;
   /** Off unless added, and not recommended: deployment approvals need GitLab Premium. */
   triggerer: TriggererRule;
+  /** Off unless added: needs a label taxonomy. */
+  labels: LabelsRule;
+  /** Off unless added: judged on GitHub connections only. */
+  githubFeatures: GitHubFeaturesRule;
 }
 
 export const VISIBILITY_TYPE = "gitlab.project.visibility";
@@ -242,6 +300,8 @@ export const PIPELINE_TYPE = "gitlab.change.pipeline_passed";
 export const DEPLOYED_TYPE = "gitlab.change.deployed_after_review";
 export const RELEASE_TYPE = "gitlab.release.follows_practice";
 export const TRIGGERER_TYPE = "gitlab.deployment.triggerer_cannot_approve";
+export const LABELS_TYPE = "gitlab.labels.consistent";
+export const SECURITY_FEATURES_TYPE = "github.repository.security_features";
 
 /** The scan rule as "Add rule" first shows it. */
 export function offScanRule(): ScanRule {
@@ -376,6 +436,22 @@ export function offTriggererRule(): TriggererRule {
   };
 }
 
+/** The labels rule as "Add rule" first shows it. */
+export function offLabelsRule(): LabelsRule {
+  return { enabled: false, id: "labels-consistent", ignore: [], severity: "low", description: "" };
+}
+
+/** The GitHub security features rule as "Add rule" first shows it. */
+export function offGitHubFeaturesRule(): GitHubFeaturesRule {
+  return {
+    enabled: false,
+    id: "github-security-features",
+    features: ["secret_scanning", "secret_scanning_push_protection", "dependabot_security_updates"],
+    severity: "high",
+    description: "",
+  };
+}
+
 export const ruleKeys = [
   "visibility",
   "branch",
@@ -390,6 +466,8 @@ export const ruleKeys = [
   "deployed",
   "release",
   "triggerer",
+  "labels",
+  "githubFeatures",
 ] as const;
 export type RuleKey = (typeof ruleKeys)[number];
 
@@ -407,6 +485,8 @@ export const ruleKeyTypes: Record<RuleKey, string> = {
   deployed: DEPLOYED_TYPE,
   release: RELEASE_TYPE,
   triggerer: TRIGGERER_TYPE,
+  labels: LABELS_TYPE,
+  githubFeatures: SECURITY_FEATURES_TYPE,
 };
 
 /** Whether the recommended baseline also switches on the two GitLab security policy rules. */
@@ -458,6 +538,8 @@ export function recommendedBaseline(
     deployed: on(offDeployedRule()),
     release: offReleaseRule(),
     triggerer: offTriggererRule(),
+    labels: offLabelsRule(),
+    githubFeatures: offGitHubFeaturesRule(),
   };
 }
 
@@ -518,6 +600,8 @@ export function emptyBaseline(): BaselineForm {
     deployed: offDeployedRule(),
     release: offReleaseRule(),
     triggerer: offTriggererRule(),
+    labels: offLabelsRule(),
+    githubFeatures: offGitHubFeaturesRule(),
   };
 }
 
@@ -757,6 +841,25 @@ function accessRuleDocuments(form: BaselineForm): Record<string, unknown>[] {
       description: triggerer.description.trim() || null,
     });
   }
+  const { labels, githubFeatures } = form;
+  if (labels.enabled) {
+    rules.push({
+      id: labels.id,
+      type: LABELS_TYPE,
+      ignore: drifts.filter((drift) => labels.ignore.includes(drift)),
+      severity: labels.severity,
+      description: labels.description.trim() || null,
+    });
+  }
+  if (githubFeatures.enabled) {
+    rules.push({
+      id: githubFeatures.id,
+      type: SECURITY_FEATURES_TYPE,
+      features: features.filter((feature) => githubFeatures.features.includes(feature)),
+      severity: githubFeatures.severity,
+      description: githubFeatures.description.trim() || null,
+    });
+  }
   return rules;
 }
 
@@ -873,6 +976,9 @@ export function formProblems(form: BaselineForm): string[] {
   }
   if (form.release.enabled) {
     range("Release practice window", form.release.windowDays, MIN_WINDOW_DAYS, MAX_WINDOW_DAYS);
+  }
+  if (form.githubFeatures.enabled && form.githubFeatures.features.length === 0) {
+    problems.push("GitHub security features: choose at least one feature.");
   }
   return problems;
 }
@@ -1098,6 +1204,32 @@ export function fromDocument(document: unknown): BaselineForm | null {
         severity,
         description: text(rule.description),
       };
+    } else if (rule.type === LABELS_TYPE && !form.labels.enabled) {
+      const ignore = rule.ignore ?? [];
+      if (!Array.isArray(ignore) || !ignore.every((d) => drifts.includes(d as Drift))) return null;
+      form.labels = {
+        enabled: true,
+        id: rule.id,
+        ignore: drifts.filter((drift) => ignore.includes(drift)),
+        severity,
+        description: text(rule.description),
+      };
+    } else if (rule.type === SECURITY_FEATURES_TYPE && !form.githubFeatures.enabled) {
+      const chosen = rule.features;
+      if (
+        !Array.isArray(chosen) ||
+        chosen.length === 0 ||
+        !chosen.every((f) => features.includes(f as Feature))
+      ) {
+        return null;
+      }
+      form.githubFeatures = {
+        enabled: true,
+        id: rule.id,
+        features: features.filter((feature) => chosen.includes(feature)),
+        severity,
+        description: text(rule.description),
+      };
     } else {
       return null;
     }
@@ -1299,6 +1431,40 @@ export function readableRules(document: unknown): ReadableRule[] {
       return {
         id,
         sentence: "Whoever starts a pipeline cannot approve its deployments",
+        detail: description,
+        severity,
+      };
+    }
+    if (rule.type === LABELS_TYPE) {
+      const ignored = Array.isArray(rule.ignore)
+        ? drifts.filter((drift) => (rule.ignore as unknown[]).includes(drift))
+        : [];
+      const notCounted =
+        ignored.length > 0
+          ? `Not counted: ${joinWords(
+              ignored.map((drift) => driftLabels[drift].toLowerCase()),
+              "and",
+            )}.`
+          : null;
+      return {
+        id,
+        sentence: "Labels on every project and the groups above it follow the label taxonomy",
+        detail: detail(notCounted, description),
+        severity,
+      };
+    }
+    if (rule.type === SECURITY_FEATURES_TYPE && Array.isArray(rule.features)) {
+      const chosen = features.filter((feature) => (rule.features as unknown[]).includes(feature));
+      return {
+        id,
+        sentence: `Every GitHub repository has ${joinWords(
+          chosen.map((feature) =>
+            feature === "dependabot_security_updates"
+              ? featureLabels[feature]
+              : featureLabels[feature].toLowerCase(),
+          ),
+          "and",
+        )} on`,
         detail: description,
         severity,
       };

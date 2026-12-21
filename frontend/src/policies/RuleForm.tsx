@@ -2,6 +2,7 @@ import { useId } from "react";
 
 import { AccessRules, AddedBadge } from "./AccessRules";
 import { ChangeRules } from "./ChangeRules";
+import { OtherRules } from "./OtherRules";
 import {
   MAX_APPROVALS,
   MIN_APPROVALS,
@@ -416,6 +417,7 @@ export function RuleForm({
 
         <AccessRules form={form} onChange={onChange} added={added} />
         <ChangeRules form={form} onChange={onChange} added={added} />
+        <OtherRules form={form} onChange={onChange} added={added} />
       </fieldset>
 
       <fieldset className="stack-2">

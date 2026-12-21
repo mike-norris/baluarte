@@ -8,20 +8,21 @@ import {
   APPROVAL_TYPE,
   BRANCH_TYPE,
   DEPLOYED_TYPE,
+  LABELS_TYPE,
   MEMBERS_TYPE,
   PIPELINE_TYPE,
   PROJECT_APPROVALS_TYPE,
   RELEASE_TYPE,
   REVIEWED_TYPE,
   SCAN_TYPE,
+  SECURITY_FEATURES_TYPE,
   TOKENS_TYPE,
   TRIGGERER_TYPE,
   TWO_FACTOR_TYPE,
   VISIBILITY_TYPE,
 } from "./yaml";
 
-export const LABELS_TYPE = "gitlab.labels.consistent";
-export const SECURITY_FEATURES_TYPE = "github.repository.security_features";
+export { LABELS_TYPE, SECURITY_FEATURES_TYPE };
 
 export interface RuleTypeCoverage {
   rule_type: string;

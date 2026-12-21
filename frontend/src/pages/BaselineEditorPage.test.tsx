@@ -173,14 +173,36 @@ describe("baseline editor: recommended rules", () => {
 
   it("opens a version the form can't show as YAML, without adding rules", async () => {
     const odd = version(current());
-    (odd.document.spec as { rules: unknown[] }).rules.push({
-      id: "labels",
-      type: "gitlab.labels.consistent",
-    });
+    // The form holds one rule of each type, so a second one opens as YAML.
+    (odd.document.spec as { rules: unknown[] }).rules.push(
+      { id: "labels", type: "gitlab.labels.consistent" },
+      { id: "labels-2", type: "gitlab.labels.consistent" },
+    );
     api({ [VERSION_2]: () => json(odd) });
     renderAt("/governance/baselines/new?from=starter-baseline&version=2&add=recommended");
 
     expect(await screen.findByText(/recommended rules can't be added for you/)).toBeInTheDocument();
     expect(screen.getByRole("textbox", { name: "Baseline YAML" })).toHaveValue(odd.source_yaml);
+  });
+});
+
+describe("baseline editor: in plain words", () => {
+  it("says each rule as a sentence and follows the form", async () => {
+    const user = userEvent.setup();
+    api({});
+    renderAt("/governance/baselines/new?start=recommended");
+
+    const words = await screen.findByRole("region", { name: "In plain words" });
+    expect(within(words).getByText(/^Projects are not public\./)).toBeInTheDocument();
+    expect(within(words).queryByText(/GitHub repository/)).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Add rule: GitHub security features on" }));
+    const card = screen.getByRole("region", { name: "GitHub security features rule" });
+    await user.click(within(card).getByRole("checkbox", { name: "Code scanning" }));
+    expect(
+      within(words).getByText(
+        /^Every GitHub repository has secret scanning, push protection, Dependabot security updates and code scanning on\./,
+      ),
+    ).toBeInTheDocument();
   });
 });

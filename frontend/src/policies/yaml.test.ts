@@ -384,3 +384,50 @@ describe("the pipeline starter approval rule", () => {
     expect(formProblems(form)).toEqual([]);
   });
 });
+
+describe("the labels rule", () => {
+  it("round-trips through the form and reads as a sentence with what it ignores", () => {
+    const form = basicBaseline();
+    form.labels = { ...form.labels, enabled: true, ignore: ["color", "description"] };
+    const document = toDocument(form);
+    expect(fromDocument(document)).toEqual(form);
+    expect(toYaml(form)).toContain("type: gitlab.labels.consistent");
+    const rule = readableRules(document).at(-1);
+    expect(rule?.sentence).toBe(
+      "Labels on every project and the groups above it follow the label taxonomy",
+    );
+    expect(rule?.detail).toBe("Not counted: wrong colour and wrong description.");
+  });
+
+  it("opens as YAML when it ignores a drift kind the form doesn't know", () => {
+    const document = toDocument(basicBaseline()) as { spec: { rules: unknown[] } };
+    document.spec.rules.push({ id: "l", type: "gitlab.labels.consistent", ignore: ["other"] });
+    expect(fromDocument(document)).toBeNull();
+  });
+});
+
+describe("the GitHub security features rule", () => {
+  it("is off in the recommended baseline", () => {
+    expect(recommendedBaseline({ securityPolicies: true }).githubFeatures.enabled).toBe(false);
+  });
+
+  it("round-trips through the form, is checked and reads as a sentence", () => {
+    const form = basicBaseline();
+    form.githubFeatures = {
+      ...form.githubFeatures,
+      enabled: true,
+      features: ["code_scanning", "secret_scanning"],
+    };
+    const document = toDocument(form);
+    expect(fromDocument(document)).toEqual({
+      ...form,
+      githubFeatures: { ...form.githubFeatures, features: ["secret_scanning", "code_scanning"] },
+    });
+    expect(toYaml(form)).toContain("type: github.repository.security_features");
+    expect(readableRules(document).at(-1)?.sentence).toBe(
+      "Every GitHub repository has secret scanning and code scanning on",
+    );
+    form.githubFeatures.features = [];
+    expect(formProblems(form)).toEqual(["GitHub security features: choose at least one feature."]);
+  });
+});

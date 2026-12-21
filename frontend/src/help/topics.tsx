@@ -1123,7 +1123,11 @@ export const helpTopics: readonly HelpTopic[] = [
             <strong>Use the recommended baseline</strong>. It turns on every rule that works on any
             GitLab tier, with values chosen for a typical audit.
           </li>
-          <li>Adjust values where your organization differs, then propose it.</li>
+          <li>
+            Adjust values where your organization differs, then propose it.{" "}
+            <strong>In plain words</strong>, under the form, says each rule as a sentence as you
+            change it.
+          </li>
           <li>Assign it to the GitLab instance, or to the groups it should cover.</li>
           <li>With review on, another person approves each change before it takes effect.</li>
         </Steps>
