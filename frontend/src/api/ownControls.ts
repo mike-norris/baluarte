@@ -1,9 +1,10 @@
 /** The organization's own controls (M27.3): their versions, status and review. */
 
-import { getJson } from "./client";
+import { ApiError, getJson } from "./client";
 import type { ControlStatus, FrameworkId } from "./controls";
 import type { Person } from "./policies";
-import { postJson } from "./send";
+import { changeFailure, detailMessage, postJson, readDetail } from "./send";
+import { scopeHeaders } from "./workspaceChoice";
 
 export type Frequency = "continuous" | "weekly" | "monthly" | "quarterly" | "semiannual" | "annual";
 export type StatusKind = "manual" | "not_applicable";
@@ -141,6 +142,61 @@ export function decideOwnControl(
     note === null ? {} : { note },
     csrfToken,
   );
+}
+
+export const MAX_TABLE_BYTES = 2 * 1024 * 1024;
+
+/** The first sheet of a CSV or .xlsx file, as rows of text; the server stores nothing. */
+export async function readControlTable(file: File, csrf: string): Promise<string[][]> {
+  if (file.size > MAX_TABLE_BYTES) throw new ApiError(413, "A spreadsheet is at most 2 MiB.");
+  let response: Response;
+  try {
+    response = await fetch(`${OWN}/import/read?filename=${encodeURIComponent(file.name)}`, {
+      method: "POST",
+      credentials: "same-origin",
+      headers: {
+        ...scopeHeaders(),
+        Accept: "application/json",
+        "Content-Type": "application/octet-stream",
+        "X-CSRF-Token": csrf,
+      },
+      body: file,
+    });
+  } catch {
+    throw new ApiError(0, "The API could not be reached.");
+  }
+  if (!response.ok) {
+    const detail = await readDetail(response);
+    throw new ApiError(response.status, changeFailure(response.status, detailMessage(detail)));
+  }
+  return ((await response.json()) as { rows: string[][] }).rows;
+}
+
+export interface ImportControl extends OwnControlFields {
+  key: string;
+}
+
+export interface ImportedRow {
+  key: string;
+  action: "add" | "change" | "unchanged";
+  changes_met: boolean;
+  state: VersionState | null;
+  reasons: { code: string; message: string }[];
+}
+
+export interface ImportResult {
+  applied: boolean;
+  rows: ImportedRow[];
+}
+
+/** Add or change controls from rows; all or nothing. With ``dryRun``, only says what would happen. */
+export function importOwnControls(
+  controls: ImportControl[],
+  justification: string | null,
+  dryRun: boolean,
+  csrfToken: string,
+): Promise<ImportResult> {
+  return postJson(`${OWN}/import`, { controls, justification, dry_run: dryRun }, csrfToken);
 }
 
 /** The fields of a version, to edit it as the next one. */

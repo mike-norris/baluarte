@@ -34,6 +34,28 @@ Every change adds a version (`own_control_version`); nothing is overwritten, and
 
 Audited as `own_control.changed`, `own_control.approved` and `own_control.rejected`, with what the version says.
 
+## Importing a spreadsheet
+
+**Import a spreadsheet** on Our controls reads a CSV or Excel (.xlsx) file of at most 2 MiB and 1,000 rows: the first sheet, headings in the first row, one control per row. The file is read on the server and not stored; Excel dates come back as dates.
+
+| Column | Also accepted as | Holds |
+|---|---|---|
+| ID | Control ID, Control, Key, Ref, Reference | The organization's own ID. Required. |
+| Name | Title, Control name | Required for a new control. |
+| Description | Details | |
+| Owner | Control owner | |
+| Frequency | How often, Cadence, Review frequency | Continuously, Weekly, Monthly, Quarterly, Twice a year (semi-annual), Yearly (annual). |
+| Rules | Rule types, Baseline rules | Rule names as shown in Baluarte ("Changes reviewed") or rule types, separated by `;`. |
+| Framework controls | Frameworks, Mapping, Maps to, Crosswalk | Such as `SOC 2 CC8.1; ISO 27001 A.8.32; NIST 800-53 AC-2`; a bare `CC8.1`, `A.8.32` or `AC-2` is read by its shape. |
+| How it is met | Met by | By rules (the default), Met outside Baluarte, or Not applicable. |
+| Evidence | Evidence location | Where the evidence is, for a control met outside Baluarte. |
+| Review by | Review date, Next review | A date like 2027-06-30, for a control met outside Baluarte or not applicable. |
+| Retired | | Yes or No. |
+
+- A row with a new ID adds a control; a row with an existing ID adds a version, and a row that says what the version in force says is left alone. For an existing control, a column left out of the file or an empty cell keeps what the control says now, and `None` (or `-`) clears it; a new control takes the defaults for empty cells. Controls not in the file are untouched.
+- Before importing, the dialog shows what each row would do (a dry run) and every problem: unreadable values, an ID on more than one row, unknown framework controls, a control with a version waiting for review. Nothing is imported while any row has a problem.
+- One justification covers every row that changes what counts as met, and those versions wait for review the same way as one changed by hand. The import is one transaction: all rows or none.
+
 ## API
 
 | Endpoint | Needs | Does |
@@ -42,10 +64,12 @@ Audited as `own_control.changed`, `own_control.approved` and `own_control.reject
 | `GET /api/v1/own-controls/{id}` | `findings:read` | One control with the results of its rules and every version, newest first. |
 | `POST /api/v1/own-controls` | `policy:write` | Adds a control: `key` and its fields. 409 `key_taken` when the ID is used. |
 | `POST /api/v1/own-controls/{id}/versions` | `policy:write` | The whole control as it should read. 409 `pending` while a version waits, `unchanged` when nothing changed. |
+| `POST /api/v1/own-controls/import/read` | `policy:write` | The file as the body (`application/octet-stream`) with `filename`; returns `{rows}`, the first sheet as text. 413 over 2 MiB, 422 when unreadable. Stores nothing. |
+| `POST /api/v1/own-controls/import` | `policy:write` | `{controls: [...], justification, dry_run}`, each control as for adding one. Returns each row's `action` (`add`, `change`, `unchanged`), `changes_met`, `state` and `reasons`. All or nothing: any reason is 409 `import_refused` with every row in `detail.rows`. |
 | `POST /api/v1/own-controls/versions/{id}/approve` | `policy:write` | `{}` or `{"note": ...}`; someone other than the proposer. |
 | `POST /api/v1/own-controls/versions/{id}/reject` | `policy:write` | `{"note": ...}`, required. |
 
-A conflict is 409 with `{code, message, reasons: [{code, message}]}`: `key_taken`, `rule_type_unknown`, `framework_control_unknown`, `justification_required`, `evidence_ref_required`, `review_by_required`, `review_by_past`, `review_by_too_far`, `pending`, `unchanged` or `retired`, or `not_proposed` when the version was already decided. Deciding your own version is 403 with code `own_change`.
+A conflict is 409 with `{code, message, reasons: [{code, message}]}`: `key_taken`, `rule_type_unknown`, `framework_control_unknown`, `justification_required`, `evidence_ref_required`, `review_by_required`, `review_by_past`, `review_by_too_far`, `pending`, `unchanged`, `retired` or, in an import, `key_repeated`, or `not_proposed` when the version was already decided. Deciding your own version is 403 with code `own_change`.
 
 ## Sandbox
 

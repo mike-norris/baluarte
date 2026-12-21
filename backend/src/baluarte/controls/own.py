@@ -8,6 +8,7 @@ waits for a second person while review is required; names, descriptions, owners 
 is checked take effect at once.
 """
 
+from collections import Counter
 from collections.abc import Sequence
 from dataclasses import dataclass, field, replace
 from datetime import date, datetime
@@ -39,6 +40,7 @@ VersionState = Literal["proposed", "active", "rejected", "superseded"]
 
 Reason = Literal[
     "key_taken",
+    "key_repeated",
     "rule_type_unknown",
     "framework_control_unknown",
     "justification_required",
@@ -53,6 +55,7 @@ Reason = Literal[
 
 MESSAGES: dict[Reason, str] = {
     "key_taken": "Another control already has this ID.",
+    "key_repeated": "The ID is on more than one row.",
     "rule_type_unknown": "A rule type is not in the baseline schema.",
     "framework_control_unknown": "A framework control is not in the catalogue.",
     "justification_required": "A change to what counts as met needs a justification.",
@@ -304,6 +307,50 @@ def revise(db: Session, control_id: int, draft: Draft, by: Actor) -> OwnControlV
     if reasons:
         raise OwnConflict(reasons)
     return _add(db, owned, draft, current, by)
+
+
+@dataclass(frozen=True)
+class Imported:
+    """What importing one row did, or why it could not."""
+
+    key: str
+    action: Literal["add", "change", "unchanged"]
+    changes_met: bool = False
+    state: VersionState | None = None
+    reasons: Sequence[Reason] = ()
+
+
+def import_rows(
+    db: Session, rows: Sequence[tuple[str, Draft]], justification: str | None, by: Actor
+) -> list[Imported]:
+    """Add or revise each row's control; a row equal to the version in force is left alone.
+
+    ``justification`` goes on every version that changes what counts as met. The caller commits
+    only when no row has reasons, so an import is all or nothing.
+    """
+    counts = Counter(key.strip() for key, _ in rows)
+    results = []
+    for raw_key, raw in rows:
+        key = raw_key.strip()
+        draft = raw.normalized()
+        owned = db.scalars(select(OwnControl).where(OwnControl.key == key)).first()
+        current = in_force(db, owned.id) if owned else None
+        action: Literal["add", "change"] = "change" if owned else "add"
+        if counts[key] > 1:
+            results.append(Imported(key, action, reasons=["key_repeated"]))
+            continue
+        if current is not None and _all_terms(draft) == _all_terms(current):
+            results.append(Imported(key, "unchanged"))
+            continue
+        met = changes_met(draft, current)
+        draft = replace(draft, justification=justification if met else None)
+        try:
+            row = create(db, key, draft, by) if owned is None else revise(db, owned.id, draft, by)
+        except OwnConflict as conflict:
+            results.append(Imported(key, action, met, reasons=conflict.reasons))
+            continue
+        results.append(Imported(key, action, met, row.state))  # type: ignore[arg-type]
+    return results
 
 
 def _decidable(db: Session, version_id: int, by: Actor) -> OwnControlVersion:

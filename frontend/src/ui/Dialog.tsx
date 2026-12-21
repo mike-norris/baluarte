@@ -10,13 +10,15 @@ interface DialogProps {
   children: ReactNode;
   /** The buttons; omitted when the body is a form with its own. */
   footer?: ReactNode;
+  /** Wider, for a table. */
+  wide?: boolean;
 }
 
 /**
  * A Tabler modal driven by React. On phones it fills the screen, so a confirmation has room for
  * the facts it restates.
  */
-export function Dialog({ open, title, onClose, children, footer }: DialogProps) {
+export function Dialog({ open, title, onClose, children, footer, wide = false }: DialogProps) {
   const titleId = useId();
   const heading = useModal<HTMLHeadingElement>(open, onClose);
   if (!open) return null;
@@ -29,7 +31,9 @@ export function Dialog({ open, title, onClose, children, footer }: DialogProps) 
         aria-labelledby={titleId}
         tabIndex={-1}
       >
-        <div className="modal-dialog modal-dialog-centered modal-fullscreen-sm-down">
+        <div
+          className={`modal-dialog modal-dialog-centered modal-fullscreen-sm-down${wide ? " modal-lg" : ""}`}
+        >
           <div className="modal-content">
             <div className="modal-header">
               <h2 id={titleId} ref={heading} tabIndex={-1} className="modal-title">

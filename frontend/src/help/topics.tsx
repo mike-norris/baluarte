@@ -1046,6 +1046,14 @@ export const helpTopics: readonly HelpTopic[] = [
             someone else&apos;s approval. Names, descriptions, owners and how often it is checked
             change at once.
           </li>
+          <li>
+            <strong>Import a spreadsheet</strong> (CSV or Excel) to add or change many at once.
+            Start from the template: one control per row with your ID, name, owner, frequency, the
+            rules that decide it (by name) and framework controls such as &quot;SOC 2 CC8.1&quot;.
+            You see what each row does before anything is saved, and nothing is imported while any
+            row has a problem. On a control you already have, an empty cell keeps what it says now;
+            write None to clear it.
+          </li>
         </ul>
       </>
     ),
