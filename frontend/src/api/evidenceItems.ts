@@ -22,6 +22,13 @@ export interface ControlLink {
   control_id: string;
 }
 
+/** An own control the item supports, with the control's version when it was linked. */
+export interface OwnControlLink {
+  key: string;
+  version: number;
+  name: string;
+}
+
 export interface EvidenceItem {
   id: number;
   kind: EvidenceKind;
@@ -35,6 +42,7 @@ export interface EvidenceItem {
   restricted: boolean;
   state: EvidenceState;
   controls: ControlLink[];
+  own_controls: OwnControlLink[];
   supersedes_id: number | null;
   superseded_by_id: number | null;
   filename: string | null;
@@ -75,15 +83,24 @@ export interface EvidenceItemInput {
   period_end: string | null;
   restricted: boolean;
   controls: ControlInput[];
+  own_controls: string[];
   url?: string;
   supersedes_id?: number;
 }
 
 export function listEvidenceItems(
-  filters: { state?: EvidenceState | null; control?: string | null },
+  filters: { state?: EvidenceState | null; control?: string | null; ownControl?: string | null },
   signal?: AbortSignal,
 ): Promise<EvidenceItemsPage> {
-  return getJson(ITEMS, { state: filters.state ?? null, control: filters.control ?? null }, signal);
+  return getJson(
+    ITEMS,
+    {
+      state: filters.state ?? null,
+      control: filters.control ?? null,
+      own_control: filters.ownControl ?? null,
+    },
+    signal,
+  );
 }
 
 export function getEvidenceItem(id: number, signal?: AbortSignal): Promise<EvidenceItem> {

@@ -21,6 +21,7 @@ from baluarte.db.models import (
     MAX_EVIDENCE_DESCRIPTION,
     MAX_EVIDENCE_FILE_BYTES,
     MAX_EVIDENCE_URL,
+    MAX_OWN_CONTROL_KEY,
     CapturedFile,
     EvidenceItem,
 )
@@ -52,6 +53,12 @@ class ControlLink(BaseModel):
     control_id: str
 
 
+class OwnControlLink(BaseModel):
+    key: str
+    version: int = Field(description="The control's version in force when the item was linked")
+    name: str
+
+
 class ItemIn(BaseModel):
     title: Annotated[str, Field(min_length=EVIDENCE_TITLE[0], max_length=EVIDENCE_TITLE[1])]
     description: Annotated[str, Field(max_length=MAX_EVIDENCE_DESCRIPTION)] = ""
@@ -62,6 +69,10 @@ class ItemIn(BaseModel):
     valid_until: date | None = None
     restricted: bool = False
     controls: Annotated[list[ControlIn], Field(max_length=50)] = []
+    own_controls: Annotated[
+        list[Annotated[str, Field(min_length=1, max_length=MAX_OWN_CONTROL_KEY)]],
+        Field(max_length=50, description="The organization's own control IDs it supports"),
+    ] = []
     # A reference's address; omitted for a file.
     url: Annotated[str | None, Field(max_length=MAX_EVIDENCE_URL)] = None
 
@@ -89,6 +100,7 @@ class ItemOut(BaseModel):
     restricted: bool
     state: Literal["draft", "submitted", "accepted", "rejected"]
     controls: list[ControlLink]
+    own_controls: list[OwnControlLink]
     supersedes_id: int | None
     superseded_by_id: int | None
     filename: str | None
@@ -139,6 +151,7 @@ def _forbidden(error: NotAllowed) -> HTTPException:
 def _outs(db: Session, rows: Sequence[EvidenceItem]) -> list[ItemOut]:
     ids = [row.id for row in rows]
     links = service.controls_of(db, ids)
+    own_links = service.own_controls_of(db, ids)
     newer = service.superseded_by(db, ids)
     names = display_names(
         db,
@@ -168,6 +181,9 @@ def _outs(db: Session, rows: Sequence[EvidenceItem]) -> list[ItemOut]:
             state=row.state,  # type: ignore[arg-type]
             controls=[
                 ControlLink(framework=f, version=v, control_id=c) for f, v, c in links[row.id]
+            ],
+            own_controls=[
+                OwnControlLink(key=k, version=v, name=n) for k, v, n in own_links[row.id]
             ],
             supersedes_id=row.supersedes_id,
             superseded_by_id=newer.get(row.id),
@@ -219,6 +235,7 @@ def _fields(body: ItemIn) -> Fields:
         restricted=body.restricted,
         controls=[ControlRef(c.framework, c.control_id, c.version) for c in body.controls],
         url=body.url,
+        own_controls=body.own_controls,
     )
 
 
@@ -227,14 +244,17 @@ def _fields(body: ItemIn) -> Fields:
     response_model=ItemsPage,
     summary="Evidence items people added",
     description="Uploads and references, newest first (at most 500), with their controls, "
-    "freshness and review. Filter by `state` and by `control` (`framework:control_id`, any "
-    "version). Restricted items are listed only for reviewers and whoever added them.",
+    "freshness and review. Filter by `state`, by `control` (`framework:control_id`, any "
+    "version), and by `own_control` (an own control ID: items linked to it, and items linked to a "
+    "framework control it maps to, in any version). Restricted items are listed only for "
+    "reviewers and whoever added them.",
 )
 def list_items(
     principal: Annotated[Principal, Depends(require(Permission.EVIDENCE_READ))],
     db: Annotated[Session, Depends(database)],
     state: Literal["draft", "submitted", "accepted", "rejected"] | None = None,
     control: Annotated[str | None, Query(max_length=60)] = None,
+    own_control: Annotated[str | None, Query(max_length=MAX_OWN_CONTROL_KEY)] = None,
 ) -> ItemsPage:
     ref = None
     if control is not None:
@@ -243,7 +263,12 @@ def list_items(
             raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "control is framework:id")
         ref = ControlRef(match["framework"], match["control"])
     rows = service.items(
-        db, user_id=principal.user_id, reviewer=_reviewer(principal), state=state, control=ref
+        db,
+        user_id=principal.user_id,
+        reviewer=_reviewer(principal),
+        state=state,
+        control=ref,
+        own_control=own_control,
     )
     return ItemsPage(items=_outs(db, rows), checks_enabled=bool(service.allowed_hosts()))
 

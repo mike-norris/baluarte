@@ -19,7 +19,7 @@ from typing import Literal
 from urllib.parse import urlsplit
 
 import httpx
-from sqlalchemy import ColumnElement, exists, func, select, text
+from sqlalchemy import ColumnElement, and_, exists, false, func, or_, select, text
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.orm import InstrumentedAttribute, Session, aliased
 
@@ -35,8 +35,11 @@ from baluarte.db.models import (
     ControlAssessment,
     EvidenceItem,
     EvidenceItemControl,
+    EvidenceItemOwnControl,
     FrameworkControl,
     FrameworkVersion,
+    OwnControl,
+    OwnControlVersion,
 )
 from baluarte.sandbox import refuse
 from baluarte.settings import development_mode, env
@@ -87,6 +90,8 @@ class Fields:
     restricted: bool
     controls: Sequence[ControlRef]
     url: str | None = None
+    # The organization's own control IDs it supports.
+    own_controls: Sequence[str] = ()
 
 
 # --- files ---------------------------------------------------------------------------------
@@ -182,6 +187,65 @@ def controls_of(db: Session, item_ids: Iterable[int]) -> dict[int, list[tuple[st
     return out
 
 
+def own_controls_of(db: Session, item_ids: Iterable[int]) -> dict[int, list[tuple[str, int, str]]]:
+    """Each item's own controls as (key, version, name), the version in force when linked."""
+    ids = list(item_ids)
+    if not ids:
+        return {}
+    rows = db.execute(
+        select(
+            EvidenceItemOwnControl.evidence_item_id,
+            OwnControl.key,
+            OwnControlVersion.version,
+            OwnControlVersion.name,
+        )
+        .join(OwnControl, OwnControl.id == EvidenceItemOwnControl.own_control_id)
+        .join(
+            OwnControlVersion, OwnControlVersion.id == EvidenceItemOwnControl.own_control_version_id
+        )
+        .where(EvidenceItemOwnControl.evidence_item_id.in_(ids))
+        .order_by(OwnControl.key)
+    ).all()
+    out: dict[int, list[tuple[str, int, str]]] = {i: [] for i in ids}
+    for item_id, key, version, name in rows:
+        out[item_id].append((key, version, name))
+    return out
+
+
+def _own_control_filter(db: Session, key: str) -> ColumnElement[bool]:
+    """Items linked to the own control, or to a framework control it maps to (any version)."""
+    owned = db.scalars(select(OwnControl).where(OwnControl.key == key)).first()
+    if owned is None:
+        return false()
+    direct = EvidenceItem.id.in_(
+        select(EvidenceItemOwnControl.evidence_item_id).where(
+            EvidenceItemOwnControl.own_control_id == owned.id
+        )
+    )
+    current = db.scalars(
+        select(OwnControlVersion).where(
+            OwnControlVersion.control_id == owned.id, OwnControlVersion.state == "active"
+        )
+    ).first()
+    pairs = current.framework_controls if current else []
+    if not pairs:
+        return direct
+    crosswalk = EvidenceItem.id.in_(
+        select(EvidenceItemControl.evidence_item_id)
+        .join(FrameworkControl, FrameworkControl.id == EvidenceItemControl.framework_control_id)
+        .join(FrameworkVersion, FrameworkVersion.id == FrameworkControl.framework_version_id)
+        .where(
+            or_(
+                *(
+                    and_(FrameworkVersion.framework == f, FrameworkControl.control_id == c)
+                    for f, c in pairs
+                )
+            )
+        )
+    )
+    return or_(direct, crosswalk)
+
+
 def superseded_by(db: Session, item_ids: Iterable[int]) -> dict[int, int]:
     """For each item, the accepted item that supersedes it."""
     ids = list(item_ids)
@@ -205,10 +269,13 @@ def items(
     reviewer: bool,
     state: str | None = None,
     control: ControlRef | None = None,
+    own_control: str | None = None,
 ) -> list[EvidenceItem]:
     query = select(EvidenceItem).order_by(EvidenceItem.id.desc()).limit(500)
     if state is not None:
         query = query.where(EvidenceItem.state == state)
+    if own_control is not None:
+        query = query.where(_own_control_filter(db, own_control))
     if control is not None:
         version_ids = [
             v.id
@@ -269,6 +336,7 @@ def _clean(fields: Fields, kind: str) -> Fields:
         restricted=fields.restricted,
         controls=fields.controls,
         url=url,
+        own_controls=list(dict.fromkeys(key.strip() for key in fields.own_controls)),
     )
 
 
@@ -308,6 +376,50 @@ def _link(db: Session, item: EvidenceItem, control_ids: Sequence[int]) -> None:
     db.flush()
 
 
+def _own_control_links(db: Session, keys: Sequence[str]) -> list[tuple[int, int]]:
+    """Each own control's ID and the version in force. Raises EvidenceRefused."""
+    found: list[tuple[int, int]] = []
+    for key in keys:
+        row = db.execute(
+            select(OwnControl.id, OwnControlVersion.id, OwnControlVersion.retired)
+            .join(OwnControlVersion, OwnControlVersion.control_id == OwnControl.id)
+            .where(OwnControl.key == key, OwnControlVersion.state == "active")
+        ).first()
+        if row is None:
+            raise EvidenceRefused(
+                "unknown_own_control", f"None of your controls has the ID {key}", invalid=True
+            )
+        control_id, version_id, retired = row
+        if retired:
+            raise EvidenceRefused("retired_own_control", f"{key} is retired", invalid=True)
+        found.append((control_id, version_id))
+    return found
+
+
+def _link_own(db: Session, item: EvidenceItem, links: Sequence[tuple[int, int]]) -> None:
+    """A link already there keeps the version it was made under."""
+    wanted = dict(links)
+    current = {
+        link.own_control_id: link
+        for link in db.scalars(
+            select(EvidenceItemOwnControl).where(EvidenceItemOwnControl.evidence_item_id == item.id)
+        )
+    }
+    for control_id, link in current.items():
+        if control_id not in wanted:
+            db.delete(link)
+    for control_id, version_id in wanted.items():
+        if control_id not in current:
+            db.add(
+                EvidenceItemOwnControl(
+                    evidence_item_id=item.id,
+                    own_control_id=control_id,
+                    own_control_version_id=version_id,
+                )
+            )
+    db.flush()
+
+
 def _audit(db: Session, by: Actor, action: str, item: EvidenceItem, **details: object) -> None:
     record(
         db,
@@ -324,6 +436,7 @@ def create(
 ) -> EvidenceItem:
     cleaned = _clean(fields, kind)
     control_ids = _control_ids(db, cleaned.controls)
+    own_links = _own_control_links(db, cleaned.own_controls)
     if supersedes_id is not None:
         old = db.get(EvidenceItem, supersedes_id)
         if old is None or old.state != "accepted":
@@ -347,7 +460,16 @@ def create(
     db.add(item)
     db.flush()
     _link(db, item, control_ids)
-    _audit(db, by, "added", item, controls=len(control_ids), supersedes_id=supersedes_id)
+    _link_own(db, item, own_links)
+    _audit(
+        db,
+        by,
+        "added",
+        item,
+        controls=len(control_ids),
+        own_controls=list(cleaned.own_controls),
+        supersedes_id=supersedes_id,
+    )
     return item
 
 
@@ -362,6 +484,7 @@ def update(db: Session, item: EvidenceItem, fields: Fields, by: Actor) -> Eviden
     _own_draft(item, by)
     cleaned = _clean(fields, item.kind)
     control_ids = _control_ids(db, cleaned.controls)
+    own_links = _own_control_links(db, cleaned.own_controls)
     item.title = cleaned.title
     item.description = cleaned.description
     item.owner_user_id = cleaned.owner_user_id or item.owner_user_id
@@ -372,7 +495,10 @@ def update(db: Session, item: EvidenceItem, fields: Fields, by: Actor) -> Eviden
     if item.kind == "reference":
         item.url = cleaned.url
     _link(db, item, control_ids)
-    _audit(db, by, "edited", item, controls=len(control_ids))
+    _link_own(db, item, own_links)
+    _audit(
+        db, by, "edited", item, controls=len(control_ids), own_controls=list(cleaned.own_controls)
+    )
     return item
 
 
@@ -414,7 +540,7 @@ def submit(db: Session, item: EvidenceItem, by: Actor) -> EvidenceItem:
     _own_draft(item, by)
     if item.kind == "file" and item.file_sha256 is None:
         raise EvidenceRefused("no_file", "Upload the file before submitting")
-    if not controls_of(db, [item.id])[item.id]:
+    if not controls_of(db, [item.id])[item.id] and not own_controls_of(db, [item.id])[item.id]:
         raise EvidenceRefused("no_controls", "Link at least one control before submitting")
     item.state = "submitted"
     item.submitted_at = func.now()

@@ -5463,3 +5463,21 @@ class OwnControlVersion(Base):
     decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     decision_note: Mapped[str | None] = mapped_column(Text)
     created_at: Mapped[datetime] = utc_now()
+
+
+class EvidenceItemOwnControl(Base):
+    """An own control an evidence item supports, with the control's version in force when it was
+    linked (M27.3). Added or removed only while the item is a draft (a trigger)."""
+
+    __tablename__ = "evidence_item_own_control"
+    __table_args__ = (
+        UniqueConstraint("evidence_item_id", "own_control_id"),
+        Index("ix_evidence_item_own_control_control", "own_control_id"),
+    )
+
+    id: Mapped[int] = pk()
+    evidence_item_id: Mapped[int] = mapped_column(
+        ForeignKey("evidence_item.id", ondelete="CASCADE")
+    )
+    own_control_id: Mapped[int] = mapped_column(ForeignKey("own_control.id"))
+    own_control_version_id: Mapped[int] = mapped_column(ForeignKey("own_control_version.id"))

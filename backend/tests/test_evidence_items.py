@@ -363,3 +363,95 @@ def test_retention_removes_old_files_but_keeps_the_record(migrated_engine: Engin
         db.commit()
         assert details["deleted"]["captured_file"] == 1
         assert db.get(CapturedFile, current["sha256"]) is None
+
+
+# Own controls (M27.3) ------------------------------------------------------------------------
+
+OWN = "/api/v1/own-controls"
+
+
+def own_control(engine: Engine, key: str, **body: Any) -> dict[str, Any]:
+    response = analyst(engine).post(OWN, json={"key": key, "name": f"Control {key}", **body})
+    assert response.status_code == 201, response.text
+    return dict(response.json())
+
+
+def test_an_item_supports_own_controls_under_the_version_in_force(
+    migrated_engine: Engine,
+) -> None:
+    own_control(migrated_engine, "CM-01", framework_controls=[CC81])
+    first = analyst(migrated_engine).get(OWN).json()["controls"][0]
+    api = analyst(migrated_engine)
+    item = add(api, own_controls=["CM-01", " CM-01 "])
+    assert item["own_controls"] == [{"key": "CM-01", "version": 1, "name": "Control CM-01"}]
+
+    renamed = api.post(
+        f"{OWN}/{first['id']}/versions",
+        json={"name": "Renamed", "framework_controls": [CC81]},
+    )
+    assert renamed.status_code == 201, renamed.text
+    edited = api.put(
+        f"{ITEMS}/{item['id']}",
+        json={"title": "Change board minutes", "controls": [CC81], "own_controls": ["CM-01"]},
+    )
+    assert edited.json()["own_controls"] == [
+        {"key": "CM-01", "version": 1, "name": "Control CM-01"}
+    ]
+    with Session(migrated_engine) as db:
+        assert db.scalars(
+            select(AuditEvent.details).where(AuditEvent.action == "evidence_item.added")
+        ).one()["own_controls"] == ["CM-01"]
+
+
+def test_items_are_listed_by_own_control_directly_or_through_its_framework_controls(
+    migrated_engine: Engine,
+) -> None:
+    own_control(migrated_engine, "CM-01", framework_controls=[CC81])
+    own_control(migrated_engine, "HR-01")
+    direct = submitted(migrated_engine, controls=[], own_controls=["CM-01"])
+    crosswalk = submitted(migrated_engine)
+    other = submitted(
+        migrated_engine,
+        controls=[{"framework": "iso27001", "control_id": "A.5.15"}],
+        own_controls=["HR-01"],
+    )
+
+    api = auditor(migrated_engine)
+    listed = api.get(ITEMS, params={"own_control": "CM-01"}).json()["items"]
+    assert {i["id"] for i in listed} == {direct["id"], crosswalk["id"]}
+    assert [i["id"] for i in api.get(ITEMS, params={"own_control": "HR-01"}).json()["items"]] == [
+        other["id"]
+    ]
+    assert api.get(ITEMS, params={"own_control": "XX-99"}).json()["items"] == []
+
+
+def test_unknown_or_retired_own_controls_are_refused_and_links_freeze_on_submit(
+    migrated_engine: Engine,
+) -> None:
+    own_control(migrated_engine, "CM-01")
+    retired = own_control(migrated_engine, "OLD-01")
+    api = analyst(migrated_engine)
+    control_id = api.get(OWN).json()["controls"]
+    old = next(c for c in control_id if c["key"] == "OLD-01")
+    retire = api.post(
+        f"{OWN}/{old['id']}/versions",
+        json={
+            "name": retired["name"],
+            "retired": True,
+            "justification": "Merged into CM-01 this year.",
+        },
+    )
+    assert retire.status_code == 201, retire.text
+
+    for key, code in (("XX-99", "unknown_own_control"), ("OLD-01", "retired_own_control")):
+        response = api.post(ITEMS, json={"kind": "file", "title": "Minutes", "own_controls": [key]})
+        assert response.status_code == 422
+        assert response.json()["detail"]["code"] == code
+
+    item = submitted(migrated_engine, own_controls=["CM-01"])
+    with pytest.raises(DBAPIError, match=r"only while"):
+        with migrated_engine.begin() as connection:
+            connection.execute(
+                text("DELETE FROM evidence_item_own_control WHERE evidence_item_id = :id"),
+                {"id": item["id"]},
+            )

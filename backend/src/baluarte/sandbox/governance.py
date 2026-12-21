@@ -135,7 +135,8 @@ def exceptions(acting: Acting, connection: int, now: datetime) -> None:
 
 
 def evidence(acting: Acting, today: date) -> dict[str, int]:
-    """An accepted access review, and change board minutes waiting for review."""
+    """An accepted access review, also for the organization's own AC-03, and change board minutes
+    waiting for review, which CM-01 reaches through its mapping to SOC 2 CC8.1."""
     dana = acting.as_("dana")
     review = dana.call(
         "POST",
@@ -151,6 +152,7 @@ def evidence(acting: Acting, today: date) -> dict[str, int]:
                 {"framework": "soc2", "control_id": "CC6.2"},
                 {"framework": "soc2", "control_id": "CC6.3"},
             ],
+            "own_controls": ["AC-03"],
         },
     )
     dana.call(

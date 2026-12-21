@@ -37,6 +37,7 @@ const item: EvidenceItem = {
   restricted: false,
   state: "draft",
   controls: [{ framework: "soc2", version: "2017-r2022", control_id: "CC8.1" }],
+  own_controls: [],
   supersedes_id: null,
   superseded_by_id: null,
   filename: null,
@@ -137,6 +138,21 @@ describe("EvidenceItemsPage", () => {
     await screen.findByText("Added Change board minutes as a draft.");
     expect(bodyOf(calls, "POST /api/v1/evidence-items")).toMatchObject({
       controls: [{ framework: "soc2", control_id: "CC6.1" }],
+    });
+  });
+
+  it("starts with the own control whose page linked here", async () => {
+    const user = userEvent.setup();
+    const calls = api(manager, { "POST /api/v1/evidence-items": () => json(item, 201) });
+    renderPage("/evidence-items?own_control=CM-01");
+
+    const form = await screen.findByRole("form", { name: "Add evidence" });
+    await user.type(within(form).getByLabelText("Title"), "Change board minutes");
+    await user.click(within(form).getByRole("button", { name: "Add as draft" }));
+    await screen.findByText("Added Change board minutes as a draft.");
+    expect(bodyOf(calls, "POST /api/v1/evidence-items")).toMatchObject({
+      controls: [],
+      own_controls: ["CM-01"],
     });
   });
 
