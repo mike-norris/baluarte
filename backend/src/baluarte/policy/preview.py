@@ -15,7 +15,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from baluarte.db.models import GitLabInstance, GitLabProject
-from baluarte.policy.assignments import in_scope, resolve_project
+from baluarte.policy.assignments import in_scope
 from baluarte.policy.evaluation.model import PolicyRef, RuleResult
 from baluarte.policy.evaluation.project import (
     capability_statuses,
@@ -98,7 +98,9 @@ def preview(db: Session, instance: GitLabInstance, parsed: ParsedPolicy) -> Prev
         results = evaluate_rules(
             db,
             project,
-            resolve_project(db, instance, project).ancestry,
+            # The draft is judged as if it applied to every project in scope, so no nearer
+            # baseline can apply and groups that could not be followed don't matter.
+            "complete",
             in_force,
             collections,
             capabilities,
