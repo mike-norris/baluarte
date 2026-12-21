@@ -92,6 +92,19 @@ For anything Baluarte collects, a **snapshot** is the preferred evidence: a PDF 
 
 Every evidence item now has `capture` (null unless Baluarte made its file): `method`, `subject`, `page_url`, `captured_at` and `sources`.
 
+### Page capture (M27.5)
+
+For what no API shows, a person can capture one frame of a page they have open in another browser tab ([ADR-0030](architecture/ADR-0030-compliance-officer-platform.md)). Baluarte never signs in to provider web pages itself, and there is no browser extension.
+
+- Choose **A picture of a browser tab** when adding an item, or open any draft file item of your own without a file. **Choose a tab to capture** uses the browser's own screen sharing: the browser asks which tab to share, Baluarte draws one frame and stops sharing at once. Then confirm the page's address (and its title, which Chrome fills in) and tick that the picture shows that page. **Save capture** stores the frame as a PNG.
+- Baluarte can't prove the address: it is recorded as the person confirmed it. A capture shows one moment, so for a setting Baluarte reads, a snapshot is stronger. The item says so under **How it was made**. A capture can still support a control on its own, reviewed like any other item.
+- `evidence_capture` holds `method = 'page'`, the title (or the address's host when there is none), the address and when; the audit log records `evidence_item.page_captured` with the address and the image's SHA-256. The file can't be replaced afterwards (409 `captured`).
+- Offered only where the browser can share a tab (desktop browsers; not phones). The `Permissions-Policy` header allows `display-capture` for Baluarte's own pages only, and nginx allows 26 MiB on the capture path, like file uploads.
+
+| Method and path | Permission | Notes |
+|---|---|---|
+| `PUT /api/v1/evidence-items/{id}/capture?page_url=&page_title=` | `evidence:manage` + CSRF | The raw PNG (`Content-Type: application/octet-stream`) for a draft file item, by whoever added it (403). 413 over 25 MiB; 422 `file_type` when not a PNG, `page_url` when not an http or https address; 409 `captured` when the item already holds a capture or snapshot |
+
 ## Control assessments (M15.3)
 
 - An **assessment** names a framework version, a control, a period, the assessor and a conclusion: `effective`, `partially_effective`, `not_effective` or `not_tested`, with a narrative of what was tested and how.

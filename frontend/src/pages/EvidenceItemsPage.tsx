@@ -22,6 +22,7 @@ import {
   type Freshness,
 } from "../api/evidenceItems";
 import { listOwnControls } from "../api/ownControls";
+import { PageCapture, canCaptureTabs } from "../evidence/PageCapture";
 import { searchProjectIds } from "../inventory/pickers";
 import { useLoad } from "../api/useLoad";
 import { useAuth } from "../auth/context";
@@ -102,6 +103,7 @@ const kindLabels = {
   file: "A file to upload",
   reference: "A link to a document elsewhere",
   snapshot: "A snapshot of a project's settings",
+  page: "A picture of a browser tab",
 } as const;
 
 /** Add an evidence item as a draft: a file (uploaded next), a reference or a snapshot. */
@@ -112,7 +114,7 @@ function AddForm({ onAdded }: { onAdded: (item: EvidenceItem) => void }) {
   const askedFramework = params.get("framework");
   const askedControl = params.get("control");
   const askedOwn = params.get("own_control");
-  const [kind, setKind] = useState<EvidenceKind | "snapshot">("file");
+  const [kind, setKind] = useState<EvidenceKind | "snapshot" | "page">("file");
   const [project, setProject] = useState<PickerOption[]>([]);
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
@@ -156,7 +158,11 @@ function AddForm({ onAdded }: { onAdded: (item: EvidenceItem) => void }) {
         item = await addSnapshot({ ...fields, gitlab_id: Number(project[0]?.value) }, csrf);
       } else {
         item = await addEvidenceItem(
-          { ...fields, kind, ...(kind === "reference" ? { url: url.trim() } : {}) },
+          {
+            ...fields,
+            kind: kind === "page" ? "file" : kind,
+            ...(kind === "reference" ? { url: url.trim() } : {}),
+          },
           csrf,
         );
       }
@@ -184,20 +190,22 @@ function AddForm({ onAdded }: { onAdded: (item: EvidenceItem) => void }) {
       <h2 className="card-title">Add evidence</h2>
       <fieldset>
         <legend className="form-label">Kind</legend>
-        {(["file", "reference", "snapshot"] as const).map((value) => (
-          <label key={value} className="form-check form-check-inline">
-            <input
-              type="radio"
-              className="form-check-input"
-              name="kind"
-              checked={kind === value}
-              onChange={() => {
-                setKind(value);
-              }}
-            />
-            <span className="form-check-label">{kindLabels[value]}</span>
-          </label>
-        ))}
+        {(["file", "reference", "snapshot", "page"] as const)
+          .filter((value) => value !== "page" || canCaptureTabs())
+          .map((value) => (
+            <label key={value} className="form-check form-check-inline">
+              <input
+                type="radio"
+                className="form-check-input"
+                name="kind"
+                checked={kind === value}
+                onChange={() => {
+                  setKind(value);
+                }}
+              />
+              <span className="form-check-label">{kindLabels[value]}</span>
+            </label>
+          ))}
       </fieldset>
       <label className="form-label">
         Title
@@ -424,6 +432,15 @@ function ItemDetail({
           </>
         )}
       </dl>
+      {canManage && own && draft && item.kind === "file" && !item.capture && canCaptureTabs() && (
+        <PageCapture
+          item={item}
+          csrf={csrf}
+          onCaptured={(captured) => {
+            onChanged("Saved the capture.", captured);
+          }}
+        />
+      )}
       {error && (
         <p role="alert" className="text-danger">
           {error}

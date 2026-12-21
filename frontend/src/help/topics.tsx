@@ -1819,6 +1819,12 @@ export const helpTopics: readonly HelpTopic[] = [
           replaced.
         </p>
         <p>
+          For a page no API shows, choose <strong>A picture of a browser tab</strong>. Open the page
+          in another tab first; your browser asks which tab to share, and Baluarte keeps one picture
+          and stops sharing at once. Confirm the page&apos;s address and save. Baluarte records the
+          address as you confirmed it, and the item says so.
+        </p>
+        <p>
           An item starts as a draft that only you can change. Submit it, and someone else with
           review permission accepts or rejects it; an accepted item never changes, and a correction
           is a new item that supersedes it. Set <strong>Fresh until</strong> to the day the evidence

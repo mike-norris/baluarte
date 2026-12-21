@@ -451,6 +451,39 @@ async def upload_file(
     return _out(db, row)
 
 
+@router.put(
+    "/evidence-items/{item_id}/capture",
+    response_model=ItemOut,
+    summary="Store a page capture as a draft file item's file",
+    description="The request body is one PNG frame of a browser tab the person shared "
+    "(`Content-Type: application/octet-stream`), at most 25 MiB, with the page's address as "
+    "they confirmed it in `page_url` and its title in `page_title`. The item is marked as a page "
+    "capture and its file can't be replaced. Requires the `X-CSRF-Token` header. Audited.",
+    responses={
+        413: {"description": "Larger than 25 MiB"},
+        422: {"description": "Not a PNG, or not an http or https address"},
+    },
+)
+async def capture_page(
+    item_id: ItemId,
+    request: Request,
+    principal: Annotated[Principal, Depends(require(Permission.EVIDENCE_MANAGE))],
+    db: Annotated[Session, Depends(database)],
+    page_url: Annotated[str, Query(min_length=1, max_length=MAX_EVIDENCE_URL)],
+    page_title: Annotated[str, Query(max_length=500)] = "",
+) -> ItemOut:
+    content = await read_upload(request, MAX_EVIDENCE_FILE_BYTES, "A file is at most 25 MiB")
+    row = _found(db, item_id, principal)
+    try:
+        service.capture_page(db, row, content, page_url, page_title, _actor(principal))
+    except EvidenceRefused as error:
+        raise _refused(error) from None
+    except NotAllowed as error:
+        raise _forbidden(error) from None
+    db.commit()
+    return _out(db, row)
+
+
 @router.get(
     "/evidence-items/{item_id}/file",
     summary="Download an evidence item's file",
