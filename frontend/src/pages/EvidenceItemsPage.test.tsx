@@ -57,6 +57,7 @@ const item: EvidenceItem = {
   reviewed_at: null,
   review_note: null,
   development_review: false,
+  capture: null,
 };
 
 function api(user: CurrentUser, routes: Record<string, (init?: RequestInit) => Response> = {}) {
@@ -125,6 +126,59 @@ describe("EvidenceItemsPage", () => {
 
     await user.click(await screen.findByRole("button", { name: "Submit for review" }));
     expect(await screen.findByText("Submitted for review.")).toBeInTheDocument();
+  });
+
+  it("saves a snapshot of a project's settings and says how it was made", async () => {
+    const user = userEvent.setup();
+    const snapshot: EvidenceItem = {
+      ...item,
+      title: "Visibility of ops/tool",
+      filename: "snapshot-ops-tool-20261221-1000.pdf",
+      sha256: "b".repeat(64),
+      capture: {
+        method: "snapshot",
+        subject: "ops/tool",
+        page_url: null,
+        captured_at: "2026-12-21T10:00:00Z",
+        sources: [
+          {
+            observation_id: 1,
+            source: "GET /projects/:id",
+            source_ref: "/projects/12",
+            collected_at: "2026-12-21T09:00:00Z",
+            status: "succeeded",
+            payload_digest: "c".repeat(64),
+          },
+        ],
+      },
+    };
+    const calls = api(manager, {
+      "GET /api/v1/gitlab/projects?search=ops&limit=20": () =>
+        json({
+          items: [
+            { gitlab_id: 12, path_with_namespace: "ops/tool", state: "active", archived: false },
+          ],
+          total: 1,
+        }),
+      "POST /api/v1/evidence-items/snapshots": () => json(snapshot, 201),
+      "GET /api/v1/evidence-items/5": () => json(snapshot),
+    });
+    renderPage();
+
+    const form = await screen.findByRole("form", { name: "Add evidence" });
+    await user.click(within(form).getByLabelText("A snapshot of a project's settings"));
+    await user.type(within(form).getByLabelText("Title"), "Visibility of ops/tool");
+    await pick(user, "Project or repository", "ops", "ops/tool", form);
+    await user.click(within(form).getByRole("button", { name: "Save snapshot as draft" }));
+
+    await screen.findByText("Added Visibility of ops/tool as a draft.");
+    expect(bodyOf(calls, "POST /api/v1/evidence-items/snapshots")).toMatchObject({
+      gitlab_id: 12,
+      title: "Visibility of ops/tool",
+    });
+    const detail = await screen.findByRole("region", { name: "Visibility of ops/tool" });
+    expect(within(detail).getByText(/Snapshot of ops\/tool's settings/)).toBeInTheDocument();
+    expect(within(detail).queryByLabelText("File for Visibility of ops/tool")).toBeNull();
   });
 
   it("starts with the control an evidence gap linked from", async () => {

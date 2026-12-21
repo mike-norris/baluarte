@@ -44,6 +44,7 @@ TABLES = {
     "deployment_environment",
     "evaluation",
     "evaluation_run",
+    "evidence_capture",
     "evidence_item",
     "evidence_item_control",
     "evidence_item_own_control",

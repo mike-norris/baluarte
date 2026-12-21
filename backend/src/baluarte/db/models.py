@@ -1839,6 +1839,42 @@ class EvidenceItem(Base):
     development_review: Mapped[bool] = mapped_column(Boolean, server_default=text("false"))
 
 
+EVIDENCE_CAPTURE_METHODS = ("snapshot", "page")
+
+
+class EvidenceCapture(Base):
+    """How Baluarte made a file evidence item's file (M27.5, ADR-0030): a ``snapshot`` of a
+    project's settings as last read, or one frame of a ``page`` a person shared, with the address
+    they confirmed. Written with the item while it is a draft, never changed, and removed only
+    with a draft (a trigger).
+    """
+
+    __tablename__ = "evidence_capture"
+    __table_args__ = (
+        one_of("method", EVIDENCE_CAPTURE_METHODS),
+        CheckConstraint("(method = 'page') = (page_url IS NOT NULL)", name="page_has_url"),
+        CheckConstraint(
+            "(method = 'snapshot') = (project_id IS NOT NULL)", name="snapshot_has_project"
+        ),
+        CheckConstraint(
+            f"page_url IS NULL OR (length(page_url) <= {MAX_EVIDENCE_URL} AND page_url ~ '^https?://')",
+            name="page_url_form",
+        ),
+    )
+
+    evidence_item_id: Mapped[int] = mapped_column(
+        ForeignKey("evidence_item.id", ondelete="CASCADE"), primary_key=True
+    )
+    method: Mapped[str] = mapped_column(Text)
+    # What was captured, as shown: the project's path, or the page's title.
+    subject: Mapped[str] = mapped_column(Text)
+    project_id: Mapped[int | None] = mapped_column(ForeignKey("gitlab_project.id"))
+    page_url: Mapped[str | None] = mapped_column(Text)
+    # A snapshot's observations: id, source, source_ref, collected_at, status, payload_digest.
+    sources: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, server_default=text("'[]'::jsonb"))
+    captured_at: Mapped[datetime] = utc_now()
+
+
 class EvidenceItemControl(Base):
     """A control an evidence item supports, in a framework version. Added or removed only while
     the item is a draft (a trigger)."""

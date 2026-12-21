@@ -62,6 +62,25 @@ export interface EvidenceItem {
   reviewed_at: string | null;
   review_note: string | null;
   development_review: boolean;
+  /** How Baluarte made the item's file: a settings snapshot or a page capture. */
+  capture: EvidenceCapture | null;
+}
+
+export interface EvidenceCapture {
+  method: "snapshot" | "page";
+  /** The project's path, or the captured page's title. */
+  subject: string;
+  /** A page capture's address, as the person who captured it confirmed it. */
+  page_url: string | null;
+  captured_at: string;
+  sources: {
+    observation_id: number;
+    source: string;
+    source_ref: string | null;
+    collected_at: string;
+    status: string;
+    payload_digest: string | null;
+  }[];
 }
 
 export interface EvidenceItemsPage {
@@ -115,6 +134,14 @@ async function required<T>(result: Promise<T | null>): Promise<T> {
 
 export function addEvidenceItem(input: EvidenceItemInput, csrf: string): Promise<EvidenceItem> {
   return required(sendJson<EvidenceItem>("POST", ITEMS, input, csrf));
+}
+
+/** A draft file item holding a PDF of a project's settings as last read. */
+export function addSnapshot(
+  input: Omit<EvidenceItemInput, "kind" | "url" | "supersedes_id"> & { gitlab_id: number },
+  csrf: string,
+): Promise<EvidenceItem> {
+  return required(sendJson<EvidenceItem>("POST", `${ITEMS}/snapshots`, input, csrf));
 }
 
 export function evidenceAction(

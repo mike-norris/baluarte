@@ -9,6 +9,10 @@ the API or the database schema; the release notes say how to upgrade.
 
 ### Added
 
+- **Evidence snapshots** (M27.5): in **Evidence items**, save a snapshot of a project's settings
+  as evidence: a PDF of every setting exactly as the provider's API last reported it, with when
+  each was read and its SHA-256 digest, traced to the stored observations and reviewed like any
+  other item ([evidence snapshots](docs/EVIDENCE_MANAGEMENT.md#evidence-snapshots-m275)).
 - **Baselines in plain language** (M27.4): the baseline form says each rule as a sentence, under
   **In plain words**, as you change it, and now covers every rule type, including label
   consistency and GitHub security features, so no baseline needs YAML
