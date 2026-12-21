@@ -26,6 +26,7 @@ import { ErrorMessage } from "../components/ErrorMessage";
 import { frameworkLabel } from "../controls/format";
 import { formatTime } from "../time";
 import { Badge, type Tone } from "../ui/Badge";
+import { CapabilityGate } from "../ui/CapabilityGate";
 import { EmptyState } from "../ui/EmptyState";
 import { listSearch } from "../ui/listSearch";
 import { Loading } from "../ui/Loading";
@@ -522,11 +523,16 @@ export function EvidenceItemsPage() {
         </p>
       )}
       {canManage && (
-        <AddForm
-          onAdded={(item) => {
-            changed(`Added ${item.title} as a draft.`, item);
-          }}
-        />
+        <CapabilityGate
+          capability="write"
+          fallback={<p className="text-secondary small">Evidence is added on a larger screen.</p>}
+        >
+          <AddForm
+            onAdded={(item) => {
+              changed(`Added ${item.title} as a draft.`, item);
+            }}
+          />
+        </CapabilityGate>
       )}
       {open.data && (
         <ItemDetail
