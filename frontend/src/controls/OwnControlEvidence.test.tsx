@@ -102,6 +102,31 @@ function open(user: CurrentUser) {
           }),
         ],
       }),
+    "GET /api/v1/assessments?own_control=CM-01": () =>
+      json({
+        items: [
+          {
+            id: 4,
+            control: null,
+            own_control: { key: "CM-01", version: 1, name: "Changes are reviewed" },
+            period_start: "2026-07-01",
+            period_end: "2026-09-30",
+            conclusion: "partially_effective",
+            narrative: "Sampled changes for the quarter.",
+            state: "approved",
+            supersedes_id: null,
+            superseded_by_id: null,
+            assessor: { user_id: 1, display_name: "Ada Lovelace" },
+            created_at: "2026-10-01T10:00:00Z",
+            submitted_at: null,
+            reviewed_by: null,
+            reviewed_at: null,
+            review_note: null,
+            development_review: false,
+            citations: [],
+          },
+        ],
+      }),
   });
   const router = createMemoryRouter(routes, { initialEntries: ["/own-controls/3"] });
   render(<RouterProvider router={router} />);
@@ -128,11 +153,27 @@ describe("OwnControlEvidence", () => {
     );
   });
 
+  it("lists the control's assessments with the version each was made under", async () => {
+    open({ ...analyst, permissions: [...analyst.permissions, "assessments:write"] });
+
+    const card = (await screen.findByRole("heading", { name: "Assessments" })).closest(".card");
+    if (!(card instanceof HTMLElement)) throw new Error("no card");
+    expect(
+      await within(card).findByText("Partially effective, 2026-07-01 to 2026-09-30"),
+    ).toBeInTheDocument();
+    expect(within(card).getByText("Approved · version 1")).toBeInTheDocument();
+    expect(within(card).getByRole("link", { name: "Assess this control" })).toHaveAttribute(
+      "href",
+      "/assessments?own_control=CM-01",
+    );
+  });
+
   it("is left out for someone who cannot read evidence", async () => {
     const calls = open({ ...analyst, permissions: ["findings:read"] });
 
     await screen.findByRole("heading", { name: "Versions" });
     expect(screen.queryByRole("heading", { name: "Evidence" })).not.toBeInTheDocument();
-    expect(calls.some((call) => call.url.includes("evidence-items"))).toBe(false);
+    expect(screen.queryByRole("heading", { name: "Assessments" })).not.toBeInTheDocument();
+    expect(calls.some((call) => /evidence-items|assessments/.test(call.url))).toBe(false);
   });
 });

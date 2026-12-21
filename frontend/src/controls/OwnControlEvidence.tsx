@@ -1,5 +1,3 @@
-import { Link } from "react-router";
-
 import {
   freshnessLabels,
   listEvidenceItems,
@@ -10,8 +8,8 @@ import type { OwnControlVersion } from "../api/ownControls";
 import { useLoad } from "../api/useLoad";
 import { useAuth } from "../auth/context";
 import { ErrorMessage } from "../components/ErrorMessage";
-import { CapabilityGate } from "../ui/CapabilityGate";
 import { Loading } from "../ui/Loading";
+import { ControlSection } from "./ControlSection";
 import { frameworkControlLabel } from "./format";
 
 /** How an item reaches the control: linked to it, or to a framework control it maps to. */
@@ -61,23 +59,19 @@ export function OwnControlEvidence({ id, version }: { id: string; version: OwnCo
   }
 
   return (
-    <div className="card mb-3">
-      <div className="card-body">
-        <div className="d-flex flex-wrap gap-2 align-items-center mb-2">
-          <h2 className="card-title mb-0 me-auto">Evidence</h2>
-          {!version.retired && (
-            <CapabilityGate capability="write" permission="evidence:manage" fallback={<></>}>
-              <Link
-                className="btn btn-sm"
-                to={`/evidence-items?own_control=${encodeURIComponent(id)}`}
-              >
-                Add evidence
-              </Link>
-            </CapabilityGate>
-          )}
-        </div>
-        {body}
-      </div>
-    </div>
+    <ControlSection
+      title="Evidence"
+      add={
+        version.retired
+          ? null
+          : {
+              to: `/evidence-items?own_control=${encodeURIComponent(id)}`,
+              label: "Add evidence",
+              permission: "evidence:manage",
+            }
+      }
+    >
+      {body}
+    </ControlSection>
   );
 }

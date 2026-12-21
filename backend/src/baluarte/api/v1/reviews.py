@@ -409,18 +409,26 @@ def _assessments(principal: Principal, db: Session) -> tuple[list[_Draft], bool]
     return [
         _Draft(
             id=item.id,
-            title=f"{item.control.framework.upper()} {item.control.control_id}: "
-            f"{item.control.title}",
+            title=_assessed(item),
             proposed_by=Proposer(
                 user_id=item.assessor.user_id, display_name=item.assessor.display_name
             ),
             proposed_at=item.submitted_at or item.created_at,
             expires_at=None,
-            framework=item.control.framework,
-            control_id=item.control.control_id,
+            framework=item.control.framework if item.control else None,
+            control_id=item.control.control_id if item.control else None,
         )
         for item in found
     ], False
+
+
+def _assessed(item: assessments_api.AssessmentOut) -> str:
+    """What an assessment is of: a framework control or an own control."""
+    if item.control is not None:
+        return f"{item.control.framework.upper()} {item.control.control_id}: {item.control.title}"
+    if item.own_control is not None:
+        return f"{item.own_control.key}: {item.own_control.name}"
+    return f"Assessment {item.id}"
 
 
 def _classifications(principal: Principal, db: Session) -> tuple[list[_Draft], bool]:

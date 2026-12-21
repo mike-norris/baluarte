@@ -33,6 +33,7 @@ const assessment: Assessment = {
     control_id: "CC8.1",
     title: "Change management",
   },
+  own_control: null,
   period_start: "2026-07-01",
   period_end: "2026-09-30",
   conclusion: "effective",
@@ -61,8 +62,8 @@ function api(user: CurrentUser, routes: Record<string, (init?: RequestInit) => R
   });
 }
 
-function renderPage() {
-  const router = createMemoryRouter(routes, { initialEntries: ["/assessments"] });
+function renderPage(path = "/assessments") {
+  const router = createMemoryRouter(routes, { initialEntries: [path] });
   render(<RouterProvider router={router} />);
 }
 
@@ -137,6 +138,38 @@ describe("AssessmentsPage", () => {
 
     await user.click(screen.getByRole("button", { name: "Submit for review" }));
     expect(await screen.findByText("Submitted for review.")).toBeInTheDocument();
+  });
+
+  it("starts an assessment of the own control whose page linked here", async () => {
+    const user = userEvent.setup();
+    const own: Assessment = {
+      ...assessment,
+      control: null,
+      own_control: { key: "CM-01", version: 2, name: "Changes are reviewed" },
+    };
+    const calls = api(writer, {
+      "GET /api/v1/own-controls": () =>
+        json({ evaluation_run_id: null, review_required: false, controls: [] }),
+      "POST /api/v1/assessments": () => json(own, 201),
+      "GET /api/v1/assessments/7": () => json(own),
+    });
+    renderPage("/assessments?own_control=CM-01");
+
+    const form = await screen.findByRole("form", { name: "Assess a control" });
+    expect(within(form).getByLabelText("Framework")).toHaveValue("own");
+    expect(within(form).getByLabelText("Control")).toHaveValue("CM-01");
+    await user.type(within(form).getByLabelText("Period from"), "2026-07-01");
+    await user.type(within(form).getByLabelText("Period to"), "2026-09-30");
+    await user.type(within(form).getByLabelText("What was tested and how"), NARRATIVE);
+    await user.click(within(form).getByRole("button", { name: "Start as draft" }));
+
+    expect(await screen.findByText("Started an assessment of CM-01.")).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "Assessment of CM-01 (version 2)" }),
+    ).toBeInTheDocument();
+    const body = bodyOf(calls, "POST /api/v1/assessments") as Record<string, unknown>;
+    expect(body).toMatchObject({ own_control: "CM-01", conclusion: "effective" });
+    expect(body).not.toHaveProperty("framework");
   });
 
   it("lets a reviewer approve someone else's assessment but not their own", async () => {

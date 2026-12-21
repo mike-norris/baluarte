@@ -1876,6 +1876,12 @@ class ControlAssessment(Base):
     __tablename__ = "control_assessment"
     __table_args__ = (
         Index("ix_control_assessment_control", "workspace_id", "framework_control_id", "id"),
+        Index("ix_control_assessment_own_control", "workspace_id", "own_control_id", "id"),
+        CheckConstraint(
+            "(framework_control_id IS NULL) <> (own_control_id IS NULL) "
+            "AND (own_control_id IS NULL) = (own_control_version_id IS NULL)",
+            name="one_control",
+        ),
         one_of("conclusion", ASSESSMENT_CONCLUSIONS),
         one_of("state", ASSESSMENT_STATES),
         CheckConstraint(
@@ -1907,7 +1913,11 @@ class ControlAssessment(Base):
 
     id: Mapped[int] = pk()
     workspace_id: Mapped[int] = mapped_column(ForeignKey("workspace.id"))
-    framework_control_id: Mapped[int] = mapped_column(ForeignKey("framework_control.id"))
+    # A framework control, or an own control with its version in force when the assessment was
+    # started (M27.3): exactly one.
+    framework_control_id: Mapped[int | None] = mapped_column(ForeignKey("framework_control.id"))
+    own_control_id: Mapped[int | None] = mapped_column(ForeignKey("own_control.id"))
+    own_control_version_id: Mapped[int | None] = mapped_column(ForeignKey("own_control_version.id"))
     period_start: Mapped[date] = mapped_column(Date)
     period_end: Mapped[date] = mapped_column(Date)
     conclusion: Mapped[str] = mapped_column(Text)

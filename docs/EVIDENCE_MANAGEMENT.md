@@ -94,13 +94,14 @@ As built (M15.3):
 - Submitting needs at least one citation. `supersedes_id` names an approved assessment of the same control and version; it counts as superseded once the later one is approved, and an assessment is superseded at most once.
 - **Retention** keeps any observation or change an assessment cites, and the file of an evidence item cited by an assessment still in force: a draft, a submitted one, or an approved one not yet superseded.
 - The control page's **Assessed by a person** card shows the latest approved assessment in any version that no other supersedes, with `disagrees` when it says effective while the automated status is not met, or not effective while met.
+- **Own controls** (M27.3): an assessment can be of one of the organization's own controls instead ([OWN_CONTROLS.md](OWN_CONTROLS.md)), with the control's version in force when it began (`own_control_id`, `own_control_version_id`, migration 0082; exactly one of a framework control or an own control). Citing the automated status records the own control's status from its rules and its version. The review queue lists them by the control's ID. Retired controls are not assessed; a later assessment of the same own control can supersede an approved one.
 - Audit events: `control_assessment.created`, `edited`, `deleted`, `cited`, `uncited`, `submitted`, `approved` and `rejected`.
 
 | Method and path | Permission | Notes |
 |---|---|---|
-| `GET /api/v1/assessments` | `evidence:read` | Newest first, at most 500, with citations; `state` and `control` (`framework:control_id`, any version) filters |
+| `GET /api/v1/assessments` | `evidence:read` | Newest first, at most 500, with citations; `state`, `control` (`framework:control_id`, any version) and `own_control` (an own control ID) filters. Each has `control` (a framework control) or `own_control` (`{key, version, name}`); the other is null |
 | `GET /api/v1/assessments/{id}` | `evidence:read` | One assessment |
-| `POST /api/v1/assessments` | `assessments:write` + CSRF | Body `{framework, control_id, version?, period_start, period_end, conclusion, narrative, supersedes_id?}`; 201 with a draft; 422 for an unknown control or a bad period; 409 for a `supersedes_id` that is not approved, of another control, or already superseded |
+| `POST /api/v1/assessments` | `assessments:write` + CSRF | Body `{framework, control_id, version?, period_start, period_end, conclusion, narrative, supersedes_id?}`, or `own_control` (an ID) instead of `framework` and `control_id`; 201 with a draft; 422 for an unknown control, an unknown (`unknown_own_control`) or retired (`retired_own_control`) own control, both or neither, or a bad period; 409 for a `supersedes_id` that is not approved, of another control, or already superseded |
 | `PUT /api/v1/assessments/{id}` | `assessments:write` + CSRF | Replace a draft's period, conclusion and narrative; only the assessor (403), only a draft (409) |
 | `DELETE /api/v1/assessments/{id}` | `assessments:write` + CSRF | A draft, by its assessor; its citations go with it. 204 |
 | `POST /api/v1/assessments/{id}/citations` | `assessments:write` + CSRF | Body `{kind, target_id?, rationale}`; `target_id` for every kind but `control_status`. 409 `not_accepted` for an evidence item not accepted |

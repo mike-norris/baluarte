@@ -19,7 +19,8 @@ import {
   type Conclusion,
 } from "../api/assessments";
 import { frameworkIds, type FrameworkId } from "../api/controls";
-import { conclusionTones } from "../assessments/format";
+import { listOwnControls } from "../api/ownControls";
+import { assessedText, assessedTitle, conclusionTones } from "../assessments/format";
 import { useLoad } from "../api/useLoad";
 import { useAuth } from "../auth/context";
 import { ErrorMessage } from "../components/ErrorMessage";
@@ -55,6 +56,9 @@ function usePermissions() {
   };
 }
 
+/** The framework choice that means the organization's own controls. */
+const OWN = "own";
+
 function message(failure: unknown): string {
   return failure instanceof Error ? failure.message : String(failure);
 }
@@ -63,16 +67,19 @@ function person(ref: { display_name: string | null; user_id: number }): string {
   return ref.display_name ?? `user ${String(ref.user_id)}`;
 }
 
-function controlText(a: Assessment): string {
-  return `${frameworkLabel(a.control.framework)} ${a.control.control_id} (${a.control.version})`;
-}
-
 /** Start an assessment of a control as a draft. */
 function StartForm({ onStarted }: { onStarted: (a: Assessment) => void }) {
   const { csrf } = usePermissions();
-  // An evidence gap links here with its control and period.
+  // An evidence gap links here with its control and period; an own control's page with its ID.
   const [params] = useSearchParams();
-  const [framework, setFramework] = useState<string>(params.get("framework") ?? "soc2");
+  const askedOwn = params.get("own_control");
+  const [framework, setFramework] = useState<string>(
+    askedOwn ? OWN : (params.get("framework") ?? "soc2"),
+  );
+  const [ownControl, setOwnControl] = useState(askedOwn ?? "");
+  const owned = useLoad(`assess-own-controls:${framework}`, (signal) =>
+    framework === OWN ? listOwnControls(signal) : Promise.resolve(null),
+  );
   const [controlId, setControlId] = useState(params.get("control") ?? "");
   const [periodStart, setPeriodStart] = useState(params.get("from") ?? "");
   const [periodEnd, setPeriodEnd] = useState(params.get("to") ?? "");
@@ -88,8 +95,9 @@ function StartForm({ onStarted }: { onStarted: (a: Assessment) => void }) {
     try {
       const started = await startAssessment(
         {
-          framework,
-          control_id: controlId.trim(),
+          ...(framework === OWN
+            ? { own_control: ownControl }
+            : { framework, control_id: controlId.trim() }),
           period_start: periodStart,
           period_end: periodEnd,
           conclusion,
@@ -98,6 +106,7 @@ function StartForm({ onStarted }: { onStarted: (a: Assessment) => void }) {
         csrf,
       );
       setControlId("");
+      setOwnControl("");
       setNarrative("");
       onStarted(started);
     } catch (failure) {
@@ -125,6 +134,7 @@ function StartForm({ onStarted }: { onStarted: (a: Assessment) => void }) {
               setControlId("");
             }}
           >
+            <option value={OWN}>Our controls</option>
             {frameworkIds.map((id) => (
               <option key={id} value={id}>
                 {frameworkLabel(id)}
@@ -132,11 +142,34 @@ function StartForm({ onStarted }: { onStarted: (a: Assessment) => void }) {
             ))}
           </select>
         </label>
-        <ControlField
-          framework={framework as FrameworkId}
-          value={controlId}
-          onChange={setControlId}
-        />
+        {framework === OWN ? (
+          <label className="form-label mb-0">
+            Control
+            <select
+              className="form-select mt-1"
+              value={ownControl}
+              onChange={(event) => {
+                setOwnControl(event.target.value);
+              }}
+            >
+              <option value="">Choose a control</option>
+              {ownControl && !owned.data?.controls.some((c) => c.key === ownControl) && (
+                <option value={ownControl}>{ownControl}</option>
+              )}
+              {owned.data?.controls.map((control) => (
+                <option key={control.id} value={control.key}>
+                  {`${control.key} ${control.version.name}`}
+                </option>
+              ))}
+            </select>
+          </label>
+        ) : (
+          <ControlField
+            framework={framework as FrameworkId}
+            value={controlId}
+            onChange={setControlId}
+          />
+        )}
         <label className="form-label mb-0">
           Period from
           <input
@@ -195,7 +228,7 @@ function StartForm({ onStarted }: { onStarted: (a: Assessment) => void }) {
           className="btn btn-primary"
           disabled={
             busy ||
-            !controlId.trim() ||
+            (framework === OWN ? !ownControl : !controlId.trim()) ||
             !periodStart ||
             !periodEnd ||
             narrative.trim().length < NARRATIVE_MIN
@@ -316,7 +349,7 @@ function AssessmentDetail({
   const own = userId === assessment.assessor.user_id;
   const draft = assessment.state === "draft";
   const editable = canWrite && own && draft;
-  const heading = `Assessment of ${controlText(assessment)}`;
+  const heading = `Assessment of ${assessedText(assessment)}`;
 
   async function run(task: () => Promise<Assessment | null>, text: string) {
     setError(null);
@@ -336,7 +369,7 @@ function AssessmentDetail({
           {conclusionLabels[assessment.conclusion]}
         </Badge>
       </div>
-      <p className="text-secondary">{assessment.control.title}</p>
+      <p className="text-secondary">{assessedTitle(assessment)}</p>
       <p>{assessment.narrative}</p>
       <dl className="row mb-2">
         <dt className="col-sm-3">Period</dt>
@@ -523,7 +556,10 @@ export function AssessmentsPage() {
       {canWrite && (
         <StartForm
           onStarted={(a) => {
-            changed(`Started an assessment of ${a.control.control_id}.`, a);
+            changed(
+              `Started an assessment of ${a.own_control?.key ?? a.control?.control_id ?? ""}.`,
+              a,
+            );
           }}
         />
       )}
@@ -583,7 +619,7 @@ export function AssessmentsPage() {
                         setOpenId(a.id);
                       }}
                     >
-                      {controlText(a)}
+                      {assessedText(a)}
                     </button>
                   </td>
                   <td>{`${a.period_start} to ${a.period_end}`}</td>

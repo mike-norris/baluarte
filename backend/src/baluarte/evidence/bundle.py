@@ -240,6 +240,7 @@ def collect(
 
     # Approved assessments for the period.
     approved = select(ControlAssessment).where(
+        ControlAssessment.framework_control_id.is_not(None),
         ControlAssessment.state == "approved",
         _overlaps(ControlAssessment.period_start, ControlAssessment.period_end, period),
     )
@@ -250,6 +251,8 @@ def collect(
     replaced = assessment_records.superseded_by(db, [a.id for a in found])
     cited = assessment_records.citations(db, [a.id for a in found])
     for a in found:
+        if a.framework_control_id is None:
+            continue
         label = labels[a.framework_control_id]
         bundle.assessments.append(
             {
