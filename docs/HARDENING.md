@@ -21,7 +21,8 @@ you, is in [COMPLIANCE.md](COMPLIANCE.md).
   identity provider, the database, SMTP and webhooks are at addresses only you know. Add an egress
   policy for them if your cluster requires one.
 - **Web server.**
-  - Security headers: Content-Security-Policy, X-Frame-Options, Referrer-Policy, Permissions-Policy,
+  - Security headers: Content-Security-Policy, X-Frame-Options, Referrer-Policy, Permissions-Policy
+    (everything off except `display-capture` for Baluarte itself, for page capture),
     Cross-Origin-Opener-Policy and Cross-Origin-Resource-Policy.
   - Strict-Transport-Security on responses that reached the proxy over HTTPS.
   - Requests are limited to 2 MB.

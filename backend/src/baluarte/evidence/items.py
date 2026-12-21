@@ -13,7 +13,7 @@ import re
 import zipfile
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
-from datetime import date
+from datetime import UTC, date, datetime
 from io import BytesIO
 from typing import Literal
 from urllib.parse import urlsplit
@@ -530,6 +530,32 @@ def attach(db: Session, item: EvidenceItem, content: bytes, filename: str, by: A
     item.size_bytes = len(content)
     db.flush()
     _audit(db, by, "file_attached", item, sha256=sha, size_bytes=len(content))
+
+
+def capture_page(
+    db: Session, item: EvidenceItem, content: bytes, page_url: str, page_title: str, by: Actor
+) -> None:
+    """Store a PNG frame of a shared page, with its confirmed address, as a draft item's file."""
+    url = page_url.strip()
+    parts = urlsplit(url)
+    if len(url) > MAX_EVIDENCE_URL or parts.scheme not in ("http", "https") or not parts.hostname:
+        raise EvidenceRefused("page_url", "Give the page's http or https address", invalid=True)
+    if not content.startswith(b"\x89PNG\r\n\x1a\n"):
+        raise EvidenceRefused("file_type", "A page capture is a PNG image", invalid=True)
+    subject = " ".join(page_title.split())[:200] or parts.netloc
+    stamp = datetime.now(UTC)
+    attach(db, item, content, f"page-capture-{stamp.strftime('%Y%m%d-%H%M%S')}.png", by)
+    db.add(
+        EvidenceCapture(
+            evidence_item_id=item.id,
+            method="page",
+            subject=subject,
+            page_url=url,
+            captured_at=stamp,
+        )
+    )
+    db.flush()
+    _audit(db, by, "page_captured", item, page_url=url, sha256=item.file_sha256)
 
 
 def delete(db: Session, item: EvidenceItem, by: Actor) -> None:

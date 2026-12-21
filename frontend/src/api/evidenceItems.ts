@@ -158,29 +158,21 @@ export async function deleteEvidenceItem(id: number, csrf: string): Promise<void
   await sendJson("DELETE", `${ITEMS}/${String(id)}`, undefined, csrf);
 }
 
-/** Upload a draft file item's file as the raw request body. */
-export async function uploadEvidenceFile(
-  id: number,
-  file: File,
-  csrf: string,
-): Promise<EvidenceItem> {
-  if (file.size > MAX_FILE_BYTES) throw new ApiError(413, "A file is at most 25 MiB.");
+async function putRaw(path: string, body: Blob, csrf: string): Promise<EvidenceItem> {
+  if (body.size > MAX_FILE_BYTES) throw new ApiError(413, "A file is at most 25 MiB.");
   let response: Response;
   try {
-    response = await fetch(
-      `${ITEMS}/${String(id)}/file?filename=${encodeURIComponent(file.name)}`,
-      {
-        method: "PUT",
-        credentials: "same-origin",
-        headers: {
-          ...scopeHeaders(),
-          Accept: "application/json",
-          "Content-Type": "application/octet-stream",
-          "X-CSRF-Token": csrf,
-        },
-        body: file,
+    response = await fetch(path, {
+      method: "PUT",
+      credentials: "same-origin",
+      headers: {
+        ...scopeHeaders(),
+        Accept: "application/json",
+        "Content-Type": "application/octet-stream",
+        "X-CSRF-Token": csrf,
       },
-    );
+      body,
+    });
   } catch {
     throw new ApiError(0, "The API could not be reached.");
   }
@@ -189,6 +181,26 @@ export async function uploadEvidenceFile(
     throw new ApiError(response.status, changeFailure(response.status, detailMessage(detail)));
   }
   return (await response.json()) as EvidenceItem;
+}
+
+/** Upload a draft file item's file as the raw request body. */
+export function uploadEvidenceFile(id: number, file: File, csrf: string): Promise<EvidenceItem> {
+  return putRaw(
+    `${ITEMS}/${String(id)}/file?filename=${encodeURIComponent(file.name)}`,
+    file,
+    csrf,
+  );
+}
+
+/** One PNG frame of a shared tab, with the page's address as the person confirmed it. */
+export function uploadPageCapture(
+  id: number,
+  image: Blob,
+  page: { url: string; title: string },
+  csrf: string,
+): Promise<EvidenceItem> {
+  const query = new URLSearchParams({ page_url: page.url, page_title: page.title });
+  return putRaw(`${ITEMS}/${String(id)}/capture?${query.toString()}`, image, csrf);
 }
 
 export function fileHref(id: number): string {
