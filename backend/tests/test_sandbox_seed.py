@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 from test_settings_store import write_key
 
 from baluarte import sandbox
+from baluarte.controls import reviews
 from baluarte.db.models import (
     AuditEvent,
     ChangeRecord,
@@ -20,6 +21,7 @@ from baluarte.db.models import (
     EvidenceItem,
     Finding,
     GitLabProject,
+    OwnControl,
     PeriodClose,
     Person,
     PlanBudget,
@@ -94,6 +96,16 @@ def test_the_seed_tells_a_whole_governance_story(sandbox_db: Engine) -> None:
             == 1
         )
         assert db.scalars(select(TemplateChangeSet.state)).all() == ["proposed"]
+        # Control reviews (M28.5): CM-01 missed its last quarter, AC-03's owner reports a problem.
+        keys = dict(db.execute(select(OwnControl.key, OwnControl.id)).all())
+        cm01 = reviews.standing(db, keys["CM-01"], seeded.due_today)
+        ac03 = reviews.standing(db, keys["AC-03"], seeded.due_today)
+        assert cm01.unit == "quarterly" and len(cm01.overdue) == 1 and cm01.problem is None
+        assert len(cm01.reviews) >= 2 and cm01.due is not None
+        assert any(r.created_at.date() > r.period_end for r in cm01.reviews)
+        assert ac03.unit == "monthly" and ac03.overdue == [] and ac03.problem is not None
+        hr02 = reviews.standing(db, keys["HR-02"], seeded.due_today)
+        assert hr02.accountable_user_id is None and hr02.periods == []  # no one to ask
         # Decisions were made by the personas, through the API.
         actors = set(
             db.scalars(select(AuditEvent.actor).where(AuditEvent.action.like("%approved%")))

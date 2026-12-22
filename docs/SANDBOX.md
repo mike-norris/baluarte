@@ -54,7 +54,7 @@ After the sandbox, M20 releases v0.2.0.
   - The rule engine evaluates them, so findings, history and evidence are real results.
   - Time goes through submission and approval, costs through calculation and closing, and reports read them as they would in a live deployment.
 - **Covering every area:**
-  - **Governance:** groups and repositories on both providers; a baseline with passing and failing rules; findings with owners, deadlines and an overdue one; exceptions, one near expiry; change evidence with merge requests, deployments, a rollback and an incident; register issues mapped to controls; evidence items under review; assessments; templates with drift and a proposed change set (never applied).
+  - **Governance:** groups and repositories on both providers; a baseline with passing and failing rules; findings with owners, deadlines and an overdue one; exceptions, one near expiry; change evidence with merge requests, deployments, a rollback and an incident; register issues mapped to controls; evidence items under review; assessments; control reviews with past quarters and months, one missed quarter and one owner reporting a problem (M28.5); templates with drift and a proposed change set (never applied).
   - **People and money:** about a dozen people in two departments and three teams; three months of timesheets, one correction; rates in two currencies with exchange rates; CapEx and OpEx classifications; the oldest month closed with an adjustment after closing; a portfolio with initiatives, links, risks, budgets and capacity.
 
 ## Compliance manager walk-through (M27.6)
@@ -69,6 +69,18 @@ Sign in as **Jordan Ellis**, the compliance manager, who holds the administrator
 6. **Audit → Evidence items:** add **A snapshot of a project's settings** and **A picture of a browser tab** for the control. The tab picker is the browser's own; nothing is uploaded until you confirm the page's address.
 
 **Collect again** only reads the fictional providers in the API's own process; nothing leaves the sandbox. Only sent changes are made: a request saved but not sent, or a change nobody was asked for, stays as it is.
+
+## Control reviews walk-through (M28.5)
+
+The seed writes CM-01 and AC-03 as approved about nine months ago, with their past reviews, so the schedule has a history ([CONTROL_REVIEWS.md](CONTROL_REVIEWS.md)). Alex Rivera reviews CM-01 every quarter; they reviewed each past quarter (the first a week late) except the last, which is missed. Morgan Lee reviews AC-03 every month; their latest review says it does not work. HR-02 has no one to ask.
+
+1. As **Jordan Ellis**, Home → **Compliance**: the **Control reviews** card lists AC-03 (owner reports a problem), CM-01 (1 review missed) and HR-02 (no one to ask). **Audit → Control reviews** shows the same, with each control's accountable person and latest review.
+2. **Our controls → HR-02 → Change:** choose an **Accountable person**. HR-02 now shows when its review is due.
+3. As **Alex Rivera**, **Inbox**: "Review CM-01" is overdue. Open it, **Review this control**, choose the missed quarter, **Yes, it works**, tick an evidence item if one is listed, and **Record review**. The quarter reads reviewed, late, and the current quarter's due date has not moved; the Inbox task now points at the current quarter.
+4. As **Jordan Ellis**, **Audit → Evidence calendar**: the next 90 days of reviews, evidence going stale and exceptions ending. **Export CSV** downloads it.
+5. **Audit → Evidence gaps → Our controls**: a missed review shows as missing evidence for its period.
+
+With notifications on (Settings → Notifications, **Control reviews**, and an email server), the accountable person is emailed once when a review is due and once when it is overdue. The sandbox sends nothing unless you configure a server.
 
 ## One command (M20.4)
 
