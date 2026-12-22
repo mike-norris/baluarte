@@ -58,14 +58,17 @@ banner=$(json 'd["banner"]' <<<"$sandbox")
 [[ $banner == Sandbox:* ]] || fail "banner: $banner"
 echo "ok  banner: $banner"
 
+# Signing in every persona in a row can pass nginx's sign-in rate limit; curl waits and retries a 429.
+retry=(--retry 5 --retry-delay 1)
+
 sign_in() {
   rm -f "$jar"
-  curl -fsS -c "$jar" -o /dev/null -X POST "$base/api/v1/auth/sandbox/sign-in" \
+  curl -fsS "${retry[@]}" -c "$jar" -o /dev/null -X POST "$base/api/v1/auth/sandbox/sign-in" \
     -H 'X-Baluarte-Sandbox: 1' -H 'Content-Type: application/json' -d "{\"persona\":\"$1\"}" ||
     fail "$1 could not sign in"
-  csrf=$(curl -fsS -b "$jar" "$base/api/v1/auth/me" | json 'd["csrf_token"]')
+  csrf=$(curl -fsS "${retry[@]}" -b "$jar" "$base/api/v1/auth/me" | json 'd["csrf_token"]')
 }
-get() { curl -fsS -b "$jar" "$base/api/v1$1"; }
+get() { curl -fsS "${retry[@]}" -b "$jar" "$base/api/v1$1"; }
 
 personas=$(json '" ".join(p["key"] for p in d["personas"])' <<<"$sandbox")
 [[ -n $personas ]] || fail "no personas offered"
