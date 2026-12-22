@@ -173,17 +173,28 @@ jobs:
           persist-credentials: false
       - uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.1.0
       - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+      - uses: oras-project/setup-oras@7aaaa39a92a58d993bf61fb110ec1fe52ce4b965 # v2.0.5
+        with:
+          version: 1.5.0
       - name: Package, push and sign
         env:
           VERSION: ${{ needs.check.outputs.version }}
           TOKEN: ${{ secrets.GITHUB_TOKEN }}
           ACTOR: ${{ github.actor }}
         run: |
+          set -o pipefail
           helm lint --strict deploy/helm/baluarte -f deploy/helm/baluarte/ci/dev-database-values.yaml
           helm package deploy/helm/baluarte --version "$VERSION" --app-version "$VERSION" -d dist
-          echo "$TOKEN" | helm registry login ghcr.io --username "$ACTOR" --password-stdin
-          pushed=$(helm push "dist/baluarte-$VERSION.tgz" "oci://$REGISTRY/charts" 2>&1 | tee /dev/stderr)
-          digest=$(printf '%s\n' "$pushed" | sed -n 's/^Digest: //p')
+          # Pushed with ORAS as Helm lays a chart out in OCI, so helm pull and install read it as
+          # usual. ORAS puts the manifest under its tag in one request; GHCR refused Helm 4's
+          # separate tag request when v0.6.0 was published.
+          helm show chart "dist/baluarte-$VERSION.tgz" | yq -o=json -I=0 > chart-config.json
+          echo "$TOKEN" | oras login ghcr.io --username "$ACTOR" --password-stdin
+          digest=$(cd dist && oras push "$REGISTRY/charts/baluarte:$VERSION" \
+            --config ../chart-config.json:application/vnd.cncf.helm.config.v1+json \
+            "baluarte-$VERSION.tgz:application/vnd.cncf.helm.chart.content.v1.tar+gzip" \
+            --format go-template='{{.digest}}')
+          test -n "$digest"
           echo "$TOKEN" | cosign login ghcr.io --username "$ACTOR" --password-stdin
           cosign sign --yes "$REGISTRY/charts/baluarte@$digest"
           (cd dist && sha256sum "baluarte-$VERSION.tgz" > SHA256SUMS)
