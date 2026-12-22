@@ -19,6 +19,7 @@ from baluarte.api.v1 import (
     classifications,
     compliance,
     connections,
+    control_reviews,
     controls,
     costs,
     evaluations,
@@ -134,6 +135,7 @@ protected.include_router(remediation.router)
 protected.include_router(compliance.router)
 protected.include_router(controls.router)
 protected.include_router(own_controls.router)
+protected.include_router(control_reviews.router)
 protected.include_router(frameworks.router)
 protected.include_router(evidence_items.router)
 protected.include_router(assessments.router)

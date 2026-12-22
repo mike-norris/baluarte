@@ -5516,6 +5516,50 @@ class OwnControlVersion(Base):
     created_at: Mapped[datetime] = utc_now()
 
 
+OWN_CONTROL_REVIEW_OUTCOMES = ("works", "does_not_work")
+MAX_OWN_CONTROL_REVIEW_NOTE = 2000
+
+
+class OwnControlReview(Base):
+    """The accountable person's review of an own control for one period of its schedule (M28.2,
+    ADR-0031), with the control's version in force. Append-only (a trigger); user IDs are
+    recorded values, not foreign keys."""
+
+    __tablename__ = "own_control_review"
+    __table_args__ = (
+        Index("ix_own_control_review_control", "control_id", "period_start"),
+        one_of("outcome", OWN_CONTROL_REVIEW_OUTCOMES),
+        CheckConstraint("period_start <= period_end", name="period_order"),
+        CheckConstraint(
+            f"note IS NULL OR length(note) BETWEEN 1 AND {MAX_OWN_CONTROL_REVIEW_NOTE}",
+            name="note_length",
+        ),
+        CheckConstraint("outcome = 'works' OR note IS NOT NULL", name="problem_has_note"),
+    )
+
+    id: Mapped[int] = pk()
+    control_id: Mapped[int] = mapped_column(ForeignKey("own_control.id"))
+    own_control_version_id: Mapped[int] = mapped_column(ForeignKey("own_control_version.id"))
+    period_start: Mapped[date] = mapped_column(Date)
+    period_end: Mapped[date] = mapped_column(Date)
+    outcome: Mapped[str] = mapped_column(Text)
+    note: Mapped[str | None] = mapped_column(Text)
+    reviewed_by: Mapped[str] = mapped_column(Text)
+    reviewed_by_user_id: Mapped[int | None] = mapped_column(BigInteger)
+    created_at: Mapped[datetime] = utc_now()
+
+
+class OwnControlReviewEvidence(Base):
+    """An evidence item a review cites (M28.2); written with the review and never changed."""
+
+    __tablename__ = "own_control_review_evidence"
+    __table_args__ = (UniqueConstraint("review_id", "evidence_item_id"),)
+
+    id: Mapped[int] = pk()
+    review_id: Mapped[int] = mapped_column(ForeignKey("own_control_review.id"))
+    evidence_item_id: Mapped[int] = mapped_column(ForeignKey("evidence_item.id"), index=True)
+
+
 class EvidenceItemOwnControl(Base):
     """An own control an evidence item supports, with the control's version in force when it was
     linked (M27.3). Added or removed only while the item is a draft (a trigger)."""
