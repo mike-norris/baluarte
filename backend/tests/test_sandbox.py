@@ -125,6 +125,7 @@ def test_personas_sign_in_only_in_the_sandbox(migrated_engine: Engine, sandbox_o
     listed = api.get("/api/v1/auth/sandbox").json()
     assert listed["environment"] == "sandbox" and listed["banner"]
     assert {p["key"]: p["roles"] for p in listed["personas"]} == {
+        "jordan": ["admin"],
         "alex": ["admin"],
         "morgan": ["manager"],
         "fran": ["finance"],
@@ -153,7 +154,7 @@ def test_personas_sign_in_only_in_the_sandbox(migrated_engine: Engine, sandbox_o
     with Session(migrated_engine) as db:
         logins = db.scalars(select(AuditEvent).where(AuditEvent.action == "auth.login")).all()
     assert [e.details["sandbox_persona"] for e in logins] == ["fran", "sam"]
-    assert len(PERSONAS) == 6
+    assert len(PERSONAS) == 7
 
 
 @pytest.mark.db

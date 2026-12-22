@@ -29,6 +29,13 @@ class Persona:
 
 PERSONAS: tuple[Persona, ...] = (
     Persona(
+        "jordan",
+        "Jordan Ellis",
+        "Compliance manager",
+        frozenset({Role.ADMIN}),
+        "Our controls, baselines, changes to request and evidence; holds the administrator role.",
+    ),
+    Persona(
         "alex",
         "Alex Rivera",
         "Platform administrator",

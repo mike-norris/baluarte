@@ -9,6 +9,10 @@ the API or the database schema; the release notes say how to upgrade.
 
 ### Added
 
+- **The compliance officer's Home** (M27.6): administrators now open on **Compliance**: how many
+  of the organization's own controls are met, those that are not, the changes still to ask for,
+  most severe first, and the requests already sent or done. The sandbox adds Jordan Ellis, a
+  compliance manager who holds the administrator role.
 - **Evidence snapshots** (M27.5): in **Evidence items**, save a snapshot of a project's settings
   as evidence: a PDF of every setting exactly as the provider's API last reported it, with when
   each was read and its SHA-256 digest, traced to the stored observations and reviewed like any

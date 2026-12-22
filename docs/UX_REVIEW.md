@@ -61,6 +61,7 @@ Sign-in lands on **Home**, built around the person's job. The sandbox personas m
 | Auditor | **Audit readiness**: one meter per framework (controls met, evidence fresh, assessments approved), gaps listed with actions | "Are we ready, and what is left?" |
 | Finance | **Month close**: this period's status, unapproved classifications, rate gaps, "Close the month" | "Can I close?" |
 | Administrator | **System health**: connections, collection age, backups, MFA, setup checklist | "Is Baluarte itself OK?" |
+| Administrator as compliance officer (M27.6, the administrator's first home) | **Compliance**: the organization's own controls met and not met, changes still to ask for, requests sent and done | "Are our controls met, and what do I ask for next?" |
 
 People with several roles get tabs across the top of Home, in the order of their roles. The
 current posture dashboard becomes **Posture**, one click away, not the front door.

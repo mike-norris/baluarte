@@ -4,6 +4,7 @@ import { useAuth } from "../auth/context";
 import { SinceLastVisit } from "../home/Habits";
 import {
   AuditReadiness,
+  Compliance,
   FixQueue,
   MonthClose,
   MyWeek,
@@ -15,6 +16,7 @@ import { PageHeader } from "../ui/PageHeader";
 
 const bodies: Record<HomeView, () => React.JSX.Element> = {
   week: MyWeek,
+  compliance: Compliance,
   team: TeamPulse,
   fix: FixQueue,
   audit: AuditReadiness,

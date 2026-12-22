@@ -1,5 +1,5 @@
 /** One home per job (docs/UX_REVIEW.md); a person with several roles gets several. */
-export type HomeView = "week" | "team" | "fix" | "audit" | "close" | "health";
+export type HomeView = "week" | "compliance" | "team" | "fix" | "audit" | "close" | "health";
 
 interface ViewInfo {
   id: HomeView;
@@ -12,6 +12,12 @@ interface ViewInfo {
 
 export const homeViews: readonly ViewInfo[] = [
   { id: "week", label: "My week", question: "Is my time in?", roles: null },
+  {
+    id: "compliance",
+    label: "Compliance",
+    question: "Are our controls met, and what do I ask for next?",
+    roles: ["admin"],
+  },
   {
     id: "team",
     label: "Team pulse",
@@ -59,6 +65,10 @@ export function weekStart(day: Date): string {
 
 const SEVERITY_RANK: Record<string, number> = { critical: 0, high: 1, medium: 2, low: 3 };
 
+function severityRank(severity: string): number {
+  return SEVERITY_RANK[severity] ?? 4;
+}
+
 interface Rankable {
   id: number;
   severity: string;
@@ -71,8 +81,18 @@ export function rankFindings<T extends Rankable>(findings: readonly T[]): T[] {
   return [...findings].sort(
     (a, b) =>
       Number(Boolean(b.overdue)) - Number(Boolean(a.overdue)) ||
-      (SEVERITY_RANK[a.severity] ?? 4) - (SEVERITY_RANK[b.severity] ?? 4) ||
+      severityRank(a.severity) - severityRank(b.severity) ||
       (a.due_on ?? "9999").localeCompare(b.due_on ?? "9999") ||
       a.id - b.id,
+  );
+}
+
+/** Most severe first, then the change that clears the most findings. */
+export function rankRequests<T extends { severity: string; finding_count: number }>(
+  requests: readonly T[],
+): T[] {
+  return [...requests].sort(
+    (a, b) =>
+      severityRank(a.severity) - severityRank(b.severity) || b.finding_count - a.finding_count,
   );
 }

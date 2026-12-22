@@ -221,6 +221,11 @@ export const helpTopics: readonly HelpTopic[] = [
           head={["Person", "Role", "Try"]}
           rows={[
             [
+              "Jordan Ellis",
+              "Compliance manager (administrator)",
+              "The Compliance home: our controls, the changes to ask for and requests sent; evidence snapshots and page captures.",
+            ],
+            [
               "Alex Rivera",
               "Administrator",
               "Baselines, templates and the change set waiting for approval; people and settings.",
