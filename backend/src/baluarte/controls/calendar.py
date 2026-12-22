@@ -115,15 +115,13 @@ def _record_entries(db: Session, today: date, until: date) -> list[Entry]:
             continue
         if version.review_by is None or version.review_by > until:
             continue
-        kind: Kind = "met_outside" if version.status_kind == "manual" else "out_of_scope"
         found.append(
-            Entry(
-                kind=kind,
-                on=version.review_by,
-                title=f"{owned.key}: {version.name}",
-                detail=_record_detail(kind),
-                path=f"/own-controls/{owned.id}",
-                overdue=version.review_by < today,
+            _record_entry(
+                version.status_kind == "manual",
+                version.review_by,
+                f"{owned.key}: {version.name}",
+                f"/own-controls/{owned.id}",
+                today,
             )
         )
     changes = db.scalars(
@@ -137,23 +135,28 @@ def _record_entries(db: Session, today: date, until: date) -> list[Entry]:
     for change in changes:
         if change.review_by is None:
             continue
-        kind = "met_outside" if change.kind == "manual" else "out_of_scope"
         found.append(
-            Entry(
-                kind=kind,
-                on=change.review_by,
-                title=f"{change.framework} {change.control_id}",
-                detail=_record_detail(kind),
-                path=f"/controls/{change.framework}/{change.control_id}",
-                overdue=change.review_by < today,
+            _record_entry(
+                change.kind == "manual",
+                change.review_by,
+                f"{change.framework} {change.control_id}",
+                f"/controls/{change.framework}/{change.control_id}",
+                today,
             )
         )
     return found
 
 
-def _record_detail(kind: Kind) -> str:
-    what = "Met outside Baluarte" if kind == "met_outside" else "Out of scope"
-    return f"{what}; review the record by then"
+def _record_entry(met_outside: bool, on: date, title: str, path: str, today: date) -> Entry:
+    what = "Met outside Baluarte" if met_outside else "Out of scope"
+    return Entry(
+        kind="met_outside" if met_outside else "out_of_scope",
+        on=on,
+        title=title,
+        detail=f"{what}; review the record by then",
+        path=path,
+        overdue=on < today,
+    )
 
 
 def _exception_entries(db: Session, today: date, until: date, compliance: bool) -> list[Entry]:
@@ -169,15 +172,13 @@ def _exception_entries(db: Session, today: date, until: date, compliance: bool) 
             PolicyException.expires_at < end,
         )
     ).all()
-    for row, path in policies:
+    for policy, project in policies:
         found.append(
-            Entry(
-                kind="exception",
-                on=row.expires_at.astimezone(UTC).date(),
-                title=f"Policy exception: {row.rule_id}",
-                detail=f"On {path}; ends then",
-                path=f"/exceptions/{row.id}",
-                overdue=False,
+            _exception_entry(
+                policy.expires_at.astimezone(UTC).date(),
+                f"Policy exception: {policy.rule_id}",
+                f"On {project}",
+                f"/exceptions/{policy.id}",
             )
         )
     templates = db.execute(
@@ -189,15 +190,13 @@ def _exception_entries(db: Session, today: date, until: date, compliance: bool) 
             TemplateException.expires_at < end,
         )
     ).all()
-    for template, path in templates:
+    for template, project in templates:
         found.append(
-            Entry(
-                kind="exception",
-                on=template.expires_at.astimezone(UTC).date(),
-                title=f"Template exception: {template.setting}",
-                detail=f"On {path}; ends then",
-                path="/templates",
-                overdue=False,
+            _exception_entry(
+                template.expires_at.astimezone(UTC).date(),
+                f"Template exception: {template.setting}",
+                f"On {project}",
+                "/templates",
             )
         )
     if compliance:
@@ -209,16 +208,19 @@ def _exception_entries(db: Session, today: date, until: date, compliance: bool) 
             )
         ):
             found.append(
-                Entry(
-                    kind="exception",
-                    on=exception.expires_on,
-                    title=f"Operating profile exception: {exception.control_id}",
-                    detail="Ends then",
-                    path="/own-security",
-                    overdue=False,
+                _exception_entry(
+                    exception.expires_on,
+                    f"Operating profile exception: {exception.control_id}",
+                    "",
+                    "/own-security",
                 )
             )
     return found
+
+
+def _exception_entry(on: date, title: str, where: str, path: str) -> Entry:
+    detail = f"{where}; ends then" if where else "Ends then"
+    return Entry(kind="exception", on=on, title=title, detail=detail, path=path, overdue=False)
 
 
 def entries(db: Session, today: date, days: int, seen: Visible) -> list[Entry]:

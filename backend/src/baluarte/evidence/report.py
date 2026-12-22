@@ -58,6 +58,7 @@ from baluarte.db.models import (
     PolicyException,
 )
 from baluarte.evidence.export import _ts
+from baluarte.evidence.gaps import ended_reviews
 from baluarte.evidence.package import MAX_GROUPS, PackageRequest, SampleRequest, check_period
 from baluarte.integrations.gitlab import freshness as collection_freshness
 from baluarte.logs import redact_value
@@ -249,7 +250,7 @@ def _reviews_text(found: reviews.Standing, first: date, last: date, day: date) -
     """The control's scheduled reviews whose period ended between ``first`` and ``last``."""
     if found.unit is None:
         return "Not scheduled"
-    ended = [s for s in found.periods if first <= s.period.end <= last and s.period.end < day]
+    ended = ended_reviews(found, first, last, day)
     if not ended:
         return "None due"
     done = sum(1 for s in ended if s.state == "reviewed")

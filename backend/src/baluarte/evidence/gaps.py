@@ -216,29 +216,31 @@ def _judge(
         )
 
 
+def ended_reviews(
+    found: reviews.Standing, first: date, last: date, day: date
+) -> list[reviews.PeriodStatus]:
+    """The scheduled review periods that ended between ``first`` and ``last``, before ``day``."""
+    return [s for s in found.periods if first <= s.period.end <= last and s.period.end < day]
+
+
 def _judge_reviews(
     entry: ControlGaps, found: reviews.Standing, period_start: date, period_end: date, day: date
 ) -> None:
     """A missed review is missing evidence for its period (ADR-0031)."""
-    ended = [
-        status
-        for status in found.periods
-        if period_start <= status.period.end <= period_end and status.period.end < day
-    ]
+    ended = ended_reviews(found, period_start, period_end, day)
     entry.reviews_due = len(ended)
     entry.reviews_missed = sum(1 for status in ended if status.state == "overdue")
-    if entry.reviews_missed:
-        if "missing" not in entry.gaps:
-            entry.gaps.insert(0, "missing")
-            entry.reasons.insert(0, "")
-        at = entry.gaps.index("missing")
-        missed = (
-            "1 scheduled review was"
-            if entry.reviews_missed == 1
-            else (f"{entry.reviews_missed} scheduled reviews were")
-        )
-        reason = f"{missed} missed in the period"
-        entry.reasons[at] = f"{entry.reasons[at]}; {reason}" if entry.reasons[at] else reason
+    if not entry.reviews_missed:
+        return
+    if "missing" not in entry.gaps:
+        entry.gaps.insert(0, "missing")
+        entry.reasons.insert(0, "")
+    at = entry.gaps.index("missing")
+    if entry.reviews_missed == 1:
+        reason = "1 scheduled review was missed in the period"
+    else:
+        reason = f"{entry.reviews_missed} scheduled reviews were missed in the period"
+    entry.reasons[at] = f"{entry.reasons[at]}; {reason}" if entry.reasons[at] else reason
 
 
 def report(
