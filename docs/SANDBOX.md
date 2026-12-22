@@ -7,7 +7,7 @@ The sandbox is a separate Baluarte environment filled with fictional data, for t
 The rules for the sandbox:
 - **Separate:** it runs as its own deployment with its own database. Sandbox data never sits in a live database, and a live database never runs in sandbox mode.
 - **Labelled:** every page, export, manifest and report says it comes from the sandbox.
-- **Closed:** it makes no outbound calls. Provider connections, collection, provider writes, notifications, audit shipping, incoming webhooks and evidence link checks are refused.
+- **Closed:** it makes no outbound calls. Provider connections, provider writes, notifications, audit shipping, incoming webhooks and evidence link checks are refused. Collection reads only the in-process fictional providers.
 - **Real behaviour:** the data is fictional, but findings, costs and reports come from the same code that produces them in a live deployment, not from stored results.
 
 After the sandbox, M20 releases v0.2.0.
@@ -30,7 +30,7 @@ After the sandbox, M20 releases v0.2.0.
   - The sandbox seed turns a database into `sandbox` only while it holds no users, connections, people or audit events other than the seed's own. A database trigger then refuses any change to the row.
   - The API and worker refuse to start when the switch and the mark disagree: sandbox mode on a live database, or live mode on a sandbox database.
 - **Refused in the sandbox:**
-  - adding, changing or testing a connection, and every collection job that would call a provider;
+  - adding, changing or testing a connection, and every collection job that would call a provider. Collection jobs run against the in-process fictional GitLab and GitHub instead, started by **Collect again** on Changes to request (M27.6);
   - provider writes of every kind (labels, issues, remediation, templates), whatever the write switches say, with one exception: a change request opened as a GitLab or GitHub issue is answered by the in-process fictional provider, with a made-up issue link, so nothing leaves the sandbox ([CHANGES_TO_REQUEST.md](CHANGES_TO_REQUEST.md#gitlab-issues));
   - notifications (recorded as not sent, with the reason), audit shipping, incoming webhooks (`404`) and evidence link checks;
   - OIDC and local-account sign-in.
@@ -56,6 +56,19 @@ After the sandbox, M20 releases v0.2.0.
 - **Covering every area:**
   - **Governance:** groups and repositories on both providers; a baseline with passing and failing rules; findings with owners, deadlines and an overdue one; exceptions, one near expiry; change evidence with merge requests, deployments, a rollback and an incident; register issues mapped to controls; evidence items under review; assessments; templates with drift and a proposed change set (never applied).
   - **People and money:** about a dozen people in two departments and three teams; three months of timesheets, one correction; rates in two currencies with exchange rates; CapEx and OpEx classifications; the oldest month closed with an adjustment after closing; a portfolio with initiatives, links, risks, budgets and capacity.
+
+## Compliance manager walk-through (M27.6)
+
+Sign in as **Jordan Ellis**, the compliance manager, who holds the administrator role. Home opens on **Compliance**: our controls met and not met, the changes to ask for and the requests sent. Nothing below needs a rule ID or YAML.
+
+1. **Our controls → Add a control:** give it an ID and a name, choose the rules that decide it (for example "Default branch protected") and the framework controls it maps to (for example SOC 2 CC8.1). It is met when every result of its rules passes.
+2. **Governance → the baseline → Edit:** add a rule with the form (for example **Add rule: access token lifetime**), read it under **In plain words**, check **Preview on current data**, and save the draft.
+3. **Fix → Changes to request:** **Save as request** on each change. Each says what to change, who makes it and where.
+4. Send one with **Open as GitLab issue** (the fictional GitLab answers with a made-up link) and another with **Copy as text → Copy and mark sent**.
+5. **Collect again** at the bottom of the page: the fictional providers act as if the people asked made each sent change. Within a minute the sent requests read as done, and Home lists them.
+6. **Audit → Evidence items:** add **A snapshot of a project's settings** and **A picture of a browser tab** for the control. The tab picker is the browser's own; nothing is uploaded until you confirm the page's address.
+
+**Collect again** only reads the fictional providers in the API's own process; nothing leaves the sandbox. Only sent changes are made: a request saved but not sent, or a change nobody was asked for, stays as it is.
 
 ## One command (M20.4)
 

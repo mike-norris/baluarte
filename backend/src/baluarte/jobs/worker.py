@@ -219,10 +219,12 @@ def main(argv: list[str] | None = None) -> int:
         return 2
 
     if sandbox:
-        # Fictional data: no collection, shipping or notifications, and nothing leaves the
-        # process (docs/SANDBOX.md).
+        # Fictional data: collection reads the in-process fictional providers; no shipping or
+        # notifications, and nothing leaves the process (docs/SANDBOX.md).
         install_outbound_guard()
-        handlers: Mapping[str, Handler] = for_sandbox(HANDLERS)
+        from baluarte.sandbox import collect
+
+        handlers: Mapping[str, Handler] = for_sandbox(HANDLERS) | collect.handlers()
         tick = ticks(CollectionHealth(engine), RetentionSchedule(engine))
     else:
         handlers = HANDLERS

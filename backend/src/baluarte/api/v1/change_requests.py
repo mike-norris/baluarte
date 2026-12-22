@@ -15,7 +15,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from baluarte import change_request_issues, change_requests, remedies
+from baluarte import audit, change_request_issues, change_requests, remedies
 from baluarte.api.v1.connections import github_transport
 from baluarte.api.v1.gitlab import gitlab_transport
 from baluarte.auth.dependencies import Principal, database, require
@@ -32,6 +32,7 @@ from baluarte.evidence.export import cell
 from baluarte.notifications.messages import public_url
 from baluarte.policy import exceptions
 from baluarte.policy.exceptions import ExceptionConflict, Requested
+from baluarte.sandbox import SANDBOX_ENVIRONMENT, collect, database_environment, sandbox_mode
 from baluarte.users import display_names
 from baluarte.workspaces import current_connection_id, current_settings
 
@@ -627,3 +628,37 @@ def request_exceptions(
         requested.append(exception.id)
     db.commit()
     return ExceptionsOut(requested=requested, skipped=skipped)
+
+
+class SandboxCollectOut(BaseModel):
+    job_ids: list[int]
+
+
+@router.post(
+    "/change-requests/sandbox-collect",
+    status_code=status.HTTP_202_ACCEPTED,
+    response_model=SandboxCollectOut,
+    summary="Collect again (sandbox only)",
+    description="Queues collection from the sandbox's fictional GitLab and GitHub, read as if "
+    "the people asked made each sent change; evaluation follows and marks the requests whose "
+    "findings resolve done. Requests within the same minute share the jobs. Answers 404 "
+    "outside the sandbox. Requires the `X-CSRF-Token` header.",
+    responses={404: {"description": "Not the sandbox"}},
+)
+def sandbox_collect(
+    principal: Annotated[Principal, Depends(require(Permission.REMEDIATION_PLAN))],
+    db: Annotated[Session, Depends(database)],
+) -> SandboxCollectOut:
+    if not sandbox_mode() or database_environment(db) != SANDBOX_ENVIRONMENT:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Not Found")
+    job_ids = collect.collect(db, datetime.now(UTC).strftime("%Y%m%dT%H%M"))
+    audit.record(
+        db,
+        actor=principal.actor,
+        action="sandbox.collect_requested",
+        resource_type="change_request",
+        resource_id="sandbox",
+        details={"job_ids": job_ids},
+    )
+    db.commit()
+    return SandboxCollectOut(job_ids=job_ids)

@@ -456,6 +456,7 @@ class FictionalGitLab:
     def __init__(self, now: datetime) -> None:
         self.now = now
         self.projects = {p.gitlab_id: p for p in gitlab_projects()}
+        self.groups = [dict(group) for group in GROUPS]
         self.unanswered: list[str] = []
         self._logs: list[dict[str, Any]] | None = None
 
@@ -792,9 +793,9 @@ class FictionalGitLab:
         if path in ("/license", "/application/settings", "/application/statistics"):
             return _json({"message": "403 Forbidden"}, 403)
         if path == "/groups":
-            return _json([self.group(g) for g in GROUPS])
+            return _json([self.group(g) for g in self.groups])
         if found := re.fullmatch(r"/groups/(\d+)", path):
-            group = next((g for g in GROUPS if g["id"] == int(found[1])), None)
+            group = next((g for g in self.groups if g["id"] == int(found[1])), None)
             return _json(self.group(group)) if group else None
         if re.fullmatch(r"/groups/\d+/(labels|protected_environments)", path):
             return _json([])
