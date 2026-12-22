@@ -6,7 +6,7 @@ This page records where Baluarte stands against that goal, the constraints that 
 
 ## Where Baluarte stands
 
-Released as v0.5.0, which delivers milestones M11 to M26 and finishes M26's page-by-page work. Everything below works today in one deployment, with **several workspaces**, each with **several GitLab and GitHub.com connections**. A sandbox shows all of it on fictional data ([SANDBOX.md](SANDBOX.md)).
+Released as v0.6.0, which delivers milestones M11 to M27: M27 builds Baluarte for the compliance officer, with the organization's own controls, baselines in plain language, changes to request, evidence snapshots and page capture. Everything below works today in one deployment, with **several workspaces**, each with **several GitLab and GitHub.com connections**. A sandbox shows all of it on fictional data ([SANDBOX.md](SANDBOX.md)).
 
 | Area | Works today | Partial | Missing |
 |---|---|---|---|
@@ -60,7 +60,7 @@ Made to keep the work moving; each is revisited in the milestone that depends on
 | M8 Consistency | Label taxonomy, drift, applied label plans ([ADR-0009](architecture/ADR-0009-label-writes.md)) |
 | M9 Manager space | Manager role, results by group or tag, trends, time tracking, tags ([ADR-0010](architecture/ADR-0010-time-tracking-personal-data.md)) |
 | M10 Notifications | Email and chat webhook, once each, off by default ([NOTIFICATIONS.md](NOTIFICATIONS.md)) |
-| Releases | v0.1.0 and v0.1.1; v0.2.0 (M11 to M20); v0.3.0 (M21 to M24); v0.4.0 (M25 and M26); v0.5.0 (M26 page by page, icons and phones) |
+| Releases | v0.1.0 and v0.1.1; v0.2.0 (M11 to M20); v0.3.0 (M21 to M24); v0.4.0 (M25 and M26); v0.5.0 (M26 page by page, icons and phones); v0.6.0 (M27, the compliance officer's platform) |
 
 ## Next
 
@@ -280,7 +280,7 @@ Acceptance: each sandbox persona's top tasks take fewer clicks and less time tha
 
 ### M27 — The compliance officer's platform
 
-Decided 2026-12-18 ([ADR-0030](architecture/ADR-0030-compliance-officer-platform.md)). Baluarte is built for a Risk and Compliance Officer or Manager, who is its administrator and usually not technical. This milestone makes their work possible without reading rule IDs or YAML, and is the next release (v0.6.0).
+Decided 2026-12-18 ([ADR-0030](architecture/ADR-0030-compliance-officer-platform.md)). Baluarte is built for a Risk and Compliance Officer or Manager, who is its administrator and usually not technical. This milestone makes their work possible without reading rule IDs or YAML. Done, released as v0.6.0.
 
 - The administrator's Home, navigation and words built for the compliance officer; a sandbox persona for them.
 - The organization's own controls: their IDs and names, mapped to framework controls and baseline rules, versioned, imported from a spreadsheet, and used in posture, assessments, gaps, reports and exports.
@@ -297,7 +297,7 @@ Decided 2026-12-18 ([ADR-0030](architecture/ADR-0030-compliance-officer-platform
 | M27.5 | Evidence snapshots and page capture attached to evidence items and controls |
 | M27.6 | The compliance officer's Home and wording across Home, Posture, Findings and Evidence; sandbox persona, help and walk-through; acceptance |
 
-Acceptance: in the sandbox, the compliance officer persona, without reading a rule ID or YAML, adds their own control mapped to a framework control and a rule, adds a rule to a baseline through the form, turns every open finding into change requests addressed to the right people, sends one as a GitLab issue (switch on) and one as text, sees requests marked done after the next collection, and attaches a snapshot and a page capture to the control as evidence.
+Acceptance: in the sandbox, the compliance officer persona, without reading a rule ID or YAML, adds their own control mapped to a framework control and a rule, adds a rule to a baseline through the form, turns every open finding into change requests addressed to the right people, sends one as a GitLab issue (switch on) and one as text, sees requests marked done after the next collection, and attaches a snapshot and a page capture to the control as evidence. Met 2026-12-22 in a throwaway sandbox as the compliance manager persona (PR #344).
 
 Decisions (settled 2026-12-18; see the ADR): the administrator holds connections and compliance alike; the organization's mapping adds to the shipped one, which can be hidden with a reason; mapping changes that alter what counts as met need a second approval; requests go to GitLab issues first, then GitHub issues; findings on a project missing from 3 discoveries close as "project removed"; a page capture can support a control on its own.
 
