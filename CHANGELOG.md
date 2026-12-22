@@ -7,6 +7,39 @@ the API or the database schema; the release notes say how to upgrade.
 
 ## [Unreleased]
 
+## [0.6.0]
+
+M27, the compliance officer's platform
+([ADR-0030](docs/architecture/ADR-0030-compliance-officer-platform.md),
+[roadmap](docs/ROADMAP.md#m27--the-compliance-officers-platform)): Baluarte built for a Risk
+and Compliance Officer who is its administrator and need not read a rule ID or YAML.
+- the organization's own controls, mapped to framework controls and baseline rules, imported
+  from a spreadsheet and used in assessments, gaps, reports and exports;
+- baselines written through a form that says each rule in plain words, with a preview;
+- open findings turned into changes to request, saying who makes each and where, sent as text,
+  an export or a GitLab or GitHub issue, and marked done when the findings pass;
+- evidence snapshots of provider settings and page capture of a browser tab;
+- a Compliance home for administrators, and time entered and submitted for others.
+
+Upgrade with `helm upgrade … --version 0.6.0`, or with `BALUARTE_VERSION=0.6.0` for Compose.
+
+### Upgrading
+
+- **Back up the database first.** Migrations `0078` to `0084` run in the migration Job (Helm) or
+  the `migrate` service (Compose), as usual. They add tables and columns only: change requests
+  (`0079`), the organization's own controls and their evidence and assessments (`0080` to
+  `0082`), time changed by others (`0083`) and evidence captures (`0084`); `0078` adds the
+  "project removed" resolution. Existing evidence is not re-keyed.
+- **New switches, off by default:** `BALUARTE_ISSUE_WRITES` (Helm `gitlab.issueWrites`) lets
+  change requests open GitLab issues with the GitLab write token, and
+  `BALUARTE_GITHUB_ISSUE_WRITES` (Helm `github.issueWrites`) lets them open GitHub issues through
+  the App once its Issues permission is Read and write. Leaving both off changes nothing.
+- **Administrators open on the new Compliance home.** The other homes are one click away, and
+  the last one chosen is remembered.
+- **Page capture** needs the browser's screen sharing: the web image's `Permissions-Policy` now
+  allows `display-capture` for Baluarte itself. A proxy in front that sets its own
+  `Permissions-Policy` must allow it too.
+
 ### Added
 
 - **Collect again in the sandbox** (M27.6): under the saved requests on **Changes to request**,
