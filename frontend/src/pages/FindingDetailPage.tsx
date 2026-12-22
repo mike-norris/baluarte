@@ -39,6 +39,7 @@ import {
 } from "../findings/format";
 import { observedSummary } from "../findings/observed";
 import { OwnerPanel } from "../findings/OwnerPanel";
+import { ruleLabel } from "../findings/RuleName";
 import { ProviderLink } from "../provider/ProviderLink";
 import { formatTime } from "../time";
 import { badgeClass } from "../ui/Badge";
@@ -98,12 +99,13 @@ function Summary({ finding }: { finding: FindingDetail }) {
         <Field term="Latest outcome">
           {`${outcomeLabels[finding.latest_outcome]}: ${outcomeMeaning[finding.latest_outcome]}`}
         </Field>
-        <Field term="Policy">
+        <Field term="Baseline">
           {`${finding.policy.name}, version ${String(finding.policy.version)}`}
           {" (the pinned version evaluated)"}
         </Field>
         <Field term="Rule">
-          {finding.rule_id} <span className="text-secondary">({evaluation.rule_type})</span>
+          {ruleLabel(evaluation.rule_type, finding.rule_id)}{" "}
+          <span className="text-secondary">{`(rule ${finding.rule_id}, type ${evaluation.rule_type})`}</span>
         </Field>
         <Field term="Project">
           <Link to={projectHref(finding.project.gitlab_id)}>{finding.project.path}</Link>{" "}
@@ -525,7 +527,7 @@ export function FindingDetailPage() {
     <section aria-labelledby="page-title">
       <PageHeader
         pretitle={pretitle}
-        title={`${finding.rule_id} on ${finding.project.path}`}
+        title={`${ruleLabel(finding.latest_evaluation.rule_type, finding.rule_id)} on ${finding.project.path}`}
         subtitle={`Finding ${String(finding.id)}`}
         status={
           <span className="d-inline-flex flex-wrap gap-1">

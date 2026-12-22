@@ -158,7 +158,7 @@ describe("past-date view", () => {
 
     await user.click(await screen.findByRole("link", { name: findingsFixture.project.path }));
     expect(
-      await screen.findByRole("heading", { level: 1, name: "project-visibility on platform/api" }),
+      await screen.findByRole("heading", { level: 1, name: "Project visibility on platform/api" }),
     ).toBeInTheDocument();
     expect(router.state.location.pathname).toBe("/findings/5");
     expect(asOfIn(router)).toBe(AS_OF);

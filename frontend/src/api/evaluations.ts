@@ -111,6 +111,8 @@ export interface Finding {
   rule_id: string;
   severity: string;
   state: FindingState;
+  /** The latest result; only its rule type is read from a list. */
+  latest_evaluation?: { rule_type: string };
   resolution: string | null;
   latest_outcome: Outcome;
   first_seen_at: string;

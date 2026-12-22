@@ -98,6 +98,9 @@ export const ruleTypeLabels: Record<string, string> = {
   [PIPELINE_TYPE]: "Changes passed their pipeline",
   [DEPLOYED_TYPE]: "Deployments of reviewed changes",
   [SECURITY_FEATURES_TYPE]: "GitHub security features",
+  "gitlab.labels.consistent": "Labels used consistently",
+  "gitlab.release.follows_practice": "Releases follow the release practice",
+  "gitlab.deployment.triggerer_cannot_approve": "Deployers cannot approve their own deployment",
 };
 
 export function ruleTypeLabel(ruleType: string): string {

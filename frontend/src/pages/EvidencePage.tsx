@@ -444,7 +444,7 @@ export function EvidencePage() {
       <div>
         <PageHeader
           title="Evidence"
-          subtitle="Export findings, evaluations and the observations they judged."
+          subtitle="Download what Baluarte found and the settings it read, for an auditor or a period."
         />
       </div>
       <CollectionNote />

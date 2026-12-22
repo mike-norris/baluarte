@@ -340,7 +340,8 @@ export const navItems: readonly NavItem[] = [
   {
     path: "/evidence-items",
     label: "Evidence items",
-    description: "Files and links people add for controls, reviewed by someone else.",
+    description:
+      "Files, links, settings snapshots and tab pictures for controls, reviewed by someone else.",
     group: "Audit",
     icon: IconPaperclip,
   },
@@ -362,7 +363,8 @@ export const navItems: readonly NavItem[] = [
     path: "/evidence",
     label: "Evidence exports",
     title: "Evidence",
-    description: "Observation history and scoped evidence exports.",
+    description:
+      "Download what Baluarte found and the settings it read, for an auditor or a period.",
     group: "Audit",
     icon: IconFileExport,
   },
