@@ -289,43 +289,9 @@ def templates(acting: Acting, connection: int) -> None:
 
 
 def own_controls(acting: Acting, today: date) -> None:
-    """Tidewater Ledger's own controls, kept by Jordan: two by rules, one met outside Baluarte."""
+    """Tidewater Ledger's control met outside Baluarte, kept by Jordan. CM-01 and AC-03, with
+    their review history, come from ``baluarte.sandbox.control_reviews``."""
     jordan = acting.as_("jordan")
-    jordan.call(
-        "POST",
-        "/own-controls",
-        {
-            "key": "CM-01",
-            "name": "Code changes are reviewed before release",
-            "owner": "Head of Engineering",
-            "accountable_user_id": acting.user_ids["alex"],
-            "frequency": "quarterly",
-            "rule_types": ["gitlab.change.reviewed", "gitlab.branch.default_protected"],
-            "framework_controls": [
-                {"framework": "soc2", "control_id": "CC8.1"},
-                {"framework": "iso27001", "control_id": "A.8.32"},
-            ],
-            "justification": "Our change policy: every change is reviewed and lands through a "
-            "protected default branch.",
-        },
-    )
-    jordan.call(
-        "POST",
-        "/own-controls",
-        {
-            "key": "AC-03",
-            "name": "Source code is visible only to its team",
-            "owner": "Platform lead",
-            "accountable_user_id": acting.user_ids["morgan"],
-            "frequency": "monthly",
-            "rule_types": ["gitlab.project.visibility"],
-            "framework_controls": [
-                {"framework": "soc2", "control_id": "CC6.1"},
-                {"framework": "iso27001", "control_id": "A.8.4"},
-            ],
-            "justification": "Repositories are private or internal unless the CTO approves.",
-        },
-    )
     jordan.call(
         "POST",
         "/own-controls",
