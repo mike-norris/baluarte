@@ -1,6 +1,7 @@
 /** Turns the rows of a spreadsheet of controls into controls to import (M27.3). */
 
 import type { FrameworkId } from "../api/controls";
+import type { UserRef } from "../api/evaluations";
 import {
   fieldsOf,
   frequencies,
@@ -19,6 +20,7 @@ export type Column =
   | "name"
   | "description"
   | "owner"
+  | "accountable"
   | "frequency"
   | "rules"
   | "frameworks"
@@ -33,6 +35,7 @@ export const columnHeadings: Record<Column, string> = {
   name: "Name",
   description: "Description",
   owner: "Owner",
+  accountable: "Accountable person",
   frequency: "Frequency",
   rules: "Rules",
   frameworks: "Framework controls",
@@ -46,7 +49,8 @@ const aliases: Record<Column, string[]> = {
   key: ["id", "control id", "control", "key", "ref", "reference", "control ref"],
   name: ["name", "title", "control name"],
   description: ["description", "details", "control description"],
-  owner: ["owner", "control owner"],
+  owner: ["owner", "control owner", "owner title", "owner team"],
+  accountable: ["accountable person", "accountable", "reviewer", "control reviewer"],
   frequency: ["frequency", "how often", "review frequency", "cadence", "testing frequency"],
   rules: ["rules", "rule types", "baseline rules", "decided by"],
   frameworks: ["framework controls", "frameworks", "framework", "mapping", "maps to", "crosswalk"],
@@ -154,6 +158,7 @@ const EMPTY: OwnControlFields = {
   name: "",
   description: null,
   owner: null,
+  accountable_user_id: null,
   frequency: null,
   rule_types: [],
   framework_controls: [],
@@ -164,10 +169,21 @@ const EMPTY: OwnControlFields = {
   justification: null,
 };
 
+/** Each name, lower case, with the accounts that have it. */
+function byName(people: UserRef[]): Map<string, number[]> {
+  const names = new Map<string, number[]>();
+  for (const person of people) {
+    const name = person.name.trim().toLowerCase();
+    names.set(name, [...(names.get(name) ?? []), person.id]);
+  }
+  return names;
+}
+
 function parseRow(
   line: number,
   cells: Record<Column, string | undefined>,
   current: OwnControl | undefined,
+  people: Map<string, number[]>,
 ): ParsedRow {
   const problems: string[] = [];
   const key = cells.key?.trim() ?? "";
@@ -183,6 +199,12 @@ function parseRow(
   if (v.name !== undefined) fields.name = v.name;
   if (v.description !== undefined) fields.description = v.description || null;
   if (v.owner !== undefined) fields.owner = v.owner || null;
+  if (v.accountable !== undefined) {
+    const ids = v.accountable ? people.get(v.accountable.toLowerCase()) : [];
+    if (!ids) problems.push(`No Baluarte account is named "${v.accountable}".`);
+    else if (ids.length > 1) problems.push(`More than one account is named "${v.accountable}".`);
+    else fields.accountable_user_id = ids[0] ?? null;
+  }
   if (v.frequency !== undefined) {
     const word = squash(v.frequency);
     const frequency = word ? frequencyWords.get(word) : null;
@@ -233,7 +255,11 @@ function parseRow(
 }
 
 /** Reads the headings in the first row, then one control per row below. */
-export function parseTable(rows: string[][], current: OwnControl[]): ParsedTable {
+export function parseTable(
+  rows: string[][],
+  current: OwnControl[],
+  people: UserRef[] = [],
+): ParsedTable {
   const [headings = [], ...body] = rows;
   const positions = new Map<Column, number>();
   const ignored: string[] = [];
@@ -248,6 +274,7 @@ export function parseTable(rows: string[][], current: OwnControl[]): ParsedTable
   }
   if (body.length === 0) return { columns, ignored, rows: [], problem: "There are no rows." };
   const byKey = new Map(current.map((control) => [control.key, control]));
+  const names = byName(people);
   const keyAt = positions.get("key") ?? 0;
   const seen = new Map<string, number>();
   for (const cells of body) {
@@ -258,7 +285,7 @@ export function parseTable(rows: string[][], current: OwnControl[]): ParsedTable
     const values = Object.fromEntries(
       [...positions].map(([column, at]) => [column, cells[at] ?? ""]),
     ) as Record<Column, string | undefined>;
-    const row = parseRow(index + 2, values, byKey.get(values.key?.trim() ?? ""));
+    const row = parseRow(index + 2, values, byKey.get(values.key?.trim() ?? ""), names);
     if ((seen.get(row.control.key) ?? 0) > 1) row.problems.push("The ID is on more than one row.");
     return row;
   });
@@ -274,6 +301,7 @@ export function templateCsv(): string {
     "Changes are reviewed",
     "Every change is reviewed by someone other than its author before it is merged.",
     "Head of Engineering",
+    "",
     "Quarterly",
     "Changes reviewed; Default branch protected",
     "SOC 2 CC8.1; ISO 27001 A.8.32",

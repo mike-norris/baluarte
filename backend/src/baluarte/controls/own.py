@@ -28,7 +28,7 @@ from baluarte.controls.posture import (
     latest_run,
     status_of,
 )
-from baluarte.db.models import EvaluationRun, OwnControl, OwnControlVersion
+from baluarte.db.models import AppUser, EvaluationRun, OwnControl, OwnControlVersion
 from baluarte.policy.changes import Actor, ChangeConflict, NotAllowed, review_required
 from baluarte.settings import own_decision_refused
 
@@ -43,6 +43,7 @@ Reason = Literal[
     "key_repeated",
     "rule_type_unknown",
     "framework_control_unknown",
+    "accountable_unknown",
     "justification_required",
     "evidence_ref_required",
     "review_by_required",
@@ -58,6 +59,7 @@ MESSAGES: dict[Reason, str] = {
     "key_repeated": "The ID is on more than one row.",
     "rule_type_unknown": "A rule type is not in the baseline schema.",
     "framework_control_unknown": "A framework control is not in the catalogue.",
+    "accountable_unknown": "The accountable person has no Baluarte account.",
     "justification_required": "A change to what counts as met needs a justification.",
     "evidence_ref_required": "A control met outside Baluarte needs where its evidence is.",
     "review_by_required": "A control recorded as met elsewhere or not applicable needs a review "
@@ -83,6 +85,7 @@ class Draft:
     name: str
     description: str | None = None
     owner: str | None = None
+    accountable_user_id: int | None = None
     frequency: Frequency | None = None
     rule_types: tuple[str, ...] = ()
     framework_controls: tuple[tuple[str, str], ...] = ()
@@ -97,6 +100,7 @@ class Draft:
             name=self.name.strip(),
             description=(self.description or "").strip() or None,
             owner=(self.owner or "").strip() or None,
+            accountable_user_id=self.accountable_user_id,
             frequency=self.frequency,
             rule_types=tuple(sorted(set(self.rule_types))),
             framework_controls=tuple(sorted(set(self.framework_controls))),
@@ -126,6 +130,7 @@ def _all_terms(version: OwnControlVersion | Draft) -> tuple[Any, ...]:
         version.name,
         version.description,
         version.owner,
+        version.accountable_user_id,
         version.frequency,
         tuple(sorted(tuple(pair) for pair in version.framework_controls)),
         *_met_terms(version),
@@ -142,6 +147,8 @@ def conflicts(db: Session, draft: Draft, current: OwnControlVersion | None) -> l
         reasons.append("rule_type_unknown")
     if any(control(framework, cid) is None for framework, cid in draft.framework_controls):
         reasons.append("framework_control_unknown")
+    if draft.accountable_user_id is not None and db.get(AppUser, draft.accountable_user_id) is None:
+        reasons.append("accountable_unknown")
     if draft.status_kind == "manual" and draft.evidence_ref is None:
         reasons.append("evidence_ref_required")
     record = (draft.status_kind, draft.evidence_ref, draft.review_by)
@@ -186,6 +193,7 @@ def version_details(row: OwnControlVersion, key: str) -> dict[str, Any]:
         "name": row.name,
         "description": row.description,
         "owner": row.owner,
+        "accountable_user_id": row.accountable_user_id,
         "frequency": row.frequency,
         "rule_types": list(row.rule_types),
         "framework_controls": [list(pair) for pair in row.framework_controls],
@@ -226,6 +234,7 @@ def _add(
         name=draft.name,
         description=draft.description,
         owner=draft.owner,
+        accountable_user_id=draft.accountable_user_id,
         frequency=draft.frequency,
         rule_types=list(draft.rule_types),
         framework_controls=[list(pair) for pair in draft.framework_controls],

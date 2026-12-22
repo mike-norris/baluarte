@@ -14,6 +14,7 @@ const fields: OwnControlFields = {
   name: "Code is visible only to its team",
   description: null,
   owner: "Head of Engineering",
+  accountable_user_id: 2,
   frequency: "quarterly",
   rule_types: ["gitlab.project.visibility"],
   framework_controls: [{ framework: "soc2", control_id: "CC6.1", title: "Logical access" }],
@@ -31,6 +32,7 @@ const control: OwnControl = {
   counts: { pass: 1, fail: 1, unknown: 0, excepted: 0, projects: 2 },
   version: {
     ...fields,
+    accountable: { user_id: 2, display_name: "Grace Hopper" },
     id: 5,
     version: 1,
     state: "active",
@@ -59,6 +61,7 @@ describe("OwnControlsPage", () => {
       "GET /api/v1/own-controls": () =>
         json({ evaluation_run_id: 4, review_required: false, controls: [control] }),
       "POST /api/v1/own-controls": () => json({ ...control.version, id: 6 }, 201),
+      "GET /api/v1/finding-owners": () => json({ items: [{ id: 2, name: "Grace Hopper" }] }),
     });
     const router = createMemoryRouter(routes, { initialEntries: ["/own-controls"] });
     render(<RouterProvider router={router} />);
@@ -68,11 +71,17 @@ describe("OwnControlsPage", () => {
     if (!row) throw new Error("no row");
     expect(within(row).getByText("Project visibility")).toBeInTheDocument();
     expect(within(row).getByText("Not met")).toBeInTheDocument();
-    expect(within(row).getByText("Head of Engineering · Quarterly")).toBeInTheDocument();
+    expect(
+      within(row).getByText("Grace Hopper · Head of Engineering · Quarterly"),
+    ).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "Add a control" }));
     await user.type(screen.getByLabelText("Control ID"), "CM-02");
     await user.type(screen.getByLabelText("Name"), "Changes are reviewed");
+    await user.selectOptions(
+      await screen.findByRole("combobox", { name: "Accountable person" }),
+      await screen.findByRole("option", { name: "Grace Hopper" }),
+    );
     expect(screen.queryByLabelText("Why")).not.toBeInTheDocument();
     await user.click(screen.getByLabelText("Changes reviewed"));
     await user.type(screen.getByLabelText("Why"), "Our change policy requires a reviewer.");
@@ -83,6 +92,7 @@ describe("OwnControlsPage", () => {
     expect(body).toMatchObject({
       key: "CM-02",
       name: "Changes are reviewed",
+      accountable_user_id: 2,
       rule_types: ["gitlab.change.reviewed"],
       status_kind: null,
       evidence_ref: null,
@@ -121,6 +131,7 @@ describe("OwnControlsPage", () => {
       "GET /api/v1/own-controls": () =>
         json({ evaluation_run_id: 4, review_required: true, controls: [control] }),
       "POST /api/v1/own-controls/import/read*": () => json({ rows }),
+      "GET /api/v1/finding-owners": () => json({ items: [] }),
       "POST /api/v1/own-controls/import": (init) =>
         json((JSON.parse(String(init?.body)) as { dry_run: boolean }).dry_run ? dry : done),
     });

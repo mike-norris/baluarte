@@ -298,6 +298,7 @@ def own_controls(acting: Acting, today: date) -> None:
             "key": "CM-01",
             "name": "Code changes are reviewed before release",
             "owner": "Head of Engineering",
+            "accountable_user_id": acting.user_ids["alex"],
             "frequency": "quarterly",
             "rule_types": ["gitlab.change.reviewed", "gitlab.branch.default_protected"],
             "framework_controls": [
@@ -315,6 +316,7 @@ def own_controls(acting: Acting, today: date) -> None:
             "key": "AC-03",
             "name": "Source code is visible only to its team",
             "owner": "Platform lead",
+            "accountable_user_id": acting.user_ids["morgan"],
             "frequency": "monthly",
             "rule_types": ["gitlab.project.visibility"],
             "framework_controls": [

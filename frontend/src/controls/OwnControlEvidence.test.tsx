@@ -18,6 +18,8 @@ const version: OwnControlVersion = {
   name: "Changes are reviewed",
   description: null,
   owner: null,
+  accountable_user_id: null,
+  accountable: null,
   frequency: null,
   rule_types: [],
   framework_controls: [{ framework: "soc2", control_id: "CC8.1", title: "Change management" }],

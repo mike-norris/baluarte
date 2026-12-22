@@ -44,7 +44,10 @@ export interface FrameworkControlRef {
 export interface OwnControlFields {
   name: string;
   description: string | null;
+  /** Their title or team. */
   owner: string | null;
+  /** The person asked to review the control. */
+  accountable_user_id: number | null;
   frequency: Frequency | null;
   rule_types: string[];
   framework_controls: FrameworkControlRef[];
@@ -55,7 +58,19 @@ export interface OwnControlFields {
   justification: string | null;
 }
 
+export interface Accountable {
+  user_id: number;
+  display_name: string | null;
+}
+
+/** The accountable person's name, or that no one is. */
+export function accountableName(person: Accountable | null): string {
+  if (!person) return "No one yet";
+  return person.display_name ?? `user ${String(person.user_id)}`;
+}
+
 export interface OwnControlVersion extends OwnControlFields {
+  accountable: Accountable | null;
   id: number;
   version: number;
   state: VersionState;
@@ -205,6 +220,7 @@ export function fieldsOf(version: OwnControlVersion): OwnControlFields {
     name: version.name,
     description: version.description,
     owner: version.owner,
+    accountable_user_id: version.accountable?.user_id ?? null,
     frequency: version.frequency,
     rule_types: version.rule_types,
     framework_controls: version.framework_controls.map(({ framework, control_id }) => ({

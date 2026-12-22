@@ -7,6 +7,12 @@ the API or the database schema; the release notes say how to upgrade.
 
 ## [Unreleased]
 
+M28, control reviews ([ADR-0031](docs/architecture/ADR-0031-control-reviews.md)).
+
+### Added
+
+- An accountable person on each of the organization's own controls: someone with a Baluarte account, who will be asked to review it. It is chosen in the control's form, shown on Our controls and the control's page, and read from an "Accountable person" column when importing a spreadsheet. The owner stays as a title or team. Migration 0085 (M28.1).
+
 ## [0.6.0]
 
 M27, the compliance officer's platform

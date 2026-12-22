@@ -14,6 +14,8 @@ const existing: OwnControl = {
     name: "Code is visible only to its team",
     description: "Kept as it is",
     owner: "Head of Engineering",
+    accountable_user_id: null,
+    accountable: null,
     frequency: "quarterly",
     rule_types: ["gitlab.project.visibility"],
     framework_controls: [{ framework: "soc2", control_id: "CC6.1", title: "Logical access" }],
@@ -58,6 +60,7 @@ describe("parseTable", () => {
           description:
             "Every change is reviewed by someone other than its author before it is merged.",
           owner: "Head of Engineering",
+          accountable_user_id: null,
           frequency: "quarterly",
           rule_types: ["gitlab.change.reviewed", "gitlab.branch.default_protected"],
           framework_controls: [
@@ -126,6 +129,34 @@ describe("parseTable", () => {
       framework_controls: [],
     });
     expect(parsed.rows[1]?.control).toMatchObject({ description: null, rule_types: [] });
+  });
+
+  it("finds the accountable person by name, and refuses an unknown or shared name", () => {
+    const people = [
+      { id: 4, name: "Grace Hopper" },
+      { id: 5, name: "Sam Lee" },
+      { id: 6, name: "Sam Lee" },
+    ];
+    const parsed = parseTable(
+      [
+        ["ID", "Name", "Accountable person"],
+        ["AC-01", "", "grace hopper"],
+        ["AC-02", "Two", "Sam Lee"],
+        ["AC-03", "Three", "Nobody"],
+        ["AC-04", "Four", ""],
+      ],
+      [existing],
+      people,
+    );
+
+    expect(parsed.rows.map((row) => row.problems)).toEqual([
+      [],
+      ['More than one account is named "Sam Lee".'],
+      ['No Baluarte account is named "Nobody".'],
+      [],
+    ]);
+    expect(parsed.rows[0]?.control.accountable_user_id).toBe(4);
+    expect(parsed.rows[3]?.control.accountable_user_id).toBeNull();
   });
 
   it("flags an ID on more than one row, even when the other row has problems", () => {
