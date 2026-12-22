@@ -274,9 +274,25 @@ export const helpTopics: readonly HelpTopic[] = [
           </li>
           <li>Dates are relative to the day the sandbox was started.</li>
         </ul>
+        <h2 className="h3">Try it as the compliance manager</h2>
+        <ol>
+          <li>As Jordan Ellis, add a control of your own in Our controls, decided by rules.</li>
+          <li>Add a rule to the baseline with the form and preview it on current data.</li>
+          <li>
+            In Changes to request, save each change as a request; open one as a GitLab issue and
+            copy another as text.
+          </li>
+          <li>
+            <strong>Collect again</strong> at the bottom of that page: the fictional GitLab and
+            GitHub act as if the people you asked made each sent change, and the requests turn done.
+          </li>
+          <li>
+            Add a snapshot of a project&apos;s settings and a picture of a browser tab as evidence.
+          </li>
+        </ol>
         <h2 className="h3">What is switched off</h2>
         <p>
-          Adding a connection, collecting from a provider, writing to GitLab or GitHub, sending
+          Adding a connection, collecting from a real provider, writing to GitLab or GitHub, sending
           notifications, shipping the audit log and webhooks are refused. Everything else works as
           in a live deployment, including permissions and two-person review. Exports work, and every
           manifest is marked <code>sandbox</code>, so its output can never pass as evidence.

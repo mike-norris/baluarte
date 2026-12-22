@@ -191,3 +191,8 @@ export async function exportRequests(ids: number[], csrfToken: string): Promise<
   }
   return response.blob();
 }
+
+/** Sandbox only: collect from the fictional providers, read as if each sent change was made. */
+export function sandboxCollect(csrfToken: string): Promise<{ job_ids: number[] }> {
+  return postJson("/api/v1/change-requests/sandbox-collect", {}, csrfToken);
+}

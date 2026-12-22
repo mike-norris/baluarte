@@ -9,6 +9,11 @@ the API or the database schema; the release notes say how to upgrade.
 
 ### Added
 
+- **Collect again in the sandbox** (M27.6): under the saved requests on **Changes to request**,
+  the sandbox can collect again from its fictional GitLab and GitHub, read as if the people asked
+  made each sent change, so sent requests turn done as they would in a live deployment. Nothing
+  leaves the sandbox. [SANDBOX.md](docs/SANDBOX.md) and in-app help walk the compliance manager
+  through the whole M27 story.
 - **The compliance officer's Home** (M27.6): administrators now open on **Compliance**: how many
   of the organization's own controls are met, those that are not, the changes still to ask for,
   most severe first, and the requests already sent or done. The sandbox adds Jordan Ellis, a

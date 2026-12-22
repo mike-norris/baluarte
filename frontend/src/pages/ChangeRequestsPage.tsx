@@ -20,6 +20,7 @@ import {
   RequestActions,
   savedText,
 } from "../changeRequests/RequestActions";
+import { SandboxCollect } from "../changeRequests/SandboxCollect";
 import { SavedRequests } from "../changeRequests/SavedRequests";
 import { ErrorMessage } from "../components/ErrorMessage";
 import { SeverityBadge } from "../findings/badges";
@@ -230,6 +231,9 @@ export function ChangeRequestsPage() {
             </CapabilityGate>
           )}
           <SavedRequests version={version} onChanged={changed} />
+          <CapabilityGate capability="write" permission={CAN_SEND} fallback={<></>}>
+            <SandboxCollect onCollected={changed} />
+          </CapabilityGate>
         </IssueWritesContext>
       )}
     </section>
