@@ -29,6 +29,7 @@ import {
 import { FindingStateBadge, OutcomeBadge, SeverityBadge } from "../findings/badges";
 import { FindingViews, findingChips } from "../findings/views";
 import { outcomeLabels, severityLabels } from "../findings/format";
+import { RuleName, ruleLabel } from "../findings/RuleName";
 import { formatTime } from "../time";
 import { useDeviceClass } from "../ui/device";
 import { EmptyState } from "../ui/EmptyState";
@@ -234,10 +235,16 @@ const columns: readonly Column<Finding>[] = [
       </Link>
     ),
   },
-  { key: "rule", header: "Rule", render: (finding) => finding.rule_id },
+  {
+    key: "rule",
+    header: "Rule",
+    render: (finding) => (
+      <RuleName ruleType={finding.latest_evaluation?.rule_type} ruleId={finding.rule_id} />
+    ),
+  },
   {
     key: "policy",
-    header: "Policy",
+    header: "Baseline",
     render: (finding) => (
       <>
         {finding.policy.name}{" "}
@@ -287,6 +294,7 @@ const columns: readonly Column<Finding>[] = [
 interface RuleGroup {
   policy: string;
   rule: string;
+  ruleType: string | undefined;
   count: number;
 }
 
@@ -297,6 +305,7 @@ export function byRule(items: readonly Finding[]): RuleGroup[] {
     const group = groups.get(key) ?? {
       policy: finding.policy.name,
       rule: finding.rule_id,
+      ruleType: finding.latest_evaluation?.rule_type,
       count: 0,
     };
     group.count += 1;
@@ -321,24 +330,24 @@ function RuleGroups({
         <thead>
           <tr>
             <th scope="col">Rule</th>
-            <th scope="col">Policy</th>
+            <th scope="col">Baseline</th>
             <th scope="col">{more ? "Findings loaded" : "Findings"}</th>
             <th scope="col">Fix</th>
           </tr>
         </thead>
         <tbody>
-          {byRule(items).map(({ policy, rule, count }) => {
+          {byRule(items).map(({ policy, rule, ruleType, count }) => {
             const plan = findingsPlanLink({ policy, rule });
             return (
               <tr key={`${policy}/${rule}`} data-keyrow>
                 <th scope="row" className="fw-medium">
-                  {rule}
+                  <RuleName ruleType={ruleType} ruleId={rule} />
                 </th>
                 <td>{policy}</td>
                 <td>
                   <Link
                     to={`/findings?${writeFindingFilters({ ...filters, policy, rule }).toString()}`}
-                    aria-label={`${String(count)} findings for ${rule} in ${policy}`}
+                    aria-label={`${String(count)} findings for ${ruleLabel(ruleType, rule)} in ${policy}`}
                   >
                     {String(count)}
                   </Link>

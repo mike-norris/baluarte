@@ -19,6 +19,7 @@ import { useLoad, type Loaded } from "../api/useLoad";
 import { useAsOf } from "../asof/context";
 import { AsOfResult } from "../asof/AsOfResult";
 import { outcomeLabels, outcomeMeaning, severityLabels } from "../findings/format";
+import { RuleName, ruleLabel } from "../findings/RuleName";
 import { useFreshness } from "../freshness/context";
 import { PopulationNote } from "../freshness/PopulationNote";
 import { needsAttention, statusLabel } from "../freshness/status";
@@ -237,7 +238,10 @@ function OpenFindings({ items, truncated }: { items: Finding[]; truncated: boole
     );
   }
   const bySeverity = new Map<string, number>();
-  const byRule = new Map<string, { policy: string; rule: string; count: number }>();
+  const byRule = new Map<
+    string,
+    { policy: string; rule: string; ruleType: string | undefined; count: number }
+  >();
   let undecided = 0;
   const overdue = items.filter((finding) => finding.overdue === true).length;
   for (const finding of items) {
@@ -246,6 +250,7 @@ function OpenFindings({ items, truncated }: { items: Finding[]; truncated: boole
     const entry = byRule.get(key) ?? {
       policy: finding.policy.name,
       rule: finding.rule_id,
+      ruleType: finding.latest_evaluation?.rule_type,
       count: 0,
     };
     entry.count += 1;
@@ -321,23 +326,23 @@ function OpenFindings({ items, truncated }: { items: Finding[]; truncated: boole
         <caption className="visually-hidden">Open findings by rule</caption>
         <thead>
           <tr>
-            <th scope="col">Policy</th>
+            <th scope="col">Baseline</th>
             <th scope="col">Rule</th>
             <th scope="col">Open findings</th>
           </tr>
         </thead>
         <tbody>
-          {rules.map(({ policy, rule, count }) => (
+          {rules.map(({ policy, rule, ruleType, count }) => (
             <tr key={`${policy}/${rule}`}>
               <td>{policy}</td>
               <th scope="row" className="fw-medium">
-                {rule}
+                <RuleName ruleType={ruleType} ruleId={rule} />
               </th>
               <td>
                 <Link
                   to={findingsHref({ state: "open", policy, rule })}
 
-                  aria-label={`${prefix}${plural(count, "open finding")} for ${policy} ${rule}`}
+                  aria-label={`${prefix}${plural(count, "open finding")} for ${policy} ${ruleLabel(ruleType, rule)}`}
                 >
                   {`${prefix}${String(count)}`}
                 </Link>

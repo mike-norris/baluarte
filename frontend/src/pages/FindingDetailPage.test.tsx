@@ -147,7 +147,7 @@ describe("finding detail", () => {
     renderAt();
 
     expect(
-      await screen.findByRole("heading", { level: 1, name: "project-visibility on platform/api" }),
+      await screen.findByRole("heading", { level: 1, name: "Project visibility on platform/api" }),
     ).toBeInTheDocument();
     const { section, expected, observed } = await comparison();
     expect(expected).toHaveTextContent("private");
@@ -157,7 +157,9 @@ describe("finding detail", () => {
     expect(summary).toHaveTextContent(
       "corporate-default, version 2 (the pinned version evaluated)",
     );
-    expect(summary).toHaveTextContent("project-visibility (gitlab.project.visibility)");
+    expect(summary).toHaveTextContent(
+      "Project visibility (rule project-visibility, type gitlab.project.visibility)",
+    );
     expect(within(summary).getByRole("link", { name: "platform/api" })).toHaveAttribute(
       "href",
       "/inventory/projects/105",
@@ -467,7 +469,7 @@ describe("finding detail", () => {
     expect(await screen.findByText("The API returned an error (500).")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Try again" }));
     expect(
-      await screen.findByRole("heading", { level: 1, name: "project-visibility on platform/api" }),
+      await screen.findByRole("heading", { level: 1, name: "Project visibility on platform/api" }),
     ).toBeInTheDocument();
   });
 
