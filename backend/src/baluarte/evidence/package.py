@@ -65,6 +65,7 @@ MAX_LISTED = 100
 PACKAGE_COLUMNS: dict[str, tuple[str, ...]] = {
     "framework_versions": bundle.FRAMEWORK_VERSION_COLUMNS,
     "assessments": bundle.ASSESSMENT_COLUMNS,
+    "control_reviews": bundle.REVIEW_COLUMNS,
     "assessment_evidence": bundle.CITATION_COLUMNS,
     "evidence_items": bundle.ITEM_COLUMNS,
     "evidence_gaps": bundle.GAP_COLUMNS,
@@ -197,6 +198,9 @@ framework_versions.csv Every framework edition, so each control names the one it
 assessments.csv        Approved control assessments whose period overlaps the package's: the
                        conclusion and narrative, assessor and reviewer (never the same person
                        outside development mode), and what supersedes each.
+control_reviews.csv    When there are any: reviews of the organization's own controls whose
+                       period overlaps the package's, by the control's accountable person
+                       (works or does not, note, evidence item IDs, late or not).
 assessment_evidence.csv Every citation of those assessments with the digest fixed when cited;
                        included false, with a reason, when its target is not in the package.
 evidence_items.csv     Accepted evidence items for the period and every item an assessment
@@ -468,6 +472,8 @@ class EvidencePackage(EvidenceExport):
         self._load_evidence()
         counts["framework_versions"] = len(self.records.framework_versions)
         counts["assessments"] = len(self.records.assessments)
+        if self.records.reviews:
+            counts["control_reviews"] = len(self.records.reviews)
         counts["assessment_evidence"] = len(self.records.citations)
         counts["evidence_items"] = len(self.records.items)
         if self._gap_reports:
@@ -520,6 +526,9 @@ class EvidencePackage(EvidenceExport):
 
     def assessments(self) -> Iterator[dict[str, Any]]:
         yield from (_safe(row) for row in self.records.assessments)
+
+    def control_reviews(self) -> Iterator[dict[str, Any]]:
+        yield from (_safe(row) for row in self.records.reviews)
 
     def assessment_evidence(self) -> Iterator[dict[str, Any]]:
         yield from (_safe(row) for row in self.records.citations)
@@ -841,6 +850,7 @@ class EvidencePackage(EvidenceExport):
             ("change_set_items", self.change_set_items),
             ("framework_versions", self.framework_versions),
             ("assessments", self.assessments),
+            *([("control_reviews", self.control_reviews)] if self.records.reviews else []),
             ("assessment_evidence", self.assessment_evidence),
             ("evidence_items", self.evidence_items),
             *([("evidence_gaps", self.evidence_gaps)] if self._gap_reports else []),

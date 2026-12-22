@@ -14,7 +14,7 @@ import re
 import threading
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime, timedelta
 from importlib import resources
 from typing import TYPE_CHECKING, Any
 from urllib.parse import urlsplit
@@ -46,7 +46,7 @@ from baluarte import __version__
 from baluarte.compliance import catalogue as operating
 from baluarte.compliance.catalogue import FRAMEWORKS, FrameworkId
 from baluarte.controls import catalogue as control_catalogue
-from baluarte.controls import own
+from baluarte.controls import own, reviews
 from baluarte.controls.posture import ControlStatus, posture
 from baluarte.controls.posture import effective as effective_mapping
 from baluarte.db.models import (
@@ -58,9 +58,11 @@ from baluarte.db.models import (
     PolicyException,
 )
 from baluarte.evidence.export import _ts
+from baluarte.evidence.gaps import ended_reviews
 from baluarte.evidence.package import MAX_GROUPS, PackageRequest, SampleRequest, check_period
 from baluarte.integrations.gitlab import freshness as collection_freshness
 from baluarte.logs import redact_value
+from baluarte.policy.deadlines import today as current_day
 from baluarte.policy.schema import RULE_TYPES
 from baluarte.sandbox import sandbox_mode
 
@@ -196,6 +198,8 @@ class OwnRow:
     maps_to: list[str]
     passed: int
     failed: int
+    # Scheduled reviews whose period ended in the report's period: "3 of 4, 1 missed".
+    reviews: str = ""
 
 
 @dataclass(frozen=True)
@@ -240,6 +244,18 @@ class ReportData:
     mapping_changes: int
     population: str = ""
     own_controls: list[OwnRow] = field(default_factory=list)
+
+
+def _reviews_text(found: reviews.Standing, first: date, last: date, day: date) -> str:
+    """The control's scheduled reviews whose period ended between ``first`` and ``last``."""
+    if found.unit is None:
+        return "Not scheduled"
+    ended = ended_reviews(found, first, last, day)
+    if not ended:
+        return "None due"
+    done = sum(1 for s in ended if s.state == "reviewed")
+    missed = len(ended) - done
+    return f"{done} of {len(ended)}" + (f", {missed} missed" if missed else "")
 
 
 def _host(url: str) -> str:
@@ -404,11 +420,15 @@ class ReportBuilder:
             run=self.snapshot.run,
             where=self.snapshot._project_scope(),
         )
+        first = self.period_from.date()
+        last = (self.to - timedelta(microseconds=1)).date()
+        day = current_day(self.db)
         rows: list[OwnRow] = []
         for state in found.controls:
             mapped = sorted(c for f, c in state.version.framework_controls if f == self.framework)
             if not mapped:
                 continue
+            schedule = reviews.standing(self.db, state.control.id, day)
             name, owner = redact_value([state.version.name, state.version.owner or ""])
             rows.append(
                 OwnRow(
@@ -419,6 +439,7 @@ class ReportBuilder:
                     maps_to=mapped,
                     passed=state.counts.passed,
                     failed=state.counts.fail,
+                    reviews=_reviews_text(schedule, first, last, day),
                 )
             )
         return rows
@@ -925,6 +946,7 @@ def _own_controls(data: ReportData, styles: _Styles) -> list[Flowable]:
             ", ".join(row.maps_to),
             str(row.passed),
             str(row.failed),
+            row.reviews,
         ]
         for row in data.own_controls
     ]
@@ -934,14 +956,15 @@ def _own_controls(data: ReportData, styles: _Styles) -> list[Flowable]:
             f"The organization's own controls mapped to {data.framework_name}, as they read at "
             "the period's end, each judged by the results of its own rules in the same "
             "evaluation run. The mapping is a crosswalk: it does not change a framework "
-            "control's status.",
+            "control's status. Reviews counts the scheduled reviews by each control's "
+            "accountable person whose period ended in the report's period.",
             styles.small,
         ),
         _table(
             styles,
-            ["Control", "Name", "Owner", "Status", "Maps to", "Pass", "Fail"],
+            ["Control", "Name", "Owner", "Status", "Maps to", "Pass", "Fail", "Reviews"],
             rows,
-            [1.1, 3.0, 1.8, 1.3, 2.2, 0.75, 0.7],
+            [1.0, 2.5, 1.5, 1.2, 1.9, 0.6, 0.6, 1.55],
         ),
     ]
 

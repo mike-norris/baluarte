@@ -34,6 +34,7 @@ from test_evidence_items import (
     client,
     upload,
 )
+from test_own_controls import own_controls, person
 
 from baluarte.auth.roles import Role
 from baluarte.db.models import Observation
@@ -346,3 +347,35 @@ def test_without_a_period_every_accepted_item_for_the_control_is_exported(
     archive = zipfile.ZipFile(io.BytesIO(response.content))
     # Without a period, every accepted item for the control is in the export.
     assert str(old["id"]) in {r["id"] for r in rows(archive, "evidence_items.csv")}
+
+
+def test_control_reviews_are_exported_with_the_evidence_they_cite(
+    world: Changes,  # noqa: F811
+    tmp_path: Path,
+) -> None:
+    world.run()
+    engine = world.engine
+    riley = person(engine, "Riley Moss")
+    own_control(
+        engine, "CM-01", framework_controls=[CC81], accountable_user_id=riley, frequency="monthly"
+    )
+    minutes = accepted(engine, controls=[], own_controls=["CM-01"], valid_until=None)
+    reviewer = analyst(engine, riley)
+    reviews_of = f"/api/v1/own-controls/{own_controls(engine)['CM-01']['id']}/reviews"
+    start = reviewer.get(reviews_of).json()["periods"][0]["start"]
+    recorded = reviewer.post(
+        reviews_of,
+        json={"period_start": start, "outcome": "works", "evidence_item_ids": [minutes["id"]]},
+    )
+    assert recorded.status_code == 201, recorded.text
+
+    archive = package(engine, auditor(engine))
+    [row] = rows(archive, "control_reviews.csv")
+    assert (row["control_id"], row["outcome"], row["evidence_item_ids"]) == (
+        "CM-01",
+        "works",
+        str(minutes["id"]),
+    )
+    assert row["reviewed_by"] == f"user:{riley}"
+    assert str(minutes["id"]) in {r["id"] for r in rows(archive, "evidence_items.csv")}
+    assert verified(archive, tmp_path).failures == []

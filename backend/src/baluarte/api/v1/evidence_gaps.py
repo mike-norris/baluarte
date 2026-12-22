@@ -37,6 +37,10 @@ class ControlGapsOut(BaseModel):
     maps_to: list[str]
     # For an own control: its ID in Baluarte, for its page.
     own_id: int | None
+    # For an own control reviewed on a schedule: its periods that ended in the report's period,
+    # and how many were never reviewed (each counts as missing evidence).
+    reviews_due: int = 0
+    reviews_missed: int = 0
 
 
 class GapReportOut(BaseModel):
@@ -105,6 +109,8 @@ def read_gaps(
                 conclusion=c.conclusion,
                 maps_to=c.maps_to,
                 own_id=c.own_id,
+                reviews_due=c.reviews_due,
+                reviews_missed=c.reviews_missed,
             )
             for c in found.controls
         ],

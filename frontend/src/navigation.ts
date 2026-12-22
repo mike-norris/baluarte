@@ -4,6 +4,7 @@ import {
   IconBuildingCommunity,
   IconCalendar,
   IconCalendarCheck,
+  IconCalendarDue,
   IconCalendarRepeat,
   IconCash,
   IconCertificate,
@@ -329,6 +330,13 @@ export const navItems: readonly NavItem[] = [
     description: "Which of your controls are due, missed or reported not working.",
     group: "Audit",
     icon: IconCalendarRepeat,
+  },
+  {
+    path: "/evidence-calendar",
+    label: "Evidence calendar",
+    description: "What is due when: reviews, stale evidence, records to review, exceptions ending.",
+    group: "Audit",
+    icon: IconCalendarDue,
   },
   {
     path: "/controls",

@@ -1083,6 +1083,39 @@ export const helpTopics: readonly HelpTopic[] = [
     ),
   },
   {
+    slug: "evidence-calendar",
+    title: "Evidence calendar",
+    summary: "What is due when: reviews, evidence going stale, records to review and exceptions.",
+    group: "Policies and findings",
+    paths: ["/evidence-calendar"],
+    body: (
+      <>
+        <p>
+          One list of what is due in the coming days, with anything overdue first. Choose how far
+          ahead to look (90 days by default) and export the list as CSV for your own calendar.
+        </p>
+        <ul>
+          <li>
+            <strong>Control reviews</strong> due, missed, and the next one coming.
+          </li>
+          <li>
+            <strong>Evidence freshness</strong>: accepted evidence that goes stale, or went stale in
+            the last 90 days and has no correction. Restricted evidence is listed only for evidence
+            reviewers and whoever added it.
+          </li>
+          <li>
+            Controls <strong>met outside Baluarte</strong> or <strong>out of scope</strong> that
+            reach the date their record is to be reviewed by.
+          </li>
+          <li>
+            <strong>Exceptions</strong> ending: policy and template exceptions, and operating
+            profile exceptions for those who can see them.
+          </li>
+        </ul>
+      </>
+    ),
+  },
+  {
     slug: "own-controls",
     title: "Our controls",
     summary: "Your organization's own controls, the rules that decide them and their status.",
