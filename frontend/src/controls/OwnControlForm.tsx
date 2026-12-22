@@ -1,6 +1,7 @@
 import { useId, useState, type FormEvent } from "react";
 
 import { frameworkIds, listControls, type FrameworkId } from "../api/controls";
+import { getOwnerCandidates } from "../api/findingOwners";
 import {
   addOwnControl,
   changesMet,
@@ -12,6 +13,7 @@ import {
   type OwnControlVersion,
   type StatusKind,
 } from "../api/ownControls";
+import { useLoad } from "../api/useLoad";
 import { useAuth } from "../auth/context";
 import { Dialog } from "../ui/Dialog";
 import { SubmitButton, firstReason } from "../ui/FormParts";
@@ -56,6 +58,7 @@ const EMPTY: OwnControlFields = {
   name: "",
   description: null,
   owner: null,
+  accountable_user_id: null,
   frequency: null,
   rule_types: [],
   framework_controls: [],
@@ -74,12 +77,15 @@ const EMPTY: OwnControlFields = {
 export function OwnControlForm({
   controlId,
   current,
+  accountableName,
   onDone,
   onClose,
 }: {
   /** The control being changed; absent to add one. */
   controlId?: number;
   current?: OwnControlFields;
+  /** The current accountable person's name, in case they are not in the list. */
+  accountableName?: string | null | undefined;
   onDone: (version: OwnControlVersion) => void;
   onClose: () => void;
 }) {
@@ -98,6 +104,7 @@ export function OwnControlForm({
   );
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const people = useLoad("finding-owners", getOwnerCandidates);
 
   function set<K extends keyof OwnControlFields>(name: K, value: OwnControlFields[K]) {
     setFields((before) => ({ ...before, [name]: value }));
@@ -207,9 +214,9 @@ export function OwnControlForm({
           />
         </div>
         <div className="row g-3 mb-3">
-          <div className="col-sm-7">
+          <div className="col-sm-6">
             <label htmlFor={`${id}-owner`} className="form-label">
-              Owner (optional)
+              Owner's title or team (optional)
             </label>
             <input
               id={`${id}-owner`}
@@ -222,7 +229,37 @@ export function OwnControlForm({
               }}
             />
           </div>
-          <div className="col-sm-5">
+          <div className="col-sm-6">
+            <label htmlFor={`${id}-accountable`} className="form-label">
+              Accountable person
+            </label>
+            <select
+              id={`${id}-accountable`}
+              className="form-select"
+              aria-describedby={`${id}-accountable-hint`}
+              value={fields.accountable_user_id === null ? "" : String(fields.accountable_user_id)}
+              onChange={(event) => {
+                set("accountable_user_id", event.target.value ? Number(event.target.value) : null);
+              }}
+            >
+              <option value="">No one yet</option>
+              {fields.accountable_user_id !== null &&
+                !people.data?.some((person) => person.id === fields.accountable_user_id) && (
+                  <option value={String(fields.accountable_user_id)}>
+                    {accountableName ?? `user ${String(fields.accountable_user_id)}`}
+                  </option>
+                )}
+              {(people.data ?? []).map((person) => (
+                <option key={person.id} value={String(person.id)}>
+                  {person.name}
+                </option>
+              ))}
+            </select>
+            <p id={`${id}-accountable-hint`} className="form-text">
+              Asked to review this control.
+            </p>
+          </div>
+          <div className="col-sm-6">
             <label htmlFor={`${id}-frequency`} className="form-label">
               Checked
             </label>

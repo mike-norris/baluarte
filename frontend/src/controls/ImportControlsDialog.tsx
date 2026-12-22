@@ -1,6 +1,7 @@
 import { useId, useState } from "react";
 
 import { saveDownload } from "../api/exports";
+import { getOwnerCandidates } from "../api/findingOwners";
 import {
   importOwnControls,
   readControlTable,
@@ -78,7 +79,11 @@ export function ImportControlsDialog({
     setError(null);
     setPreview(null);
     try {
-      const table = parseTable(await readControlTable(file, csrf), current);
+      const [rows, people] = await Promise.all([
+        readControlTable(file, csrf),
+        getOwnerCandidates(new AbortController().signal),
+      ]);
+      const table = parseTable(rows, current, people);
       const valid = table.rows.filter((row) => row.problems.length === 0).map((row) => row.control);
       const results = valid.length ? (await importOwnControls(valid, null, true, csrf)).rows : [];
       setPreview({ table, results });

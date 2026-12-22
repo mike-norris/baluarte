@@ -20,7 +20,7 @@ from test_control_mapping import gitlab_env as gitlab_env  # the fixture
 from test_control_mapping import world as world  # the fixture
 from test_evaluation_store import World
 
-from baluarte.db.models import AuditEvent
+from baluarte.db.models import AppUser, AuditEvent
 
 pytestmark = pytest.mark.db
 
@@ -231,6 +231,39 @@ def test_the_triggers_keep_controls_and_versions_append_only(world: World) -> No
     owner = "(SELECT control_id FROM own_control_version WHERE id = :id)"
     refused(f"UPDATE own_control SET key = 'x' WHERE id = {owner}")  # noqa: S608
     refused(f"DELETE FROM own_control WHERE id = {owner}")  # noqa: S608
+
+
+def person(engine: Engine, name: str) -> int:
+    with Session(engine) as db:
+        row = AppUser(issuer="https://idp.example.test", subject=name, display_name=name)
+        db.add(row)
+        db.commit()
+        return row.id
+
+
+def test_an_accountable_person_is_a_known_account_and_changes_at_once(world: World) -> None:
+    require_review(world.engine)
+    riley = person(world.engine, "Riley Moss")
+    unknown = add(world.engine, accountable_user_id=riley + 1000)
+    first = add(world.engine, accountable_user_id=riley).json()
+    control_id = own_controls(world.engine)["AC-01"]["id"]
+    cleared = analyst(world.engine, 1).post(f"{OWN}/{control_id}/versions", json=REVIEWED)
+
+    assert codes(unknown) == ["accountable_unknown"]
+    assert first["accountable"] == {"user_id": riley, "display_name": "Riley Moss"}
+    assert (cleared.json()["state"], cleared.json()["accountable"]) == ("active", None)
+    assert cleared.json()["self_approved"] is False
+    with Session(world.engine) as db:
+        details = db.scalars(
+            select(AuditEvent.details).where(AuditEvent.action == "own_control.changed")
+        ).all()
+    assert [d["accountable_user_id"] for d in details] == [riley, None]
+
+    with world.engine.begin() as connection, pytest.raises(DBAPIError):
+        connection.execute(
+            text("UPDATE own_control_version SET accountable_user_id = NULL WHERE id = :id"),
+            {"id": first["id"]},
+        )
 
 
 # Import --------------------------------------------------------------------------------------

@@ -58,7 +58,12 @@ class FrameworkControlRef(BaseModel):
 class VersionIn(BaseModel):
     name: Annotated[str, Field(min_length=1, max_length=MAX_OWN_CONTROL_NAME)]
     description: Annotated[str, Field(max_length=MAX_OWN_CONTROL_DESCRIPTION)] | None = None
-    owner: Annotated[str, Field(max_length=MAX_OWN_CONTROL_OWNER)] | None = None
+    owner: Annotated[str, Field(max_length=MAX_OWN_CONTROL_OWNER)] | None = Field(
+        None, description="The owner's title or team"
+    )
+    accountable_user_id: int | None = Field(
+        None, gt=0, description="The person asked to review the control (a Baluarte account)"
+    )
     frequency: own.Frequency | None = Field(None, description="How often the control is checked")
     rule_types: list[Annotated[str, Field(max_length=100)]] = Field(
         default=[],
@@ -94,6 +99,7 @@ class VersionIn(BaseModel):
             name=self.name,
             description=self.description,
             owner=self.owner,
+            accountable_user_id=self.accountable_user_id,
             frequency=self.frequency,
             rule_types=tuple(self.rule_types),
             framework_controls=tuple((f.framework, f.control_id) for f in self.framework_controls),
@@ -153,6 +159,11 @@ class ImportOut(BaseModel):
     rows: list[ImportedOut]
 
 
+class AccountableOut(BaseModel):
+    user_id: int
+    display_name: str | None
+
+
 class VersionOut(BaseModel):
     id: int
     version: int
@@ -160,6 +171,8 @@ class VersionOut(BaseModel):
     name: str
     description: str | None
     owner: str | None
+    accountable_user_id: int | None
+    accountable: AccountableOut | None = Field(description="The person asked to review the control")
     frequency: own.Frequency | None
     rule_types: list[str]
     framework_controls: list[FrameworkControlRef]
@@ -214,13 +227,21 @@ def _framework_refs(pairs: list[list[str]]) -> list[FrameworkControlRef]:
 
 def version_outs(db: Session, rows: list[OwnControlVersion]) -> list[VersionOut]:
     names = display_names(
-        db, [r.proposed_by_user_id for r in rows] + [r.decided_by_user_id for r in rows]
+        db,
+        [r.proposed_by_user_id for r in rows]
+        + [r.decided_by_user_id for r in rows]
+        + [r.accountable_user_id for r in rows],
     )
 
     def person(actor: str | None, user_id: int | None) -> Person | None:
         if actor is None:
             return None
         return Person(actor=actor, user_id=user_id, display_name=names.get(user_id or 0))
+
+    def accountable(user_id: int | None) -> AccountableOut | None:
+        if user_id is None:
+            return None
+        return AccountableOut(user_id=user_id, display_name=names.get(user_id))
 
     return [
         VersionOut(
@@ -230,6 +251,8 @@ def version_outs(db: Session, rows: list[OwnControlVersion]) -> list[VersionOut]
             name=r.name,
             description=r.description,
             owner=r.owner,
+            accountable_user_id=r.accountable_user_id,
+            accountable=accountable(r.accountable_user_id),
             frequency=r.frequency,  # type: ignore[arg-type]
             rule_types=list(r.rule_types),
             framework_controls=_framework_refs(r.framework_controls),

@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link } from "react-router";
 
 import {
+  accountableName,
   frequencyLabels,
   listOwnControls,
   ownControlPath,
@@ -39,9 +40,10 @@ const columns: Column<OwnControl>[] = [
             <Badge tone="info">Change waiting for review</Badge>
           </span>
         )}
-        {(control.version.owner ?? control.version.frequency) && (
+        {(control.version.accountable ?? control.version.owner ?? control.version.frequency) && (
           <span className="d-block small text-secondary">
             {[
+              control.version.accountable && accountableName(control.version.accountable),
               control.version.owner,
               control.version.frequency && frequencyLabels[control.version.frequency],
             ]

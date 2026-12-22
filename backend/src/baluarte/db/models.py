@@ -5490,6 +5490,8 @@ class OwnControlVersion(Base):
     name: Mapped[str] = mapped_column(Text)
     description: Mapped[str | None] = mapped_column(Text)
     owner: Mapped[str | None] = mapped_column(Text)
+    # The account asked to review the control (M28); ``owner`` stays as their title or team.
+    accountable_user_id: Mapped[int | None] = mapped_column(BigInteger)
     frequency: Mapped[str | None] = mapped_column(Text)
     rule_types: Mapped[list[str]] = mapped_column(ARRAY(Text), server_default=text("'{}'::text[]"))
     # [[framework, control_id], ...] from the catalogue.

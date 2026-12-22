@@ -13,7 +13,8 @@ An organization keeps its own control catalogue in Baluarte: its own control IDs
 ## What a control says
 
 - **ID** (`key`): the organization's own, such as `AC-01`, up to 64 characters. It never changes; a different ID is a different control.
-- **Name**, **description**, **owner** and how often it is **checked** (`continuous`, `weekly`, `monthly`, `quarterly`, `semiannual`, `annual`).
+- **Name**, **description**, **owner** (a title or team) and how often it is **checked** (`continuous`, `weekly`, `monthly`, `quarterly`, `semiannual`, `annual`).
+- **Accountable person** (`accountable_user_id`): someone with a Baluarte account, asked to review the control ([ADR-0031](architecture/ADR-0031-control-reviews.md)). A version reads back the person as `accountable` with their display name. An ID with no account is refused as `accountable_unknown`.
 - **Rules** (`rule_types`): the baseline rule types whose results decide whether it is met.
 - **Framework controls** (`framework_controls`): the SOC 2, ISO 27001 and NIST 800-53 controls it maps to. This is a crosswalk for reports and exports; it never changes whether the control is met.
 - **Met elsewhere or out of scope** (`status_kind`): `manual`, met outside Baluarte, with where the evidence is (`evidence_ref`); or `not_applicable`. Both need a review date at most 365 days ahead, after which they stop counting until renewed.
@@ -28,7 +29,7 @@ A control's status comes from the results of its rule types in the latest succes
 Every change adds a version (`own_control_version`); nothing is overwritten, and a trigger keeps versions append-only. The version in force is the latest active one; the one before it becomes `superseded`.
 
 - **What counts as met** (rule types, the met-elsewhere or out-of-scope record, retiring): a change needs a justification of 20 to 2,000 characters. While review is required (the `governance` setting, as for baseline and mapping changes) it waits as `proposed` until someone other than its proposer approves or rejects it. Without required review it takes effect at once as `self_approved`.
-- **Everything else** (name, description, owner, frequency, framework controls) takes effect at once.
+- **Everything else** (name, description, owner, accountable person, frequency, framework controls) takes effect at once.
 - A new control whose rules need review is added as version 1 without them, so it is listed at once as not covered, and version 2 with its rules waits for review.
 - While a version waits, the control cannot be changed again; decide the waiting version first. Approval checks the version again, so a review date that has passed is refused.
 
@@ -43,7 +44,8 @@ Audited as `own_control.changed`, `own_control.approved` and `own_control.reject
 | ID | Control ID, Control, Key, Ref, Reference | The organization's own ID. Required. |
 | Name | Title, Control name | Required for a new control. |
 | Description | Details | |
-| Owner | Control owner | |
+| Owner | Control owner, Owner title, Owner team | A title or team. |
+| Accountable person | Accountable, Reviewer, Control reviewer | The display name of someone with a Baluarte account, matched without regard to case. A name no account has, or one that two accounts share, is a problem on that row. |
 | Frequency | How often, Cadence, Review frequency | Continuously, Weekly, Monthly, Quarterly, Twice a year (semi-annual), Yearly (annual). |
 | Rules | Rule types, Baseline rules | Rule names as shown in Baluarte ("Changes reviewed") or rule types, separated by `;`. |
 | Framework controls | Frameworks, Mapping, Maps to, Crosswalk | Such as `SOC 2 CC8.1; ISO 27001 A.8.32; NIST 800-53 AC-2`; a bare `CC8.1`, `A.8.32` or `AC-2` is read by its shape. |
@@ -87,4 +89,4 @@ An assessment can be of an own control, recorded with the control's version in f
 
 ## Sandbox
 
-The sandbox's organization has three controls: two decided by rules and mapped to SOC 2 and ISO 27001, and one met outside Baluarte with a review date. The accepted access review also supports AC-03 directly; CM-01 reaches the change board minutes through SOC 2 CC8.1. An assessment of AC-03, partially effective, waits for review.
+The sandbox's organization has three controls: two decided by rules and mapped to SOC 2 and ISO 27001, and one met outside Baluarte with a review date. Alex Rivera is accountable for CM-01 and Morgan Lee for AC-03; no one is yet for HR-02. The accepted access review also supports AC-03 directly; CM-01 reaches the change board minutes through SOC 2 CC8.1. An assessment of AC-03, partially effective, waits for review.

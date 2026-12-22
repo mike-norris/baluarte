@@ -2,6 +2,7 @@ import { useId, useState } from "react";
 import { Link, useParams } from "react-router";
 
 import {
+  accountableName,
   decideOwnControl,
   fieldsOf,
   frequencyLabels,
@@ -31,7 +32,8 @@ function Facts({ version }: { version: OwnControlVersion }) {
   return (
     <KeyValue
       items={[
-        { term: "Owner", value: version.owner ?? "Not set" },
+        { term: "Accountable person", value: accountableName(version.accountable) },
+        { term: "Owner's title or team", value: version.owner ?? "Not set" },
         {
           term: "Checked",
           value: version.frequency ? frequencyLabels[version.frequency] : "Not set",
@@ -227,6 +229,7 @@ export function OwnControlPage() {
         <OwnControlForm
           controlId={control.id}
           current={fieldsOf(control.version)}
+          accountableName={control.version.accountable?.display_name}
           onClose={() => {
             setEditing(false);
           }}

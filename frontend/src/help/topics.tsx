@@ -1052,6 +1052,13 @@ export const helpTopics: readonly HelpTopic[] = [
         </p>
         <ul>
           <li>
+            The <strong>accountable person</strong> is someone with a Baluarte account who will be
+            asked to review the control. The owner&apos;s title or team, such as &quot;Head of
+            Engineering&quot;, is kept alongside.
+          </li>
+        </ul>
+        <ul>
+          <li>
             A control is <strong>met</strong> when every result of the baseline rules you chose for
             it passes or is excepted, the same way framework controls are judged. Without rules it
             is <strong>not covered</strong>, unless you record that it is met outside Baluarte or
@@ -1064,8 +1071,8 @@ export const helpTopics: readonly HelpTopic[] = [
           <li>
             Every change adds a version; nothing is overwritten. Changing which rules decide a
             control, how it is met, or retiring it needs a reason and, where review is required,
-            someone else&apos;s approval. Names, descriptions, owners and how often it is checked
-            change at once.
+            someone else&apos;s approval. Names, descriptions, owners, the accountable person and
+            how often it is checked change at once.
           </li>
           <li>
             A control&apos;s page lists its <strong>evidence</strong>: items added for it, and items
