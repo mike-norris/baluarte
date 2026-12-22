@@ -4,6 +4,7 @@ import {
   IconBuildingCommunity,
   IconCalendar,
   IconCalendarCheck,
+  IconCalendarRepeat,
   IconCash,
   IconCertificate,
   IconChartBar,
@@ -321,6 +322,13 @@ export const navItems: readonly NavItem[] = [
     description: "Your organization's own controls, the rules that decide them and their status.",
     group: "Audit",
     icon: IconListCheck,
+  },
+  {
+    path: "/control-reviews",
+    label: "Control reviews",
+    description: "Which of your controls are due, missed or reported not working.",
+    group: "Audit",
+    icon: IconCalendarRepeat,
   },
   {
     path: "/controls",

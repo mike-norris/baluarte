@@ -84,6 +84,8 @@ TABLES = {
     "org_unit",
     "own_control",
     "own_control_version",
+    "own_control_review",
+    "own_control_review_evidence",
     "period_close",
     "period_cost_line",
     "person",

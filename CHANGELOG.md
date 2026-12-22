@@ -12,6 +12,7 @@ M28, control reviews ([ADR-0031](docs/architecture/ADR-0031-control-reviews.md))
 ### Added
 
 - An accountable person on each of the organization's own controls: someone with a Baluarte account, who will be asked to review it. It is chosen in the control's form, shown on Our controls and the control's page, and read from an "Accountable person" column when importing a spreadsheet. The owner stays as a title or team. Migration 0085 (M28.1).
+- Control reviews: each own control is reviewed by its accountable person on a fixed schedule from its frequency (continuous controls quarterly), following the fiscal calendar. They confirm it works or say it does not, with a note and evidence; a missed period stays overdue until reviewed, and a late review never moves later due dates. An approved assessment also counts. The control's page shows its periods and reviews, and Audit → Control reviews shows the compliance officer what is missed, due, reported not working, or has no one to ask ([CONTROL_REVIEWS.md](docs/CONTROL_REVIEWS.md)). Migration 0086 (M28.2).
 
 ## [0.6.0]
 

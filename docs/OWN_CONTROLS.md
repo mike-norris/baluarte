@@ -14,7 +14,7 @@ An organization keeps its own control catalogue in Baluarte: its own control IDs
 
 - **ID** (`key`): the organization's own, such as `AC-01`, up to 64 characters. It never changes; a different ID is a different control.
 - **Name**, **description**, **owner** (a title or team) and how often it is **checked** (`continuous`, `weekly`, `monthly`, `quarterly`, `semiannual`, `annual`).
-- **Accountable person** (`accountable_user_id`): someone with a Baluarte account, asked to review the control ([ADR-0031](architecture/ADR-0031-control-reviews.md)). A version reads back the person as `accountable` with their display name. An ID with no account is refused as `accountable_unknown`.
+- **Accountable person** (`accountable_user_id`): someone with a Baluarte account, asked to review the control ([ADR-0031](architecture/ADR-0031-control-reviews.md)). A version reads back the person as `accountable` with their display name. An ID with no account is refused as `accountable_unknown`. They review the control on a schedule from its frequency ([CONTROL_REVIEWS.md](CONTROL_REVIEWS.md)).
 - **Rules** (`rule_types`): the baseline rule types whose results decide whether it is met.
 - **Framework controls** (`framework_controls`): the SOC 2, ISO 27001 and NIST 800-53 controls it maps to. This is a crosswalk for reports and exports; it never changes whether the control is met.
 - **Met elsewhere or out of scope** (`status_kind`): `manual`, met outside Baluarte, with where the evidence is (`evidence_ref`); or `not_applicable`. Both need a review date at most 365 days ahead, after which they stop counting until renewed.

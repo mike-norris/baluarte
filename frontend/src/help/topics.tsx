@@ -1039,6 +1039,45 @@ export const helpTopics: readonly HelpTopic[] = [
     ),
   },
   {
+    slug: "control-reviews",
+    title: "Control reviews",
+    summary: "Who confirms each of your controls works, how often, and what is due or missed.",
+    group: "Policies and findings",
+    paths: ["/control-reviews"],
+    body: (
+      <>
+        <p>
+          Each of your own controls is reviewed by its <strong>accountable person</strong> on a
+          fixed schedule from how often it is checked. Controls checked continuously are reviewed
+          every quarter. Weeks run Monday to Sunday and months are calendar months; quarters, halves
+          and years follow your fiscal year.
+        </p>
+        <ul>
+          <li>
+            The accountable person opens the control in <Link to="/own-controls">Our controls</Link>{" "}
+            and chooses <strong>Review this control</strong>: whether it works, a note, and any
+            evidence the control already has. Saying it does not work needs a note, and shows the
+            control here as <strong>owner reports a problem</strong> until a later review says it
+            works.
+          </li>
+          <li>
+            A review not done by the end of its period is <strong>overdue</strong>. It stays due
+            until it is done, and doing it late never moves later due dates.
+          </li>
+          <li>
+            An assessment of the control, once approved, also counts as its review for the period it
+            was approved in.
+          </li>
+          <li>
+            A control with no accountable person shows <strong>no one to ask</strong>. Change the
+            control to choose someone. Retired and not applicable controls are not reviewed.
+          </li>
+          <li>Reviews are never changed. To correct one, review the period again.</li>
+        </ul>
+      </>
+    ),
+  },
+  {
     slug: "own-controls",
     title: "Our controls",
     summary: "Your organization's own controls, the rules that decide them and their status.",
