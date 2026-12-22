@@ -18,6 +18,7 @@ from baluarte.api.v1 import evaluations as evaluations_api
 from baluarte.api.v1 import reviews
 from baluarte.auth.dependencies import Principal, current_principal, database
 from baluarte.auth.roles import Permission
+from baluarte.controls import reviews as control_reviews
 from baluarte.db.models import Person, Timesheet
 from baluarte.finance import periods
 from baluarte.finance.locks import month_end
@@ -30,12 +31,14 @@ FINDING_DAYS = 7
 # How far back missing and rejected timesheets are looked for.
 TIMESHEET_DAYS = 35
 
-TaskKind = Literal["timesheet_rejected", "timesheet_missing", "period_close", "finding_due"]
+TaskKind = Literal[
+    "timesheet_rejected", "timesheet_missing", "period_close", "finding_due", "control_review"
+]
 
 
 class Task(BaseModel):
     kind: TaskKind
-    # The timesheet or finding; null for a month to close.
+    # The timesheet, finding or own control; null for a month to close.
     id: int | None
     title: str
     # When it started waiting.
@@ -164,6 +167,31 @@ def _finding_tasks(db: Session, principal: Principal, today: date) -> list[Task]
     ]
 
 
+def _review_tasks(db: Session, principal: Principal, today: date) -> list[Task]:
+    """One task per control the caller owes a review, due by the end of its oldest open period."""
+    tasks = []
+    for row in control_reviews.standings(db, today, principal.user_id):
+        if not row.owed:
+            continue
+        missed = row.standing.overdue
+        oldest = missed[0] if missed else row.standing.due
+        if oldest is None:
+            continue
+        extra = f" ({len(missed)} missed)" if len(missed) > 1 else ""
+        tasks.append(
+            Task(
+                kind="control_review",
+                id=row.control.id,
+                title=f"Review {row.control.key}: {row.version.name}{extra}",
+                since=oldest.period.start,
+                due_on=oldest.period.end,
+                overdue=bool(missed),
+                period_start=oldest.period.start,
+            )
+        )
+    return tasks
+
+
 def _span(start: date, end: date) -> str:
     return f"{start:%b} {start.day} to {end:%b} {end.day}"
 
@@ -182,6 +210,7 @@ def collect(principal: Principal, db: Session, today: date | None = None) -> Wai
             tasks.append(close)
     if Permission.FINDINGS_READ in principal.permissions:
         tasks.extend(_finding_tasks(db, principal, day))
+        tasks.extend(_review_tasks(db, principal, day))
     tasks.sort(key=lambda task: (not task.overdue, task.due_on or date.max, task.since))
     return Waiting(
         decisions=decisions,
@@ -201,7 +230,8 @@ def collect(principal: Principal, db: Session, today: date | None = None) -> Wai
     description="The decisions the caller may make (the review queue's items with `can_decide`) "
     "and their own tasks: a timesheet rejected or not submitted in the last "
     f"{TIMESHEET_DAYS} days, the next month to close (finance), and open findings they own "
-    f"that are due within {FINDING_DAYS} days or overdue. Computed on each request.",
+    f"that are due within {FINDING_DAYS} days or overdue, and own controls they are accountable "
+    "for with a review due or missed. Computed on each request.",
 )
 def list_waiting(
     principal: Annotated[Principal, Depends(current_principal)],

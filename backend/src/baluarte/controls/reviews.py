@@ -243,6 +243,40 @@ def standing(db: Session, control_id: int, today: date) -> Standing:
     )
 
 
+@dataclass(frozen=True)
+class ControlStanding:
+    control: OwnControl
+    version: OwnControlVersion
+    standing: Standing
+
+    @property
+    def owed(self) -> bool:
+        """Someone is accountable and a review is due or missed."""
+        return (
+            self.standing.unit is not None
+            and self.standing.accountable_user_id is not None
+            and (self.standing.due is not None or bool(self.standing.overdue))
+        )
+
+    @property
+    def no_one_to_ask(self) -> bool:
+        return self.standing.unit is not None and self.standing.accountable_user_id is None
+
+
+def standings(db: Session, today: date, user_id: int | None = None) -> list[ControlStanding]:
+    """Every control in force and not retired, by key; optionally only those ``user_id`` owns."""
+    found = []
+    for owned in db.scalars(select(OwnControl).order_by(OwnControl.key)):
+        versions = _versions(db, owned.id)
+        current = versions[-1] if versions else None
+        if current is None or current.retired:
+            continue
+        if user_id is not None and current.accountable_user_id != user_id:
+            continue
+        found.append(ControlStanding(owned, current, standing(db, owned.id, today)))
+    return found
+
+
 def record(
     db: Session,
     control_id: int,

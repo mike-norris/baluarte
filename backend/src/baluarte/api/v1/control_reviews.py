@@ -249,23 +249,19 @@ def control_review_standings(
     db: Annotated[Session, Depends(database)],
 ) -> StandingsOut:
     day = today(db)
-    rows = []
-    for owned in db.scalars(select(OwnControl).order_by(OwnControl.key)):
-        current = own.in_force(db, owned.id)
-        if current is None or current.retired:
-            continue
-        rows.append((owned, current, reviews.standing(db, owned.id, day)))
-    names = display_names(db, [s.accountable_user_id for _, _, s in rows])
+    rows = reviews.standings(db, day)
+    names = display_names(db, [row.standing.accountable_user_id for row in rows])
     out = []
-    for owned, current, found in rows:
+    for row in rows:
+        found = row.standing
         latest = _review_outs(db, found.reviews[:1])
         last = latest[0] if latest else None
         upcoming = next((p for p in found.periods if p.state in ("due", "upcoming")), None)
         out.append(
             StandingOut(
-                control_id=owned.id,
-                key=owned.key,
-                name=current.name,
+                control_id=row.control.id,
+                key=row.control.key,
+                name=row.version.name,
                 reviewed=found.unit,
                 accountable=_person(found.accountable_user_id, names),
                 due=_period(found.due) if found.due else None,

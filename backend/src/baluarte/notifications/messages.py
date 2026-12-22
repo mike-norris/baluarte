@@ -270,6 +270,45 @@ def timesheet_missing(base: str | None, start: date, end: date, own: bool) -> Me
     )
 
 
+def control_reviews(base: str | None, day: date, overdue: int, no_one: int) -> Message:
+    """Own controls with a missed review, and those with no one to ask, counted, without names."""
+    lines = []
+    if overdue:
+        lines.append(Line(f"{_plural(overdue, 'control')} with a missed review", None))
+    if no_one:
+        lines.append(Line(f"{_plural(no_one, 'control')} with no accountable person", None))
+    return render(
+        "Control reviews need attention",
+        f"On {day.isoformat()}, some of your own controls need attention.",
+        [Section(None, [*lines, Line("Open Control reviews", link(base, "/control-reviews"))])],
+        base,
+    )
+
+
+def control_review_due(
+    base: str | None, control_id: int, key: str, start: date, end: date, overdue: bool
+) -> Message:
+    """One review to its control's accountable person, once due and once overdue."""
+    period = f"{start.isoformat()} to {end.isoformat()}"
+    if overdue:
+        subject = f"Your review of {key} for {period} is overdue"
+        text = (
+            f"The review of {key} for {period} was due by {end.isoformat()}. Review it as soon "
+            "as you can; later due dates stay as they are."
+        )
+    else:
+        subject = f"Review {key} for {period}"
+        text = (
+            f"You are accountable for {key}. Its review for {period} is due by {end.isoformat()}."
+        )
+    return render(
+        subject,
+        text,
+        [Section(None, [Line(f"Open {key}", link(base, f"/own-controls/{control_id}"))])],
+        base,
+    )
+
+
 def _when(moment: datetime | None) -> str:
     return moment.isoformat(timespec="minutes") if moment is not None else "unknown"
 

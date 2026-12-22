@@ -703,6 +703,70 @@ def compose_missing(db: Session, now: datetime, base: str | None = None) -> int 
     return notification_id
 
 
+def control_reviews_key(day: date) -> str:
+    return f"control-reviews:{day.isoformat()}"
+
+
+def person_review_key(control_id: int, start: date, overdue: bool, user_id: int) -> str:
+    stage = "overdue" if overdue else "due"
+    return f"control-review:{stage}:{control_id}:{start.isoformat()}:user:{user_id}"
+
+
+def compose_control_reviews(db: Session, now: datetime, base: str | None = None) -> int | None:
+    """Record today's counted notice of control reviews to the channels, and email each
+    accountable person once when a review becomes due and once when it becomes overdue."""
+    from baluarte.controls import reviews
+
+    settings = load(db)
+    channels = settings.channels_for("control_reviews")
+    people_on = settings.reviewers_notified()
+    day = now.astimezone(UTC).date()
+    if not (channels or people_on) or exists(db, control_reviews_key(day)):
+        return None
+    rows = reviews.standings(db, day)
+    overdue = sum(1 for row in rows if row.owed and row.standing.overdue)
+    no_one = sum(1 for row in rows if row.no_one_to_ask)
+    url = base if base is not None else messages.public_url()
+    notification_id = record(
+        db,
+        "control_reviews",
+        control_reviews_key(day),
+        messages.control_reviews(url, day, overdue, no_one),
+        channels if overdue or no_one else [],
+    )
+    if notification_id is None or not people_on:
+        return notification_id
+    owed = [row for row in rows if row.owed]
+    users = {row.standing.accountable_user_id for row in owed}
+    with_address = set(
+        db.scalars(select(AppUser.id).where(AppUser.id.in_(users), AppUser.email.is_not(None)))
+    )
+    for row in owed:
+        user_id = row.standing.accountable_user_id
+        if user_id not in with_address:
+            continue
+        periods = [*row.standing.overdue]
+        if row.standing.due is not None:
+            periods.append(row.standing.due)
+        for status in periods:
+            late = status.state == "overdue"
+            record_for_owner(
+                db,
+                person_review_key(row.control.id, status.period.start, late, user_id),
+                messages.control_review_due(
+                    url,
+                    row.control.id,
+                    row.control.key,
+                    status.period.start,
+                    status.period.end,
+                    late,
+                ),
+                user_id,
+                event="control_reviews",
+            )
+    return notification_id
+
+
 def due(settings: NotificationSettings, now: datetime) -> list[EventName]:
     """The scheduled events whose time has come today (whether or not already recorded)."""
     moment = now.astimezone(UTC)
@@ -719,6 +783,8 @@ def due(settings: NotificationSettings, now: datetime) -> list[EventName]:
         found.append("exceptions_expiring")
     if settings.channels_for("timesheets_missing") or settings.timesheet_people_notified():
         found.append("timesheets_missing")
+    if settings.channels_for("control_reviews") or settings.reviewers_notified():
+        found.append("control_reviews")
     return found
 
 
@@ -730,5 +796,6 @@ def scheduled_keys(events: Iterable[EventName], now: datetime) -> list[str]:
         "findings_overdue": overdue_key(day),
         "exceptions_expiring": expiring_key(day),
         "timesheets_missing": missing_key(day),
+        "control_reviews": control_reviews_key(day),
     }
     return [keys[event] for event in events]

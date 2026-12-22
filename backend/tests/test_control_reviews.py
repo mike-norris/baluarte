@@ -1,7 +1,8 @@
 """Control reviews (M28.2): the accountable person reviews each period, missed periods stay due
 and late reviews never move later ones, and the officer sees every control's standing."""
 
-from datetime import date, timedelta
+from datetime import UTC, date, datetime, timedelta
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
@@ -12,10 +13,13 @@ from test_control_mapping import analyst, auditor, codes
 from test_control_mapping import gitlab_env as gitlab_env  # the fixture
 from test_control_mapping import world as world  # the fixture
 from test_evaluation_store import World
+from test_finding_owners import Recorder
 from test_own_controls import OWN, REVIEWED, own_controls, person
 
-from baluarte.api.v1 import control_reviews
-from baluarte.db.models import AuditEvent
+from baluarte.api.v1 import control_reviews, waiting
+from baluarte.db.models import AppUser, AuditEvent
+from baluarte.notifications import delivery, events
+from baluarte.notifications.settings import NotificationSettings
 
 pytestmark = pytest.mark.db
 
@@ -170,3 +174,87 @@ def test_reviews_are_append_only(world: World) -> None:
     ):
         with world.engine.begin() as connection, pytest.raises(DBAPIError):
             connection.execute(text(statement), {"id": review_id})
+
+
+def test_the_accountable_person_gets_an_inbox_task_per_control(world: World) -> None:
+    riley = person(world.engine, "Riley Moss")
+    control_id = control(world, accountable_user_id=riley, frequency="weekly")
+    control(world, key="HR-02", name="Training", frequency="annual")
+
+    tasks = analyst(world.engine, riley).get("/api/v1/waiting").json()["tasks"]
+    others = analyst(world.engine, riley + 100).get("/api/v1/waiting").json()["tasks"]
+    with Session(world.engine) as db:
+        missed = waiting._review_tasks(
+            db, SimpleNamespace(user_id=riley), date.today() + timedelta(days=15)
+        )
+
+    reviewing = [t for t in tasks if t["kind"] == "control_review"]
+    assert [(t["id"], t["overdue"]) for t in reviewing] == [(control_id, False)]
+    assert reviewing[0]["title"] == f"Review AC-01: {REVIEWED['name']}"
+    assert [t for t in others if t["kind"] == "control_review"] == []
+    assert len(missed) == 1 and missed[0].overdue
+    assert missed[0].title.endswith("missed)")
+    start = schedule(world, control_id, riley)["periods"][0]["start"]
+    review(world, control_id, riley, period_start=start, outcome="works")
+    after = analyst(world.engine, riley).get("/api/v1/waiting").json()["tasks"]
+    assert [t for t in after if t["kind"] == "control_review"] == []
+
+
+def test_reviews_are_emailed_once_due_and_once_overdue(world: World) -> None:
+    with Session(world.engine) as db:
+        row = AppUser(
+            issuer="https://idp.example.test",
+            subject="riley",
+            display_name="Riley Moss",
+            email="riley@example.test",
+        )
+        db.add(row)
+        db.commit()
+        riley = row.id
+    settings = NotificationSettings.model_validate(
+        {
+            "email": {
+                "enabled": True,
+                "host": "smtp.example.test",
+                "from_address": "baluarte@example.test",
+                "recipients": ["team@example.test"],
+            },
+            "events": {"control_reviews": {"enabled": True, "channels": ["email"]}},
+        }
+    )
+    with Session(world.engine) as db:
+        db.execute(
+            text(
+                "INSERT INTO app_setting (key, value, updated_by) "
+                "VALUES ('notifications', CAST(:value AS jsonb), 'test')"
+            ),
+            {"value": settings.model_dump_json()},
+        )
+        db.commit()
+    control(world, accountable_user_id=riley, frequency="monthly")
+    control(world, key="HR-02", name="Training", frequency="annual")
+    today = datetime.now(UTC).replace(hour=9)
+
+    with Session(world.engine) as db:
+        assert "control_reviews" in events.due(events.load(db), today)
+        assert events.compose_control_reviews(db, today, "https://baluarte.example") is not None
+        assert events.compose_control_reviews(db, today) is None
+        db.commit()
+    recorder = Recorder()
+    assert delivery.deliver(world.engine, sender_factory=recorder).sent == 2
+    sent = {message.subject: to for _channel, to, message in recorder.sent}
+    team = next(s for s in sent if "need attention" in s)
+    due = next(s for s in sent if s.startswith("[Baluarte] Review AC-01 for "))
+    assert sent[team] == ("team@example.test",)
+    assert "Riley" not in team
+
+    # Six weeks on: the month is missed, so one overdue email for it and one for the new month.
+    later = today + timedelta(days=45)
+    with Session(world.engine) as db:
+        assert events.compose_control_reviews(db, later) is not None
+        db.commit()
+    again = Recorder()
+    delivery.deliver(world.engine, sender_factory=again)
+    subjects = [message.subject for _channel, _to, message in again.sent]
+    assert any(s.endswith("is overdue") for s in subjects)
+    assert due not in subjects

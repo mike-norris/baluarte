@@ -1073,6 +1073,11 @@ export const helpTopics: readonly HelpTopic[] = [
             control to choose someone. Retired and not applicable controls are not reviewed.
           </li>
           <li>Reviews are never changed. To correct one, review the period again.</li>
+          <li>
+            Due and missed reviews appear in the accountable person&apos;s Inbox and on the
+            compliance home. With the <strong>Control reviews</strong> notification on, the person
+            is also emailed once when a review is due and once when it is overdue.
+          </li>
         </ul>
       </>
     ),

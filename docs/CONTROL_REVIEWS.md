@@ -21,6 +21,12 @@ A period is **reviewed** by a review of it, or by an assessment of the control a
 
 Audited as `own_control.reviewed`, with the control, version, period, outcome, the evidence item IDs and whether it was late.
 
+## Reminders
+
+- **Inbox.** The accountable person has one task for each control with a review due or missed, titled with the control and how many reviews were missed, due by the end of its oldest open period. It leads to the control's page and goes once the open periods are reviewed.
+- **Compliance home.** The compliance officer's home has a **Control reviews** card: controls whose owner reports a problem, then those with missed reviews, those with no one to ask, and those due now.
+- **Notifications** (Settings → Notifications, **Control reviews**, off by default, [NOTIFICATIONS.md](NOTIFICATIONS.md)): once a day from 08:00 UTC, the channels get a count of controls with a missed review and of controls with no one to ask, without names. With **Also email each control's accountable person** (on by default) and the email channel on, the person is emailed once when a review becomes due and once when it becomes overdue, at the address they sign in with; each email is sent once (migration 0087).
+
 ## For the compliance officer
 
 **Audit → Control reviews** lists each control that is not retired, most urgent first: those whose owner reports a problem, those with missed reviews, those with no one to ask (a frequency but no accountable person), then those due now. Each row gives the accountable person, what is due or missed, the next due date and the latest review.
@@ -31,4 +37,4 @@ Audited as `own_control.reviewed`, with the control, version, period, outcome, t
 - `POST /api/v1/own-controls/{id}/reviews` with `period_start`, `outcome` (`works` or `does_not_work`), `note` and `evidence_item_ids`: records a review and returns the schedule. 403 `not_accountable` for anyone but the accountable person; 409 `not_scheduled`, `period_unknown`, `period_not_started`, `note_required` or `evidence_unknown`.
 - `GET /api/v1/control-reviews`: every control's standing (`due`, `overdue`, `next`, `last_review`, `problem`). Needs `findings:read`.
 
-Data is in `own_control_review` and `own_control_review_evidence` (migration 0086, [DATA_MODEL.md](DATA_MODEL.md)).
+Data is in `own_control_review` and `own_control_review_evidence` (migration 0086, [DATA_MODEL.md](DATA_MODEL.md)). The `control_reviews` notification event is allowed from migration 0087.

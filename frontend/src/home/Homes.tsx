@@ -5,6 +5,7 @@ import { Link } from "react-router";
 import { channelLabels, getChangeRequests, getSaved } from "../api/changeRequests";
 import { connectionName, listConnections } from "../api/connections";
 import { getBackups, getProfile } from "../api/compliance";
+import { getReviewStandings, type ReviewStanding } from "../api/controlReviews";
 import { frameworkIds } from "../api/controls";
 import { listFindings } from "../api/evaluations";
 import { getEvidenceGaps } from "../api/evidenceGaps";
@@ -292,11 +293,31 @@ export function FixQueue() {
 
 const MET_STATUSES = new Set(["met", "manual"]);
 
+/** Controls whose reviews need the officer, most urgent first, with what each needs. */
+export function reviewAttention(rows: readonly ReviewStanding[]) {
+  const needs: { row: ReviewStanding; need: string; rank: number }[] = [];
+  for (const row of rows) {
+    if (row.problem) {
+      needs.push({ row, need: "owner reports a problem", rank: 0 });
+    } else if (row.overdue.length > 0) {
+      const missed = row.overdue.length === 1 ? "review" : "reviews";
+      needs.push({ row, need: `${String(row.overdue.length)} ${missed} missed`, rank: 1 });
+    } else if (row.reviewed && !row.accountable) {
+      needs.push({ row, need: "no one to ask", rank: 2 });
+    } else if (row.due) {
+      needs.push({ row, need: `due by ${row.due.end}`, rank: 3 });
+    }
+  }
+  return needs.sort((a, b) => a.rank - b.rank);
+}
+
 /** Compliance officer: are our controls met, and what do I ask for next? */
 export function Compliance() {
   const controls = useLoad("home:own-controls", (signal) => listOwnControls(signal));
   const requests = useLoad("home:change-requests", (signal) => getChangeRequests(signal));
   const done = useLoad("home:requests-done", (signal) => getSaved("done", signal));
+  const reviewing = useLoad("home:control-reviews", (signal) => getReviewStandings(signal));
+  const reviewNeeds = reviewAttention(reviewing.data?.controls ?? []);
   const all = (controls.data?.controls ?? []).filter((c) => c.status !== "not_applicable");
   const met = all.filter((c) => MET_STATUSES.has(c.status));
   const notMet = all.filter((c) => !MET_STATUSES.has(c.status));
@@ -363,6 +384,32 @@ export function Compliance() {
                   {`${control.key} ${control.version.name}`}
                 </Link>
                 <span className="text-secondary">{` · ${controlStatusLabels[control.status]}`}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </HomeCard>
+      <HomeCard
+        title="Control reviews"
+        action={
+          <Link to="/control-reviews" className="btn">
+            All control reviews
+          </Link>
+        }
+      >
+        {reviewing.loading && <Loading />}
+        {reviewing.error && (
+          <p className="text-secondary mb-0">Control reviews could not be read.</p>
+        )}
+        {reviewing.data && reviewNeeds.length === 0 && (
+          <p className="text-secondary mb-0">No review is missed and no owner reports a problem.</p>
+        )}
+        {reviewNeeds.length > 0 && (
+          <ul className="list-unstyled mb-0">
+            {reviewNeeds.slice(0, 6).map(({ row, need }) => (
+              <li key={row.control_id} className="mb-1">
+                <Link to={ownControlPath(row.control_id)}>{`${row.key} ${row.name}`}</Link>
+                <span className="text-secondary">{` · ${need}`}</span>
               </li>
             ))}
           </ul>
