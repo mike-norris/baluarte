@@ -301,6 +301,26 @@ Acceptance: in the sandbox, the compliance officer persona, without reading a ru
 
 Decisions (settled 2026-12-18; see the ADR): the administrator holds connections and compliance alike; the organization's mapping adds to the shipped one, which can be hidden with a reason; mapping changes that alter what counts as met need a second approval; requests go to GitLab issues first, then GitHub issues; findings on a project missing from 3 discoveries close as "project removed"; a page capture can support a control on its own.
 
+### M28 — Control reviews
+
+Decided 2026-12-22 ([ADR-0031](architecture/ADR-0031-control-reviews.md)). The organization's own controls name an owner and how often they are checked, but nothing asks anyone. This milestone asks the accountable person to review each control on a fixed schedule, shows the compliance officer what is due, done and missed, and is the next release (v0.7.0).
+
+- An accountable person on each control, with a Baluarte account; the free-text owner stays as a title.
+- Reviews: the accountable person attests that the control works or does not, with a note and evidence; an approved assessment also counts.
+- A fixed schedule from each control's frequency, continuous controls quarterly; a missed review stays due and never moves later dates.
+- Reminders in the Inbox and on the Compliance home, and by email or chat when notifications are on.
+- An evidence calendar of what is due when.
+
+| Step | Delivers |
+|---|---|
+| M28.1 | The accountable person on own controls: versioned with the control, in the form, the list, the control's page and the spreadsheet import; sandbox people linked |
+| M28.2 | The review schedule and reviews: periods from frequency and fiscal start, attestations with note and evidence, assessments counted, the control's review history; Reviews page for the officer |
+| M28.3 | Due and overdue: Inbox tasks for the accountable person, Compliance home tiles and lists (due, overdue, no one to ask, owner reports a problem), notifications when due and overdue |
+| M28.4 | The evidence calendar (reviews, evidence freshness, met-outside and out-of-scope review dates, exceptions ending), with CSV; reviews in evidence packages, gaps and the auditor report |
+| M28.5 | Sandbox data, help and walk-through; acceptance; release v0.7.0 |
+
+Acceptance: in the sandbox, the compliance officer links an accountable person to a control; that person finds the due review in their Inbox and attests with a note and an evidence item; a missed quarter shows as overdue on the Compliance home and, once done late, the next due date has not moved; a review saying the control does not work shows the problem on the Compliance home; the evidence calendar lists the next 90 days of due reviews and expiring evidence, and exports it; with notifications on, the person is emailed once when the review is due and once when it is overdue.
+
 ## Each milestone also
 
 - Tests the behaviour that matters for its area, including isolation, authorization, partial failures and provider capability gaps.
