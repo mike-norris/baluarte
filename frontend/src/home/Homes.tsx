@@ -24,6 +24,7 @@ import {
 import { useLoad } from "../api/useLoad";
 import { frameworkLabel, statusLabels as controlStatusLabels } from "../controls/format";
 import { severityLabels } from "../findings/format";
+import { ruleLabel } from "../findings/RuleName";
 import { freshnessColor, freshnessLabels } from "../freshness/status";
 import { lastQuarter } from "../pages/EvidenceGapsPage";
 import { plural } from "../plural";
@@ -274,7 +275,7 @@ export function FixQueue() {
             {ranked.slice(0, 5).map((finding) => (
               <li key={finding.id} className="mb-1">
                 <Link to={`/findings/${String(finding.id)}`}>
-                  {`${finding.rule_id} on ${finding.project.path}`}
+                  {`${ruleLabel(finding.latest_evaluation?.rule_type, finding.rule_id)} on ${finding.project.path}`}
                 </Link>
                 <span className="text-secondary">
                   {` · ${severityLabels[finding.severity] ?? finding.severity}`}
