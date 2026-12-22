@@ -13,7 +13,7 @@ from typing import Any, Literal
 from sqlalchemy import ColumnElement, Select, and_, or_, select
 from sqlalchemy.orm import Session
 
-from baluarte.controls import own, versions
+from baluarte.controls import own, reviews, versions
 from baluarte.controls.catalogue import control as catalogue_control
 from baluarte.controls.posture import ControlStatus, posture
 from baluarte.db.models import (
@@ -29,6 +29,7 @@ from baluarte.db.models import (
 )
 from baluarte.evidence import assessments
 from baluarte.evidence.items import EvidenceRefused
+from baluarte.policy.deadlines import today as current_day
 from baluarte.workspaces import current_connection_id
 
 Gap = Literal["missing", "stale", "inaccessible", "incomplete"]
@@ -55,6 +56,10 @@ class ControlGaps:
     # For an own control: the framework controls it maps to, as "framework:control_id".
     maps_to: list[str] = field(default_factory=list)
     own_id: int | None = None
+    # For an own control reviewed on a schedule: its periods that ended in the report's period,
+    # and how many of them were never reviewed.
+    reviews_due: int = 0
+    reviews_missed: int = 0
 
 
 @dataclass(frozen=True)
@@ -211,6 +216,31 @@ def _judge(
         )
 
 
+def _judge_reviews(
+    entry: ControlGaps, found: reviews.Standing, period_start: date, period_end: date, day: date
+) -> None:
+    """A missed review is missing evidence for its period (ADR-0031)."""
+    ended = [
+        status
+        for status in found.periods
+        if period_start <= status.period.end <= period_end and status.period.end < day
+    ]
+    entry.reviews_due = len(ended)
+    entry.reviews_missed = sum(1 for status in ended if status.state == "overdue")
+    if entry.reviews_missed:
+        if "missing" not in entry.gaps:
+            entry.gaps.insert(0, "missing")
+            entry.reasons.insert(0, "")
+        at = entry.gaps.index("missing")
+        missed = (
+            "1 scheduled review was"
+            if entry.reviews_missed == 1
+            else (f"{entry.reviews_missed} scheduled reviews were")
+        )
+        reason = f"{missed} missed in the period"
+        entry.reasons[at] = f"{entry.reasons[at]}; {reason}" if entry.reasons[at] else reason
+
+
 def report(
     db: Session, framework: str, version: str | None, period_start: date, period_end: date
 ) -> GapReport:
@@ -356,6 +386,7 @@ def own_report(
         if a.own_control_id is not None:
             per_control.setdefault(a.own_control_id, []).append(a)
 
+    day = current_day(db)
     out: list[ControlGaps] = []
     for state in states:
         version = state.version
@@ -379,6 +410,10 @@ def own_report(
             cited,
             period_end,
         )
+        if entry.status != "not_applicable":
+            schedule = reviews.standing(db, state.control.id, day)
+            if schedule.unit is not None:
+                _judge_reviews(entry, schedule, period_start, period_end, day)
         out.append(entry)
     return GapReport(
         framework=OWN,

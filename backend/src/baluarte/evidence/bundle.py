@@ -26,6 +26,10 @@ from baluarte.db.models import (
     EvidenceItemOwnControl,
     FrameworkControl,
     FrameworkVersion,
+    OwnControl,
+    OwnControlReview,
+    OwnControlReviewEvidence,
+    OwnControlVersion,
 )
 from baluarte.evidence import assessments as assessment_records
 from baluarte.evidence import items as item_records
@@ -62,6 +66,21 @@ ASSESSMENT_COLUMNS = (
     "development_review",
     "supersedes_id",
     "superseded_by_id",
+)
+# Control reviews (M28, docs/CONTROL_REVIEWS.md): the accountable person's attestations.
+REVIEW_COLUMNS = (
+    "id",
+    "control_id",
+    "control_title",
+    "control_version",
+    "period_start",
+    "period_end",
+    "outcome",
+    "note",
+    "evidence_item_ids",
+    "reviewed_by",
+    "reviewed_at",
+    "late",
 )
 CITATION_COLUMNS = (
     "assessment_id",
@@ -126,6 +145,8 @@ GAP_COLUMNS = (
     "assessment_id",
     "conclusion",
     "maps_to",
+    "reviews_due",
+    "reviews_missed",
 )
 OWN = "own"
 ABSENT_REASONS = {
@@ -140,6 +161,8 @@ LIMITATIONS = [
     "a document kept elsewhere: its last check records what Baluarte fetched, not what the "
     "document says now.",
     "Restricted evidence items the requester may not read are left out and listed by ID.",
+    "A control review is the accountable person's own statement that the control works or does "
+    "not; it is not checked by anyone else.",
 ]
 
 
@@ -155,6 +178,7 @@ class Reader:
 class Bundle:
     framework_versions: list[dict[str, Any]] = field(default_factory=list)
     assessments: list[dict[str, Any]] = field(default_factory=list)
+    reviews: list[dict[str, Any]] = field(default_factory=list)
     citations: list[dict[str, Any]] = field(default_factory=list)
     items: list[dict[str, Any]] = field(default_factory=list)
     # SHA-256 of each item file to copy into the export.
@@ -169,6 +193,7 @@ class Bundle:
         return {
             "framework_versions": len(self.framework_versions),
             "assessments": len(self.assessments),
+            "control_reviews": len(self.reviews),
             "citations": len(self.citations),
             "evidence_items": len(self.items),
             "files": len(self.files),
@@ -234,6 +259,49 @@ def _own_rows(
         for owned, version in own.versions_in_force(db)
         if any(in_scope(f, c) for f, c in version.framework_controls)
     ]
+
+
+def _collect_reviews(
+    db: Session, bundle: Bundle, own_rows: list[int] | None, period: tuple[date, date] | None
+) -> set[int]:
+    """Every review of an own control in scope whose period overlaps ``period``, into
+    ``bundle.reviews``; returns the evidence items they cite."""
+    statement = (
+        select(OwnControlReview, OwnControl.key, OwnControlVersion.name, OwnControlVersion.version)
+        .join(OwnControl, OwnControl.id == OwnControlReview.control_id)
+        .join(OwnControlVersion, OwnControlVersion.id == OwnControlReview.own_control_version_id)
+        .where(_overlaps(OwnControlReview.period_start, OwnControlReview.period_end, period))
+        .order_by(OwnControlReview.id)
+    )
+    if own_rows is not None:
+        statement = statement.where(OwnControlReview.control_id.in_(own_rows))
+    found = db.execute(statement).all()
+    evidence: dict[int, list[int]] = {}
+    if found:
+        for review_id, item_id in db.execute(
+            select(OwnControlReviewEvidence.review_id, OwnControlReviewEvidence.evidence_item_id)
+            .where(OwnControlReviewEvidence.review_id.in_([row[0].id for row in found]))
+            .order_by(OwnControlReviewEvidence.evidence_item_id)
+        ).all():
+            evidence.setdefault(review_id, []).append(item_id)
+    for review, key, name, version in found:
+        bundle.reviews.append(
+            {
+                "id": review.id,
+                "control_id": key,
+                "control_title": name,
+                "control_version": version,
+                "period_start": _iso(review.period_start),
+                "period_end": _iso(review.period_end),
+                "outcome": review.outcome,
+                "note": review.note,
+                "evidence_item_ids": ";".join(str(i) for i in evidence.get(review.id, [])),
+                "reviewed_by": _user(review.reviewed_by_user_id),
+                "reviewed_at": _iso(review.created_at),
+                "late": review.created_at.date() > review.period_end,
+            }
+        )
+    return {item_id for ids in evidence.values() for item_id in ids}
 
 
 def collect(
@@ -325,9 +393,12 @@ def collect(
             }
         )
 
-    # Accepted items for the period, and every item an included assessment cites.
+    reviewed_items = _collect_reviews(db, bundle, own_rows, period)
+
+    # Accepted items for the period, and every item an included assessment or review cites.
     citations: list[AssessmentCitation] = [c for a in found for c in cited[a.id]]
     cited_items = {c.evidence_item_id for c in citations if c.evidence_item_id is not None}
+    cited_items |= reviewed_items
     statement = select(EvidenceItem).where(
         EvidenceItem.state == "accepted",
         _overlaps(EvidenceItem.period_start, EvidenceItem.period_end, period),
@@ -483,6 +554,8 @@ def gap_rows(report: Any) -> list[dict[str, Any]]:
             "assessment_id": c.assessment_id,
             "conclusion": c.conclusion,
             "maps_to": ";".join(c.maps_to),
+            "reviews_due": c.reviews_due,
+            "reviews_missed": c.reviews_missed,
         }
         for c in report.controls
     ]

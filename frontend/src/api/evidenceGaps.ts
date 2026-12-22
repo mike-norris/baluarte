@@ -20,6 +20,10 @@ export interface ControlGaps {
   maps_to: string[];
   /** For an own control: its ID in Baluarte, for its page. */
   own_id: number | null;
+  /** For an own control reviewed on a schedule: periods that ended in the report's period. */
+  reviews_due?: number;
+  /** Of those, how many were never reviewed; each counts as missing evidence. */
+  reviews_missed?: number;
 }
 
 export interface GapReport {

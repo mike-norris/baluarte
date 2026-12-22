@@ -18,6 +18,7 @@ from test_own_controls import OWN, REVIEWED, own_controls, person
 
 from baluarte.api.v1 import control_reviews, waiting
 from baluarte.db.models import AppUser, AuditEvent
+from baluarte.evidence import bundle, gaps
 from baluarte.notifications import delivery, events
 from baluarte.notifications.settings import NotificationSettings
 
@@ -296,3 +297,40 @@ def test_the_evidence_calendar_lists_reviews_and_record_dates_and_exports(world:
     lines = exported.text.splitlines()
     assert lines[0] == "Date,Overdue,Kind,Item,Detail,Link"
     assert any("Out of scope,PE-01: Office badges" in line for line in lines)
+
+
+def test_a_missed_review_is_missing_evidence_and_reviews_go_into_packages(
+    world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    riley = person(world.engine, "Riley Moss")
+    weekly = control(world, accountable_user_id=riley, frequency="weekly")
+    start = schedule(world, weekly, riley)["periods"][0]["start"]
+    review(world, weekly, riley, period_start=start, outcome="does_not_work", note="Gate is off")
+    day = later(monkeypatch, 15)
+    monkeypatch.setattr(gaps, "current_day", lambda _db: day)
+
+    report = (
+        auditor(world.engine)
+        .get(
+            "/api/v1/evidence-gaps",
+            params={"framework": "own", "period_start": start, "period_end": day.isoformat()},
+        )
+        .json()
+    )
+    with Session(world.engine) as db:
+        found = bundle.collect(
+            db,
+            reader=bundle.Reader(user_id=None, reviewer=True),
+            today=day,
+            period=(date.fromisoformat(start), day),
+        )
+
+    row = next(c for c in report["controls"] if c["own_id"] == weekly)
+    # Two weeks ended: the first was reviewed, the second was missed.
+    assert (row["reviews_due"], row["reviews_missed"]) == (2, 1)
+    assert "missing" in row["gaps"]
+    assert "1 scheduled review was missed in the period" in row["reasons"][0]
+    assert [(r["control_id"], r["outcome"], r["note"]) for r in found.reviews] == [
+        ("AC-01", "does_not_work", "Gate is off")
+    ]
+    assert found.summary()["control_reviews"] == 1

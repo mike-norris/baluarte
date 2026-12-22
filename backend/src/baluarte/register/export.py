@@ -426,6 +426,14 @@ class Builder:
                 for r in records.assessments
             ],
         )
+        if records.reviews:
+            files["control_reviews.csv"] = _csv(
+                bundle.REVIEW_COLUMNS,
+                [
+                    self.redactions.apply("control_reviews.csv", str(r["id"]), r)
+                    for r in records.reviews
+                ],
+            )
         files["assessment_evidence.csv"] = _csv(
             bundle.CITATION_COLUMNS,
             [
@@ -468,6 +476,7 @@ class Builder:
             "files": len(stored),
             "framework_versions": len(records.framework_versions),
             "assessments": len(records.assessments),
+            "control_reviews": len(records.reviews),
             "assessment_evidence": len(records.citations),
             "evidence_items": len(records.items),
             "evidence_files": len(records.files),
@@ -973,6 +982,8 @@ CONTENTS = [
     "assessments.csv       approved control assessments for the controls and period: the",
     "                      conclusion, assessor and reviewer (never the same person outside",
     "                      development mode)",
+    "control_reviews.csv   when there are any: reviews of own controls in scope by their",
+    "                      accountable person, with note, evidence item IDs and lateness",
     "assessment_evidence.csv each citation with the digest fixed when cited; included false,",
     "                      with a reason, when its target is not in the package",
     "evidence_items.csv    accepted evidence items for the controls and period, and every",

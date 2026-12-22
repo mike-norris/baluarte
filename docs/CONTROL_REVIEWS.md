@@ -42,6 +42,12 @@ Audited as `own_control.reviewed`, with the control, version, period, outcome, t
 
 **Export CSV** downloads the same list (date, overdue, kind, item, detail, link).
 
+## In audits
+
+- **Evidence gaps** (`framework=own`): a scheduled review whose period ended in the report's period and was never reviewed counts as missing evidence: the control gets the `missing` gap with the reason "N scheduled reviews were missed in the period", and `reviews_due` and `reviews_missed`.
+- **Evidence packages and register exports** carry `control_reviews.csv` when any review of a control in scope overlaps the period, with the evidence items each review cites ([EVIDENCE_MANAGEMENT.md](EVIDENCE_MANAGEMENT.md#exports-and-acceptance-m156)).
+- **The auditor report**'s Our controls table adds **Reviews**: how many of the scheduled reviews whose period ended in the report's period were done, and how many were missed ("3 of 4, 1 missed"; "Not scheduled"; "None due").
+
 ## API
 
 - `GET /api/v1/own-controls/{id}/reviews`: the control's schedule (`reviewed`, `accountable`, `can_review`, `periods`, `overdue`), the reported `problem` and every review, newest first. Needs `findings:read`.
