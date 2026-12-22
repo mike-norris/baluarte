@@ -6,7 +6,7 @@ This page records where Baluarte stands against that goal, the constraints that 
 
 ## Where Baluarte stands
 
-Released as v0.6.0, which delivers milestones M11 to M27: M27 builds Baluarte for the compliance officer, with the organization's own controls, baselines in plain language, changes to request, evidence snapshots and page capture. Everything below works today in one deployment, with **several workspaces**, each with **several GitLab and GitHub.com connections**. A sandbox shows all of it on fictional data ([SANDBOX.md](SANDBOX.md)).
+Released as v0.7.0, which delivers milestones M11 to M28: M27 built Baluarte for the compliance officer, with the organization's own controls, baselines in plain language, changes to request, evidence snapshots and page capture; M28 asks each control's accountable person to review it on a fixed schedule. Everything below works today in one deployment, with **several workspaces**, each with **several GitLab and GitHub.com connections**. A sandbox shows all of it on fictional data ([SANDBOX.md](SANDBOX.md)).
 
 | Area | Works today | Partial | Missing |
 |---|---|---|---|
@@ -60,7 +60,7 @@ Made to keep the work moving; each is revisited in the milestone that depends on
 | M8 Consistency | Label taxonomy, drift, applied label plans ([ADR-0009](architecture/ADR-0009-label-writes.md)) |
 | M9 Manager space | Manager role, results by group or tag, trends, time tracking, tags ([ADR-0010](architecture/ADR-0010-time-tracking-personal-data.md)) |
 | M10 Notifications | Email and chat webhook, once each, off by default ([NOTIFICATIONS.md](NOTIFICATIONS.md)) |
-| Releases | v0.1.0 and v0.1.1; v0.2.0 (M11 to M20); v0.3.0 (M21 to M24); v0.4.0 (M25 and M26); v0.5.0 (M26 page by page, icons and phones); v0.6.0 (M27, the compliance officer's platform) |
+| Releases | v0.1.0 and v0.1.1; v0.2.0 (M11 to M20); v0.3.0 (M21 to M24); v0.4.0 (M25 and M26); v0.5.0 (M26 page by page, icons and phones); v0.6.0 (M27, the compliance officer's platform); v0.7.0 (M28, control reviews) |
 
 ## Next
 
@@ -303,7 +303,7 @@ Decisions (settled 2026-12-18; see the ADR): the administrator holds connections
 
 ### M28 — Control reviews
 
-Decided 2026-12-22 ([ADR-0031](architecture/ADR-0031-control-reviews.md)). The organization's own controls name an owner and how often they are checked, but nothing asks anyone. This milestone asks the accountable person to review each control on a fixed schedule, shows the compliance officer what is due, done and missed, and is the next release (v0.7.0).
+Decided 2026-12-22 ([ADR-0031](architecture/ADR-0031-control-reviews.md)). The organization's own controls name an owner and how often they are checked, but nothing asks anyone. This milestone asks the accountable person to review each control on a fixed schedule, shows the compliance officer what is due, done and missed, Done, released as v0.7.0.
 
 - An accountable person on each control, with a Baluarte account; the free-text owner stays as a title.
 - Reviews: the accountable person attests that the control works or does not, with a note and evidence; an approved assessment also counts.
