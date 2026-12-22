@@ -2,12 +2,14 @@ import { IconCircleCheck, IconCircleDashed, IconExternalLink } from "@tabler/ico
 import type { ReactNode } from "react";
 import { Link } from "react-router";
 
+import { channelLabels, getChangeRequests, getSaved } from "../api/changeRequests";
 import { connectionName, listConnections } from "../api/connections";
 import { getBackups, getProfile } from "../api/compliance";
 import { frameworkIds } from "../api/controls";
 import { listFindings } from "../api/evaluations";
 import { getEvidenceGaps } from "../api/evidenceGaps";
 import { getPeriods } from "../api/periods";
+import { listOwnControls, ownControlPath } from "../api/ownControls";
 import { listPeople } from "../api/people";
 import { listAssignments } from "../api/policies";
 import {
@@ -20,17 +22,18 @@ import {
   type PeriodStatus,
 } from "../api/timecapture";
 import { useLoad } from "../api/useLoad";
-import { frameworkLabel } from "../controls/format";
+import { frameworkLabel, statusLabels as controlStatusLabels } from "../controls/format";
 import { severityLabels } from "../findings/format";
 import { freshnessColor, freshnessLabels } from "../freshness/status";
 import { lastQuarter } from "../pages/EvidenceGapsPage";
+import { plural } from "../plural";
 import { formatAge } from "../time";
 import { Icon } from "../ui/Icon";
 import { KpiCard } from "../ui/KpiCard";
 import { Loading } from "../ui/Loading";
 import { WaitingCard } from "../waiting/WaitingCard";
 import { Rhythm } from "./Habits";
-import { rankFindings, weekStart } from "./views";
+import { rankFindings, rankRequests, weekStart } from "./views";
 
 /** A card with a heading, its content and one next step. */
 function HomeCard({
@@ -281,6 +284,156 @@ export function FixQueue() {
             ))}
           </ol>
         )}
+      </HomeCard>
+    </>
+  );
+}
+
+const MET_STATUSES = new Set(["met", "manual"]);
+
+/** Compliance officer: are our controls met, and what do I ask for next? */
+export function Compliance() {
+  const controls = useLoad("home:own-controls", (signal) => listOwnControls(signal));
+  const requests = useLoad("home:change-requests", (signal) => getChangeRequests(signal));
+  const done = useLoad("home:requests-done", (signal) => getSaved("done", signal));
+  const all = (controls.data?.controls ?? []).filter((c) => c.status !== "not_applicable");
+  const met = all.filter((c) => MET_STATUSES.has(c.status));
+  const notMet = all.filter((c) => !MET_STATUSES.has(c.status));
+  const asks = (requests.data?.items ?? []).filter((r) => r.kind !== "not_a_problem");
+  const toAsk = rankRequests(asks.filter((r) => !r.saved || r.saved.state === "open"));
+  const sent = asks.filter((r) => r.saved?.state === "sent");
+  const recentlyDone = [...(done.data?.items ?? [])]
+    .sort((a, b) => (b.done_at ?? "").localeCompare(a.done_at ?? ""))
+    .slice(0, 3);
+  return (
+    <>
+      <Rhythm done={requests.data ? toAsk.length === 0 : undefined}>
+        Ask for every change that clears an open finding
+      </Rhythm>
+      <Tiles>
+        <Tile
+          label="Our controls met"
+          value={controls.data ? `${String(met.length)} of ${String(all.length)}` : unknown}
+          href="/own-controls"
+        />
+        <Tile
+          label="Controls not met"
+          value={controls.data ? notMet.length : unknown}
+          footnote="Failing, not decided or not covered"
+          href="/own-controls"
+        />
+        <Tile
+          label="Changes to ask for"
+          value={requests.data ? toAsk.length : unknown}
+          footnote="Not sent to anyone yet"
+          href="/changes-to-request"
+        />
+        <Tile
+          label="Waiting on others"
+          value={requests.data ? sent.length : unknown}
+          footnote="Sent, not done yet"
+          href="/changes-to-request"
+        />
+      </Tiles>
+      <HomeCard
+        title="Controls not met"
+        action={
+          <Link to="/own-controls" className="btn">
+            All our controls
+          </Link>
+        }
+      >
+        {controls.loading && <Loading />}
+        {controls.error && <p className="text-secondary mb-0">Your controls could not be read.</p>}
+        {controls.data && all.length === 0 && (
+          <p className="mb-0">
+            You have no controls of your own yet.{" "}
+            <Link to="/own-controls">Add one or import a spreadsheet</Link>
+          </p>
+        )}
+        {controls.data && all.length > 0 && notMet.length === 0 && (
+          <p className="text-secondary mb-0">Every control is met. Nice.</p>
+        )}
+        {notMet.length > 0 && (
+          <ul className="list-unstyled mb-0">
+            {notMet.slice(0, 6).map((control) => (
+              <li key={control.id} className="mb-1">
+                <Link to={ownControlPath(control.id)}>
+                  {`${control.key} ${control.version.name}`}
+                </Link>
+                <span className="text-secondary">{` · ${controlStatusLabels[control.status]}`}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </HomeCard>
+      <HomeCard
+        title="Ask for these next"
+        action={
+          <Link to="/changes-to-request" className="btn btn-primary">
+            Changes to request
+          </Link>
+        }
+      >
+        {requests.loading && <Loading />}
+        {requests.error && (
+          <p className="text-secondary mb-0">Changes to request could not be read.</p>
+        )}
+        {requests.data && toAsk.length === 0 && (
+          <p className="text-secondary mb-0">Nothing left to ask for.</p>
+        )}
+        {toAsk.length > 0 && (
+          <ol className="mb-0 ps-3">
+            {toAsk.slice(0, 5).map((request) => (
+              <li key={request.key} className="mb-1">
+                {request.change}
+                <span className="text-secondary">
+                  {` · ${request.who_text} · clears ${plural(request.finding_count, "finding")}`}
+                </span>
+              </li>
+            ))}
+          </ol>
+        )}
+      </HomeCard>
+      {(sent.length > 0 || recentlyDone.length > 0) && (
+        <HomeCard title="Requests you sent">
+          <ul className="list-unstyled mb-0">
+            {sent.slice(0, 5).map((request) => (
+              <li key={request.key} className="mb-1">
+                {request.change}
+                <span className="text-secondary">
+                  {` · ${request.who_text}`}
+                  {request.saved?.sent_via && ` · sent ${channelLabels[request.saved.sent_via]}`}
+                  {request.saved?.sent_at && ` ${formatAge(request.saved.sent_at)}`}
+                </span>
+              </li>
+            ))}
+            {recentlyDone.map((request) => (
+              <li key={request.id} className="mb-1 d-flex align-items-center gap-2">
+                <Icon icon={IconCircleCheck} className="text-green" label="Done" />
+                <span>
+                  {request.change}
+                  {request.done_at && (
+                    <span className="text-secondary">{` · done ${formatAge(request.done_at)}`}</span>
+                  )}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </HomeCard>
+      )}
+      <HomeCard title="Next steps">
+        <ul className="mb-0">
+          <li>
+            <Link to="/evidence-items">Add evidence to a control</Link>
+          </li>
+          <li>
+            <Link to="/governance">Add a rule to a baseline</Link>
+          </li>
+          <li>
+            <Link to="/evidence-gaps">Close evidence gaps</Link>
+          </li>
+        </ul>
       </HomeCard>
     </>
   );

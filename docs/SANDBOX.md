@@ -95,7 +95,7 @@ After the sandbox, M20 releases v0.2.0.
   - `GET /api/v1/auth/sandbox` lists the personas and the banner. `POST /api/v1/auth/sandbox/sign-in` with `{"persona": ...}` and the header `X-Baluarte-Sandbox: 1` starts a session with the persona's roles in the default workspace, ends any session the browser had, and is audited as `auth.login` with `sandbox_persona`.
   - Outside sandbox mode, or on a live database, both routes answer `404`.
   - In the sandbox, `/api/v1/auth/login` and `/api/v1/auth/callback` redirect to the persona picker (`303` to `/sign-in`), and the web app sends a signed-out visitor there instead of offering identity provider sign-in.
-  - The six personas are Alex Rivera (administrator), Morgan Lee (manager), Fran Okafor (finance), Avery Chen (auditor), Sam Patel (analyst) and Dana Kim (developer, analyst role). Each signs in under the issuer `https://sandbox.invalid`.
+  - The seven personas are Jordan Ellis (compliance manager, administrator role), Alex Rivera (administrator), Morgan Lee (manager), Fran Okafor (finance), Avery Chen (auditor), Sam Patel (analyst) and Dana Kim (developer, analyst role). Each signs in under the issuer `https://sandbox.invalid`.
 - **Labelled:**
   - `GET /api/v1/health` and `GET /api/v1/auth/me` include `environment`.
   - The web app shows an orange **Sandbox** mark in the header of every page, signed in or not, and prefixes the browser title with `[Sandbox]`. In the sandbox, the sign-in page lists the personas instead of the identity provider button.

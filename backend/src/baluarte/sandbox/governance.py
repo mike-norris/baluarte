@@ -289,9 +289,9 @@ def templates(acting: Acting, connection: int) -> None:
 
 
 def own_controls(acting: Acting, today: date) -> None:
-    """Tidewater Ledger's own controls: two decided by rules, one met outside Baluarte."""
-    alex = acting.as_("alex")
-    alex.call(
+    """Tidewater Ledger's own controls, kept by Jordan: two by rules, one met outside Baluarte."""
+    jordan = acting.as_("jordan")
+    jordan.call(
         "POST",
         "/own-controls",
         {
@@ -308,7 +308,7 @@ def own_controls(acting: Acting, today: date) -> None:
             "protected default branch.",
         },
     )
-    alex.call(
+    jordan.call(
         "POST",
         "/own-controls",
         {
@@ -324,7 +324,7 @@ def own_controls(acting: Acting, today: date) -> None:
             "justification": "Repositories are private or internal unless the CTO approves.",
         },
     )
-    alex.call(
+    jordan.call(
         "POST",
         "/own-controls",
         {

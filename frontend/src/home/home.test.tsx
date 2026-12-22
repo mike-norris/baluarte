@@ -6,7 +6,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { routes } from "../routes";
 import { analyst, json, mockApi } from "../test/api";
 import { LAST_VISIT_KEY } from "./Habits";
-import { HOME_VIEW_KEY, chooseView, rankFindings, viewsFor, weekStart } from "./views";
+import {
+  HOME_VIEW_KEY,
+  chooseView,
+  rankFindings,
+  rankRequests,
+  viewsFor,
+  weekStart,
+} from "./views";
 
 function finding(id: number, severity: string, extra: object = {}) {
   return {
@@ -26,6 +33,7 @@ describe("home views", () => {
     expect(viewsFor(["finance", "auditor"]).map((v) => v.id)).toEqual(["week", "audit", "close"]);
     expect(viewsFor(["admin"]).map((v) => v.id)).toEqual([
       "week",
+      "compliance",
       "team",
       "fix",
       "audit",
@@ -56,6 +64,15 @@ describe("home views", () => {
       finding(5, "critical"),
     ]);
     expect(ranked.map((f) => f.id)).toEqual([3, 5, 4, 2, 1]);
+  });
+
+  it("asks for the most severe change first, then the one that clears most", () => {
+    const ranked = rankRequests([
+      { key: "a", severity: "low", finding_count: 9 },
+      { key: "b", severity: "high", finding_count: 1 },
+      { key: "c", severity: "high", finding_count: 4 },
+    ]);
+    expect(ranked.map((r) => r.key)).toEqual(["c", "b", "a"]);
   });
 });
 
@@ -133,5 +150,95 @@ describe("home page", () => {
     await user.click(within(homes).getByRole("link", { name: "My week" }));
     expect(localStorage.getItem(HOME_VIEW_KEY)).toBe("week");
     expect(router.state.location.search).toBe("?view=week");
+  });
+});
+
+function request(key: string, severity: string, saved: object | null = null) {
+  return {
+    key,
+    change: `Change ${key}`,
+    who: "group_owner",
+    who_scope: "tidewater",
+    who_text: "Owners of tidewater",
+    kind: "setting",
+    severity,
+    baluarte_fix: false,
+    finding_count: 2,
+    clears_on: null,
+    places: [],
+    saved,
+  };
+}
+
+function control(id: number, key: string, status: string) {
+  return {
+    id,
+    key,
+    status,
+    counts: { pass: 0, fail: 0, unknown: 0, excepted: 0, projects: 0 },
+    version: { name: `Control ${key}` },
+    pending: null,
+  };
+}
+
+describe("compliance home", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    localStorage.clear();
+  });
+
+  it("opens an administrator on their controls and the changes to ask for", async () => {
+    mockApi({
+      "GET /api/v1/auth/me": () => json({ ...analyst, roles: ["admin"] }),
+      "GET /api/v1/own-controls": () =>
+        json({
+          evaluation_run_id: 1,
+          review_required: false,
+          controls: [
+            control(1, "CM-01", "not_met"),
+            control(2, "AC-03", "met"),
+            control(3, "HR-02", "manual"),
+            control(4, "XX-09", "not_applicable"),
+          ],
+        }),
+      "GET /api/v1/change-requests": () =>
+        json({
+          cannot_tell: 0,
+          items: [
+            request("low", "low"),
+            request("high", "high"),
+            request("sent", "critical", {
+              id: 5,
+              state: "sent",
+              sent_via: "gitlab_issue",
+              sent_at: new Date().toISOString(),
+              issue_url: null,
+              new_findings: 0,
+              suggested_project: null,
+            }),
+            { ...request("fine", "high"), kind: "not_a_problem" },
+          ],
+        }),
+      "GET /api/v1/change-requests/saved?state=done": () =>
+        json({ items: [{ id: 9, change: "Change done", done_at: new Date().toISOString() }] }),
+    });
+    const router = createMemoryRouter(routes, { initialEntries: ["/"] });
+    render(<RouterProvider router={router} />);
+
+    const met = await screen.findByRole("link", { name: /Our controls met/ });
+    expect(await within(met).findByText("2 of 3")).toBeInTheDocument();
+    const notMet = await screen.findByRole("region", { name: "Controls not met" });
+    expect(
+      await within(notMet).findByRole("link", { name: "CM-01 Control CM-01" }),
+    ).toHaveAttribute("href", "/own-controls/1");
+    const next = screen.getByRole("region", { name: "Ask for these next" });
+    const asks = await within(next).findAllByRole("listitem");
+    expect(asks.map((item) => item.textContent)).toEqual([
+      "Change high · Owners of tidewater · clears 2 findings",
+      "Change low · Owners of tidewater · clears 2 findings",
+    ]);
+    const sent = await screen.findByRole("region", { name: "Requests you sent" });
+    expect(within(sent).getByText(/sent as a GitLab issue/)).toBeInTheDocument();
+    expect(within(sent).getByText("Change done")).toBeInTheDocument();
   });
 });
