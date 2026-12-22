@@ -43,6 +43,7 @@ export const EVENT_LABEL: Record<EventName, string> = {
   findings_overdue: "Overdue findings (daily)",
   exceptions_expiring: "Exceptions ending soon (daily)",
   timesheets_missing: "Timesheets not submitted (daily)",
+  control_reviews: "Control reviews (daily)",
 };
 
 const EVENT_HINT: Record<EventName, string> = {
@@ -58,6 +59,8 @@ const EVENT_HINT: Record<EventName, string> = {
     "Once a day from 08:00 UTC: approved policy and template exceptions ending within the days below, each once, so they can be reassessed in time. One whose reassessment already waits is left out.",
   timesheets_missing:
     "Once a day from 08:00 UTC: timesheets not submitted the days below after their period ended, counted by period without names.",
+  control_reviews:
+    "Once a day from 08:00 UTC: your own controls with a missed review and those with no accountable person, counted without names.",
 };
 
 const EVENTS: readonly EventName[] = [
@@ -68,6 +71,7 @@ const EVENTS: readonly EventName[] = [
   "findings_overdue",
   "exceptions_expiring",
   "timesheets_missing",
+  "control_reviews",
 ];
 
 const STATUS: Record<DeliveryStatus, { label: string; tone: Tone }> = {
@@ -85,6 +89,7 @@ const EVENT_TYPE_LABEL: Record<string, string> = {
   findings_overdue: "Overdue findings",
   exceptions_expiring: "Exceptions ending soon",
   timesheets_missing: "Timesheets not submitted",
+  control_reviews: "Control reviews",
 };
 
 const DELIVERY_CHANNEL_LABEL: Record<Delivery["channel"], string> = {
@@ -680,6 +685,21 @@ function NotificationsForm({
                     address they sign in with (needs the email channel)
                   </label>
                 </>
+              )}
+              {event === "control_reviews" && (
+                <label className="d-flex align-items-center gap-2">
+                  <input
+                    type="checkbox"
+                    checked={draft.events.control_reviews.notify_people}
+                    onChange={(change) => {
+                      setEvent("control_reviews", { notify_people: change.currentTarget.checked });
+                    }}
+                    className="h-4 w-4"
+                  />
+                  Also email each control&apos;s accountable person, once when a review is due and
+                  once when it is overdue, at the address they sign in with (needs the email
+                  channel)
+                </label>
               )}
               {event === "review_waiting" && (
                 <Field id={`${id}-days`} label="Waiting longer than (days)" hint="1 to 30 days.">

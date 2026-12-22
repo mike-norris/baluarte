@@ -51,6 +51,11 @@ export interface MissingEvent extends EventSettings {
   notify_people: boolean;
 }
 
+export interface ControlReviewsEvent extends EventSettings {
+  /** Also email each control's accountable person, once when a review is due and once overdue. */
+  notify_people: boolean;
+}
+
 export interface NotificationEvents {
   new_findings: FindingsEvent;
   collection_health: EventSettings;
@@ -59,6 +64,7 @@ export interface NotificationEvents {
   findings_overdue: OverdueEvent;
   exceptions_expiring: ExpiringEvent;
   timesheets_missing: MissingEvent;
+  control_reviews: ControlReviewsEvent;
 }
 
 export type EventName = keyof NotificationEvents;

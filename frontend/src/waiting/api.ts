@@ -2,7 +2,8 @@ import { getJson } from "../api/client";
 import { reviewItem, type ReviewItem, type ReviewItemOut, type ReviewKind } from "../reviews/queue";
 
 /** The person's own tasks (docs/FORMS_AND_ACTIONS.md). */
-export type TaskKind = "timesheet_rejected" | "timesheet_missing" | "period_close" | "finding_due";
+export type TaskKind =
+  "timesheet_rejected" | "timesheet_missing" | "period_close" | "finding_due" | "control_review";
 
 export interface Task {
   kind: TaskKind;
@@ -31,6 +32,7 @@ export const taskLabels: Record<TaskKind, string> = {
   timesheet_missing: "Missing timesheet",
   period_close: "Month to close",
   finding_due: "Finding you own",
+  control_review: "Control you review",
 };
 
 export const taskActions: Record<TaskKind, string> = {
@@ -38,6 +40,7 @@ export const taskActions: Record<TaskKind, string> = {
   timesheet_missing: "Submit",
   period_close: "Close the month",
   finding_due: "Fix or request an exception",
+  control_review: "Review the control",
 };
 
 export function taskHref(task: Task): string {
@@ -49,6 +52,8 @@ export function taskHref(task: Task): string {
       return "/closing";
     case "finding_due":
       return task.id === null ? "/findings" : `/findings/${String(task.id)}`;
+    case "control_review":
+      return task.id === null ? "/control-reviews" : `/own-controls/${String(task.id)}`;
   }
 }
 

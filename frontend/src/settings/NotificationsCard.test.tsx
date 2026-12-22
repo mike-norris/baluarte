@@ -42,6 +42,7 @@ function config(overrides: Partial<NotificationsConfig> = {}): NotificationsConf
       findings_overdue: { enabled: false, channels: [], notify_owners: true },
       exceptions_expiring: { enabled: false, channels: [], days: 14, notify_people: true },
       timesheets_missing: { enabled: false, channels: [], grace_days: 2, notify_people: true },
+      control_reviews: { enabled: false, channels: [], notify_people: true },
     },
     public_url: "https://baluarte.example.test",
     updated_by: "user:1",
@@ -171,6 +172,7 @@ describe("notifications card", () => {
         findings_overdue: { enabled: false, channels: [], notify_owners: true },
         exceptions_expiring: { enabled: false, channels: [], days: 14, notify_people: true },
         timesheets_missing: { enabled: false, channels: [], grace_days: 2, notify_people: true },
+        control_reviews: { enabled: false, channels: [], notify_people: true },
       },
     });
   });

@@ -125,6 +125,11 @@ class MissingEvent(EventSettings):
     notify_people: bool = True
 
 
+class ControlReviewsEvent(EventSettings):
+    # Also email each control's accountable person, once when a review is due and once overdue.
+    notify_people: bool = True
+
+
 class Events(_Model):
     new_findings: FindingsEvent = Field(default_factory=FindingsEvent)
     collection_health: EventSettings = Field(default_factory=EventSettings)
@@ -133,6 +138,7 @@ class Events(_Model):
     findings_overdue: OverdueEvent = Field(default_factory=OverdueEvent)
     exceptions_expiring: ExpiringEvent = Field(default_factory=ExpiringEvent)
     timesheets_missing: MissingEvent = Field(default_factory=MissingEvent)
+    control_reviews: ControlReviewsEvent = Field(default_factory=ControlReviewsEvent)
 
 
 EventName = Literal[
@@ -143,6 +149,7 @@ EventName = Literal[
     "findings_overdue",
     "exceptions_expiring",
     "timesheets_missing",
+    "control_reviews",
 ]
 
 
@@ -178,6 +185,12 @@ class NotificationSettings(_Model):
         event = self.events.timesheets_missing
         return event.enabled and event.notify_people and self.email.enabled
 
+    def reviewers_notified(self) -> bool:
+        """Control reviews are emailed to each control's accountable person: the event and the
+        email channel are on."""
+        event = self.events.control_reviews
+        return event.enabled and event.notify_people and self.email.enabled
+
 
 # Update shapes (secrets write-only) ------------------------------------------------------------
 
@@ -210,6 +223,7 @@ class EventsUpdate(_Model):
     findings_overdue: OverdueEvent = Field(default_factory=OverdueEvent)
     exceptions_expiring: ExpiringEvent = Field(default_factory=ExpiringEvent)
     timesheets_missing: MissingEvent = Field(default_factory=MissingEvent)
+    control_reviews: ControlReviewsEvent = Field(default_factory=ControlReviewsEvent)
 
 
 class NotificationsUpdate(_Model):
@@ -342,6 +356,9 @@ def _events(update: EventsUpdate) -> Events:
         timesheets_missing=update.timesheets_missing.model_copy(
             update={"channels": channels(update.timesheets_missing.channels)}
         ),
+        control_reviews=update.control_reviews.model_copy(
+            update={"channels": channels(update.control_reviews.channels)}
+        ),
     )
 
 
@@ -449,6 +466,7 @@ def _summary(settings: NotificationSettings) -> dict[str, Any]:
                 ("findings_overdue", settings.events.findings_overdue),
                 ("exceptions_expiring", settings.events.exceptions_expiring),
                 ("timesheets_missing", settings.events.timesheets_missing),
+                ("control_reviews", settings.events.control_reviews),
             )
         },
     }

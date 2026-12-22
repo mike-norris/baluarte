@@ -166,6 +166,7 @@ NOTIFICATION_EVENTS = (
     "findings_overdue",
     "exceptions_expiring",
     "timesheets_missing",
+    "control_reviews",
 )
 # ``owner_email`` goes to one person (``recipient_user_id``) through the email channel.
 NOTIFICATION_CHANNELS = ("email", "webhook", "owner_email")
