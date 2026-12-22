@@ -258,3 +258,41 @@ def test_reviews_are_emailed_once_due_and_once_overdue(world: World) -> None:
     subjects = [message.subject for _channel, _to, message in again.sent]
     assert any(s.endswith("is overdue") for s in subjects)
     assert due not in subjects
+
+
+def test_the_evidence_calendar_lists_reviews_and_record_dates_and_exports(world: World) -> None:
+    riley = person(world.engine, "Riley Moss")
+    control_id = control(world, accountable_user_id=riley, frequency="monthly")
+    review_by = date.today() + timedelta(days=30)
+    created = analyst(world.engine, 1).post(
+        OWN,
+        json={
+            **REVIEWED,
+            "key": "PE-01",
+            "name": "Office badges",
+            "status_kind": "not_applicable",
+            "review_by": review_by.isoformat(),
+            "justification": "We have no office; everyone works remotely.",
+        },
+    )
+    assert created.status_code == 201, created.text
+
+    seen = auditor(world.engine).get("/api/v1/evidence-calendar").json()
+    soon = auditor(world.engine).get("/api/v1/evidence-calendar", params={"days": 10}).json()
+    exported = auditor(world.engine).get("/api/v1/evidence-calendar.csv")
+
+    reviews_due = [e for e in seen["entries"] if e["kind"] == "review"]
+    assert reviews_due[0]["path"] == f"/own-controls/{control_id}"
+    assert reviews_due[0]["title"] == f"Review AC-01: {REVIEWED['name']}"
+    assert not reviews_due[0]["overdue"]
+    scoped = [e for e in seen["entries"] if e["kind"] == "out_of_scope"]
+    assert [(e["title"], e["on"]) for e in scoped] == [
+        ("PE-01: Office badges", review_by.isoformat())
+    ]
+    assert [e for e in soon["entries"] if e["kind"] == "out_of_scope"] == []
+    assert [e["on"] for e in seen["entries"]] == sorted(e["on"] for e in seen["entries"])
+    assert exported.status_code == 200
+    assert exported.headers["content-type"].startswith("text/csv")
+    lines = exported.text.splitlines()
+    assert lines[0] == "Date,Overdue,Kind,Item,Detail,Link"
+    assert any("Out of scope,PE-01: Office badges" in line for line in lines)

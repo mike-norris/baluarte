@@ -455,3 +455,30 @@ def test_unknown_or_retired_own_controls_are_refused_and_links_freeze_on_submit(
                 text("DELETE FROM evidence_item_own_control WHERE evidence_item_id = :id"),
                 {"id": item["id"]},
             )
+
+
+def test_evidence_whose_freshness_ends_is_on_the_evidence_calendar(
+    migrated_engine: Engine,
+) -> None:
+    soon = date.today() + timedelta(days=20)
+    accepted(migrated_engine, title="Access review, Q4", valid_until=soon.isoformat())
+    accepted(
+        migrated_engine,
+        title="Pen test",
+        valid_until=(date.today() + timedelta(days=200)).isoformat(),
+    )
+
+    accepted(migrated_engine, title="Payroll audit", valid_until=soon.isoformat(), restricted=True)
+
+    listed = auditor(migrated_engine).get("/api/v1/evidence-calendar").json()["entries"]
+    other = client(migrated_engine, 99, Role.MANAGER).get("/api/v1/evidence-calendar").json()
+
+    evidence = [(e["title"], e["on"], e["overdue"]) for e in listed if e["kind"] == "evidence"]
+    assert evidence == [
+        ("Access review, Q4", soon.isoformat(), False),
+        ("Payroll audit", soon.isoformat(), False),
+    ]
+    # A restricted item is listed only for evidence reviewers and whoever added it.
+    assert [e["title"] for e in other["entries"] if e["kind"] == "evidence"] == [
+        "Access review, Q4"
+    ]

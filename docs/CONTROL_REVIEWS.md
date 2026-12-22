@@ -31,10 +31,22 @@ Audited as `own_control.reviewed`, with the control, version, period, outcome, t
 
 **Audit → Control reviews** lists each control that is not retired, most urgent first: those whose owner reports a problem, those with missed reviews, those with no one to ask (a frequency but no accountable person), then those due now. Each row gives the accountable person, what is due or missed, the next due date and the latest review.
 
+## Evidence calendar
+
+**Audit → Evidence calendar** (M28.4) lists, for the next 90 days (30, 180 or 365 on request) and anything overdue, what is due when, by date:
+
+- **Control reviews**: each open period (missed or due) and the next one, linked to the control.
+- **Evidence freshness**: accepted evidence whose `valid_until` falls in the window, or passed in the last 90 days without an accepted correction. Restricted items are listed only for evidence reviewers and whoever added them; anyone without `evidence:read` sees none.
+- **Met outside Baluarte** and **out of scope**: own controls in force and framework control records (manual and not applicable mapping changes) whose review-by date falls in the window or has passed.
+- **Exceptions ending**: approved policy and template exceptions, and, with `compliance:read`, operating profile exceptions.
+
+**Export CSV** downloads the same list (date, overdue, kind, item, detail, link).
+
 ## API
 
 - `GET /api/v1/own-controls/{id}/reviews`: the control's schedule (`reviewed`, `accountable`, `can_review`, `periods`, `overdue`), the reported `problem` and every review, newest first. Needs `findings:read`.
 - `POST /api/v1/own-controls/{id}/reviews` with `period_start`, `outcome` (`works` or `does_not_work`), `note` and `evidence_item_ids`: records a review and returns the schedule. 403 `not_accountable` for anyone but the accountable person; 409 `not_scheduled`, `period_unknown`, `period_not_started`, `note_required` or `evidence_unknown`.
 - `GET /api/v1/control-reviews`: every control's standing (`due`, `overdue`, `next`, `last_review`, `problem`). Needs `findings:read`.
+- `GET /api/v1/evidence-calendar?days=90` (1 to 366): the calendar's `entries` (`kind`, `on`, `title`, `detail`, `path`, `overdue`), with `today` and `until`. `GET /api/v1/evidence-calendar.csv?days=90`: the same as CSV. Need `findings:read`.
 
 Data is in `own_control_review` and `own_control_review_evidence` (migration 0086, [DATA_MODEL.md](DATA_MODEL.md)). The `control_reviews` notification event is allowed from migration 0087.

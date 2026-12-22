@@ -23,6 +23,7 @@ from baluarte.api.v1 import (
     controls,
     costs,
     evaluations,
+    evidence_calendar,
     evidence_gaps,
     evidence_items,
     exceptions,
@@ -136,6 +137,7 @@ protected.include_router(compliance.router)
 protected.include_router(controls.router)
 protected.include_router(own_controls.router)
 protected.include_router(control_reviews.router)
+protected.include_router(evidence_calendar.router)
 protected.include_router(frameworks.router)
 protected.include_router(evidence_items.router)
 protected.include_router(assessments.router)
