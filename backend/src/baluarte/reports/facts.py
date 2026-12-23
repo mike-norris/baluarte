@@ -350,6 +350,7 @@ def cost(db: Session, months: Sequence[date]) -> Read:
                             "capex_percent": row["capex_percent"],
                             "classification_id": row["classification_id"],
                             "classified_by": row["classified_by"],
+                            "label_map_version_id": row["label_map_version_id"],
                             "capex": row["capex"],
                             "opex": row["opex"],
                         },

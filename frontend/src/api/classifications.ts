@@ -4,6 +4,7 @@
  */
 
 import { ApiError, getJson } from "./client";
+import type { Source as LabelSource } from "./labelMaps";
 import type { Person as Actor } from "./policies";
 import { sendJson } from "./send";
 
@@ -81,16 +82,35 @@ export interface Queue {
   pending: Pending[];
 }
 
+/** What decided a treatment, most specific first (ADR-0032). */
+export type ClassifiedBy =
+  "always_opex" | "phase" | "issue" | "label" | "epic" | "epic_label" | "project" | "category";
+
+export const CLASSIFIED_BY: Record<ClassifiedBy, string> = {
+  always_opex: "a category that is always OpEx",
+  phase: "the project's phase",
+  issue: "the issue",
+  label: "its label",
+  epic: "the epic",
+  epic_label: "its epic's label",
+  project: "the project",
+  category: "the work category",
+};
+
 export interface Applied {
   on: string;
   state: "approved" | "pending";
   treatment: Treatment | null;
   capex_percent: number;
-  source: "always_opex" | "phase" | "issue" | "epic" | "project" | "category" | null;
+  source: ClassifiedBy | null;
   classification_id: number | null;
   policy_version_id: number | null;
   phase: Phase | null;
   proposed_id: number | null;
+  label_map_version_id: number | null;
+  // How the label map in force saw the item's labels.
+  label_source: LabelSource | null;
+  labels: string[];
 }
 
 export interface Proposal {

@@ -294,6 +294,9 @@ def frozen_row(line: costs.CostLine) -> dict[str, Any]:
         "classified_by": a.source,
         "classification_id": a.classification_id,
         "policy_version_id": a.policy_version_id,
+        "label_map_version_id": a.label_map_version_id
+        if a.source in ("label", "epic_label")
+        else None,
         "phase": a.phase,
         "capex": line.capex,
         "opex": line.opex,

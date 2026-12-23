@@ -146,11 +146,15 @@ class AppliedOut(BaseModel):
     state: Literal["approved", "pending"]
     treatment: cls.Treatment | None
     capex_percent: int
-    source: Literal["always_opex", "phase", "issue", "epic", "project", "category"] | None
+    source: cls.Source | None
     classification_id: int | None
     policy_version_id: int | None
     phase: cls.Phase | None
     proposed_id: int | None
+    label_map_version_id: int | None
+    # How the label map in force saw the item's labels: classified, or why not.
+    label_source: str | None
+    labels: list[str]
 
 
 class PendingOut(BaseModel):
@@ -473,6 +477,9 @@ def applies(
         policy_version_id=result.policy_version_id,
         phase=result.phase,
         proposed_id=result.proposed_id,
+        label_map_version_id=result.label_map_version_id,
+        label_source=result.label_source,
+        labels=list(result.labels),
     )
 
 

@@ -1,9 +1,17 @@
 import { useState } from "react";
 import { Link } from "react-router";
 
-import { treatmentLabel } from "../api/classifications";
-import { REASONS, getCosts, monthOf, type CostState, type CostTotals } from "../api/costs";
+import { CLASSIFIED_BY, treatmentLabel } from "../api/classifications";
+import {
+  REASONS,
+  getCosts,
+  monthOf,
+  type CostLine,
+  type CostState,
+  type CostTotals,
+} from "../api/costs";
 import { plain } from "../api/finance";
+import { CLASSIFIED, SOURCES as LABEL_SOURCES } from "../api/labelMaps";
 import { useLoad } from "../api/useLoad";
 import { ErrorMessage } from "../components/ErrorMessage";
 import { cardClass } from "../settings/parts";
@@ -44,6 +52,21 @@ function Summary({ totals, currency }: { totals: CostTotals; currency: string })
       </dd>
     </dl>
   );
+}
+
+/** A line's treatment and what classified it, or why it is pending. */
+function classificationText(line: CostLine): string {
+  if (!line.classification) {
+    if (line.label_source && !CLASSIFIED.includes(line.label_source)) {
+      return `Pending (${LABEL_SOURCES[line.label_source].toLowerCase()})`;
+    }
+    return "Pending";
+  }
+  const treatment = treatmentLabel(line.classification, line.capex_percent);
+  if (!line.classified_by) return treatment;
+  const labels =
+    line.labels.length && line.classified_by.endsWith("label") ? `: ${line.labels.join(", ")}` : "";
+  return `${treatment} (by ${CLASSIFIED_BY[line.classified_by]}${labels})`;
 }
 
 /** Approved time priced and classified. Finance only. */
@@ -170,11 +193,7 @@ export function CostsPage() {
                               ? `${plain(line.amount)} ${line.rate_currency ?? ""}`
                               : ""}
                         </td>
-                        <td>
-                          {line.classification
-                            ? `${treatmentLabel(line.classification, line.capex_percent)} (by ${line.classified_by?.replace("_", " ") ?? ""})`
-                            : "Pending"}
-                        </td>
+                        <td>{classificationText(line)}</td>
                         <td>
                           <Badge tone={STATES[line.state].tone}>{STATES[line.state].label}</Badge>
                           {line.reason ? ` ${REASONS[line.reason]}` : ""}

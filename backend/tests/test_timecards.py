@@ -22,8 +22,8 @@ from test_manager_space import ADMIN, as_user, audit_actions, build, configure_g
 from test_time_tracking import ago, collect, entries, server
 
 from baluarte.auth.roles import Role
-from baluarte.db.models import EpicContext, IssueContext, Observation
-from baluarte.integrations.gitlab import epics, timelogs
+from baluarte.db.models import EpicContext, IssueContext, MergeRequestContext, Observation
+from baluarte.integrations.gitlab import epics, merge_requests, timelogs
 from baluarte.manager import scopes
 
 pytestmark = pytest.mark.db
@@ -182,6 +182,23 @@ def test_collection_reads_issue_labels_and_the_labels_of_their_epics(engine: Eng
     again = server(LOGS, contexts=contexts, epics={"acme": portal})
     collect(engine, again)
     assert work_item_queries(again, "group") == []
+
+
+def test_collection_reads_the_issues_a_merge_request_with_time_closes(engine: Engine) -> None:
+    closes = "/projects/100/merge_requests/4/closes_issues"
+    fake = server(LOGS, contexts=CONTEXTS)
+    # An issue in another project is not kept.
+    fake.json(closes, body=[{"iid": 8, "project_id": 100}, {"iid": 2, "project_id": 555}])
+    result = collect(engine, fake)
+    assert result.merge_requests == {"ok": 1}
+    with Session(engine) as db:
+        (row,) = db.scalars(select(MergeRequestContext)).all()
+        assert (row.merge_request_iid, row.closes_issue_iids) == (4, [8])
+        assert merge_requests.SOURCE in set(db.scalars(select(Observation.source)))
+    # Read again at once, it is recent enough.
+    again = server(LOGS, contexts=CONTEXTS)
+    collect(engine, again)
+    assert not [r for r in again.requests if r.url.path.endswith("/closes_issues")]
 
 
 def test_an_updated_issue_has_its_context_read_again(carded: Engine) -> None:

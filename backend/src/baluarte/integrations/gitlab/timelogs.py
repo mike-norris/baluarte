@@ -22,20 +22,21 @@ from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from typing import Any
 
-from sqlalchemy import Engine, func, select, update
+from sqlalchemy import Engine, func, select, union, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.orm import Session
 
 from baluarte.db.models import (
     IssueContext,
     IssueEstimate,
+    MergeRequestContext,
     Observation,
     TimeCursor,
     TimeEntry,
     TimeRecord,
 )
 from baluarte.evidence.observations import Observed, Provenance, payload_digest, record
-from baluarte.integrations.gitlab import closed_issues, epics
+from baluarte.integrations.gitlab import closed_issues, epics, merge_requests
 from baluarte.integrations.gitlab.client import (
     Forbidden,
     GitLabClient,
@@ -382,6 +383,7 @@ class TimeCollection:
     names: Counter[str] = field(default_factory=Counter)
     closed: closed_issues.ClosedTally = field(default_factory=closed_issues.ClosedTally)
     epics: Counter[str] = field(default_factory=Counter)
+    merge_requests: Counter[str] = field(default_factory=Counter)
     rejected: bool = False
 
     @property
@@ -398,6 +400,7 @@ class TimeCollection:
             "names": dict(sorted(self.names.items())),
             "closed_issues": self.closed.as_counts(),
             "epics": dict(sorted(self.epics.items())),
+            "merge_requests": dict(sorted(self.merge_requests.items())),
         }
 
 
@@ -758,15 +761,20 @@ def _advance(
 
 def _known_issues(db: Session, project_id: int, now: datetime) -> KnownIssues:
     logged = db.scalars(
-        select(TimeEntry.issue_iid)
-        .where(TimeEntry.project_id == project_id, TimeEntry.issue_iid.is_not(None))
-        .union(
+        union(
+            select(TimeEntry.issue_iid).where(
+                TimeEntry.project_id == project_id, TimeEntry.issue_iid.is_not(None)
+            ),
             # Time recorded in Baluarte on the project's issues needs their labels too.
             select(TimeRecord.item_iid).where(
                 TimeRecord.project_id == project_id,
                 TimeRecord.target_kind == "issue",
                 TimeRecord.removed_at.is_(None),
-            )
+            ),
+            # Issues that merge requests with time close stand in for them.
+            select(func.unnest(MergeRequestContext.closes_issue_iids)).where(
+                MergeRequestContext.project_id == project_id
+            ),
         )
     )
     fresh = db.scalars(
@@ -828,6 +836,10 @@ def collect(
         tally.projects += 1
         if not tally.rejected:
             _read_closed(client, engine, instance_id, target, provenance, tally)
+    if not tally.rejected:
+        tally.rejected = merge_requests.collect(
+            client, engine, instance_id, provenance, tally.merge_requests
+        )
     if not tally.rejected:
         tally.rejected = epics.collect(client, engine, instance_id, provenance, tally.epics)
     if not tally.rejected:

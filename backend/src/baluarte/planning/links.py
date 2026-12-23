@@ -23,6 +23,7 @@ from baluarte.db.models import (
     RegisterIssue,
 )
 from baluarte.finance import classification as cls
+from baluarte.finance import work_items
 from baluarte.people import PeopleRefused
 from baluarte.planning.items import PlanRefused, UnknownItem
 from baluarte.policy.changes import Actor
@@ -81,7 +82,7 @@ def _issue_epic(db: Session, project_id: int, iid: int) -> tuple[int, int] | Non
     context = db.get(IssueContext, (project_id, iid))
     if context is None or (context.top_type or "").lower() != "epic":
         return None
-    return cls.epic_of(db, context.top_reference)
+    return work_items.epic_of(db, context.top_reference)
 
 
 def keys_of(db: Session, target: LinkTarget) -> list[str]:

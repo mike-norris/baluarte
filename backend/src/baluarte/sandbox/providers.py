@@ -869,6 +869,8 @@ class FictionalGitLab:
                         ],
                     }
                 )
+            if found[2] == "/closes_issues":
+                return _json([])
             if found[2] == "/pipelines":
                 pipeline = self.pipeline_for(p, _sha(f"{p.path}!{change.iid}:head"))
                 return _json([pipeline] if pipeline else [])

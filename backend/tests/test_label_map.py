@@ -34,9 +34,10 @@ MAP = [
 ]
 
 
-def world(engine: Engine) -> dict[str, Any]:
+def world(engine: Engine, extra: tuple[tuple[int, str, str | None], ...] = ()) -> dict[str, Any]:
     """acme/web issues in every state labels can leave them in, and a developer's approved week
-    with time on each, on a project and in a meeting."""
+    with time on each, on a project and in a meeting, plus ``extra`` (minutes, category,
+    reference)."""
     instance_id = connection(engine)
     with Session(engine) as db:
         group = GitLabGroup(instance_id=instance_id, gitlab_id=4, full_path="acme", name="acme")
@@ -101,6 +102,7 @@ def world(engine: Engine) -> dict[str, Any]:
                     observation_id=observation.id,
                 )
             )
+        web_id, group_id, observation_id = web.id, group.id, observation.id
         db.commit()
     boss = admin(engine, user(engine, "boss"))
     dev_id, lead_id = user(engine, "dev"), user(engine, "lead")
@@ -121,6 +123,7 @@ def world(engine: Engine) -> dict[str, Any]:
         (10, "development", "acme&9"),  # the epic itself
         (60, "development", "acme/ops"),
         (30, "meeting", None),
+        *extra,
     ):
         body: dict[str, Any] = {"work_date": str(monday), "minutes": minutes, "category": category}
         if reference:
@@ -128,7 +131,15 @@ def world(engine: Engine) -> dict[str, Any]:
         call(dev, "POST", f"{TIME}/records", body, 201)
     sheet = call(dev, "POST", f"{SHEETS}/submit", {"on": str(monday)}, 200)["current"]
     call(lead, "POST", f"{SHEETS}/{sheet['id']}/approve", {}, 200)
-    return {"boss": boss, "lead": lead, "monday": monday}
+    return {
+        "boss": boss,
+        "lead": lead,
+        "monday": monday,
+        "web": web_id,
+        "group": group_id,
+        "observation": observation_id,
+        "instance": instance_id,
+    }
 
 
 def policy_version(api: TestClient) -> int:

@@ -80,6 +80,8 @@ Baluarte calculates and records; it does not decide accounting treatment. No wor
   6. Anything else is **pending**.
 
   A project's **phase** (`preliminary`, `development` or `post_implementation`, dated, kept by finance) makes its time OpEx in the preliminary and post-implementation phases, whatever the project, epic or issue says. Each cost records the classification and phase that applied, and why.
+
+  With an approved [label map](#label-map-m29) in force, labels come between these (M29.2): see [Classification from labels](#as-built-m292).
 - **Routed for review:** pending time, proposals awaiting approval, and classifications whose policy version has been superseded are listed for finance, with hours, like the approver queues elsewhere.
 - **Audited** as `classification.*`, `capitalization_policy.*` and `phase.set`.
 
@@ -91,7 +93,7 @@ Baluarte calculates and records; it does not decide accounting treatment. No wor
   - A classification's target, date, rationale and proposal never change. It moves once from `proposed` to `approved`, `rejected` or `withdrawn`, and once from `approved` to `superseded`.
   - An approval cites a policy version. Treatment and percentage agree: CapEx is 100, OpEx 0, and mixed from 1 to 99.
   - There is one open proposal and one approved classification per target and date. Approving again for the same target and date supersedes the earlier approval, which stays readable.
-- **Targets** are named the way time entries name work: `group/project`, `group/project#12` or `group&5`, or a work category key. Merge requests are not classified: their time follows the project. Forms find them by title with the work item search (M21.3, [Forms and actions](FORMS_AND_ACTIONS.md#as-built-m213)); a reference typed in full still works.
+- **Targets** are named the way time entries name work: `group/project`, `group/project#12` or `group&5`, or a work category key. Merge requests are not classified by finance: their time follows their labels or the issue they close (M29.2), then the project. Forms find them by title with the work item search (M21.3, [Forms and actions](FORMS_AND_ACTIONS.md#as-built-m213)); a reference typed in full still works.
 - **An issue's epic** is its top-level ancestor as last read from GitLab (`issue_context`), when that ancestor is an epic whose group is in the inventory. Native time on an epic uses the epic directly.
 - **Changing the treatment** at approval needs a note. So does a rejection. The proposal's treatment and percentage stay beside the decision.
 - **Permissions:**
@@ -149,8 +151,7 @@ Decided in [ADR-0032](architecture/ADR-0032-classification-from-labels.md). Engi
 | `no_epic` | No mapped label and no epic | Yes |
 | `not_read` | The item's own labels have not been read yet | Yes |
 
-- **Coverage** applies a map to approved time (leave excluded) from `since` to `until`. By default that is the open months: from the day after the last closed month, or from the first of the month two months back when none is closed, to today; at most a year. It reports the minutes on work items by source, the minutes on a project or work category alone (which labels never classify), the flagged items and the flagged epics with their time (200 of each, most time first), and the map's labels no item or epic with time carries. An issue's labels are those last read with its context, or those recorded with the time log when its context has not been read. A merge request's are those recorded with its time log; native time on a merge request is `not_read` until M29.2.
-- **Not yet applied to costs.** M29.1 stores the map and shows its coverage; classification from labels comes in M29.2.
+- **Coverage** applies a map to approved time (leave excluded) from `since` to `until`. By default that is the open months: from the day after the last closed month, or from the first of the month two months back when none is closed, to today; at most a year. It reports the minutes on work items by source, the minutes on a project or work category alone (which labels never classify), the flagged items and the flagged epics with their time (200 of each, most time first), and the map's labels no item or epic with time carries. An issue's labels are those last read with its context, or those recorded with the time log when its context has not been read. A merge request's are those recorded with its time log, and with no mapped label of its own it takes the issue it closes (M29.2).
 - **Permissions.** Versions and coverage are readable with `classifications:propose` (administrators, managers and finance). Proposing, withdrawing and previewing need `capitalization:manage`; deciding needs `classifications:approve`, never on one's own version (development mode allows it, recorded as `development_review`). Deployment-wide, from the default workspace. Changes are audited as `label_map.proposed`, `.approved`, `.rejected`, `.withdrawn` and `.superseded`.
 - **The Label map page** (Team in the sidebar, `/label-map`) shows a version waiting for a decision with its coverage, the version in force with its coverage, a form to propose a new version (prefilled from the one in force, with *Preview coverage*; not on phones), and every version with its decision.
 
@@ -163,6 +164,24 @@ Decided in [ADR-0032](architecture/ADR-0032-classification-from-labels.md). Engi
 | `POST /api/v1/finance/label-maps/{id}/withdraw` | `capitalization:manage` + CSRF | One's own version only (403) |
 | `POST /api/v1/finance/label-maps/preview` | `capitalization:manage` + CSRF | `entries`, optional `since`, `until`: the coverage of a draft. Stores nothing |
 | `GET /api/v1/finance/label-maps/coverage` | `classifications:propose` | `version_id` (default: the version in force on `until`, or no map), `since`, `until`. 404 for an unknown version; 422 `range` |
+
+### As built (M29.2)
+
+- **Classification from labels.** For each day of approved time, the approved map in force that day classifies its work item. The first of these that applies is used:
+  1. a work category that is always OpEx;
+  2. with a mapped label on the item or its epic, or labels that conflict:
+     1. finance's approved classification of the issue;
+     2. the item's own mapped label (source `label`);
+     3. finance's approved classification of the epic;
+     4. the epic's mapped label (source `epic_label`);
+  3. otherwise, as in M17.2: the project's phase, then the issue, epic, project and work category classifications.
+
+  With no map in force, or no mapped label on the item or its epic, classification is exactly as before. A preliminary or post-implementation phase therefore makes unlabelled time OpEx, not time a label classifies.
+- **Conflicts wait for finance.** Time on an item whose labels conflict stays pending, never CapEx, until finance classifies the issue; neither the epic nor the project stands in. When the epic's labels conflict, a classification of the issue or of the epic settles it.
+- **Merge requests** with a mapped label of their own use it. Otherwise they follow the lowest-numbered issue of their own project that they close, as GitLab reports it, with that issue's epic; then the project. Native time on a merge request has no labels of its own in Baluarte, so it follows the issue.
+- **Recorded on every cost.** Each cost line carries `classified_by` (now also `label` or `epic_label`), the label map version and the policy version it cites, the mapped labels, and `label_source`: how the map in force saw the item, classified or flagged ([sources](#as-built-m291)). The month close freezes `label_map_version_id` on each line (migration `0089`), the reconciliation shows it, and the finance export adds it to `lines.csv` and `lines.jsonl`.
+- **Closed months never change.** A label changed after a close, or a new map version, is a difference between the frozen line and today's calculation, and posts as an adjustment at the next close, as classification changes do.
+- **Where it shows.** Labor cost lines say *by its label* or *by its epic's label* with the labels, and why pending time is pending. *What applies* on the Classifications page names the labels, or why they leave the time pending. The Label map page shows coverage and the flagged epics and items.
 
 ## Cost calculation (M17.3)
 

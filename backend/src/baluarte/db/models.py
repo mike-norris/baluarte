@@ -4373,6 +4373,23 @@ class IssueContext(Base):
     read_at: Mapped[datetime] = utc_now()
 
 
+class MergeRequestContext(Base):
+    """A merge request with logged time, as last read (M29.2, ADR-0032): the issues of its own
+    project it closes, so its time can follow them when it has no label of its own."""
+
+    __tablename__ = "merge_request_context"
+    __table_args__ = (Index("ix_merge_request_context_instance", "instance_id"),)
+
+    project_id: Mapped[int] = mapped_column(ForeignKey("gitlab_project.id"), primary_key=True)
+    merge_request_iid: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    instance_id: Mapped[int] = mapped_column(ForeignKey("gitlab_instance.id"))
+    closes_issue_iids: Mapped[list[int]] = mapped_column(
+        ARRAY(BigInteger), server_default=text("'{}'::bigint[]")
+    )
+    observation_id: Mapped[int] = mapped_column(ForeignKey("observation.id"))
+    read_at: Mapped[datetime] = utc_now()
+
+
 class EpicContext(Base):
     """An epic that issues with time sit under, or that time was recorded on, as last read
     (M29.1, ADR-0032): its title and labels. Read for epics in groups Baluarte knows."""
@@ -4852,6 +4869,8 @@ class PeriodCostLine(Base):
     policy_version_id: Mapped[int | None] = mapped_column(
         ForeignKey("capitalization_policy_version.id")
     )
+    # The label map version whose labels classified the line (M29.2).
+    label_map_version_id: Mapped[int | None] = mapped_column(ForeignKey("label_map_version.id"))
     phase: Mapped[str | None] = mapped_column(Text)
     capex: Mapped[Decimal | None] = mapped_column(Numeric(18, 4))
     opex: Mapped[Decimal | None] = mapped_column(Numeric(18, 4))
