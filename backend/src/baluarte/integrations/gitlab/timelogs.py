@@ -7,6 +7,8 @@ Read-only: every request, GraphQL included, is a GET with the read-only token.
   here too, since GitLab's date filters have been inexact on some versions.
 - On a GitLab without iterations the work item query is resent without them, and iterations are
   recorded as unsupported rather than none.
+- Issue context includes the issue's own labels; the labels of the epics above them are read
+  afterwards (``epics``, M29.1).
 
 A log's summary is never stored, only its SHA-256. A refused read or unknown field leaves the time
 unknown, never zero. A 401 stops the collection.
@@ -24,9 +26,16 @@ from sqlalchemy import Engine, func, select, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.orm import Session
 
-from baluarte.db.models import IssueContext, IssueEstimate, Observation, TimeCursor, TimeEntry
+from baluarte.db.models import (
+    IssueContext,
+    IssueEstimate,
+    Observation,
+    TimeCursor,
+    TimeEntry,
+    TimeRecord,
+)
 from baluarte.evidence.observations import Observed, Provenance, payload_digest, record
-from baluarte.integrations.gitlab import closed_issues
+from baluarte.integrations.gitlab import closed_issues, epics
 from baluarte.integrations.gitlab.client import (
     Forbidden,
     GitLabClient,
@@ -64,6 +73,7 @@ QUERY = (
     f" issue {{ {_WORK} }} mergeRequest {{ {_WORK} }} }} }} }} }}"
 )
 _ITEM = "iid title webUrl reference(full: true) workItemType { name }"
+_LABELS = " ... on WorkItemWidgetLabels { labels { nodes { title } } }"
 _ITERATION = (
     " ... on WorkItemWidgetIteration {"
     " iteration { title startDate dueDate iterationCadence { title } } }"
@@ -81,6 +91,7 @@ def context_query(iterations: bool) -> str:
         f" ancestors {{ nodes {{ {_ITEM} }} }} }}"
         " ... on WorkItemWidgetMilestone { milestone { title } }"
         " ... on WorkItemWidgetTimeTracking { timeEstimate }"
+        f"{_LABELS}"
         f"{_ITERATION if iterations else ''} }} }} }} }} }}"
     )
 
@@ -275,6 +286,7 @@ def context_entry(node: Mapping[str, Any], iterations: bool) -> dict[str, Any] |
         "iteration_status": "ok" if iterations else "unsupported",
         "iteration": None,
         "estimate_seconds": None,
+        "labels": [],
     }
     for widget in node.get("widgets") or []:
         if not isinstance(widget, dict):
@@ -291,6 +303,8 @@ def context_entry(node: Mapping[str, Any], iterations: bool) -> dict[str, Any] |
             found["estimate_seconds"] = widget["timeEstimate"]
         if "iteration" in widget:
             found["iteration"] = iteration_label(widget["iteration"])
+        if "labels" in widget:
+            found["labels"] = _titles(widget)
     return found
 
 
@@ -367,6 +381,7 @@ class TimeCollection:
     contexts: Counter[str] = field(default_factory=Counter)
     names: Counter[str] = field(default_factory=Counter)
     closed: closed_issues.ClosedTally = field(default_factory=closed_issues.ClosedTally)
+    epics: Counter[str] = field(default_factory=Counter)
     rejected: bool = False
 
     @property
@@ -382,6 +397,7 @@ class TimeCollection:
             "contexts": dict(sorted(self.contexts.items())),
             "names": dict(sorted(self.names.items())),
             "closed_issues": self.closed.as_counts(),
+            "epics": dict(sorted(self.epics.items())),
         }
 
 
@@ -701,6 +717,7 @@ def _write_contexts(
             "iteration_status": item["iteration_status"],
             "iteration": item["iteration"],
             "estimate_seconds": item["estimate_seconds"],
+            "labels": item["labels"],
             "observation_id": observation.id,
         }
         db.execute(
@@ -743,7 +760,14 @@ def _known_issues(db: Session, project_id: int, now: datetime) -> KnownIssues:
     logged = db.scalars(
         select(TimeEntry.issue_iid)
         .where(TimeEntry.project_id == project_id, TimeEntry.issue_iid.is_not(None))
-        .distinct()
+        .union(
+            # Time recorded in Baluarte on the project's issues needs their labels too.
+            select(TimeRecord.item_iid).where(
+                TimeRecord.project_id == project_id,
+                TimeRecord.target_kind == "issue",
+                TimeRecord.removed_at.is_(None),
+            )
+        )
     )
     fresh = db.scalars(
         select(IssueContext.issue_iid).where(
@@ -804,6 +828,8 @@ def collect(
         tally.projects += 1
         if not tally.rejected:
             _read_closed(client, engine, instance_id, target, provenance, tally)
+    if not tally.rejected:
+        tally.rejected = epics.collect(client, engine, instance_id, provenance, tally.epics)
     if not tally.rejected:
         _name_people(client, engine, instance_id, tally)
     if tally.failed:

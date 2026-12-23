@@ -486,8 +486,10 @@ def work_item(
     iteration: dict[str, Any] | None = None,
     estimate: int = 0,
     kind: str = "Issue",
+    labels: Collection[str] = (),
 ) -> dict[str, Any]:
-    """A GraphQL WorkItem node with hierarchy, milestone, time tracking and iteration widgets.
+    """A GraphQL WorkItem node with hierarchy, milestone, time tracking, iteration and labels
+    widgets.
 
     ``parent`` and each of ``ancestors`` (top-level first) are (type, reference, title).
     """
@@ -506,6 +508,20 @@ def work_item(
             {"type": "MILESTONE", "milestone": {"title": milestone} if milestone else None},
             {"type": "TIME_TRACKING", "timeEstimate": estimate},
             {"type": "ITERATION", "iteration": iteration},
+            {"type": "LABELS", "labels": {"nodes": [{"title": t} for t in labels]}},
+        ],
+    }
+
+
+def epic_item(iid: int, title: str, labels: Collection[str] = ()) -> dict[str, Any]:
+    """A group-level GraphQL WorkItem node for an epic, with its labels widget."""
+    return {
+        "iid": str(iid),
+        "title": title,
+        "webUrl": f"{URL}/groups/epics/{iid}",
+        "widgets": [
+            {"type": "HIERARCHY"},
+            {"type": "LABELS", "labels": {"nodes": [{"title": t} for t in labels]}},
         ],
     }
 
@@ -515,9 +531,11 @@ def work_items_graphql(
     *,
     iterations: bool = True,
     available: bool = True,
+    epics: dict[str, list[dict[str, Any]]] | None = None,
     fallback: Callable[[httpx.Request], httpx.Response] | None = None,
 ) -> Reply:
-    """Answer ``project(fullPath) { workItems(iids) }`` queries like GitLab's GraphQL API.
+    """Answer ``project(fullPath) { workItems(iids) }`` queries like GitLab's GraphQL API, and
+    ``group(fullPath) { workItems(iids) }`` from ``epics`` (group path to epic nodes).
 
     Without ``iterations`` a query using the iteration widget fails as GitLab Free does; without
     ``available`` any work item query fails as an unknown field.
@@ -540,6 +558,13 @@ def work_items_graphql(
             )
         variables = json.loads(request.url.params.get("variables", "{}"))
         path = variables.get("path")
+        if "group(fullPath" in query:
+            groups = epics or {}
+            if path not in groups:
+                return httpx.Response(200, json={"data": {"group": None}})
+            asked = set(variables.get("iids") or [])
+            found = [node for node in groups[path] if node["iid"] in asked]
+            return httpx.Response(200, json={"data": {"group": {"workItems": {"nodes": found}}}})
         if path not in items:
             return httpx.Response(200, json={"data": {"project": None}})
         wanted = set(variables.get("iids") or [])

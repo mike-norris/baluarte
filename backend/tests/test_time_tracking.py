@@ -76,10 +76,11 @@ def server(
     contexts: dict[str, list[dict[str, Any]]] | None = None,
     *,
     iterations: bool = True,
+    epics: dict[str, list[dict[str, Any]]] | None = None,
     **options: Any,
 ) -> FakeGitLab:
     fake = FakeGitLab({})
-    items = work_items_graphql(contexts or {}, iterations=iterations)
+    items = work_items_graphql(contexts or {}, iterations=iterations, epics=epics)
     fake.graphql(timelogs_graphql(logs, fallback=items, **options))
     for gitlab_id in (100, 101, 102, 200):
         path = f"/projects/{gitlab_id}/issues"

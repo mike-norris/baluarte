@@ -4367,6 +4367,25 @@ class IssueContext(Base):
     iteration_status: Mapped[str] = mapped_column(Text)
     iteration: Mapped[str | None] = mapped_column(Text)
     estimate_seconds: Mapped[int | None] = mapped_column(Integer)
+    # The issue's own labels, as last read (M29.1).
+    labels: Mapped[list[str]] = mapped_column(ARRAY(Text), server_default=text("'{}'::text[]"))
+    observation_id: Mapped[int] = mapped_column(ForeignKey("observation.id"))
+    read_at: Mapped[datetime] = utc_now()
+
+
+class EpicContext(Base):
+    """An epic that issues with time sit under, or that time was recorded on, as last read
+    (M29.1, ADR-0032): its title and labels. Read for epics in groups Baluarte knows."""
+
+    __tablename__ = "epic_context"
+    __table_args__ = (Index("ix_epic_context_instance", "instance_id"),)
+
+    group_id: Mapped[int] = mapped_column(ForeignKey("gitlab_group.id"), primary_key=True)
+    epic_iid: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    instance_id: Mapped[int] = mapped_column(ForeignKey("gitlab_instance.id"))
+    title: Mapped[str | None] = mapped_column(Text)
+    web_url: Mapped[str | None] = mapped_column(Text)
+    labels: Mapped[list[str]] = mapped_column(ARRAY(Text), server_default=text("'{}'::text[]"))
     observation_id: Mapped[int] = mapped_column(ForeignKey("observation.id"))
     read_at: Mapped[datetime] = utc_now()
 
@@ -4638,6 +4657,86 @@ class CostClassification(Base):
     )
     development_review: Mapped[bool] = mapped_column(Boolean, server_default=text("false"))
     superseded_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+LABEL_MAP_STATES = ("proposed", "approved", "rejected", "withdrawn", "superseded")
+
+
+class LabelMapVersion(Base):
+    """A version of the label map (M29.1, ADR-0032): which of the organization's labels mean
+    CapEx, OpEx or a mixed share, from a date, citing a capitalization policy version. Finance
+    proposes; another finance user approves or rejects. One proposal waits at a time, and one
+    approved version per date; the latest approved on or before a day is in force. Only the
+    decision and supersession change (trigger)."""
+
+    __tablename__ = "label_map_version"
+    __table_args__ = (
+        Index(
+            "uq_label_map_version_proposed",
+            "state",
+            unique=True,
+            postgresql_where=text("state = 'proposed'"),
+        ),
+        Index(
+            "uq_label_map_version_approved",
+            "effective_from",
+            unique=True,
+            postgresql_where=text("state = 'approved'"),
+        ),
+        one_of("state", LABEL_MAP_STATES),
+        CheckConstraint("length(rationale) BETWEEN 1 AND 4000", name="rationale_length"),
+        CheckConstraint(
+            "decision_note IS NULL OR length(decision_note) <= 4000", name="note_length"
+        ),
+        CheckConstraint(
+            "(state = 'proposed') = (decided_at IS NULL)"
+            " AND (decided_at IS NULL) = (decided_by IS NULL)",
+            name="decided_by_whom",
+        ),
+        CheckConstraint("(state = 'superseded') = (superseded_at IS NOT NULL)", name="superseded"),
+    )
+
+    id: Mapped[int] = pk()
+    version: Mapped[int] = mapped_column(Integer, unique=True)
+    effective_from: Mapped[date] = mapped_column(Date)
+    policy_version_id: Mapped[int] = mapped_column(ForeignKey("capitalization_policy_version.id"))
+    rationale: Mapped[str] = mapped_column(Text)
+    state: Mapped[str] = mapped_column(Text, server_default=text("'proposed'"))
+    proposed_by: Mapped[str] = mapped_column(Text)
+    proposed_by_user_id: Mapped[int | None] = mapped_column(ForeignKey("app_user.id"))
+    proposed_at: Mapped[datetime] = utc_now()
+    decided_by: Mapped[str | None] = mapped_column(Text)
+    decided_by_user_id: Mapped[int | None] = mapped_column(ForeignKey("app_user.id"))
+    decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    decision_note: Mapped[str | None] = mapped_column(Text)
+    development_review: Mapped[bool] = mapped_column(Boolean, server_default=text("false"))
+    superseded_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class LabelMapEntry(Base):
+    """One label of a label map version and its treatment. ``label_key`` is the label in lower
+    case, which is what matching uses. Never changed or deleted (trigger)."""
+
+    __tablename__ = "label_map_entry"
+    __table_args__ = (
+        UniqueConstraint("version_id", "label_key"),
+        one_of("treatment", TREATMENTS),
+        CheckConstraint(
+            "(treatment = 'capex' AND capex_percent = 100)"
+            " OR (treatment = 'opex' AND capex_percent = 0)"
+            " OR (treatment = 'mixed' AND capex_percent BETWEEN 1 AND 99)",
+            name="treatment_percent",
+        ),
+        CheckConstraint("length(label) BETWEEN 1 AND 255", name="label_length"),
+        CheckConstraint("label_key = lower(label)", name="label_key_lower"),
+    )
+
+    id: Mapped[int] = pk()
+    version_id: Mapped[int] = mapped_column(ForeignKey("label_map_version.id"), index=True)
+    label: Mapped[str] = mapped_column(Text)
+    label_key: Mapped[str] = mapped_column(Text)
+    treatment: Mapped[str] = mapped_column(Text)
+    capex_percent: Mapped[int] = mapped_column(SmallInteger)
 
 
 class ProjectPhase(Base):

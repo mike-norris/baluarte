@@ -942,6 +942,10 @@ class FictionalGitLab:
             return _json({"data": {"project": {"timelogs": page}}})
         if "project(fullPath" in query and "workItems" in query:
             return _json({"data": {"project": {"workItems": empty}}})
+        if "group(fullPath" in query and "workItems(" in query:
+            return _json({"data": {"group": {"workItems": empty}}})
+        if "group(fullPath" in query and "epics(" in query:
+            return _json({"data": {"group": {"epics": empty}}})
         root = "target" if "target:" in query else "group"
         found: dict[str, Any] = {"securityPolicyProject": None}
         for policy_type, name in FIELDS.items():

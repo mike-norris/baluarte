@@ -2771,6 +2771,48 @@ export const helpTopics: readonly HelpTopic[] = [
     ),
   },
   {
+    slug: "label-map",
+    title: "Label map",
+    summary:
+      "Which of your labels mean CapEx, OpEx or a mixed share, so labelled work is classified without a proposal per item.",
+    group: "Finance and closing",
+    paths: ["/label-map"],
+    body: (
+      <>
+        <p>
+          Engineering often records whether work is capital or operating expense as labels on epics,
+          issues, tasks and stories. The label map says what each of your labels means: CapEx, OpEx,
+          or a mixed share with its CapEx percentage. Use whatever label names your teams use; case
+          is ignored, and labels the map does not name are ignored.
+        </p>
+        <ul>
+          <li>
+            <strong>An item's own label wins.</strong> A story, issue or task with no mapped label
+            takes its epic's. Its own mapped label, when it has one, overrides the epic's.
+          </li>
+          <li>
+            <strong>Every epic needs a classification.</strong> An epic with no mapped label, and
+            its unlabelled items, are flagged. So is an unlabelled item with no epic, and an item
+            whose labels disagree (for example both a CapEx and an OpEx label). Flagged time is
+            never counted as OpEx by default.
+          </li>
+          <li>
+            <strong>Finance approves the map, not each item.</strong> Finance proposes a version
+            from a date, citing a capitalization policy version; another finance user approves or
+            rejects it. Before proposing, <em>Preview coverage</em> shows what the draft would
+            classify of approved time in the open months, and what it leaves flagged.
+          </li>
+        </ul>
+        <p>
+          Labels are read with time collection: each issue's labels, and the labels of the epic at
+          the top of its hierarchy, refreshed once a day. Epics in groups Baluarte does not know are
+          shown as not read. Applying the map to costs comes in a later release; for now the map and
+          its coverage are shown here.
+        </p>
+      </>
+    ),
+  },
+  {
     slug: "rates",
     title: "Rates",
     summary:

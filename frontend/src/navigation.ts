@@ -39,6 +39,7 @@ import {
   IconShieldHalf,
   IconShieldLock,
   IconSitemap,
+  IconTag,
   IconTags,
   IconTemplate,
   IconTool,
@@ -465,6 +466,14 @@ export const navItems: readonly NavItem[] = [
       "Whether approved time is CapEx or OpEx: proposals, finance decisions and policies.",
     group: "Team",
     icon: IconCapexOpex,
+    permission: "classifications:propose",
+  },
+  {
+    path: "/label-map",
+    label: "Label map",
+    description: "Which of your labels mean CapEx, OpEx or a mixed share, and what they cover.",
+    group: "Team",
+    icon: IconTag,
     permission: "classifications:propose",
   },
   {
