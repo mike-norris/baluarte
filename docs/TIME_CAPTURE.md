@@ -218,6 +218,28 @@ Decided 2026-12-21, changing M16.3 and M16.4.
 |---|---|---|
 | `GET /api/v1/time-capture/timesheets/missing` | signed in | `since` (default 90 days ago, at most 366; 422 `since`), `person_id`. Periods, unallocated entries and, for administrators, unattributed GitLab logs |
 
+## Fix in GitLab (M29.4)
+
+Decided in [ADR-0032](architecture/ADR-0032-classification-from-labels.md). For people whose issue time comes from GitLab, Baluarte lists what to change there and never writes it. The person makes the change in GitLab and says so with *Done in GitLab*; Baluarte collects the projects concerned again at once, and the item is *Checking* until a collection that read them settles it.
+
+### As built (M29.4a)
+
+- **What is listed** (`timecapture/gitlab_fixes.py`), for days whose issue time comes from GitLab:
+  - **Missing time**: each period ended in the last 35 days, not submitted or approved, that is short of the schedule (as in [missing time](#as-built-m165)), with its short days. Computed, not stored.
+  - **Corrections**: what an approver asks GitLab to show for the person on an issue or merge request on a day (0 to remove it), with a note. Stored (`gitlab_time_correction`) until a collection shows exactly that, rounded to the minute, or the approver withdraws it.
+  - **Labels**: with a label map in force, each issue or merge request in the open months (at most 90 days back) whose time no mapped label classifies: no finance label on it or its epic, an epic Baluarte cannot read, no epic, or conflicting labels (the label sources of [LABOR_COST.md](LABOR_COST.md)). Labels not read yet are not listed. Computed, not stored.
+- **Done in GitLab**: only the person marks an item done; Baluarte never acts in GitLab for anyone, approvers included. It stores a check (`gitlab_fix_check`) per connection and queues a time collection of just the projects concerned: the item's project, or for missing time every project the person logged on in the last 90 days. Each is re-read from the day before the item's first day (within the project's collected history), and the issue contexts and the epics above them are read again so new labels show. The collection is recorded as a `time_check` run, which the freshness of full time collections does not count.
+- **Checking, confirmed, reopened**: after every time collection, full or on request, Baluarte settles what it read. A correction GitLab now shows is confirmed. A check marked before the run started, whose projects the run read, is confirmed when the item is gone from the list and reopened otherwise; a reopened item can be marked done again. A change made in GitLab without *Done* is confirmed by the next collection all the same. Only what a collection reads feeds timesheets, classification and cost.
+- **A submitted period** no longer lists missing time; correcting it then takes a timesheet correction, as before.
+
+| Endpoint | Who | Notes |
+|---|---|---|
+| `GET /api/v1/time-capture/gitlab-fixes` | the person, their approvers and administrators (`?person_id=`) | Corrections, then missing time, then labels. Each item: `key`, `kind` (`missing_time`, `correction`, `label`), `title`, `state` (`open`, `checking`, `reopened`), `reference` and `url` in GitLab, dates, `minutes`, `shown_minutes`, `short_days`, `labels`, `reason`, `note`, `requested_by`; `own` says whether the caller may mark items done |
+| `POST /api/v1/time-capture/gitlab-fixes/done` | the person + CSRF | `key`. 404 not on the list; 409 `checking`, `nothing_to_collect`, `no_person` |
+| `GET /api/v1/time-capture/gitlab-fixes/team` | signed in | The people the caller approves who have items, counted by state and kind |
+| `POST /api/v1/time-capture/gitlab-corrections?person_id=` | their approvers and administrators + CSRF | `reference` (an issue or merge request), `connection_id`, `work_date`, `minutes` (0–1440), `note`. 422 `not_an_item`, `future`, `minutes`, `note`; 409 `not_provider` (that day's issue time is recorded in Baluarte), `unknown_item` |
+| `POST /api/v1/time-capture/gitlab-corrections/{id}/withdraw?person_id=` | their approvers and administrators + CSRF | 409 `settled` once withdrawn or confirmed |
+
 ## Acceptance (M16.6)
 
 - An automated end-to-end test of one developer's week:

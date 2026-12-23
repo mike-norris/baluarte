@@ -80,6 +80,8 @@ TABLES = {
     "local_role",
     "manager_scope",
     "merge_request_context",
+    "gitlab_time_correction",
+    "gitlab_fix_check",
     "notification",
     "notification_delivery",
     "observation",

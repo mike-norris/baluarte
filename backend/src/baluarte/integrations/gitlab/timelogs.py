@@ -376,6 +376,8 @@ class ProjectTime:
 @dataclass
 class TimeCollection:
     projects: int = 0
+    # Projects whose time logs were read.
+    read: set[int] = field(default_factory=set)
     timelogs: Counter[str] = field(default_factory=Counter)
     estimates: Counter[str] = field(default_factory=Counter)
     entries: Counter[str] = field(default_factory=Counter)
@@ -405,13 +407,20 @@ class TimeCollection:
 
 
 def _window(
-    cursor: TimeCursor | None, now: datetime, settings: TimeTrackingSettings
+    cursor: TimeCursor | None,
+    now: datetime,
+    settings: TimeTrackingSettings,
+    read_from: datetime | None = None,
 ) -> tuple[datetime, datetime, datetime]:
-    """(history_since, start, issues_after) for the next read."""
+    """(history_since, start, issues_after) for the next read; ``read_from`` re-reads from an
+    earlier moment, within the project's history."""
     if cursor is None:
         since = now - timedelta(days=settings.lookback_days)
         return since, since, since
-    start = max(cursor.history_since, now - timedelta(days=settings.reread_days))
+    start = now - timedelta(days=settings.reread_days)
+    if read_from is not None:
+        start = min(start, read_from)
+    start = max(cursor.history_since, start)
     issues_after = cursor.issues_updated_after or cursor.history_since
     # A little overlap, so an issue updated as the last collection read is not missed.
     return cursor.history_since, start, issues_after - timedelta(minutes=5)
@@ -441,9 +450,10 @@ def read_project(
     now: datetime,
     settings: TimeTrackingSettings,
     known: KnownIssues | None = None,
+    read_from: datetime | None = None,
 ) -> ProjectTime:
     """Read one project's logs, estimates and issue context. Raises Unauthorized on 401."""
-    since, start, issues_after = _window(cursor, now, settings)
+    since, start, issues_after = _window(cursor, now, settings, read_from)
     project = ProjectTime(target, since, start, now, issues_after)
     try:
         logs = read_timelogs(client, target, start, now)
@@ -792,13 +802,16 @@ def collect(
     instance_id: int,
     settings: TimeTrackingSettings,
     provenance: Provenance | None = None,
+    only: Mapping[int, datetime] | None = None,
 ) -> TimeCollection:
-    """Read and record every monitored project's time logs and estimates."""
+    """Read and record every monitored project's time logs and estimates; with ``only``, just
+    those projects (by row ID), each re-read from the moment given."""
     provenance = provenance or Provenance()
     tally = TimeCollection()
     for target in targets(engine, instance_id):
-        if target.archived:
+        if target.archived or (only is not None and target.row_id not in only):
             continue
+        read_from = only.get(target.row_id) if only is not None else None
         with Session(engine) as db:
             now: datetime = db.execute(select(func.now())).scalar_one()
             cursor = db.get(TimeCursor, target.row_id)
@@ -817,7 +830,7 @@ def collect(
             )
         else:
             try:
-                project = read_project(client, target, cursor, now, settings, known)
+                project = read_project(client, target, cursor, now, settings, known, read_from)
             except Unauthorized as error:
                 tally.rejected = True
                 since, start, after = _window(cursor, now, settings)
@@ -834,6 +847,8 @@ def collect(
             write(db, instance_id, project, provenance, tally)
             db.commit()
         tally.projects += 1
+        if project.timelog_status == "ok":
+            tally.read.add(target.row_id)
         if not tally.rejected:
             _read_closed(client, engine, instance_id, target, provenance, tally)
     if not tally.rejected:
@@ -841,7 +856,9 @@ def collect(
             client, engine, instance_id, provenance, tally.merge_requests
         )
     if not tally.rejected:
-        tally.rejected = epics.collect(client, engine, instance_id, provenance, tally.epics)
+        tally.rejected = epics.collect(
+            client, engine, instance_id, provenance, tally.epics, only or ()
+        )
     if not tally.rejected:
         _name_people(client, engine, instance_id, tally)
     if tally.failed:

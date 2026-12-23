@@ -10,6 +10,7 @@ the collection.
 
 import re
 from collections import Counter, defaultdict
+from collections.abc import Collection
 from datetime import datetime, timedelta
 from typing import Any
 
@@ -123,8 +124,11 @@ def read_group(client: GitLabClient, path: str, iids: list[int]) -> list[dict[st
     return [found[i] for i in sorted(found)]
 
 
-def wanted(db: Session, instance_id: int, now: datetime) -> dict[int, list[int]]:
-    """Epic iids to read, by group id: those time sits under whose context is missing or old."""
+def wanted(
+    db: Session, instance_id: int, now: datetime, refresh: Collection[int] = ()
+) -> dict[int, list[int]]:
+    """Epic iids to read, by group id: those time sits under whose context is missing or old,
+    and every epic above the issues of the ``refresh`` projects (by row ID)."""
     groups = {
         path.lower(): group_id
         for group_id, path in db.execute(
@@ -134,8 +138,9 @@ def wanted(db: Session, instance_id: int, now: datetime) -> dict[int, list[int]]
         )
     }
     epics: set[tuple[int, int]] = set()
-    for reference in db.scalars(
-        select(IssueContext.top_reference)
+    stale: set[tuple[int, int]] = set()
+    for reference, project_id in db.execute(
+        select(IssueContext.top_reference, IssueContext.project_id)
         .where(IssueContext.instance_id == instance_id, IssueContext.top_type.ilike("epic"))
         .distinct()
     ):
@@ -143,6 +148,8 @@ def wanted(db: Session, instance_id: int, now: datetime) -> dict[int, list[int]]
         group_id = groups.get(match["path"].lower()) if match else None
         if match and group_id is not None:
             epics.add((group_id, int(match["iid"])))
+            if project_id in refresh:
+                stale.add((group_id, int(match["iid"])))
     known = set(groups.values())
     for group_id, iid in db.execute(
         select(TimeRecord.group_id, TimeRecord.item_iid)
@@ -164,7 +171,7 @@ def wanted(db: Session, instance_id: int, now: datetime) -> dict[int, list[int]]
         ).all()
     )
     out: dict[int, list[int]] = defaultdict(list)
-    for group_id, iid in sorted(epics - fresh)[:LIMIT]:
+    for group_id, iid in sorted((epics - fresh) | stale)[:LIMIT]:
         out[group_id].append(iid)
     return dict(out)
 
@@ -233,11 +240,12 @@ def collect(
     instance_id: int,
     provenance: Provenance,
     tally: Counter[str],
+    refresh: Collection[int] = (),
 ) -> bool:
     """Read the wanted epics group by group; True when GitLab rejected the token."""
     with Session(engine) as db:
         now: datetime = db.execute(select(func.now())).scalar_one()
-        todo = wanted(db, instance_id, now)
+        todo = wanted(db, instance_id, now, refresh)
         paths = dict(
             db.execute(
                 select(GitLabGroup.id, GitLabGroup.full_path).where(GitLabGroup.id.in_(todo))

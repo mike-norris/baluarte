@@ -36,6 +36,7 @@ from baluarte.compliance import retention
 from baluarte.db.models import (
     AuditEvent,
     CollectionRun,
+    GitLabProject,
     IssueEstimate,
     Observation,
     TimeCursor,
@@ -47,6 +48,7 @@ from baluarte.integrations.gitlab.jobs import COLLECT_TIME, make_collect_time
 from baluarte.jobs import queue
 from baluarte.jobs.worker import Worker
 from baluarte.manager import scopes
+from baluarte.timecapture import gitlab_fixes
 from baluarte.timetracking import settings as time_settings
 from baluarte.timetracking.settings import TimeTrackingSettings
 
@@ -197,6 +199,40 @@ def test_the_time_job_records_a_run_after_project_discovery(engine: Engine) -> N
         run = db.scalars(select(CollectionRun).where(CollectionRun.kind == "time")).one()
     assert run.status in ("succeeded", "partial")
     assert run.counts["timelogs"]["ok"] == 1
+
+
+def test_a_check_collects_only_its_projects_from_its_first_day(engine: Engine) -> None:
+    """*Done in GitLab* (M29.4) collects the projects concerned again, from the item's first
+    day, as a ``time_check`` run that leaves full collections' freshness alone."""
+    logs = {"acme/team/web": [timelog(1, ago(40), 60)], "acme/api": [timelog(2, ago(1), 60)]}
+    collect(engine, server(logs))
+    with Session(engine) as db:
+        web = db.scalars(
+            select(GitLabProject.id).where(GitLabProject.path_with_namespace == "acme/team/web")
+        ).one()
+        first = (datetime.now(UTC) - timedelta(days=45)).date()
+        queue.enqueue(
+            db,
+            COLLECT_TIME,
+            "check",
+            {gitlab_fixes.CHECK_PROJECTS: {str(web): first.isoformat()}},
+            max_attempts=1,
+        )
+        db.commit()
+    fake = server(logs)
+    worker = Worker(engine, {COLLECT_TIME: make_collect_time(fake.transport)})
+    assert worker.run_once()
+    asked = [
+        json.loads(r.url.params["variables"])
+        for r in fake.requests
+        if "timelogs(" in r.url.params.get("query", "")
+    ]
+    assert {q["path"] for q in asked} == {"acme/team/web"}
+    assert min(q["start"] for q in asked) <= f"{first - timedelta(days=1)}T00:00:00Z"
+    with Session(engine) as db:
+        run = db.scalars(select(CollectionRun).where(CollectionRun.kind == "time_check")).one()
+        assert run.status in ("succeeded", "partial")
+        assert db.scalars(select(CollectionRun.kind)).all() == ["time_check"]
 
 
 # --- Summaries ---------------------------------------------------------------------------------

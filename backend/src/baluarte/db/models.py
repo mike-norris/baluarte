@@ -4390,6 +4390,69 @@ class MergeRequestContext(Base):
     read_at: Mapped[datetime] = utc_now()
 
 
+class GitLabTimeCorrection(Base):
+    """What an approver asks GitLab to show for a person on an issue or merge request on a day
+    (M29.4, ADR-0032). A collection showing it confirms it; the approver may withdraw it."""
+
+    __tablename__ = "gitlab_time_correction"
+    __table_args__ = (
+        CheckConstraint("item_kind IN ('issue', 'merge_request')", name="item_kind"),
+        CheckConstraint("minutes BETWEEN 0 AND 1440", name="minutes"),
+        CheckConstraint("withdrawn_at IS NULL OR confirmed_at IS NULL", name="one_end"),
+        Index("ix_gitlab_time_correction_person", "person_id"),
+    )
+
+    id: Mapped[int] = pk()
+    person_id: Mapped[int] = mapped_column(ForeignKey("person.id"))
+    project_id: Mapped[int] = mapped_column(ForeignKey("gitlab_project.id"))
+    item_kind: Mapped[str] = mapped_column(Text)
+    item_iid: Mapped[int] = mapped_column(BigInteger)
+    work_date: Mapped[date] = mapped_column(Date)
+    # What GitLab should show for the person on the item that day; 0 to remove it.
+    minutes: Mapped[int] = mapped_column(Integer)
+    note: Mapped[str] = mapped_column(Text)
+    requested_by_user_id: Mapped[int | None] = mapped_column(ForeignKey("app_user.id"))
+    requested_at: Mapped[datetime] = utc_now()
+    withdrawn_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    withdrawn_by_user_id: Mapped[int | None] = mapped_column(ForeignKey("app_user.id"))
+    confirmed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    confirmed_run_id: Mapped[int | None] = mapped_column(ForeignKey("collection_run.id"))
+
+
+class GitLabFixCheck(Base):
+    """A person said an item on their "Fix in GitLab" list is done (M29.4, ADR-0032): its
+    projects are collected again, and the collection confirms it or reopens it."""
+
+    __tablename__ = "gitlab_fix_check"
+    __table_args__ = (
+        CheckConstraint("outcome IN ('confirmed', 'reopened')", name="outcome"),
+        CheckConstraint("(outcome IS NULL) = (settled_at IS NULL)", name="settled"),
+        Index("ix_gitlab_fix_check_person", "person_id", "fix_key"),
+        Index(
+            "uq_gitlab_fix_check_open",
+            "person_id",
+            "fix_key",
+            "instance_id",
+            unique=True,
+            postgresql_where=text("outcome IS NULL"),
+        ),
+    )
+
+    id: Mapped[int] = pk()
+    person_id: Mapped[int] = mapped_column(ForeignKey("person.id"))
+    fix_key: Mapped[str] = mapped_column(Text)
+    instance_id: Mapped[int] = mapped_column(ForeignKey("gitlab_instance.id"))
+    project_ids: Mapped[list[int]] = mapped_column(ARRAY(BigInteger))
+    # The first day the collection re-reads.
+    read_from: Mapped[date] = mapped_column(Date)
+    collection_job_id: Mapped[int | None] = mapped_column(ForeignKey("collection_job.id"))
+    marked_by_user_id: Mapped[int | None] = mapped_column(ForeignKey("app_user.id"))
+    marked_at: Mapped[datetime] = utc_now()
+    outcome: Mapped[str | None] = mapped_column(Text)
+    settled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    settled_run_id: Mapped[int | None] = mapped_column(ForeignKey("collection_run.id"))
+
+
 class EpicContext(Base):
     """An epic that issues with time sit under, or that time was recorded on, as last read
     (M29.1, ADR-0032): its title and labels. Read for epics in groups Baluarte knows."""

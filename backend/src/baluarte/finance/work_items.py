@@ -10,7 +10,7 @@ import re
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import date
-from typing import Literal, get_args
+from typing import Literal, Protocol, get_args
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -24,7 +24,6 @@ from baluarte.db.models import (
     MergeRequestContext,
     TimeEntry,
     TimeRecord,
-    TimesheetLine,
 )
 
 Treatment = Literal["capex", "opex", "mixed"]
@@ -281,7 +280,20 @@ def _epic_reference(ctx: IssueContext | None) -> str | None:
     return ctx.top_reference or None
 
 
-def items(db: Session, lines: Sequence[TimesheetLine]) -> dict[int, Item]:
+class Sourced(Protocol):
+    """A line of time as ``items`` reads it: a timesheet line, or a time log standing in."""
+
+    @property
+    def id(self) -> int: ...
+    @property
+    def reference(self) -> str | None: ...
+    @property
+    def record_id(self) -> int | None: ...
+    @property
+    def time_entry_id(self) -> int | None: ...
+
+
+def items(db: Session, lines: Sequence[Sourced]) -> dict[int, Item]:
     """The work item of each line with one (an epic, issue or merge request), by line id."""
     record_ids = [ln.record_id for ln in lines if ln.record_id is not None]
     entry_ids = [ln.time_entry_id for ln in lines if ln.time_entry_id is not None]
