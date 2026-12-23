@@ -18,7 +18,7 @@ from test_plan_costs import worker
 from baluarte.auth.roles import Role
 from baluarte.db.models import AuditEvent
 
-pytestmark = pytest.mark.db
+pytestmark = [pytest.mark.db, pytest.mark.usefixtures("project_time_recorded_before_m29_3")]
 
 REPORTS = "/api/v1/reports"
 

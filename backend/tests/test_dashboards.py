@@ -31,7 +31,7 @@ from baluarte.db.models import (
 from baluarte.evidence.observations import payload_digest
 from baluarte.policy.store import save_version
 
-pytestmark = pytest.mark.db
+pytestmark = [pytest.mark.db, pytest.mark.usefixtures("project_time_recorded_before_m29_3")]
 
 DASH = "/api/v1/reports/dashboards"
 
