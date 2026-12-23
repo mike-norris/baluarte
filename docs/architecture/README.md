@@ -35,6 +35,7 @@ Record a decision here when it changes or establishes a foundational choice: run
 | [ADR-0029](ADR-0029-role-homes-and-areas.md) | Role homes, seven areas (Home, Fix, Change, Audit, Plan, Team, Admin), a rotating attention strip and no dead ends | Accepted |
 | [ADR-0030](ADR-0030-compliance-officer-platform.md) | The compliance officer's platform: the administrator's work in plain language, the organization's own controls, changes to request grouped by cause, evidence snapshots and page capture | Accepted |
 | [ADR-0031](ADR-0031-control-reviews.md) | Control reviews: an accountable person per control, attestations on a fixed schedule from its frequency, reminders and an evidence calendar | Accepted |
+| [ADR-0032](ADR-0032-classification-from-labels.md) | Classification from work item labels: a label map finance approves, epics inherited by their items, timesheets on work items, a "Fix in GitLab" list | Accepted |
 
 ## Template
 

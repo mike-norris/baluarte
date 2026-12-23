@@ -303,7 +303,7 @@ Decisions (settled 2026-12-18; see the ADR): the administrator holds connections
 
 ### M28 — Control reviews
 
-Decided 2026-12-22 ([ADR-0031](architecture/ADR-0031-control-reviews.md)). The organization's own controls name an owner and how often they are checked, but nothing asks anyone. This milestone asks the accountable person to review each control on a fixed schedule, shows the compliance officer what is due, done and missed, Done, released as v0.7.0.
+Decided 2026-12-22 ([ADR-0031](architecture/ADR-0031-control-reviews.md)). The organization's own controls name an owner and how often they are checked, but nothing asks anyone. This milestone asks the accountable person to review each control on a fixed schedule, shows the compliance officer what is due, done and missed. Done, released as v0.7.0.
 
 - An accountable person on each control, with a Baluarte account; the free-text owner stays as a title.
 - Reviews: the accountable person attests that the control works or does not, with a note and evidence; an approved assessment also counts.
@@ -320,6 +320,25 @@ Decided 2026-12-22 ([ADR-0031](architecture/ADR-0031-control-reviews.md)). The o
 | M28.5 | Sandbox data, help and walk-through; acceptance; release v0.7.0 |
 
 Acceptance: in the sandbox, the compliance officer links an accountable person to a control; that person finds the due review in their Inbox and attests with a note and an evidence item; a missed quarter shows as overdue on the Compliance home and, once done late, the next due date has not moved; a review saying the control does not work shows the problem on the Compliance home; the evidence calendar lists the next 90 days of due reviews and expiring evidence, and exports it; with notifications on, the person is emailed once when the review is due and once when it is overdue.
+
+### M29 — Classification from labels
+
+Decided 2026-12-22 ([ADR-0032](architecture/ADR-0032-classification-from-labels.md)). Engineering already records whether work is capital or operating expense, as labels on its epics, issues, tasks and stories in GitLab. This milestone lets finance map those labels once, instead of classifying each item again, and books time to work items rather than projects. It is the next release (v0.8.0).
+
+- A label map: finance says which of the organization's labels mean CapEx, OpEx or a mixed share; versioned, citing the capitalization policy, approved by a second finance user.
+- Classification at the work item: an item's mapped label, else its epic's; every epic needs one; unlabelled and conflicting work is flagged for finance, never defaulted to OpEx.
+- Timesheets on work items: new entries that need an item name an epic, story, issue or task, not a project.
+- A "Fix in GitLab" list for people whose time lives in GitLab: what to change there, *Done in GitLab*, and a fresh collection that confirms it.
+
+| Step | Delivers |
+|---|---|
+| M29.1 | Epic labels read with issue context; the label map (draft, approve, versions, policy version) with a coverage preview of open-month time |
+| M29.2 | Classification from labels: item label, epic inheritance, conflicts; finance overrides; the source and map version on costs, reconciliation, exports and the close; the coverage view of flagged epics and items |
+| M29.3 | Timesheets on work items: the entry form and timer offer epics, stories, issues and tasks for categories that need an item; projects refused for new entries |
+| M29.4 | The "Fix in GitLab" list: missing time, approver corrections and unmapped items; *Done in GitLab*, collection of one project on request, *Checking*, confirmed or reopened; Inbox tasks and the approver's view |
+| M29.5 | Sandbox data, help and walk-through; acceptance; release v0.8.0 |
+
+Acceptance: in the sandbox, finance drafts a label map and sees its coverage before approving it, and a second finance user approves it; an issue with no label takes its epic's treatment, and an issue with its own label keeps it; an unlabelled epic, an unlabelled issue with no epic and a conflicting issue are flagged with their hours; a closed month does not change when a label changes, and the change posts as an adjustment; a developer cannot book new time to a project, only to a work item; a developer whose time lives in GitLab sees a correction their approver made, marks it *Done in GitLab*, and it shows *Checking* until the next collection confirms it.
 
 ## Each milestone also
 
