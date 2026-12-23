@@ -2,7 +2,8 @@
 
 Everything waiting on the signed-in person, computed from the states each area already holds:
 the decisions they may make (the review queue, kept to what they may decide) and their own tasks
-(a rejected or missing timesheet, a month ready to close, a finding they own that is due soon).
+(a rejected or missing timesheet, a month ready to close, a finding they own that is due soon,
+something to fix in GitLab).
 Nothing is stored. Each source applies the permission of the page where the item is acted on.
 """
 
@@ -22,7 +23,7 @@ from baluarte.controls import reviews as control_reviews
 from baluarte.db.models import Person, Timesheet
 from baluarte.finance import periods
 from baluarte.finance.locks import month_end
-from baluarte.timecapture import missing
+from baluarte.timecapture import gitlab_fixes, missing
 
 router = APIRouter(prefix="/waiting", tags=["waiting"])
 
@@ -32,7 +33,12 @@ FINDING_DAYS = 7
 TIMESHEET_DAYS = 35
 
 TaskKind = Literal[
-    "timesheet_rejected", "timesheet_missing", "period_close", "finding_due", "control_review"
+    "timesheet_rejected",
+    "timesheet_missing",
+    "period_close",
+    "finding_due",
+    "control_review",
+    "gitlab_fix",
 ]
 
 
@@ -48,6 +54,8 @@ class Task(BaseModel):
     overdue: bool
     # The period of a timesheet task, or the month of a close (its first day).
     period_start: date | None = None
+    # Unique among the tasks of its kind, for those with no id.
+    key: str | None = None
 
 
 class Counts(BaseModel):
@@ -192,6 +200,24 @@ def _review_tasks(db: Session, principal: Principal, today: date) -> list[Task]:
     return tasks
 
 
+def _gitlab_fix_tasks(db: Session, person: Person, today: date) -> list[Task]:
+    """One task per item on the person's "Fix in GitLab" list, except those being checked."""
+    return [
+        Task(
+            kind="gitlab_fix",
+            id=fix.correction_id,
+            key=fix.key,
+            title=fix.title,
+            since=fix.period_start or fix.work_date or today,
+            due_on=None,
+            overdue=False,
+            period_start=fix.period_start,
+        )
+        for fix in gitlab_fixes.fixes(db, person, today)
+        if fix.state != "checking"
+    ]
+
+
 def _span(start: date, end: date) -> str:
     return f"{start:%b} {start.day} to {end:%b} {end.day}"
 
@@ -204,6 +230,7 @@ def collect(principal: Principal, db: Session, today: date | None = None) -> Wai
     person = _own_person(db, principal)
     if person is not None:
         tasks.extend(_timesheet_tasks(db, person, day))
+        tasks.extend(_gitlab_fix_tasks(db, person, day))
     if Permission.PERIODS_CLOSE in principal.permissions and principal.in_default_workspace:
         close = _close_task(db, day)
         if close is not None:

@@ -240,6 +240,13 @@ Decided in [ADR-0032](architecture/ADR-0032-classification-from-labels.md). For 
 | `POST /api/v1/time-capture/gitlab-corrections?person_id=` | their approvers and administrators + CSRF | `reference` (an issue or merge request), `connection_id`, `work_date`, `minutes` (0–1440), `note`. 422 `not_an_item`, `future`, `minutes`, `note`; 409 `not_provider` (that day's issue time is recorded in Baluarte), `unknown_item` |
 | `POST /api/v1/time-capture/gitlab-corrections/{id}/withdraw?person_id=` | their approvers and administrators + CSRF | 409 `settled` once withdrawn or confirmed |
 
+### As built (M29.4b)
+
+- **My time** shows **Fix in GitLab** first when the person has anything to change: each item with what GitLab shows and should show, the approver's note, *Open in GitLab ↗*, *Done in GitLab*, and *Checking* or *Not confirmed*. A person with nothing to fix sees nothing.
+- **Their time** (`/timesheets/people/:id`, for approvers and administrators) shows the same list without *Done in GitLab*, *Withdraw* on corrections, and **Ask for a correction in GitLab**: the issue or merge request, the day, what GitLab should show (or *Remove the time*), and why.
+- **Timesheets** lists **Still to fix in GitLab**: the people one approves with items open, counted by kind, and how many are being checked.
+- **Inbox**: each item not being checked is a task (`gitlab_fix`) linking to My time ([FORMS_AND_ACTIONS.md](FORMS_AND_ACTIONS.md#waiting-for-you-m211)).
+
 ## Acceptance (M16.6)
 
 - An automated end-to-end test of one developer's week:

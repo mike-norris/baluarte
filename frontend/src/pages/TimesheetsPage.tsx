@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link, useSearchParams } from "react-router";
 
+import { getTeamFixes, type FixKind, type PersonFixes } from "../api/gitlabFixes";
 import {
   decideTimesheet,
   duration,
@@ -311,6 +312,54 @@ function ApproveOnTime({
   );
 }
 
+const fixWords: Record<FixKind, [string, string]> = {
+  missing_time: ["period missing time", "periods missing time"],
+  correction: ["correction", "corrections"],
+  label: ["item without a finance label", "items without a finance label"],
+};
+
+function fixSummary(row: PersonFixes): string {
+  return (Object.keys(fixWords) as FixKind[])
+    .filter((kind) => row.kinds[kind])
+    .map((kind) => {
+      const count = row.kinds[kind] ?? 0;
+      const [one, many] = fixWords[kind];
+      return `${String(count)} ${count === 1 ? one : many}`;
+    })
+    .join(", ");
+}
+
+/** The people one approves who still have something to change in GitLab; nothing when none. */
+function TeamFixes({ version }: { version: number }) {
+  const team = useLoad(`team-fixes#${String(version)}`, (signal) => getTeamFixes(signal));
+  if (team.error) return <ErrorMessage error={team.error} retry={team.retry} />;
+  if (!team.data || team.data.length === 0) return null;
+  return (
+    <section aria-labelledby="team-fixes-title" className={cardClass}>
+      <h2 id="team-fixes-title" className="card-title">
+        Still to fix in GitLab
+      </h2>
+      <p className="text-secondary">
+        People whose issue time comes from GitLab, with changes to make there. Open their time to
+        see each item or ask for a correction.
+      </p>
+      <ul className="list-unstyled stack-2 mb-0">
+        {team.data.map((row) => (
+          <li key={row.person_id} className="d-flex flex-wrap align-items-center gap-2">
+            <Link to={`/timesheets/people/${String(row.person_id)}#fix-in-gitlab`}>
+              {row.person}
+            </Link>
+            <span className="text-secondary">{fixSummary(row)}</span>
+            {row.states.checking ? (
+              <Badge tone="info">{`${String(row.states.checking)} checking`}</Badge>
+            ) : null}
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 /** Submitted timesheets waiting for the signed-in user's decision. */
 export function TimesheetsPage() {
   const { session } = useAuth();
@@ -402,6 +451,7 @@ export function TimesheetsPage() {
       ) : (
         <MissingSection data={missing.data} />
       )}
+      <TeamFixes version={version} />
     </div>
   );
 }

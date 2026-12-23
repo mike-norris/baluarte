@@ -24,6 +24,7 @@ import {
 import { useLoad } from "../api/useLoad";
 import { useAuth } from "../auth/context";
 import { ErrorMessage } from "../components/ErrorMessage";
+import { GitLabFixes } from "../components/GitLabFixes";
 import { TimesheetPanel } from "../components/TimesheetPanel";
 import { plural } from "../plural";
 import { asApiError, cardClass, Problems } from "../settings/parts";
@@ -676,6 +677,7 @@ export function MyTimePage() {
       <p role="status" className="text-success-emphasis">
         {message ?? ""}
       </p>
+      <GitLabFixes csrf={csrf} version={version} onChanged={changed} />
       <TimerCard csrf={csrf} version={version} categories={categories.data} onChanged={changed} />
       <Period
         csrf={csrf}
@@ -756,6 +758,7 @@ export function PersonTimePage() {
         personId={personId}
         initialDay={initialDay}
       />
+      <GitLabFixes csrf={csrf} personId={personId} version={version} onChanged={changed} />
       <AddEntry
         csrf={csrf}
         categories={categories.data}

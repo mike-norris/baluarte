@@ -205,7 +205,12 @@ def test_missing_time_reopens_when_the_collection_does_not_show_it(
         }
     ]
 
+    # It waits in the person's Inbox, until it is being checked.
+    [task] = [t for t in dev.get("/api/v1/waiting").json()["tasks"] if t["kind"] == "gitlab_fix"]
+    assert (task["key"], task["title"], task["since"]) == (gap["key"], gap["title"], str(monday))
     send(dev, "POST", f"{FIXES}/done", {"key": gap["key"]}, 200)
+    tasks = dev.get("/api/v1/waiting").json()["tasks"]
+    assert not [t for t in tasks if t["kind"] == "gitlab_fix"]
     run = run_after(migrated_engine, w["instance"])
     assert gitlab_fixes.settle(migrated_engine, w["instance"], run, {w["project"]}) == 1
     [still] = [i for i in items(dev) if i["kind"] == "missing_time"]
