@@ -294,6 +294,16 @@ def _check_target(
             )
 
 
+def _check_not_project(target: Target, kept: Target = NOTHING) -> None:
+    """Time names a work item, not a project alone (ADR-0032); an entry may keep its project."""
+    if target.kind == "project" and target != kept:
+        raise TimeRefused(
+            "project_not_item",
+            "Book time to an epic, story, issue or task, not a project",
+            invalid=True,
+        )
+
+
 def _check_day(category: WorkCategory, person: Person, day: date) -> None:
     today = people.today_in(person.time_zone)
     limit = today + timedelta(days=LEAVE_AHEAD_DAYS) if category.is_leave else today
@@ -402,6 +412,7 @@ def create(db: Session, person: Person, entry: Entry, by: Actor) -> TimeRecord:
     category = _category(db, entry.category)
     leave_type_id = _leave(db, category, entry.leave_type)
     target = resolve(db, entry.reference, entry.connection_id)
+    _check_not_project(target)
     _check_day(category, person, entry.work_date)
     _check_target(db, person, category, target, entry.work_date)
     _check_open(db, person.id, entry.work_date)
@@ -454,6 +465,7 @@ def update(db: Session, person: Person, record_id: int, entry: Entry, by: Actor)
     category = _category(db, entry.category)
     leave_type_id = _leave(db, category, entry.leave_type)
     target = resolve(db, entry.reference, entry.connection_id)
+    _check_not_project(target, Target(row.target_kind, row.project_id, row.group_id, row.item_iid))
     _check_day(category, person, entry.work_date)
     _check_target(db, person, category, target, entry.work_date)
     _check_open(db, person.id, row.work_date)
@@ -628,6 +640,7 @@ def start(
     if category.is_leave:
         raise TimeRefused("leave_timer", "Leave is recorded as an entry, not timed", invalid=True)
     target = resolve(db, reference, connection_id)
+    _check_not_project(target)
     _check_target(db, person, category, target, people.today_in(person.time_zone))
     text = _description(description)
     expire(db, person, by, current)

@@ -20,7 +20,7 @@ from baluarte.finance import periods
 from baluarte.finance.locks import month_end
 from baluarte.policy.changes import Actor
 
-pytestmark = pytest.mark.db
+pytestmark = [pytest.mark.db, pytest.mark.usefixtures("project_time_recorded_before_m29_3")]
 
 
 def close(engine: Engine, month: date, by: int, note: str | None = None) -> PeriodClose:

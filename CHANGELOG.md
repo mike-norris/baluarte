@@ -15,6 +15,10 @@ M29, classification from labels ([ADR-0032](docs/architecture/ADR-0032-classific
 - Time collection reads each issue's own labels with its context, and the labels of the epics above those issues and of epics time was recorded on, as group work items or, on older GitLab, legacy epics.
 - Classification from labels: with an approved label map in force, time is classified by its item's own mapped label, else its epic's. Finance's classification of the issue still comes first, and of the epic before the epic's label; with no mapped label anywhere, classification is as before. Conflicting labels leave time pending until finance classifies the item. Time on a merge request with no mapped label of its own follows the issue it closes, read from GitLab with time collection. Costs, the close, the reconciliation and the finance export record the source, the labels and the map version (migration `0089`); a label changed after a close posts as an adjustment. Labor cost lines and *What applies* show which labels classified the time, or why it is pending.
 
+### Changed
+
+- Time is booked to work items, not projects: a new entry or timer names an epic, story, issue, task or merge request, and a project alone is refused (`project_not_item`). Entries already on a project stay as they are and can still be changed. The work item search returns each item's GitLab type, so the entry form shows stories and tasks as such.
+
 ## [0.7.0]
 
 M28, control reviews

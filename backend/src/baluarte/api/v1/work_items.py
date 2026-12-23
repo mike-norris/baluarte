@@ -24,6 +24,8 @@ class WorkItemOut(BaseModel):
     container: str
     # opened, closed, merged or archived, when known.
     state: str | None
+    # The provider's type: Epic, or for an issue Issue, Task, Story, Incident and so on, when read.
+    type: str | None
 
 
 class WorkItemsPage(BaseModel):
@@ -56,6 +58,7 @@ def search_work_items(
                 title=item.title,
                 container=item.container,
                 state=item.state,
+                type=item.type,
             )
             for item in found
         ]

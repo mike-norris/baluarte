@@ -42,6 +42,7 @@ def test_issues_are_found_by_their_words_or_reference(seeded: Engine) -> None:
         "title": "Change request: rotate database credentials",
         "container": "tidewater/platform/api",
         "state": "opened",
+        "type": None,
     }
     # A reference typed in full comes first, and a partial one still finds it.
     exact = search(seeded, q="tidewater/platform/api#204")
@@ -99,8 +100,11 @@ def test_epics_come_from_issues_ancestors_as_group_references(seeded: Engine) ->
             "title": "Payments revamp",
             "container": "tidewater",
             "state": None,
+            "type": "Epic",
         }
     ]
+    # The issue's type, once read, comes with it.
+    assert search(seeded, q="rotate database")[0]["type"] == "Issue"
     with Session(seeded) as db:
         assert records.resolve(db, "tidewater&7").kind == "epic"
 

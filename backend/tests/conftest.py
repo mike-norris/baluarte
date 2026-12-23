@@ -19,6 +19,14 @@ def no_stored_settings(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
     effective.invalidate()
 
 
+@pytest.fixture
+def project_time_recorded_before_m29_3(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Native time may name a project alone, as entries made before M29.3 do (ADR-0032)."""
+    from baluarte.timecapture import records
+
+    monkeypatch.setattr(records, "_check_not_project", lambda target, kept=None: None)
+
+
 def _admin_url() -> URL:
     raw = os.environ.get("BALUARTE_TEST_DATABASE_URL", "")
     if not raw:

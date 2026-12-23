@@ -66,9 +66,32 @@ describe("work item field", () => {
 
     expect(screen.getByLabelText("Sent")).toHaveTextContent("acme/web#9");
   });
+
+  it("takes a typed project path only when projects are among the kinds", async () => {
+    mockApi({ "GET /api/v1/work-items?*": () => json({ items: [] }) });
+    const user = userEvent.setup();
+    render(<Harness />);
+
+    await user.type(screen.getByRole("combobox", { name: "Work item" }), "acme/web");
+    expect(await screen.findByText("Nothing matches “acme/web”")).toBeInTheDocument();
+    expect(screen.queryByText("Use this reference as typed")).not.toBeInTheDocument();
+  });
 });
 
 describe("work item options", () => {
+  it("names an issue by the type GitLab gives it", () => {
+    expect(
+      workItemOption({
+        kind: "issue",
+        reference: "acme/api#12",
+        title: "Cache rates",
+        container: "acme/api",
+        state: "opened",
+        type: "task",
+      }).detail,
+    ).toBe("Task · acme/api#12 · opened");
+  });
+
   it("names a project by its path and other work by its title", () => {
     expect(
       workItemOption({

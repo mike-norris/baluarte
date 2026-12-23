@@ -185,10 +185,46 @@ def test_issue_time_is_refused_while_it_comes_from_the_provider(migrated_engine:
         "reference": "platform/api#1",
     }
     assert send(dev, "POST", "/records", body, 409)["detail"]["code"] == "provider_source"
-    # Work on a project, outside an issue, is always recorded in Baluarte.
-    send(dev, "POST", "/records", {**body, "reference": "platform/api"}, 201)
+    # Work on an epic is always recorded in Baluarte.
+    send(dev, "POST", "/records", {**body, "reference": "platform&5"}, 201)
     timer = {"category": "development", "reference": "platform/api#1"}
     assert send(dev, "POST", "/timer/start", timer, 409)["detail"]["code"] == "provider_source"
+
+
+def test_new_time_names_a_work_item_not_a_project(migrated_engine: Engine) -> None:
+    inventory(migrated_engine)
+    boss, dev, person_id = setup(migrated_engine)
+    post(boss, f"/{person_id}/sources", {"source": "baluarte", "effective_from": "2020-01-01"})
+    today = people.today_in("Europe/Madrid")
+    body = {"work_date": str(today), "minutes": 30, "category": "meeting"}
+    project = {**body, "reference": "platform/api"}
+    assert send(dev, "POST", "/records", project, 422)["detail"]["code"] == "project_not_item"
+    timer = {"category": "development", "reference": "platform/api"}
+    assert send(dev, "POST", "/timer/start", timer, 422)["detail"]["code"] == "project_not_item"
+
+    # An older entry on a project keeps it and can change; once on a work item it cannot go back.
+    with Session(migrated_engine) as db:
+        project_id = db.scalars(select(GitLabProject.id)).one()
+        old = TimeRecord(
+            person_id=person_id,
+            work_date=today,
+            minutes=60,
+            category_id=db.scalar(text("SELECT id FROM work_category WHERE key = 'meeting'")),
+            target_kind="project",
+            project_id=project_id,
+            source="manual",
+            created_by="test",
+            updated_by="test",
+        )
+        db.add(old)
+        db.commit()
+        old_id = old.id
+    kept = send(dev, "PUT", f"/records/{old_id}", {**project, "minutes": 45}, 200)
+    assert kept["minutes"] == 45
+    assert kept["target"] == {"kind": "project", "reference": "platform/api", "title": None}
+    send(dev, "PUT", f"/records/{old_id}", {**body, "reference": "platform/api#7"}, 200)
+    moved_back = send(dev, "PUT", f"/records/{old_id}", project, 422)
+    assert moved_back["detail"]["code"] == "project_not_item"
 
 
 def test_timers_split_at_local_midnight_replace_and_expire(migrated_engine: Engine) -> None:
@@ -214,7 +250,7 @@ def test_timers_split_at_local_midnight_replace_and_expire(migrated_engine: Engi
             db,
             person,
             "support",
-            "platform/api",
+            "platform&5",
             None,
             None,
             BY,

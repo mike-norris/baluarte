@@ -111,7 +111,8 @@ describe("MyTimePage", () => {
     const user = userEvent.setup();
     let created: unknown = null;
     let started: unknown = null;
-    mockApi({
+    const calls = mockApi({
+      "GET /api/v1/work-items?*": () => json({ items: [] }),
       "GET /api/v1/auth/me": () => json(me),
       "GET /api/v1/gitlab/freshness": () => json(freshness()),
       [EVALUATION_FRESHNESS]: () => json(evaluationFreshness()),
@@ -216,6 +217,15 @@ describe("MyTimePage", () => {
 
     await user.click(await screen.findByRole("button", { name: "Start timer" }));
     expect(started).toEqual({ category: "development", reference: null, description: null });
+
+    // Time is booked to epics, stories, issues, tasks and merge requests, not projects.
+    const [workItem] = screen.getAllByRole("combobox", { name: "Work item" });
+    if (!workItem) throw new Error("no work item field");
+    await user.type(workItem, "cache");
+    expect(await screen.findByText("Nothing matches “cache”")).toBeInTheDocument();
+    const search = calls.filter((call) => call.url.includes("/work-items")).at(-1);
+    const params = new URL(search?.url ?? "", "http://x").searchParams;
+    expect(params.getAll("kind")).toEqual(["issue", "epic", "merge_request"]);
   });
 
   it("explains when the user is not set up to record time", async () => {

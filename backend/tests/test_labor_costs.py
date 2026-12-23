@@ -28,7 +28,7 @@ def test_rounding_is_decimal_half_even_to_the_minor_unit() -> None:
     assert minor_units("EUR") == 2
 
 
-pytestmark = pytest.mark.db
+pytestmark = [pytest.mark.db, pytest.mark.usefixtures("project_time_recorded_before_m29_3")]
 
 
 def by_reference(body: dict[str, Any]) -> dict[str | None, dict[str, Any]]:

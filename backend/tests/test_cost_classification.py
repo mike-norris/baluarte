@@ -18,7 +18,7 @@ from baluarte.auth.roles import Role
 from baluarte.db.models import GitLabGroup, GitLabProject, IssueContext, Observation
 from baluarte.evidence.observations import payload_digest
 
-pytestmark = pytest.mark.db
+pytestmark = [pytest.mark.db, pytest.mark.usefixtures("project_time_recorded_before_m29_3")]
 
 FIN = "/api/v1/finance"
 

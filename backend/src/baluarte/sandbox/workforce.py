@@ -55,16 +55,16 @@ UNITS = (
 
 # What Dana and Sam work on, by weekday: (category, reference, minutes, description).
 DANA = (
-    ("development", "tidewater/payments/ledger", 240, "Refund rounding fix"),
-    ("review", "tidewater/platform/api", 90, "Reviews for the API team"),
+    ("development", "tidewater/payments/ledger!91", 240, "Refund rounding fix"),
+    ("review", "tidewater/platform/api!45", 90, "Reviews for the API team"),
     ("meeting", None, 90, "Stand-ups and planning"),
-    ("development", "tidewater/payments/checkout", 60, "Checkout fallbacks"),
+    ("development", "tidewater/payments/checkout!13", 60, "Checkout fallbacks"),
 )
 SAM = (
-    ("review", "tidewater/platform/infra", 180, "Security review of infrastructure changes"),
+    ("review", "tidewater/platform/infra!18", 180, "Security review of infrastructure changes"),
     ("support", None, 150, "Security questions from the teams"),
     ("training", None, 60, "Threat modelling course"),
-    ("review", "tidewater/payments/ledger", 90, "Payout segregation of duties"),
+    ("review", "tidewater/payments/ledger#303", 90, "Payout segregation of duties"),
 )
 
 

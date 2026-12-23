@@ -19,7 +19,7 @@ from baluarte.db.models import EpicContext, MergeRequestContext, PeriodCostLine
 from baluarte.finance import classification as cls
 from baluarte.finance import costs
 
-pytestmark = pytest.mark.db
+pytestmark = [pytest.mark.db, pytest.mark.usefixtures("project_time_recorded_before_m29_3")]
 
 MERGE_REQUESTS = (
     (40, "development", "acme/web!2"),  # closes #4

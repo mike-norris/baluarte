@@ -21,7 +21,7 @@ from test_timesheets import send as raw
 from baluarte.auth.roles import Role
 from baluarte.db.models import AuditEvent
 
-pytestmark = pytest.mark.db
+pytestmark = [pytest.mark.db, pytest.mark.usefixtures("project_time_recorded_before_m29_3")]
 
 
 def worker(
