@@ -10,33 +10,31 @@ or rejects it (in development mode one may decide one's own, recorded as
 classify and what it leaves flagged before approving it.
 """
 
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime
-from typing import Literal, get_args
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from baluarte import audit
-from baluarte.db.models import (
-    CapitalizationPolicyVersion,
-    EpicContext,
-    IssueContext,
-    LabelMapEntry,
-    LabelMapVersion,
-    TimeEntry,
-    TimeRecord,
-    TimesheetLine,
-)
+from baluarte.db.models import CapitalizationPolicyVersion, LabelMapEntry, LabelMapVersion
 from baluarte.finance import locks
 from baluarte.finance.classification import (
     ClassificationRefused,
     NotAllowed,
-    Treatment,
     UnknownRecord,
     approved_lines,
-    epic_of,
+)
+from baluarte.finance.work_items import (
+    CLASSIFIED,
+    EPIC_FLAGS,
+    SOURCES,
+    Entry,
+    Map,
+    Source,
+    Treatment,
+    items,
 )
 from baluarte.policy.changes import Actor
 from baluarte.settings import development_mode
@@ -46,109 +44,6 @@ MAX_LABEL = 255
 MAX_TEXT = 4000
 # Flagged items and epics listed in a coverage report, most hours first.
 LIST_LIMIT = 200
-
-# How labels classify a work item's time:
-# - label: the item's own mapped label;
-# - epic_label: the item has none, its epic's mapped label;
-# - conflict: the item's labels map to different treatments;
-# - epic_conflict: the item has none, its epic's labels conflict;
-# - epic_unclassified: neither the item nor its epic has a mapped label;
-# - epic_unknown: the item has none, and its epic's labels have not been read;
-# - no_epic: the item has none and sits under no epic;
-# - not_read: the item's own labels have not been read yet.
-Source = Literal[
-    "label",
-    "epic_label",
-    "conflict",
-    "epic_conflict",
-    "epic_unclassified",
-    "epic_unknown",
-    "no_epic",
-    "not_read",
-]
-SOURCES: tuple[Source, ...] = get_args(Source)
-CLASSIFIED: frozenset[Source] = frozenset({"label", "epic_label"})
-EPIC_FLAGS: frozenset[Source] = frozenset({"epic_conflict", "epic_unclassified", "epic_unknown"})
-
-
-@dataclass(frozen=True)
-class Entry:
-    label: str
-    treatment: Treatment
-    capex_percent: int
-
-
-# A map, keyed by the label in lower case.
-Map = Mapping[str, Entry]
-
-
-@dataclass(frozen=True)
-class Match:
-    """What a set of labels says: ``mapped`` with the treatment, ``conflict``, or ``none``."""
-
-    kind: Literal["mapped", "conflict", "none"]
-    treatment: Treatment | None = None
-    capex_percent: int | None = None
-    labels: tuple[str, ...] = ()
-
-
-def match(entries: Map, labels: Iterable[str]) -> Match:
-    """The treatment ``labels`` map to. Labels the map does not name are ignored; labels mapping
-    to different treatments (or different mixed shares) conflict."""
-    found = sorted(
-        (entries[key] for key in {lbl.lower() for lbl in labels} & entries.keys()),
-        key=lambda e: e.label,
-    )
-    if not found:
-        return Match("none")
-    kinds = {(e.treatment, e.capex_percent) for e in found}
-    names = tuple(e.label for e in found)
-    if len(kinds) > 1:
-        return Match("conflict", labels=names)
-    treatment, percent = kinds.pop()
-    return Match("mapped", treatment, percent, names)
-
-
-class Unread:
-    """Labels that have not been read."""
-
-
-UNREAD = Unread()
-
-
-@dataclass(frozen=True)
-class Resolved:
-    source: Source
-    treatment: Treatment | None = None
-    capex_percent: int | None = None
-    labels: tuple[str, ...] = ()
-
-
-def resolve(
-    entries: Map,
-    item_labels: Sequence[str] | Unread,
-    epic_labels: Sequence[str] | Unread | None,
-) -> Resolved:
-    """How labels classify a work item. ``epic_labels`` is None when the item sits under no epic,
-    and ``UNREAD`` when the epic is known but its labels are not."""
-    if isinstance(item_labels, Unread):
-        return Resolved("not_read")
-    own = match(entries, item_labels)
-    if own.kind == "mapped":
-        return Resolved("label", own.treatment, own.capex_percent, own.labels)
-    if own.kind == "conflict":
-        return Resolved("conflict", labels=own.labels)
-    if epic_labels is None:
-        return Resolved("no_epic")
-    if isinstance(epic_labels, Unread):
-        return Resolved("epic_unknown")
-    epic = match(entries, epic_labels)
-    if epic.kind == "mapped":
-        return Resolved("epic_label", epic.treatment, epic.capex_percent, epic.labels)
-    if epic.kind == "conflict":
-        return Resolved("epic_conflict", labels=epic.labels)
-    return Resolved("epic_unclassified")
-
 
 # --- versions -------------------------------------------------------------------------------
 
@@ -226,36 +121,6 @@ def versions(db: Session, states: Sequence[str] | None = None) -> Sequence[Label
     if states:
         query = query.where(LabelMapVersion.state.in_(states))
     return db.scalars(query).all()
-
-
-def entries(db: Session, version_ids: Sequence[int]) -> dict[int, list[LabelMapEntry]]:
-    """Each version's entries, by label."""
-    out: dict[int, list[LabelMapEntry]] = {i: [] for i in version_ids}
-    if version_ids:
-        for row in db.scalars(
-            select(LabelMapEntry)
-            .where(LabelMapEntry.version_id.in_(version_ids))
-            .order_by(LabelMapEntry.label_key)
-        ):
-            out[row.version_id].append(row)
-    return out
-
-
-def as_map(rows: Sequence[LabelMapEntry]) -> dict[str, Entry]:
-    return {
-        r.label_key: Entry(r.label, r.treatment, r.capex_percent)  # type: ignore[arg-type]
-        for r in rows
-    }
-
-
-def in_force(db: Session, day: date) -> LabelMapVersion | None:
-    """The approved version in force on ``day``."""
-    return db.scalars(
-        select(LabelMapVersion)
-        .where(LabelMapVersion.state == "approved", LabelMapVersion.effective_from <= day)
-        .order_by(LabelMapVersion.effective_from.desc())
-        .limit(1)
-    ).first()
 
 
 def propose(
@@ -406,121 +271,6 @@ class Coverage:
     unused: list[str] = field(default_factory=list)
 
 
-@dataclass(frozen=True)
-class _Item:
-    reference: str
-    title: str | None
-    labels: tuple[str, ...] | Unread
-    epic_reference: str | None
-    epic_key: tuple[int, int] | None
-    # Time recorded on the epic itself.
-    is_epic: bool = False
-
-
-def _epic_reference(ctx: IssueContext | None) -> str | None:
-    """The epic an issue sits under, as GitLab gives it."""
-    if ctx is None or (ctx.top_type or "").lower() != "epic":
-        return None
-    return ctx.top_reference or None
-
-
-def _items(db: Session, lines: Sequence[TimesheetLine]) -> dict[int, _Item]:
-    """The work item of each line with one (an epic, issue or merge request), by line id."""
-    record_ids = [ln.record_id for ln in lines if ln.record_id is not None]
-    entry_ids = [ln.time_entry_id for ln in lines if ln.time_entry_id is not None]
-    records = (
-        {r.id: r for r in db.scalars(select(TimeRecord).where(TimeRecord.id.in_(record_ids)))}
-        if record_ids
-        else {}
-    )
-    logs = (
-        {e.id: e for e in db.scalars(select(TimeEntry).where(TimeEntry.id.in_(entry_ids)))}
-        if entry_ids
-        else {}
-    )
-    issues: set[tuple[int, int]] = set()
-    epic_keys: set[tuple[int, int]] = set()
-    for r in records.values():
-        if r.target_kind == "issue" and r.project_id is not None and r.item_iid is not None:
-            issues.add((r.project_id, r.item_iid))
-        if r.target_kind == "epic" and r.group_id is not None and r.item_iid is not None:
-            epic_keys.add((r.group_id, r.item_iid))
-    for e in logs.values():
-        if e.issue_iid is not None:
-            issues.add((e.project_id, e.issue_iid))
-    contexts: dict[tuple[int, int], IssueContext] = {}
-    if issues:
-        for row in db.scalars(
-            select(IssueContext).where(IssueContext.project_id.in_({p for p, _ in issues}))
-        ):
-            if (row.project_id, row.issue_iid) in issues:
-                contexts[(row.project_id, row.issue_iid)] = row
-    tops: dict[str, tuple[int, int] | None] = {}
-    for row in contexts.values():
-        top = _epic_reference(row)
-        if top is not None:
-            if top not in tops:
-                tops[top] = epic_of(db, top)
-            key = tops[top]
-            if key is not None:
-                epic_keys.add(key)
-    epics = _epics(db, epic_keys)
-
-    def under(ctx: IssueContext | None) -> tuple[str | None, tuple[int, int] | None]:
-        top = _epic_reference(ctx)
-        return (top, tops.get(top)) if top is not None else (None, None)
-
-    out: dict[int, _Item] = {}
-    for line in lines:
-        reference = line.reference or "?"
-        if line.record_id in records:
-            r = records[line.record_id]
-            if r.target_kind == "epic" and r.group_id is not None and r.item_iid is not None:
-                epic = epics.get((r.group_id, r.item_iid))
-                out[line.id] = _Item(
-                    reference,
-                    epic.title if epic else None,
-                    tuple(epic.labels) if epic else UNREAD,
-                    None,
-                    None,
-                    is_epic=True,
-                )
-            elif r.target_kind == "issue" and r.project_id is not None and r.item_iid is not None:
-                ctx = contexts.get((r.project_id, r.item_iid))
-                top, key = under(ctx)
-                out[line.id] = _Item(
-                    reference,
-                    ctx.title if ctx else None,
-                    tuple(ctx.labels) if ctx else UNREAD,
-                    top,
-                    key,
-                )
-            elif r.target_kind == "merge_request":
-                out[line.id] = _Item(reference, None, UNREAD, None, None)
-        elif line.time_entry_id in logs:
-            e = logs[line.time_entry_id]
-            if e.issue_iid is not None:
-                ctx = contexts.get((e.project_id, e.issue_iid))
-                top, key = under(ctx)
-                labels = tuple(ctx.labels) if ctx else tuple(e.labels)
-                out[line.id] = _Item(reference, ctx.title if ctx else None, labels, top, key)
-            elif e.merge_request_iid is not None:
-                out[line.id] = _Item(reference, None, tuple(e.labels), None, None)
-    return out
-
-
-def _epics(db: Session, keys: set[tuple[int, int]]) -> dict[tuple[int, int], EpicContext]:
-    if not keys:
-        return {}
-    return {
-        (row.group_id, row.epic_iid): row
-        for row in db.scalars(
-            select(EpicContext).where(EpicContext.group_id.in_({g for g, _ in keys}))
-        )
-        if (row.group_id, row.epic_iid) in keys
-    }
-
-
 def _most_time(flags: Iterable[Flagged]) -> list[Flagged]:
     return sorted(flags, key=lambda f: (-f.minutes, f.reference))[:LIST_LIMIT]
 
@@ -528,39 +278,26 @@ def _most_time(flags: Iterable[Flagged]) -> list[Flagged]:
 def coverage(db: Session, mapped: Map, since: date, until: date) -> Coverage:
     """What ``mapped`` would classify of the approved time worked from ``since`` to ``until``."""
     lines = approved_lines(db, since, until)
-    items = _items(db, lines)
-    epic_rows = _epics(db, {i.epic_key for i in items.values() if i.epic_key is not None})
+    found = items(db, lines)
     report = Coverage(since, until)
     flagged: dict[str, Flagged] = {}
     flagged_epics: dict[str, Flagged] = {}
     seen: set[str] = set()
     for line in lines:
-        item = items.get(line.id)
+        item = found.get(line.id)
         if item is None:
             report.other_minutes += line.rounded_minutes
             continue
-        epic_labels: Sequence[str] | Unread | None = None
-        epic_title: str | None = None
-        if item.epic_reference is not None:
-            epic = epic_rows.get(item.epic_key) if item.epic_key else None
-            epic_labels = tuple(epic.labels) if epic else UNREAD
-            epic_title = epic.title if epic else None
-        if not isinstance(item.labels, Unread):
-            seen.update(label.lower() for label in item.labels)
-        if isinstance(epic_labels, tuple):
-            seen.update(label.lower() for label in epic_labels)
-        result = resolve(mapped, item.labels, epic_labels)
-        if item.is_epic and result.source in ("no_epic", "not_read"):
-            # An epic's own labels: unmapped, or not read yet.
-            source: Source = "epic_unclassified" if result.source == "no_epic" else "epic_unknown"
-            result = Resolved(source)
+        for labels in (item.labels, item.epic_labels, item.via_labels):
+            if isinstance(labels, tuple):
+                seen.update(label.lower() for label in labels)
+        result = item.resolve(mapped)
         report.item_minutes += line.rounded_minutes
         report.minutes[result.source] += line.rounded_minutes
         if result.source in CLASSIFIED:
             continue
         epic_reference = item.reference if item.is_epic else item.epic_reference
-        if item.is_epic:
-            epic_title = item.title
+        epic_title = item.title if item.is_epic else item.epic_title
         if (item.is_epic or result.source in EPIC_FLAGS) and epic_reference is not None:
             epic_flag = flagged_epics.setdefault(
                 epic_reference,

@@ -117,7 +117,8 @@ def _frozen(db: Session, close_id: int, currency: str | None) -> list[dict[str, 
         "person_id", "work_date", "minutes", "hours", "category", "reference", "state", "reason",
         "rate_id", "hourly_amount", "rate_currency", "loaded_factor", "amount",
         "exchange_rate_id", "exchange_rate", "reporting_amount", "treatment", "capex_percent",
-        "classified_by", "classification_id", "policy_version_id", "phase", "capex", "opex",
+        "classified_by", "classification_id", "policy_version_id", "label_map_version_id", "phase",
+        "capex", "opex",
     ]  # fmt: skip
     out = []
     for r in periods.frozen_lines(db, close_id):

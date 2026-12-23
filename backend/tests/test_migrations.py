@@ -79,6 +79,7 @@ TABLES = {
     "local_account",
     "local_role",
     "manager_scope",
+    "merge_request_context",
     "notification",
     "notification_delivery",
     "observation",

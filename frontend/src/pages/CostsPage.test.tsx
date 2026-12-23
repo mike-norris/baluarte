@@ -65,9 +65,12 @@ describe("CostsPage", () => {
           reporting_amount: "216.00",
           classification: "capex",
           capex_percent: 100,
-          classified_by: "project",
-          classification_id: 1,
+          classified_by: "epic_label",
+          classification_id: null,
           policy_version_id: 1,
+          label_map_version_id: 2,
+          label_source: "epic_label",
+          labels: ["Build"],
           phase: null,
           capex: "216.00",
           opex: "0.00",
@@ -94,7 +97,7 @@ describe("CostsPage", () => {
     expect(within(summary).getByText(/Leave \(8 h\) is not priced/)).toBeInTheDocument();
     const lines = screen.getByRole("region", { name: "Lines" });
     expect(within(lines).getByText("80 EUR × 1.25")).toBeInTheDocument();
-    expect(within(lines).getByText("CapEx (by project)")).toBeInTheDocument();
+    expect(within(lines).getByText("CapEx (by its epic's label: Build)")).toBeInTheDocument();
     expect(within(lines).getByText("Actual")).toBeInTheDocument();
   });
 });

@@ -35,7 +35,7 @@ LINE_COLUMNS = [
     "work_group", "state", "reason", "rate_id", "hourly_amount", "rate_currency",
     "loaded_factor", "amount", "exchange_rate_id", "exchange_rate", "reporting_amount",
     "treatment", "capex_percent", "classified_by", "classification_id", "policy_version_id",
-    "phase", "capex", "opex",
+    "label_map_version_id", "phase", "capex", "opex",
 ]  # fmt: skip
 GROUP_COLUMNS = [
     "key", "label", "lines", "hours", "amount", "capex", "opex", "provisional", "unpriced_hours",

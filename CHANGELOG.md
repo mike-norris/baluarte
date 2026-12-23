@@ -11,8 +11,9 @@ M29, classification from labels ([ADR-0032](docs/architecture/ADR-0032-classific
 
 ### Added
 
-- The label map (Team → Label map): finance says which of the organization's labels mean CapEx, OpEx or a mixed share, from a date and citing a capitalization policy version; another finance user approves or rejects it. Coverage shows what a map classifies of approved time in the open months, by an item's own label or its epic's, and flags unlabelled epics and their items, items with no label and no epic, conflicting labels and labels not read yet; a draft can be previewed before it is proposed. The map is not yet applied to costs (migration `0088`).
+- The label map (Team → Label map): finance says which of the organization's labels mean CapEx, OpEx or a mixed share, from a date and citing a capitalization policy version; another finance user approves or rejects it. Coverage shows what a map classifies of approved time in the open months, by an item's own label or its epic's, and flags unlabelled epics and their items, items with no label and no epic, conflicting labels and labels not read yet; a draft can be previewed before it is proposed (migration `0088`).
 - Time collection reads each issue's own labels with its context, and the labels of the epics above those issues and of epics time was recorded on, as group work items or, on older GitLab, legacy epics.
+- Classification from labels: with an approved label map in force, time is classified by its item's own mapped label, else its epic's. Finance's classification of the issue still comes first, and of the epic before the epic's label; with no mapped label anywhere, classification is as before. Conflicting labels leave time pending until finance classifies the item. Time on a merge request with no mapped label of its own follows the issue it closes, read from GitLab with time collection. Costs, the close, the reconciliation and the finance export record the source, the labels and the map version (migration `0089`); a label changed after a close posts as an adjustment. Labor cost lines and *What applies* show which labels classified the time, or why it is pending.
 
 ## [0.7.0]
 

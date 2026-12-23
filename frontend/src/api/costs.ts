@@ -4,7 +4,8 @@
  */
 
 import { getJson } from "./client";
-import type { Phase, Treatment } from "./classifications";
+import type { ClassifiedBy, Phase, Treatment } from "./classifications";
+import type { Source as LabelSource } from "./labelMaps";
 
 export type CostState = "actual" | "provisional" | "unpriced";
 export type UnpricedReason = "no_rate" | "no_reporting_currency" | "no_exchange_rate";
@@ -44,9 +45,12 @@ export interface CostLine {
   reporting_amount: string | null;
   classification: Treatment | null;
   capex_percent: number;
-  classified_by: "always_opex" | "phase" | "issue" | "epic" | "project" | "category" | null;
+  classified_by: ClassifiedBy | null;
   classification_id: number | null;
   policy_version_id: number | null;
+  label_map_version_id: number | null;
+  label_source: LabelSource | null;
+  labels: string[];
   phase: Phase | null;
   capex: string | null;
   opex: string | null;

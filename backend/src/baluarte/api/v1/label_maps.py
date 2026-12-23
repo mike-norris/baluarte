@@ -19,7 +19,7 @@ from baluarte.api.v1.people import _by, actors
 from baluarte.auth.dependencies import database
 from baluarte.db.models import LabelMapVersion
 from baluarte.finance import classification as cls
-from baluarte.finance import labels, locks
+from baluarte.finance import labels, locks, work_items
 
 router = APIRouter(prefix="/finance", tags=["finance"])
 
@@ -90,7 +90,7 @@ class PreviewIn(BaseModel):
 class FlaggedOut(BaseModel):
     reference: str
     title: str | None
-    source: labels.Source
+    source: work_items.Source
     labels: list[str]
     minutes: int
     lines: int
@@ -110,7 +110,7 @@ class CoverageOut(BaseModel):
 
 
 def _versions(db: Session, rows: list[LabelMapVersion]) -> list[VersionOut]:
-    found = labels.entries(db, [r.id for r in rows])
+    found = work_items.entries(db, [r.id for r in rows])
     pairs: list[tuple[str | None, int | None]] = []
     for r in rows:
         pairs += [(r.proposed_by, r.proposed_by_user_id), (r.decided_by, r.decided_by_user_id)]
@@ -294,6 +294,6 @@ def coverage(
         if version is None:
             raise HTTPException(status.HTTP_404_NOT_FOUND, "No such label map version")
     else:
-        version = labels.in_force(db, end)
-    mapped = labels.as_map(labels.entries(db, [version.id])[version.id]) if version else {}
+        version = work_items.in_force(db, end)
+    mapped = work_items.as_map(work_items.entries(db, [version.id])[version.id]) if version else {}
     return _coverage(labels.coverage(db, mapped, start, end), version.id if version else None)

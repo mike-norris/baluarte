@@ -7,7 +7,7 @@ default workspace. Reads are audited as ``costs.viewed`` with the filters only.
 
 from datetime import date, timedelta
 from decimal import Decimal
-from typing import Annotated, Literal
+from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import BaseModel
@@ -70,9 +70,13 @@ class LineOut(BaseModel):
     reporting_amount: Decimal | None
     classification: cls.Treatment | None
     capex_percent: int
-    classified_by: Literal["always_opex", "phase", "issue", "epic", "project", "category"] | None
+    classified_by: cls.Source | None
     classification_id: int | None
     policy_version_id: int | None
+    label_map_version_id: int | None
+    # How the label map saw the item's labels: classified, or why not (docs/LABOR_COST.md).
+    label_source: str | None
+    labels: list[str]
     phase: cls.Phase | None
     capex: Decimal | None
     opex: Decimal | None
@@ -132,6 +136,9 @@ def _line(line: costs.CostLine) -> LineOut:
         classified_by=a.source,
         classification_id=a.classification_id,
         policy_version_id=a.policy_version_id,
+        label_map_version_id=a.label_map_version_id,
+        label_source=a.label_source,
+        labels=list(a.labels),
         phase=a.phase,
         capex=line.capex,
         opex=line.opex,

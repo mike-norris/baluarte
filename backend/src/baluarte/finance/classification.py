@@ -6,10 +6,9 @@ Nobody decides their own proposal, except in development mode, recorded as
 audited as ``capitalization_policy.*``, ``classification.*`` and ``phase.set``.
 """
 
-import re
 from collections import defaultdict
 from collections.abc import Iterable, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, date, datetime
 from typing import Literal
 
@@ -31,7 +30,8 @@ from baluarte.db.models import (
     TimesheetLine,
     WorkCategory,
 )
-from baluarte.finance import locks
+from baluarte.finance import locks, work_items
+from baluarte.finance.work_items import Item, Maps, epic_of
 from baluarte.people import PeopleRefused
 from baluarte.policy.changes import Actor
 from baluarte.settings import development_mode
@@ -45,9 +45,14 @@ MAX_NAME = 200
 MAX_BODY = 20000
 MAX_TEXT = 4000
 MAX_REASON = 1000
-# An epic reference as GitLab gives it for an issue's top-level ancestor: group&5, or group#5 for
-# epics that are work items.
-_EPIC_REFERENCE = re.compile(r"^(?P<path>[^#&!\s]+)[&#](?P<iid>\d+)$")
+Source = Literal[
+    "always_opex", "phase", "issue", "label", "epic", "epic_label", "project", "category"
+]  # fmt: skip
+# Label results that decide time ahead of the phase and project: a mapped label on the item or its
+# epic, or labels that conflict.
+LABEL_PATH: frozenset[work_items.Source] = frozenset(
+    {"label", "epic_label", "conflict", "epic_conflict"}
+)
 
 
 class ClassificationRefused(PeopleRefused):
@@ -490,6 +495,8 @@ class WorkContext:
     epic_group_id: int | None = None
     epic_iid: int | None = None
     category_id: int | None = None
+    # The work item and its labels, for the label map (M29.2).
+    item: Item | None = None
 
     def keys(self) -> list[tuple[TargetKind, str]]:
         """Candidate targets, most specific first."""
@@ -509,17 +516,25 @@ class WorkContext:
 class Applied:
     """The treatment of a day's time and why. ``state`` is ``approved`` or ``pending``; pending
     time is never CapEx (``capex_percent`` 0, ``treatment`` None). ``proposed_id`` names the most
-    specific proposal waiting for finance, if any."""
+    specific proposal waiting for finance, if any.
+
+    For time classified by labels (``source`` ``label`` or ``epic_label``), ``label_map_version_id``
+    names the map version and ``policy_version_id`` the policy version it cites. ``label_source``
+    is how the map in force saw the item's labels, classified or flagged, and ``labels`` the
+    mapped labels behind it."""
 
     state: Literal["approved", "pending"]
     treatment: Treatment | None
     capex_percent: int
-    source: Literal["always_opex", "phase", "issue", "epic", "project", "category"] | None
+    source: Source | None
     classification_id: int | None
     policy_version_id: int | None
     phase: Phase | None
     phase_id: int | None
     proposed_id: int | None
+    label_map_version_id: int | None = None
+    label_source: work_items.Source | None = None
+    labels: tuple[str, ...] = ()
 
 
 def _latest(db: Session, key: str, day: date, state: str = "approved") -> CostClassification | None:
@@ -544,31 +559,96 @@ def phase_on(db: Session, project_id: int, day: date) -> ProjectPhase | None:
     ).first()
 
 
-def classify(db: Session, context: WorkContext, day: date) -> Applied:
-    """The classification that applies to time in ``context`` on ``day``."""
+def classify(db: Session, context: WorkContext, day: date, maps: Maps | None = None) -> Applied:
+    """The classification that applies to time in ``context`` on ``day``: the first of a work
+    category that is always OpEx; with a label map in force and a mapped label on the item or its
+    epic, finance's issue classification, the item's label, finance's epic classification, the
+    epic's label; otherwise the phase, then the most specific classification (ADR-0032). An item's
+    conflicting labels leave its time pending unless finance classified the item; an epic's,
+    unless finance classified the item or the epic."""
     phase = phase_on(db, context.project_id, day) if context.project_id is not None else None
     phase_name: Phase | None = phase.phase if phase else None  # type: ignore[assignment]
     phase_id = phase.id if phase else None
+    in_force = (maps or Maps(db)).on(day) if context.item is not None else None
+    resolved = context.item.resolve(in_force.entries) if context.item and in_force else None
+    label_source = resolved.source if resolved else None
+    labels = resolved.labels if resolved else ()
 
-    def applied(row: CostClassification, source: str) -> Applied:
+    def applied(row: CostClassification, source: Source) -> Applied:
         return Applied(
             "approved",
             row.treatment,  # type: ignore[arg-type]
             row.capex_percent,
-            source,  # type: ignore[arg-type]
+            source,
             row.id,
             row.policy_version_id,
             phase_name,
             phase_id,
             None,
+            label_source=label_source,
+            labels=labels,
+        )
+
+    def pending(proposed_id: int | None) -> Applied:
+        return Applied(
+            "pending",
+            None,
+            0,
+            None,
+            None,
+            None,
+            phase_name,
+            phase_id,
+            proposed_id,
+            label_source=label_source,
+            labels=labels,
         )
 
     if context.category_id is not None:
         category = _latest(db, f"category:{context.category_id}", day)
         if category is not None and category.always_opex:
             return applied(category, "always_opex")
+    if resolved is not None and in_force is not None and resolved.source in LABEL_PATH:
+        candidates = [(k, key) for k, key in context.keys() if k in ("issue", "epic")]
+        for candidate, key in candidates:
+            row = _latest(db, key, day)
+            if row is not None:
+                return applied(row, candidate)
+            # The item's own labels sit below finance's issue classification, above the epic.
+            if candidate == "issue" and resolved.source in ("label", "conflict"):
+                break
+        if resolved.source in ("label", "epic_label"):
+            return Applied(
+                "approved",
+                resolved.treatment,
+                resolved.capex_percent or 0,
+                resolved.source,
+                None,
+                in_force.policy_version_id,
+                phase_name,
+                phase_id,
+                None,
+                in_force.version_id,
+                label_source,
+                labels,
+            )
+        waiting = next(
+            (w for _, key in candidates if (w := _latest(db, key, day, "proposed"))), None
+        )
+        return pending(waiting.id if waiting else None)
     if phase is not None and phase.phase in OPEX_PHASES:
-        return Applied("approved", "opex", 0, "phase", None, None, phase_name, phase_id, None)
+        return Applied(
+            "approved",
+            "opex",
+            0,
+            "phase",
+            None,
+            None,
+            phase_name,
+            phase_id,
+            None,
+            label_source=label_source,
+        )
     proposed_id: int | None = None
     for kind, key in context.keys():
         row = _latest(db, key, day)
@@ -577,7 +657,7 @@ def classify(db: Session, context: WorkContext, day: date) -> Applied:
         if proposed_id is None:
             waiting = _latest(db, key, day, "proposed")
             proposed_id = waiting.id if waiting is not None else None
-    return Applied("pending", None, 0, None, None, None, phase_name, phase_id, proposed_id)
+    return pending(proposed_id)
 
 
 def context_of(db: Session, reference: str | None, category: str | None) -> WorkContext:
@@ -588,14 +668,19 @@ def context_of(db: Session, reference: str | None, category: str | None) -> Work
         category_id = db.scalar(select(WorkCategory.id).where(WorkCategory.key == key))
         if category_id is None:
             raise ClassificationRefused("unknown_category", "No such work category", invalid=True)
-    if not (reference or "").strip():
+    stripped = (reference or "").strip()
+    if not stripped:
         return WorkContext(category_id=category_id)
     target = target_of(db, reference, None)
-    if target.kind == "epic":
+    if target.kind == "epic" and target.group_id is not None and target.iid is not None:
         return WorkContext(
-            epic_group_id=target.group_id, epic_iid=target.iid, category_id=category_id
+            epic_group_id=target.group_id,
+            epic_iid=target.iid,
+            category_id=category_id,
+            item=work_items.epic_item(db, stripped, target.group_id, target.iid),
         )
     epic = None
+    item = None
     if target.kind == "issue":
         top = db.scalar(
             select(IssueContext.top_reference).where(
@@ -605,26 +690,16 @@ def context_of(db: Session, reference: str | None, category: str | None) -> Work
             )
         )
         epic = epic_of(db, top)
+        if target.project_id is not None and target.iid is not None:
+            item = work_items.issue_item(db, stripped, target.project_id, target.iid)
     return WorkContext(
         project_id=target.project_id,
         issue_iid=target.iid if target.kind == "issue" else None,
         epic_group_id=epic[0] if epic else None,
         epic_iid=epic[1] if epic else None,
         category_id=category_id,
+        item=item,
     )
-
-
-def epic_of(db: Session, reference: str | None) -> tuple[int, int] | None:
-    """The (group id, iid) of an epic reference such as ``group&5``, when the group is known."""
-    match = _EPIC_REFERENCE.match((reference or "").strip())
-    if match is None:
-        return None
-    group = db.scalar(
-        select(GitLabGroup.id)
-        .where(func.lower(GitLabGroup.full_path) == match["path"].lower())
-        .limit(1)
-    )
-    return (group, int(match["iid"])) if group is not None else None
 
 
 def contexts(db: Session, lines: Sequence[TimesheetLine]) -> dict[int, WorkContext]:
@@ -690,6 +765,8 @@ def contexts(db: Session, lines: Sequence[TimesheetLine]) -> dict[int, WorkConte
             )
         else:
             out[line.id] = WorkContext(category_id=category_id)
+    for line_id, item in work_items.items(db, lines).items():
+        out[line_id] = replace(out[line_id], item=item)
     return out
 
 
@@ -726,10 +803,11 @@ def approved_lines(db: Session, since: date, until: date) -> Sequence[TimesheetL
 def pending_time(db: Session, since: date, until: date) -> list[PendingTime]:
     lines = approved_lines(db, since, until)
     found = contexts(db, lines)
+    maps = Maps(db)
     totals: dict[str, list[object]] = {}
     for line in lines:
         context = found[line.id]
-        result = classify(db, context, line.work_date)
+        result = classify(db, context, line.work_date, maps)
         if result.state != "pending":
             continue
         keys = context.keys()

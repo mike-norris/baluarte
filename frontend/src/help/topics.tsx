@@ -2806,8 +2806,17 @@ export const helpTopics: readonly HelpTopic[] = [
         <p>
           Labels are read with time collection: each issue's labels, and the labels of the epic at
           the top of its hierarchy, refreshed once a day. Epics in groups Baluarte does not know are
-          shown as not read. Applying the map to costs comes in a later release; for now the map and
-          its coverage are shown here.
+          shown as not read. Time on a merge request with no mapped label follows the issue it
+          closes.
+        </p>
+        <p>
+          <strong>How the map in force is used.</strong> For each day of approved time, the approved
+          version in force that day classifies its item. A classification finance made for the issue
+          still comes first, and one for the epic comes before the epic's label. Work with no mapped
+          label anywhere is classified as before, by the project and its phase. Time on an item
+          whose labels disagree stays pending until finance classifies the item. Labor cost lines
+          show which labels classified the time, and a closed month records the map version it used:
+          a label changed after the close is posted as an adjustment in the next one.
         </p>
       </>
     ),

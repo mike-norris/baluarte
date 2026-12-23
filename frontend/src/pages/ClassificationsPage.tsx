@@ -2,6 +2,7 @@ import { useState } from "react";
 import { WorkItemField } from "../ui/WorkItemField";
 
 import {
+  CLASSIFIED_BY,
   PHASES,
   addPolicyVersion,
   approve,
@@ -23,6 +24,7 @@ import {
   type Treatment,
 } from "../api/classifications";
 import { hoursOf } from "../api/calendars";
+import { CLASSIFIED, SOURCES as LABEL_SOURCES } from "../api/labelMaps";
 import { personName } from "../api/manager";
 import { errorReasons } from "../api/send";
 import { useLoad } from "../api/useLoad";
@@ -71,14 +73,14 @@ interface Section {
   onChanged: (message: string) => void;
 }
 
-const SOURCES: Record<NonNullable<Applied["source"]>, string> = {
-  always_opex: "a category that is always OpEx",
-  phase: "the project's phase",
-  issue: "the issue",
-  epic: "the epic",
-  project: "the project",
-  category: "the work category",
-};
+/** Why labels left time unclassified, or which labels classified it. */
+function labelNote(result: Applied): string {
+  if (!result.label_source) return "";
+  const labels = result.labels.length ? ` (${result.labels.join(", ")})` : "";
+  if (result.source === "label" || result.source === "epic_label") return labels;
+  if (CLASSIFIED.includes(result.label_source)) return "";
+  return `; ${LABEL_SOURCES[result.label_source].toLowerCase()}${labels}`;
+}
 
 /** Treatment and percentage fields, shared by proposals and decisions. */
 function TreatmentFields({
@@ -543,8 +545,8 @@ function AppliesSection() {
       {result && (
         <p className="mt-2" role="status">
           {result.state === "pending" || !result.treatment || !result.source
-            ? `Pending on ${result.on}: no approved classification applies${result.proposed_id !== null ? "; a proposal is waiting" : ""}.`
-            : `${treatmentLabel(result.treatment, result.capex_percent)} on ${result.on}, from ${SOURCES[result.source]}${result.phase ? ` (phase: ${PHASES[result.phase]})` : ""}.`}
+            ? `Pending on ${result.on}: no approved classification applies${labelNote(result)}${result.proposed_id !== null ? "; a proposal is waiting" : ""}.`
+            : `${treatmentLabel(result.treatment, result.capex_percent)} on ${result.on}, from ${CLASSIFIED_BY[result.source]}${labelNote(result)}${result.phase ? ` (phase: ${PHASES[result.phase]})` : ""}.`}
         </p>
       )}
     </section>

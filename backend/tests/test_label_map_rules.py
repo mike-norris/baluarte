@@ -5,8 +5,9 @@ from typing import Any
 import pytest
 
 from baluarte.finance.classification import ClassificationRefused
-from baluarte.finance.labels import UNREAD, EntryIn, Resolved, entries_of, match, resolve
-from baluarte.integrations.gitlab import epics
+from baluarte.finance.labels import EntryIn, entries_of
+from baluarte.finance.work_items import UNREAD, Resolved, match, resolve
+from baluarte.integrations.gitlab import epics, merge_requests
 from baluarte.integrations.gitlab.client import UnsupportedField
 
 MAP = entries_of(
@@ -134,3 +135,33 @@ def test_epic_references_name_a_group_and_an_iid() -> None:
         found = epics.REFERENCE.match(reference)
         assert found is not None and (found["path"], found["iid"]) == expected
     assert epics.REFERENCE.match("acme/web!3") is None
+
+
+def test_a_merge_request_follows_the_issue_it_closes_unless_it_has_a_label() -> None:
+    issue = ("Run",)
+    assert resolve(MAP, ("Build",), None, via_labels=issue).source == "label"
+    assert resolve(MAP, ("Build",), None, via_labels=issue).treatment == "capex"
+    assert resolve(MAP, ("Build", "Run"), None, via_labels=issue).source == "conflict"
+    followed = resolve(MAP, UNREAD, None, via_labels=issue)
+    assert (followed.source, followed.treatment) == ("label", "opex")
+    assert resolve(MAP, ("misc",), ("Build",), via_labels=()).source == "epic_label"
+    assert resolve(MAP, (), None, via_labels=UNREAD).source == "not_read"
+
+
+def test_time_on_an_epic_is_classified_by_its_own_labels() -> None:
+    assert resolve(MAP, ("Build",), None, is_epic=True).source == "label"
+    assert resolve(MAP, ("misc",), None, is_epic=True).source == "epic_unclassified"
+    assert resolve(MAP, UNREAD, None, is_epic=True).source == "epic_unknown"
+
+
+def test_only_issues_of_the_merge_requests_project_are_kept() -> None:
+    answer = [
+        {"iid": 9, "project_id": 100},
+        {"iid": 3, "project_id": 100},
+        {"iid": 3, "project_id": 100},
+        {"iid": 4, "project_id": 7},
+        {"iid": True, "project_id": 100},
+        "junk",
+    ]
+    assert merge_requests.closes(answer, 100) == [3, 9]
+    assert merge_requests.closes({"message": "x"}, 100) == []

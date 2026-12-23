@@ -18,6 +18,7 @@ from sqlalchemy.orm import Session
 from baluarte.db.models import LaborRate, Person, Timesheet, TimesheetLine
 from baluarte.finance import classification as cls
 from baluarte.finance import rates
+from baluarte.finance.work_items import Maps
 
 State = Literal["actual", "provisional", "unpriced"]
 Reason = Literal["no_rate", "no_reporting_currency", "no_exchange_rate"]
@@ -150,6 +151,7 @@ def calculate(
     target = rates.reporting_currency(db)
     # The same person, day, currency or work item recurs across lines: look each up once.
     applied_of: dict[tuple[cls.WorkContext, date], cls.Applied] = {}
+    maps = Maps(db)
     rate_of: dict[tuple[int, date], LaborRate | None] = {}
     conversion_of: dict[tuple[str, date], rates.Conversion | None] = {}
     out: list[CostLine] = []
@@ -157,7 +159,7 @@ def calculate(
         hours = hours_of(line.rounded_minutes)
         key = (contexts[line.id], line.work_date)
         if key not in applied_of:
-            applied_of[key] = cls.classify(db, *key)
+            applied_of[key] = cls.classify(db, *key, maps)
         applied = applied_of[key]
         who = (sheet.person_id, line.work_date)
         if who not in rate_of:
