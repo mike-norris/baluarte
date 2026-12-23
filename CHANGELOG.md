@@ -7,6 +7,8 @@ the API or the database schema; the release notes say how to upgrade.
 
 ## [Unreleased]
 
+M29, classification from labels ([ADR-0032](docs/architecture/ADR-0032-classification-from-labels.md)).
+
 ## [0.7.0]
 
 M28, control reviews
