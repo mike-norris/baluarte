@@ -6,7 +6,7 @@ Merge request titles are not stored, so those match by reference only.
 """
 
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from sqlalchemy import String, cast, func, literal, or_, select
 from sqlalchemy.orm import Session
@@ -35,6 +35,8 @@ class WorkItem:
     # The project or group the item is in.
     container: str
     state: str | None
+    # The provider's type for an issue (Issue, Task, Story, Incident, …), when read.
+    type: str | None = None
 
 
 def _contains(text: str) -> str:
@@ -44,13 +46,19 @@ def _contains(text: str) -> str:
 def _issues(db: Session, pattern: str | None, limit: int) -> list[WorkItem]:
     path = GitLabProject.path_with_namespace
     found: dict[str, WorkItem] = {}
-    # (project, iid, title, state) from each source; a state of None is filled in below.
-    context = select(path, IssueContext.issue_iid, IssueContext.title, literal(None)).where(
+    # (project, iid, title, state, type) from each source; a state of None is filled in below.
+    context = select(
+        path, IssueContext.issue_iid, IssueContext.title, literal(None), IssueContext.work_item_type
+    ).where(
         # Epics as work items appear among issues' contexts; they are listed as epics.
         func.coalesce(IssueContext.work_item_type, "Issue").not_ilike("epic")
     )
-    register = select(path, RegisterIssue.issue_iid, RegisterIssue.title, RegisterIssue.state)
-    closed = select(path, ClosedIssue.issue_iid, ClosedIssue.title, literal("closed"))
+    register = select(
+        path, RegisterIssue.issue_iid, RegisterIssue.title, RegisterIssue.state, literal(None)
+    )
+    closed = select(
+        path, ClosedIssue.issue_iid, ClosedIssue.title, literal("closed"), literal(None)
+    )
     sources = (
         (context.join(GitLabProject, GitLabProject.id == IssueContext.project_id), IssueContext),
         (register.join(GitLabProject, GitLabProject.id == RegisterIssue.project_id), RegisterIssue),
@@ -62,7 +70,7 @@ def _issues(db: Session, pattern: str | None, limit: int) -> list[WorkItem]:
             statement = statement.where(
                 or_(model.title.ilike(pattern, escape="\\"), reference.ilike(pattern, escape="\\"))
             )
-        for container, iid, title, state in db.execute(statement.limit(limit)).all():
+        for container, iid, title, state, kind in db.execute(statement.limit(limit)).all():
             ref = f"{container}#{iid}"
             known = found.get(ref)
             found[ref] = WorkItem(
@@ -71,12 +79,10 @@ def _issues(db: Session, pattern: str | None, limit: int) -> list[WorkItem]:
                 title or (known.title if known else None),
                 container,
                 state or (known.state if known else None),
+                kind or (known.type if known else None),
             )
     states = _estimate_states(db, [item for item in found.values() if item.state is None])
-    return [
-        WorkItem(i.kind, i.reference, i.title, i.container, i.state or states.get(i.reference))
-        for i in found.values()
-    ]
+    return [replace(i, state=i.state or states.get(i.reference)) for i in found.values()]
 
 
 def _estimate_states(db: Session, items: list[WorkItem]) -> dict[str, str]:
@@ -116,7 +122,7 @@ def _epics(db: Session, pattern: str | None, limit: int) -> list[WorkItem]:
                 continue
             normal = f"{match['path']}&{match['iid']}"
             if normal not in found or (found[normal].title is None and name):
-                found[normal] = WorkItem("epic", normal, name, match["path"], None)
+                found[normal] = WorkItem("epic", normal, name, match["path"], None, "Epic")
     return list(found.values())
 
 

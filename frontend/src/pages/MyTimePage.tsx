@@ -89,14 +89,11 @@ function Elapsed({ since }: { since: string }) {
   return <strong>{duration(minutes)}</strong>;
 }
 
+/** Time is booked to an epic, story, issue, task or merge request, never a project alone. */
+const BOOKABLE = ["issue", "epic", "merge_request"] as const;
+
 function WorkItemField({ value, onChange }: { value: string; onChange: (value: string) => void }) {
-  return (
-    <WorkItemPicker
-      value={value}
-      onChange={onChange}
-      kinds={["issue", "merge_request", "epic", "project"]}
-    />
-  );
+  return <WorkItemPicker value={value} onChange={onChange} kinds={BOOKABLE} />;
 }
 
 function CategorySelect({
@@ -360,8 +357,8 @@ function AddEntry({
         </SubmitButton>
       </form>
       <p className="text-secondary mt-2 mb-0">
-        Write time with its unit: 45m, 1.5h, 1h 30m or 1d (8h). Find a work item by its title, or
-        type its reference.
+        Write time with its unit: 45m, 1.5h, 1h 30m or 1d (8h). Find the epic, story, issue or task
+        by its title, or type its reference; time is not booked to a project alone.
       </p>
     </section>
   );

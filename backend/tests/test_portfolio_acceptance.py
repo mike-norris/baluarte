@@ -25,7 +25,7 @@ from baluarte.auth.roles import Role
 from baluarte.db.models import AuditEvent, GitLabInstance, GitLabProject
 from baluarte.workspaces import default_workspace_id
 
-pytestmark = pytest.mark.db
+pytestmark = [pytest.mark.db, pytest.mark.usefixtures("project_time_recorded_before_m29_3")]
 
 
 def github_repository(engine: Engine) -> None:

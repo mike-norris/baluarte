@@ -36,7 +36,7 @@ from test_reports import REPORTS, by, lines, report, setup
 from baluarte.auth.roles import Role
 from baluarte.db.models import AuditEvent
 
-pytestmark = pytest.mark.db
+pytestmark = [pytest.mark.db, pytest.mark.usefixtures("project_time_recorded_before_m29_3")]
 
 ORG = "/api/v1/organization"
 CENT = Decimal("0.01")

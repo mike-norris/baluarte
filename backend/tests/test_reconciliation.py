@@ -21,7 +21,7 @@ from test_period_closing import close
 from baluarte.auth.roles import Role
 from baluarte.db.models import AuditEvent
 
-pytestmark = pytest.mark.db
+pytestmark = [pytest.mark.db, pytest.mark.usefixtures("project_time_recorded_before_m29_3")]
 
 
 def test_both_views_reconcile_and_the_export_traces_every_line(migrated_engine: Engine) -> None:

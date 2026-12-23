@@ -2171,8 +2171,10 @@ export const helpTopics: readonly HelpTopic[] = [
         <ul>
           <li>
             <strong>Entries:</strong> a day, a duration to the minute, a category, and what the work
-            was for: a project, an issue, a merge request, an epic, or nothing for work such as
-            meetings and training. Some categories, such as development, always need a work item.
+            was for: an epic, a story, an issue, a task or a merge request, or nothing for work such
+            as meetings and training. Some categories, such as development, always need a work item.
+            Time is not booked to a project alone; entries made on a project before stay as they
+            are.
           </li>
           <li>
             <strong>Leave</strong> is an entry in the Leave category with a leave type, and can be

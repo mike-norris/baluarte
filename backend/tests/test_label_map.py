@@ -26,7 +26,7 @@ from baluarte.db.models import (
 )
 from baluarte.evidence.observations import payload_digest
 
-pytestmark = pytest.mark.db
+pytestmark = [pytest.mark.db, pytest.mark.usefixtures("project_time_recorded_before_m29_3")]
 
 MAP = [
     {"label": "Build", "treatment": "capex"},

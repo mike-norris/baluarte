@@ -166,7 +166,7 @@ With notifications on (Settings → Notifications, **Control reviews**, and an e
   - Eleven people. The five personas who sign in are linked to their accounts, and each person has a department, a cost center where one applies, and a GitLab identity.
   - Timesheets stay weekly from Monday, which is the default; a change to the period is never retroactive.
 - **Time from both sources:**
-  - Dana and Sam record their own time in Baluarte (source `baluarte`) through the API: development and review against projects, plus meetings, support and training. Dana takes two days of vacation.
+  - Dana and Sam record their own time in Baluarte (source `baluarte`) through the API: development and review against merge requests and issues (time is booked to work items, not projects), plus meetings, support and training. Dana takes two days of vacation.
   - The six engineers log time in GitLab (source `provider`). The fictional GitLab serves their time logs, skipping weekends and holidays, through the same GraphQL query the time collection uses, and the real `gitlab.collect_time` job reads them.
   - Omar logs nothing in the week two weeks before the seed, so that week shows as missing.
 - **Timesheets:**

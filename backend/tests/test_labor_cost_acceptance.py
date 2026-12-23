@@ -34,7 +34,7 @@ from baluarte.auth.roles import Role
 from baluarte.db.models import AppUser
 from baluarte.finance import periods
 
-pytestmark = pytest.mark.db
+pytestmark = [pytest.mark.db, pytest.mark.usefixtures("project_time_recorded_before_m29_3")]
 
 
 def export(api: TestClient, month: str) -> zipfile.ZipFile:

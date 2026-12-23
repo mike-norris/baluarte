@@ -11,6 +11,8 @@ interface WorkItem {
   title: string | null;
   container: string;
   state: string | null;
+  /** The provider's type: Epic, or for an issue Issue, Task, Story and so on, when read. */
+  type?: string | null;
 }
 
 const kindLabels: Record<WorkItemKind, string> = {
@@ -23,15 +25,22 @@ const kindLabels: Record<WorkItemKind, string> = {
 /** The shape of a reference: group/project, with #12, !3, or group&5; words are not one. */
 const REFERENCE = /^[A-Za-z0-9_.][A-Za-z0-9_./-]*?(?:[#!&]\d+)?$/;
 
-function looksLikeReference(typed: string): boolean {
-  return REFERENCE.test(typed) && (typed.includes("/") || /[#!&]\d+$/.test(typed));
+function looksLikeReference(typed: string, projects: boolean): boolean {
+  const numbered = /[#!&]\d+$/.test(typed);
+  return REFERENCE.test(typed) && (numbered || (projects && typed.includes("/")));
+}
+
+/** "task" or "Task" as "Task"; the provider's words otherwise. */
+function typeLabel(item: WorkItem): string {
+  const type = item.type?.trim();
+  return type ? type.charAt(0).toUpperCase() + type.slice(1) : kindLabels[item.kind];
 }
 
 /** A result as a choice: its title (or reference), then kind, reference and state. A project
  * shows its path, since its name alone may be shared by several. */
 export function workItemOption(item: WorkItem): PickerOption {
   const titled = item.kind !== "project" && item.title !== null;
-  const detail = [kindLabels[item.kind], titled ? item.reference : null, item.state]
+  const detail = [typeLabel(item), titled ? item.reference : null, item.state]
     .filter(Boolean)
     .join(" · ");
   return { value: item.reference, label: titled ? (item.title ?? "") : item.reference, detail };
@@ -90,7 +99,7 @@ export function WorkItemField({
         onChange(option?.value ?? "");
       }}
       allowNew="Use this reference as typed"
-      acceptNew={looksLikeReference}
+      acceptNew={(typed) => looksLikeReference(typed, kinds.includes("project"))}
       required={required}
     />
   );

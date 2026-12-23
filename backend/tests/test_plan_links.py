@@ -26,7 +26,7 @@ from baluarte.db.models import (
 from baluarte.finance import classification as cls
 from baluarte.planning import links
 
-pytestmark = pytest.mark.db
+pytestmark = [pytest.mark.db, pytest.mark.usefixtures("project_time_recorded_before_m29_3")]
 
 
 def seed_delivery(engine: Engine) -> None:
