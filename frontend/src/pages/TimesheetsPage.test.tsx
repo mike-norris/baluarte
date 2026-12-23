@@ -307,6 +307,17 @@ describe("TimesheetsPage", () => {
       "GET /api/v1/gitlab/freshness": () => json(freshness()),
       [EVALUATION_FRESHNESS]: () => json(evaluationFreshness()),
       "GET /api/v1/time-capture/timesheets/queue": () => json([]),
+      "GET /api/v1/time-capture/gitlab-fixes/team": () =>
+        json({
+          people: [
+            {
+              person_id: 5,
+              person: "Dev One",
+              states: { open: 2, checking: 1 },
+              kinds: { correction: 1, label: 2 },
+            },
+          ],
+        }),
       "GET /api/v1/time-capture/timesheets/missing": () =>
         json({
           ...noneMissing,
@@ -362,6 +373,17 @@ describe("TimesheetsPage", () => {
     });
     const router = createMemoryRouter(routes, { initialEntries: ["/timesheets"] });
     render(<RouterProvider router={router} />);
+
+    // People with changes still to make in GitLab.
+    const fixes = await screen.findByRole("region", { name: "Still to fix in GitLab" });
+    expect(within(fixes).getByRole("link", { name: "Dev One" })).toHaveAttribute(
+      "href",
+      "/timesheets/people/5#fix-in-gitlab",
+    );
+    expect(
+      within(fixes).getByText("1 correction, 2 items without a finance label"),
+    ).toBeInTheDocument();
+    expect(within(fixes).getByText("1 checking")).toBeInTheDocument();
 
     // The team grid shows every period at a glance, missing ones included.
     const grid = await screen.findByRole("table", { name: "Team by period" });

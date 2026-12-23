@@ -56,7 +56,7 @@ function ShortList() {
   if (!waiting.data) return null;
   const entries: Entry[] = [
     ...waiting.data.tasks.map((task) => ({
-      key: `task-${task.kind}-${String(task.id ?? task.period_start ?? task.title)}`,
+      key: `task-${task.kind}-${String(task.key ?? task.id ?? task.period_start ?? task.title)}`,
       title: task.title,
       action: taskActions[task.kind],
       href: taskHref(task),

@@ -207,7 +207,9 @@ function WaitingView({ userId }: { userId: number }) {
             caption={`Your tasks: ${when}`}
             columns={taskColumns}
             rows={group}
-            rowKey={(task) => `${task.kind}-${String(task.id)}-${String(task.period_start)}`}
+            rowKey={(task) =>
+              `${task.kind}-${String(task.key ?? task.id)}-${String(task.period_start)}`
+            }
           />
         </div>
       ))}

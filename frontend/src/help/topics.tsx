@@ -2189,6 +2189,15 @@ export const helpTopics: readonly HelpTopic[] = [
             <strong>Issue time</strong> is recorded here only from the date your issue time comes
             from Baluarte; before that, log it in GitLab so it is never counted twice.
           </li>
+          <li>
+            <strong>Fix in GitLab:</strong> while your issue time comes from GitLab, My time lists
+            what to change there: time missing from a period you have not submitted, corrections
+            your approver asks for, and issues whose time no finance label classifies. Make the
+            change in GitLab, then choose <em>Done in GitLab</em>. Baluarte reads those projects
+            again at once and shows <em>Checking</em> until it sees the change; if it does not, the
+            item shows <em>Not confirmed</em> and you can try again. Baluarte never changes GitLab
+            for you, and only you can mark an item done. The items also wait in your Inbox.
+          </li>
           <li>Each day shows what you recorded against what your work schedule expects.</li>
           <li>
             <strong>Timesheet:</strong> from the last day of a period, submit its timesheet. It
@@ -2239,6 +2248,13 @@ export const helpTopics: readonly HelpTopic[] = [
             <strong>Corrections:</strong> the person opens a correction of an approved timesheet
             with a reason, changes their entries and submits it. Approving it supersedes the old
             version, which stays on record, and the changes between the two are listed.
+          </li>
+          <li>
+            <strong>Fix in GitLab:</strong> for people whose issue time comes from GitLab, open
+            their time to see what they still have to change there, and ask for a correction: what
+            GitLab should show on an issue or merge request on a day, and why. They make the change
+            and mark it done; Baluarte confirms it when it next reads GitLab. Timesheets lists the
+            people with changes still open.
           </li>
           <li>
             <strong>Changes in GitLab</strong> after approval, such as a removed time log, are
