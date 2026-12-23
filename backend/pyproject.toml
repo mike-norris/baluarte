@@ -12,7 +12,7 @@ requires-python = ">=3.12"
 dependencies = [
   "alembic>=1.20",
   "cryptography>=45",
-  "fastapi>=0.162",
+  "fastapi>=0.168.3",
   "httpx>=0.28",
   "psycopg[binary]>=3.3.10",
   "pydantic>=2.14",
