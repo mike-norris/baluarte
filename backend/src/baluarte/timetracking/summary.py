@@ -194,8 +194,12 @@ def _estimates(db: Session, issues: Iterable[tuple[int, int]]) -> dict[tuple[int
     return found
 
 
+# project, issue, labels, milestone, day, seconds, entries
+EntryRows = Select[int, int | None, list[str], str | None, Any, int, int]
+
+
 def _aggregate(
-    db: Session, statement: Select[Any], by: str, selection: Selection
+    db: Session, statement: EntryRows, by: str, selection: Selection
 ) -> tuple[list[Row], Row]:
     rows: dict[str, Row] = {}
     total = Row("", "Total")
@@ -218,7 +222,7 @@ def _aggregate(
     return sorted(rows.values(), key=lambda r: (-r.spent_seconds, r.label)), total
 
 
-def _by_entry(instance_id: int | None, filters: Filters, project_ids: Iterable[int]) -> Select[Any]:
+def _by_entry(instance_id: int | None, filters: Filters, project_ids: Iterable[int]) -> EntryRows:
     day = func.date_trunc("day", TimeEntry.spent_at)
     return (
         select(
