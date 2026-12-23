@@ -32,6 +32,7 @@ from baluarte.api.v1 import (
     frameworks,
     github_auth,
     gitlab,
+    gitlab_fixes,
     health,
     issue_plans,
     jobs,
@@ -148,6 +149,7 @@ protected.include_router(manager.router)
 protected.include_router(people.router)
 protected.include_router(time_calendars.router)
 protected.include_router(time_records.router)
+protected.include_router(gitlab_fixes.router)
 protected.include_router(timesheets.router)
 protected.include_router(finance.router)
 protected.include_router(classifications.router)

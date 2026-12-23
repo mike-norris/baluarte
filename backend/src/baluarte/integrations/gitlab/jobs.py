@@ -7,6 +7,7 @@ so failures are recorded even when the job will be retried.
 import logging
 import time
 from collections.abc import Callable
+from datetime import datetime, timedelta
 from typing import Any
 
 import httpx
@@ -51,6 +52,7 @@ from baluarte.jobs.queue import ClaimedJob, JobError, PermanentJobError
 from baluarte.notifications.events import notify_collection_health
 from baluarte.policy.evaluation.runner import queue_after_collection
 from baluarte.settings import ConfigurationError
+from baluarte.timecapture import gitlab_fixes
 from baluarte.timetracking import settings as time_settings
 from baluarte.workspaces import configured_settings
 
@@ -477,10 +479,23 @@ def queue_time(db: Session, collection_run_id: int, payload: dict[str, Any] | No
     )
 
 
+def _check_projects(payload: dict[str, Any] | None) -> dict[int, datetime] | None:
+    """The projects a "Done in GitLab" check collects, each from the day before its first day
+    (time zones), or None for a full collection."""
+    raw = (payload or {}).get(gitlab_fixes.CHECK_PROJECTS)
+    if not isinstance(raw, dict):
+        return None
+    return {
+        int(project): datetime.fromisoformat(f"{day}T00:00:00+00:00") - timedelta(days=1)
+        for project, day in raw.items()
+    }
+
+
 def make_collect_time(transport: httpx.BaseTransport | None = None) -> GitLabHandler:
     def collect(job: ClaimedJob, engine: Engine) -> None:
         settings = _settings(job, engine)
-        run_id = start_run(engine, settings.url, "time", job)
+        only = _check_projects(job.payload)
+        run_id = start_run(engine, settings.url, "time" if only is None else "time_check", job)
         try:
             with Session(engine) as db:
                 instance_id = instance_for(db, settings.url).id
@@ -488,7 +503,7 @@ def make_collect_time(transport: httpx.BaseTransport | None = None) -> GitLabHan
                 db.commit()
             with GitLabClient(settings, transport=transport) as client:
                 result = timelogs.collect(
-                    client, engine, instance_id, options, Provenance(run_id, job.id)
+                    client, engine, instance_id, options, Provenance(run_id, job.id), only
                 )
         except Exception as exc:
             _unexpected(engine, run_id, exc)
@@ -516,6 +531,7 @@ def make_collect_time(transport: httpx.BaseTransport | None = None) -> GitLabHan
             dict(result.timelogs),
             extra={"job_id": job.id},
         )
+        gitlab_fixes.settle(engine, instance_id, run_id, result.read)
         if outcome == "failed":
             raise JobError("time collection read no project's time logs")
 
