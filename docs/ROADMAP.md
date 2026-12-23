@@ -336,7 +336,7 @@ Decided 2026-12-22 ([ADR-0032](architecture/ADR-0032-classification-from-labels.
 | M29.2 | Classification from labels: item label, epic inheritance, conflicts; finance overrides; the source and map version on costs, reconciliation, exports and the close; the coverage view of flagged epics and items |
 | M29.3 | Timesheets on work items: the entry form and timer offer epics, stories, issues and tasks for categories that need an item; projects refused for new entries |
 | M29.4 | The "Fix in GitLab" list: missing time, approver corrections and unmapped items; *Done in GitLab*, collection of one project on request, *Checking*, confirmed or reopened; Inbox tasks and the approver's view |
-| M29.5 | Sandbox data, help and walk-through; acceptance; release v0.8.0 |
+| M29.5 | Sandbox data, help and walk-through; acceptance; a documentation review (the docs say what the platform does and every setting, variable, Helm value and permission that changes it), then release v0.8.0 |
 
 Acceptance: in the sandbox, finance drafts a label map and sees its coverage before approving it, and a second finance user approves it; an issue with no label takes its epic's treatment, and an issue with its own label keeps it; an unlabelled epic, an unlabelled issue with no epic and a conflicting issue are flagged with their hours; a closed month does not change when a label changes, and the change posts as an adjustment; a developer cannot book new time to a project, only to a work item; a developer whose time lives in GitLab sees a correction their approver made, marks it *Done in GitLab*, and it shows *Checking* until the next collection confirms it.
 
