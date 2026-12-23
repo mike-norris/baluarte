@@ -9,6 +9,11 @@ the API or the database schema; the release notes say how to upgrade.
 
 M29, classification from labels ([ADR-0032](docs/architecture/ADR-0032-classification-from-labels.md)).
 
+### Added
+
+- The label map (Team → Label map): finance says which of the organization's labels mean CapEx, OpEx or a mixed share, from a date and citing a capitalization policy version; another finance user approves or rejects it. Coverage shows what a map classifies of approved time in the open months, by an item's own label or its epic's, and flags unlabelled epics and their items, items with no label and no epic, conflicting labels and labels not read yet; a draft can be previewed before it is proposed. The map is not yet applied to costs (migration `0088`).
+- Time collection reads each issue's own labels with its context, and the labels of the epics above those issues and of epics time was recorded on, as group work items or, on older GitLab, legacy epics.
+
 ## [0.7.0]
 
 M28, control reviews

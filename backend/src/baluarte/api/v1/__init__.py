@@ -35,6 +35,7 @@ from baluarte.api.v1 import (
     health,
     issue_plans,
     jobs,
+    label_maps,
     labels,
     local_auth,
     manager,
@@ -150,6 +151,7 @@ protected.include_router(time_records.router)
 protected.include_router(timesheets.router)
 protected.include_router(finance.router)
 protected.include_router(classifications.router)
+protected.include_router(label_maps.router)
 protected.include_router(costs.router)
 protected.include_router(periods.router)
 protected.include_router(reconciliation.router)

@@ -7,7 +7,14 @@ from typing import Any
 
 import httpx
 import pytest
-from gitlab_fake import FakeGitLab, timelog, timelogs_graphql, work_item, work_items_graphql
+from gitlab_fake import (
+    FakeGitLab,
+    epic_item,
+    timelog,
+    timelogs_graphql,
+    work_item,
+    work_items_graphql,
+)
 from sqlalchemy import Engine, select
 from sqlalchemy.orm import Session
 from test_exceptions import user
@@ -15,8 +22,8 @@ from test_manager_space import ADMIN, as_user, audit_actions, build, configure_g
 from test_time_tracking import ago, collect, entries, server
 
 from baluarte.auth.roles import Role
-from baluarte.db.models import IssueContext, Observation
-from baluarte.integrations.gitlab import timelogs
+from baluarte.db.models import EpicContext, IssueContext, Observation
+from baluarte.integrations.gitlab import epics, timelogs
 from baluarte.manager import scopes
 
 pytestmark = pytest.mark.db
@@ -86,11 +93,12 @@ def context(engine: Engine, iid: int) -> IssueContext:
         return found
 
 
-def work_item_queries(fake: FakeGitLab) -> list[dict[str, Any]]:
+def work_item_queries(fake: FakeGitLab, root: str = "project") -> list[dict[str, Any]]:
     return [
         json.loads(r.url.params["variables"])
         for r in fake.requests
         if "workItems(" in r.url.params.get("query", "")
+        and f"{root}(fullPath" in r.url.params.get("query", "")
     ]
 
 
@@ -143,6 +151,37 @@ def test_collection_reads_display_names_and_issue_context(engine: Engine) -> Non
     again = gitlab()
     collect(engine, again)
     assert work_item_queries(again) == []
+
+
+def test_collection_reads_issue_labels_and_the_labels_of_their_epics(engine: Engine) -> None:
+    contexts = {
+        "acme/team/web": [
+            work_item(7, "Login form", ancestors=[PORTAL, SIGN_IN], labels=["Build", "ux"]),
+            work_item(8, "Task", ancestors=[PORTAL, LOGIN], kind="Task"),
+        ],
+        # An epic in a group Baluarte does not know is not asked for.
+        "acme/api": [work_item(1, "API", ancestors=[("Epic", "elsewhere&2", "Other")])],
+    }
+    portal = [epic_item(1, "Customer portal", ["Build", "Team A"])]
+    fake = server(LOGS, contexts=contexts, epics={"acme": portal})
+    result = collect(engine, fake)
+    assert result.epics == {"ok": 1}
+    assert context(engine, 7).labels == ["Build", "ux"]
+    assert context(engine, 8).labels == []
+    assert work_item_queries(fake, "group") == [{"path": "acme", "iids": ["1"]}]
+    with Session(engine) as db:
+        (epic,) = db.scalars(select(EpicContext)).all()
+        assert (epic.epic_iid, epic.title, epic.labels) == (
+            1,
+            "Customer portal",
+            ["Build", "Team A"],
+        )
+        sources = set(db.scalars(select(Observation.source)))
+    assert epics.SOURCE in sources
+    # Read again at once, the epic is recent enough.
+    again = server(LOGS, contexts=contexts, epics={"acme": portal})
+    collect(engine, again)
+    assert work_item_queries(again, "group") == []
 
 
 def test_an_updated_issue_has_its_context_read_again(carded: Engine) -> None:

@@ -120,6 +120,50 @@ Baluarte calculates and records; it does not decide accounting treatment. No wor
 | `GET /api/v1/finance/classifications/applies` | `classifications:propose` | `reference` and, or, `category`, `on`: the treatment and where it comes from |
 | `GET /api/v1/finance/classifications/queue` | `classifications:propose` | `since`, `until` |
 
+## Label map (M29)
+
+Decided in [ADR-0032](architecture/ADR-0032-classification-from-labels.md). Engineering often records whether work is capital or operating expense as labels on its epics, issues, tasks and stories. The label map lets finance say once what each of the organization's labels means, instead of classifying each item again. Baluarte never ships label names: the map holds whatever labels the organization uses.
+
+- **An item's own label wins.** A story, issue or task with no mapped label takes its epic's (its top-level ancestor, when that is an epic). Its own mapped label overrides the epic's.
+- **Every epic needs a classification.** An epic with no mapped label, its unlabelled items, an unlabelled item with no epic, and an item whose labels map to different treatments are flagged for finance. Flagged time is never defaulted to OpEx.
+- **Finance approves the map, not each item.** Finance proposes a version from a date, citing a capitalization policy version; another finance user approves or rejects it.
+
+### As built (M29.1)
+
+- **Tables** (migration `0088`): `label_map_version`, `label_map_entry`, `epic_context`, and `labels` on `issue_context` ([DATA_MODEL.md](DATA_MODEL.md)). Labels are read with time collection ([TIME_TRACKING.md](TIME_TRACKING.md#collection)).
+- **What the database enforces:**
+  - Entries never change. A version's date, policy version, rationale and proposer never change; it moves once from `proposed` to `approved`, `rejected` or `withdrawn`, and once from `approved` to `superseded`.
+  - One version waits for a decision at a time, and one is approved per date: approving another from the same date supersedes it. The approved version with the latest date on or before a day is in force.
+  - Treatment and percentage agree, as for classifications: CapEx 100, OpEx 0, mixed 1 to 99.
+- **Matching.** A label matches an entry by its full name, ignoring case; scoped labels are matched by their full name too. Labels the map does not name are ignored. A label appears once per version (case ignored), up to 500 labels. The effective date must be in an open month, at proposal and at approval.
+- **How labels classify a work item** (`finance.labels.resolve`), shown as the source of its time:
+
+| Source | Meaning | Flagged |
+|---|---|---|
+| `label` | The item's own mapped label | No |
+| `epic_label` | No mapped label on the item; its epic's | No |
+| `conflict` | The item's labels map to different treatments (CapEx and OpEx, or two different mixed shares); its epic does not stand in | Yes |
+| `epic_conflict` | No mapped label on the item; its epic's labels conflict | Yes |
+| `epic_unclassified` | Neither the item nor its epic has a mapped label, or time on an epic with none | Yes |
+| `epic_unknown` | No mapped label on the item, and its epic's labels have not been read (or its group is not in the inventory) | Yes |
+| `no_epic` | No mapped label and no epic | Yes |
+| `not_read` | The item's own labels have not been read yet | Yes |
+
+- **Coverage** applies a map to approved time (leave excluded) from `since` to `until`. By default that is the open months: from the day after the last closed month, or from the first of the month two months back when none is closed, to today; at most a year. It reports the minutes on work items by source, the minutes on a project or work category alone (which labels never classify), the flagged items and the flagged epics with their time (200 of each, most time first), and the map's labels no item or epic with time carries. An issue's labels are those last read with its context, or those recorded with the time log when its context has not been read. A merge request's are those recorded with its time log; native time on a merge request is `not_read` until M29.2.
+- **Not yet applied to costs.** M29.1 stores the map and shows its coverage; classification from labels comes in M29.2.
+- **Permissions.** Versions and coverage are readable with `classifications:propose` (administrators, managers and finance). Proposing, withdrawing and previewing need `capitalization:manage`; deciding needs `classifications:approve`, never on one's own version (development mode allows it, recorded as `development_review`). Deployment-wide, from the default workspace. Changes are audited as `label_map.proposed`, `.approved`, `.rejected`, `.withdrawn` and `.superseded`.
+- **The Label map page** (Team in the sidebar, `/label-map`) shows a version waiting for a decision with its coverage, the version in force with its coverage, a form to propose a new version (prefilled from the one in force, with *Preview coverage*; not on phones), and every version with its decision.
+
+| Endpoint | Needs | Notes |
+|---|---|---|
+| `GET /api/v1/finance/label-maps` | `classifications:propose` | Every version with its entries, newest first |
+| `POST /api/v1/finance/label-maps` | `capitalization:manage` + CSRF | `entries` (`label`, `treatment`, `capex_percent` for mixed), `effective_from`, `policy_version_id`, `rationale`. 409 `already_proposed`, `closed_period`; 422 `label`, `entries`, `capex_percent`, `policy_version_id` |
+| `POST /api/v1/finance/label-maps/{id}/approve` | `classifications:approve` + CSRF | Optional `note`. 403 on one's own |
+| `POST /api/v1/finance/label-maps/{id}/reject` | `classifications:approve` + CSRF | `note`. 403 on one's own |
+| `POST /api/v1/finance/label-maps/{id}/withdraw` | `capitalization:manage` + CSRF | One's own version only (403) |
+| `POST /api/v1/finance/label-maps/preview` | `capitalization:manage` + CSRF | `entries`, optional `since`, `until`: the coverage of a draft. Stores nothing |
+| `GET /api/v1/finance/label-maps/coverage` | `classifications:propose` | `version_id` (default: the version in force on `until`, or no map), `since`, `until`. 404 for an unknown version; 422 `range` |
+
 ## Cost calculation (M17.3)
 
 - **Only approved time is priced.** The input is the lines of approved timesheet versions (M16.4), day by day, in the person's time zone. Submitted and unsubmitted time is shown as hours only, never priced.
