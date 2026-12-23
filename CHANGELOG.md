@@ -7,7 +7,35 @@ the API or the database schema; the release notes say how to upgrade.
 
 ## [Unreleased]
 
-M28, control reviews ([ADR-0031](docs/architecture/ADR-0031-control-reviews.md)).
+## [0.7.0]
+
+M28, control reviews
+([ADR-0031](docs/architecture/ADR-0031-control-reviews.md),
+[roadmap](docs/ROADMAP.md#m28--control-reviews)): each of the organization's own controls names
+an accountable person, who confirms on a fixed schedule that it works.
+- an accountable person on each own control, in the form, the lists and the spreadsheet import;
+- a review schedule from each control's frequency and the fiscal calendar (continuous controls
+  quarterly); a missed review stays due, and doing it late never moves later due dates;
+- reminders in the Inbox, on the Compliance home and, when turned on, by email and chat;
+- an evidence calendar of what is due in the next 90 days, with CSV;
+- reviews in evidence gaps, evidence packages, register exports and the auditor report.
+
+Upgrade with `helm upgrade … --version 0.7.0`, or with `BALUARTE_VERSION=0.7.0` for Compose.
+
+### Upgrading
+
+- **Back up the database first.** Migrations `0085` to `0087` run in the migration Job (Helm) or
+  the `migrate` service (Compose), as usual. They add a column and tables only: the accountable
+  person on own control versions (`0085`), reviews and the evidence they cite (`0086`, append-only),
+  and the `control_reviews` notification event (`0087`).
+- **Nothing is due until someone is accountable.** Existing controls have no accountable person,
+  so they show "no one to ask" on Control reviews and nobody gets a task. A control's schedule
+  starts when it first has both a person and a frequency.
+- **The Control reviews notification is off by default.** Turn it on in Settings → Notifications;
+  emails to each accountable person also need the email channel.
+- **Evidence packages may hold one more file,** `control_reviews.csv`, and `evidence_gaps.csv`
+  two more columns (`reviews_due`, `reviews_missed`). The package format stays v3, and older
+  packages still verify.
 
 ### Added
 
@@ -1201,7 +1229,9 @@ by default.
   chart, or put Compose behind a TLS reverse proxy as described in docs/DEPLOYMENT.md.
 - The control mapping is guidance for an organization and its auditor, not a certification.
 
-[Unreleased]: https://github.com/mike-norris/baluarte/compare/v0.5.0...HEAD
+[Unreleased]: https://github.com/mike-norris/baluarte/compare/v0.7.0...HEAD
+[0.7.0]: https://github.com/mike-norris/baluarte/compare/v0.6.0...v0.7.0
+[0.6.0]: https://github.com/mike-norris/baluarte/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/mike-norris/baluarte/compare/v0.4.0...v0.5.0
 [0.2.0]: https://github.com/mike-norris/baluarte/compare/v0.1.1...v0.2.0
 [0.1.1]: https://github.com/mike-norris/baluarte/compare/v0.1.0...v0.1.1
