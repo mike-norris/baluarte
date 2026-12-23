@@ -359,7 +359,7 @@ def own_report(
     pairs = {(f, c) for state in states for f, c in state.version.framework_controls}
     crosswalk: dict[tuple[str, str], dict[int, date | None]] = {}
     if pairs:
-        for framework, control_id, item_id, valid_until in db.execute(
+        for framework, framework_control, item_id, valid_until in db.execute(
             select(
                 FrameworkVersion.framework,
                 FrameworkControl.control_id,
@@ -378,7 +378,7 @@ def own_report(
                 )
             )
         ).all():
-            crosswalk.setdefault((framework, control_id), {})[item_id] = valid_until
+            crosswalk.setdefault((framework, framework_control), {})[item_id] = valid_until
 
     in_force, cited = _in_force(
         db, ControlAssessment.own_control_id.in_(control_ids), period_start, period_end
