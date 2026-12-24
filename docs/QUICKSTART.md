@@ -40,6 +40,11 @@ See [SANDBOX.md](SANDBOX.md) for what is in it and what is switched off.
 - A GitLab personal or service-account access token with the `read_api` scope, from an account
   that can see the groups you want to check. Baluarte only reads.
 
+Once a day Baluarte checks in with the project's instance registry: by default its version and
+the host name of its address. Settings → Check-in shows exactly what is sent and lets you choose
+Extended, which adds counts of repositories, git systems and frameworks
+([SECURITY.md](SECURITY.md#instance-check-in)).
+
 ## 1. Start Baluarte
 
 ```sh

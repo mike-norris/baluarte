@@ -7,7 +7,7 @@ The sandbox is a separate Baluarte environment filled with fictional data, for t
 The rules for the sandbox:
 - **Separate:** it runs as its own deployment with its own database. Sandbox data never sits in a live database, and a live database never runs in sandbox mode.
 - **Labelled:** every page, export, manifest and report says it comes from the sandbox.
-- **Closed:** it makes no outbound calls. Provider connections, provider writes, notifications, audit shipping, incoming webhooks and evidence link checks are refused. Collection reads only the in-process fictional providers.
+- **Closed:** it makes no outbound calls. Provider connections, provider writes, notifications, audit shipping, incoming webhooks, evidence link checks and the daily instance check-in are refused. Collection reads only the in-process fictional providers.
 - **Real behaviour:** the data is fictional, but findings, costs and reports come from the same code that produces them in a live deployment, not from stored results.
 
 After the sandbox, M20 releases v0.2.0.
@@ -32,7 +32,7 @@ After the sandbox, M20 releases v0.2.0.
 - **Refused in the sandbox:**
   - adding, changing or testing a connection, and every collection job that would call a provider. Collection jobs run against the in-process fictional GitLab and GitHub instead, started by **Collect again** on Changes to request (M27.6);
   - provider writes of every kind (labels, issues, remediation, templates), whatever the write switches say, with one exception: a change request opened as a GitLab or GitHub issue is answered by the in-process fictional provider, with a made-up issue link, so nothing leaves the sandbox ([CHANGES_TO_REQUEST.md](CHANGES_TO_REQUEST.md#gitlab-issues));
-  - notifications (recorded as not sent, with the reason), audit shipping, incoming webhooks (`404`) and evidence link checks;
+  - notifications (recorded as not sent, with the reason), audit shipping, incoming webhooks (`404`), evidence link checks and the instance check-in (never queued; Settings → Check-in says so);
   - OIDC and local-account sign-in.
 - **Labelled:**
   - a **Sandbox** mark in the header of every page ("fictional data, not connected to any provider") and `[Sandbox]` in the browser title;
