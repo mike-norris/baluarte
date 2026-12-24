@@ -1,6 +1,6 @@
 # ADR-0005: No cloud or internet dependency at runtime
 
-- Status: Accepted
+- Status: Superseded in part by [ADR-0033](ADR-0033-instance-check-in.md) (the instance check-in)
 - Date: 2026-10-28
 
 ## Context

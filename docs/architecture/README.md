@@ -8,7 +8,7 @@ Record a decision here when it changes or establishes a foundational choice: run
 | [ADR-0002](ADR-0002-postgresql-job-queue.md) | PostgreSQL as the background job queue | Accepted |
 | [ADR-0003](ADR-0003-read-only-v0-1.md) | Read-only GitLab access for v0.1 | Accepted |
 | [ADR-0004](ADR-0004-single-gitlab-instance.md) | One GitLab instance per deployment for v0.1 | Superseded by ADR-0013 |
-| [ADR-0005](ADR-0005-no-cloud-dependency.md) | No cloud or internet dependency at runtime | Accepted |
+| [ADR-0005](ADR-0005-no-cloud-dependency.md) | No cloud or internet dependency at runtime | Superseded in part by ADR-0033 |
 | [ADR-0006](ADR-0006-server-side-oidc-sessions.md) | API is the OIDC client; sessions in PostgreSQL | Accepted |
 | [ADR-0007](ADR-0007-remediation-constraints.md) | Constraints for GitLab remediation (M6) | Accepted (plans in BAL-031, applying in BAL-032 under ADR-0012) |
 | [ADR-0008](ADR-0008-settings-in-the-database.md) | Settings and sealed secrets entered in the web UI; one-time setup code | Accepted; setup code replaced by ADR-0026 |
@@ -36,6 +36,7 @@ Record a decision here when it changes or establishes a foundational choice: run
 | [ADR-0030](ADR-0030-compliance-officer-platform.md) | The compliance officer's platform: the administrator's work in plain language, the organization's own controls, changes to request grouped by cause, evidence snapshots and page capture | Accepted |
 | [ADR-0031](ADR-0031-control-reviews.md) | Control reviews: an accountable person per control, attestations on a fixed schedule from its frequency, reminders and an evidence calendar | Accepted |
 | [ADR-0032](ADR-0032-classification-from-labels.md) | Classification from work item labels: a label map finance approves, epics inherited by their items, timesheets on work items, a "Fix in GitLab" list | Accepted |
+| [ADR-0033](ADR-0033-instance-check-in.md) | Instance check-in: a daily call to a central registry, Limited by default or Extended, a token that identifies the instance only, no Off in the community edition | Accepted |
 
 ## Template
 
