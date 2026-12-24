@@ -7,6 +7,13 @@ the API or the database schema; the release notes say how to upgrade.
 
 ## [Unreleased]
 
+## [0.8.1]
+
+A fix for Settings, which failed to load for administrators in 0.7.0 and 0.8.0.
+
+Upgrade with `helm upgrade … --version 0.8.1`, or with `BALUARTE_VERSION=0.8.1` for Compose. No
+migrations, settings or permissions change.
+
 ### Fixed
 
 - Settings failed to load ("Something went wrong") for administrators since 0.7.0: the
@@ -1283,7 +1290,8 @@ by default.
   chart, or put Compose behind a TLS reverse proxy as described in docs/DEPLOYMENT.md.
 - The control mapping is guidance for an organization and its auditor, not a certification.
 
-[Unreleased]: https://github.com/mike-norris/baluarte/compare/v0.8.0...HEAD
+[Unreleased]: https://github.com/mike-norris/baluarte/compare/v0.8.1...HEAD
+[0.8.1]: https://github.com/mike-norris/baluarte/compare/v0.8.0...v0.8.1
 [0.8.0]: https://github.com/mike-norris/baluarte/compare/v0.7.0...v0.8.0
 [0.7.0]: https://github.com/mike-norris/baluarte/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/mike-norris/baluarte/compare/v0.5.0...v0.6.0
