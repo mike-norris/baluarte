@@ -40,7 +40,7 @@ from baluarte.notifications.channels import (
     SendFailure,
     WebhookSender,
 )
-from baluarte.notifications.settings import NotificationsUpdate, Secrets
+from baluarte.notifications.settings import EventsUpdate, NotificationsUpdate, Secrets
 
 pki = test_audit_shipping.pki
 secret_key = test_audit_shipping.secret_key
@@ -353,6 +353,8 @@ def test_everything_is_off_until_configured_and_only_admins_see_settings(engine:
         "min_severity": "high",
     }
     assert view["events"]["review_waiting"]["older_than_days"] == 2
+    # Every event the settings accept is shown, or the Settings page cannot render it.
+    assert set(view["events"]) == set(EventsUpdate.model_fields)
     for role in (Role.AUDITOR, Role.ANALYST, Role.MANAGER):
         assert client(engine, 2, role).get("/api/v1/settings/notifications").status_code == 403
         assert (
