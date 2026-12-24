@@ -79,6 +79,7 @@ class Change:
     deployed: bool = True
     # Issues it closes; its time follows their treatment in the label map.
     closes: tuple[int, ...] = ()
+    labels: tuple[str, ...] = ()
 
 
 @dataclass
@@ -192,7 +193,14 @@ def gitlab_projects() -> list[GitLabProjectData]:
                     6,
                     closes=(203,),
                 ),
-                Change(45, "Cache currency rates", "li.wei", ("dana.kim", "morgan.lee"), 2),
+                Change(
+                    45,
+                    "Cache currency rates",
+                    "li.wei",
+                    ("dana.kim", "morgan.lee"),
+                    2,
+                    labels=("performance", "maintenance"),
+                ),
             ],
             rollback_days_ago=5,
             issues=[
@@ -394,7 +402,14 @@ def gitlab_projects() -> list[GitLabProjectData]:
             reset_on_push=False,
             changes=[
                 Change(12, "Apple Pay button", "jonas.weber", ("dana.kim",), 17),
-                Change(13, "3-D Secure fallback", "jonas.weber", ("jonas.weber",), 4),
+                Change(
+                    13,
+                    "3-D Secure fallback",
+                    "jonas.weber",
+                    ("jonas.weber",),
+                    4,
+                    labels=("feature",),
+                ),
             ],
         ),
         GitLabProjectData(105, "tidewater/web/storefront", 13, visibility="public"),
@@ -568,7 +583,8 @@ def _timelog(
         chosen = pick.choice(p.issues)
         issue = _work(chosen["iid"], chosen["labels"])
     elif p.changes:
-        merge_request = _work(pick.choice(p.changes).iid, [])
+        change = pick.choice(p.changes)
+        merge_request = _work(change.iid, list(change.labels))
     else:
         issue = _work(1, [])
     spent = datetime(day.year, day.month, day.day, 17, 0, tzinfo=UTC)
@@ -713,6 +729,7 @@ class FictionalGitLab:
             "sha": _sha(f"{p.path}!{c.iid}:head"),
             "merge_commit_sha": _sha(f"{p.path}!{c.iid}:merge"),
             "squash_commit_sha": None,
+            "labels": list(c.labels),
         }
 
     def commits(self, p: GitLabProjectData) -> list[dict[str, Any]]:

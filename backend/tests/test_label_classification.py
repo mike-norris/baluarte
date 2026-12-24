@@ -75,7 +75,13 @@ def applied(engine: Engine, monday: Any) -> dict[str, cls.Applied]:
     return {line.reference or line.category or "?": line.applied for line in lines}
 
 
-def closes(engine: Engine, w: dict[str, Any], iid: int, issues: list[int]) -> None:
+def closes(
+    engine: Engine,
+    w: dict[str, Any],
+    iid: int,
+    issues: list[int],
+    labels: list[str] | None = None,
+) -> None:
     with Session(engine) as db:
         db.add(
             MergeRequestContext(
@@ -83,6 +89,7 @@ def closes(engine: Engine, w: dict[str, Any], iid: int, issues: list[int]) -> No
                 merge_request_iid=iid,
                 instance_id=w["instance"],
                 closes_issue_iids=issues,
+                labels=labels,
                 observation_id=w["observation"],
             )
         )
@@ -140,6 +147,22 @@ def test_the_label_map_classifies_time_by_item_then_epic(migrated_engine: Engine
     assert lines["acme/web#6"]["label_source"] == "conflict"
     one = get(m["books"], "/classifications/applies", reference="acme/web#4", on=str(monday))
     assert (one["source"], one["treatment"], one["labels"]) == ("label", "opex", ["Run"])
+
+
+def test_a_merge_request_is_classified_by_its_own_labels_once_read(
+    migrated_engine: Engine,
+) -> None:
+    # Its own mapped label, read with its context, wins over the issue it closes.
+    w = world(migrated_engine, MERGE_REQUESTS)
+    monday = w["monday"]
+    closes(migrated_engine, w, 2, [4], labels=["Build", "frontend"])
+    closes(migrated_engine, w, 13, [], labels=[])
+    approve_map(migrated_engine, monday)
+    found = applied(migrated_engine, monday)
+    assert (found["acme/web!2"].source, found["acme/web!2"].treatment) == ("label", "capex")
+    assert found["acme/web!2"].labels == ("Build",)
+    # Read, with no label and no issue it closes: flagged as having no epic, no longer unread.
+    assert found["acme/web!13"].label_source == "no_epic"
 
 
 def test_finance_decisions_still_win_and_conflicts_wait_for_them(migrated_engine: Engine) -> None:

@@ -315,6 +315,7 @@ def items(db: Session, lines: Sequence[Sourced]) -> dict[int, Item]:
         if e.issue_iid is None and e.merge_request_iid is not None:
             merge_requests.add((e.project_id, e.merge_request_iid))
     closes: dict[tuple[int, int], int] = {}
+    mr_labels: dict[tuple[int, int], tuple[str, ...]] = {}
     if merge_requests:
         for row in db.scalars(
             select(MergeRequestContext).where(
@@ -322,8 +323,12 @@ def items(db: Session, lines: Sequence[Sourced]) -> dict[int, Item]:
             )
         ):
             key = (row.project_id, row.merge_request_iid)
-            if key in merge_requests and row.closes_issue_iids:
+            if key not in merge_requests:
+                continue
+            if row.closes_issue_iids:
                 closes[key] = min(row.closes_issue_iids)
+            if row.labels is not None:
+                mr_labels[key] = tuple(row.labels)
     issues: set[tuple[int, int]] = {(p, i) for (p, _), i in closes.items()}
     epic_keys: set[tuple[int, int]] = set()
     for r in records.values():
@@ -372,8 +377,10 @@ def items(db: Session, lines: Sequence[Sourced]) -> dict[int, Item]:
         epic = epics.get(key) if key is not None else None
         return _issue(reference, project_id, iid, ctx, labels, key, epic)
 
-    def merge_request_of(reference: str, project_id: int, iid: int, labels: Labels) -> Item:
-        """A merge request; with no mapped label, the issue it closes stands in."""
+    def merge_request_of(reference: str, project_id: int, iid: int, logged: Labels) -> Item:
+        """A merge request, labelled as last read else as logged; with no mapped label, the issue
+        it closes stands in."""
+        labels = mr_labels.get((project_id, iid), logged)
         issue = closes.get((project_id, iid))
         if issue is None:
             return Item(reference, None, project_id, None, labels)

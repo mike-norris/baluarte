@@ -145,6 +145,8 @@ def test_the_seed_tells_a_whole_governance_story(sandbox_db: Engine) -> None:
         sources = {f.reference: f.source for f in covered.items + covered.epics}
         assert sources.get("tidewater/platform/api#205") == "conflict"
         assert sources.get("tidewater/platform&4") == "epic_unclassified"
+        # Merge requests' own labels are read too, whichever source recorded their time.
+        assert "not_read" not in sources.values()
         # Omar's time lives in GitLab: Morgan asked for a correction, a week is missing, and an
         # issue of theirs has no finance label.
         omar = db.scalars(select(Person).where(Person.display_name == "Omar Haddad")).one()
