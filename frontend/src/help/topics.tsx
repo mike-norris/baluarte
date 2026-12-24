@@ -233,12 +233,17 @@ export const helpTopics: readonly HelpTopic[] = [
             [
               "Morgan Lee",
               "Manager",
-              "The timesheet waiting for approval, the missing week, the manager space and the portfolio.",
+              "The timesheet waiting for approval, the missing week, what Omar still has to fix in GitLab, the manager space and the portfolio.",
             ],
             [
               "Fran Okafor",
               "Finance",
-              "Closed months and their adjustment, rates, the pending classification and cost exports.",
+              "Closed months and their adjustment, rates, the pending classification, the label map and its coverage, and cost exports.",
+            ],
+            [
+              "Riley Brooks",
+              "Finance (controller)",
+              "Approve or reject a label map Fran proposes; never their own.",
             ],
             [
               "Avery Chen",
@@ -253,7 +258,12 @@ export const helpTopics: readonly HelpTopic[] = [
             [
               "Dana Kim",
               "Analyst (developer)",
-              "My time and timesheets, including a rejected week.",
+              "My time and timesheets, including a rejected week; time is booked to work items, not projects.",
+            ],
+            [
+              "Omar Haddad",
+              "Analyst (time in GitLab)",
+              "Fix in GitLab: a correction Morgan asked for, a missing week and an unlabelled issue; Done in GitLab, then Checking until confirmed.",
             ],
           ]}
         />
@@ -269,8 +279,8 @@ export const helpTopics: readonly HelpTopic[] = [
             rejection and a correction.
           </li>
           <li>
-            Rates, classifications, two closed months and a portfolio with teams, risks and a
-            budget.
+            Rates, classifications, a label map with epics and labels in GitLab, two closed months
+            and a portfolio with teams, risks and a budget.
           </li>
           <li>Dates are relative to the day the sandbox was started.</li>
         </ul>

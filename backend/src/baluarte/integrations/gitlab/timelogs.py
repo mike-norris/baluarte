@@ -19,7 +19,7 @@ import logging
 from collections import Counter
 from collections.abc import Mapping
 from dataclasses import dataclass, field
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from sqlalchemy import Engine, func, select, union, update
@@ -56,6 +56,8 @@ CONTEXT_SOURCE = "GET /api/graphql project.workItems"
 PROBE = "timelogs.read"
 PAGE_SIZE = 100
 MAX_PAGES = 200
+# A project's whole history was read.
+EVERYTHING = datetime.min.replace(tzinfo=UTC)
 STOPPED_BY_REJECTION = "not read: GitLab rejected the token earlier in this collection"
 CONTEXT_BATCH = 50
 # At most this many issues' context is read per project and collection; the rest follow later.
@@ -376,8 +378,8 @@ class ProjectTime:
 @dataclass
 class TimeCollection:
     projects: int = 0
-    # Projects whose time logs were read.
-    read: set[int] = field(default_factory=set)
+    # Projects whose time logs were read -> the moment read from (``EVERYTHING`` for all history).
+    read: dict[int, datetime] = field(default_factory=dict)
     timelogs: Counter[str] = field(default_factory=Counter)
     estimates: Counter[str] = field(default_factory=Counter)
     entries: Counter[str] = field(default_factory=Counter)
@@ -848,7 +850,8 @@ def collect(
             db.commit()
         tally.projects += 1
         if project.timelog_status == "ok":
-            tally.read.add(target.row_id)
+            whole = project.start <= project.history_since
+            tally.read[target.row_id] = EVERYTHING if whole else project.start
         if not tally.rejected:
             _read_closed(client, engine, instance_id, target, provenance, tally)
     if not tally.rejected:

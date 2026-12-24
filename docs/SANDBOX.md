@@ -55,7 +55,7 @@ After the sandbox, M20 releases v0.2.0.
   - Time goes through submission and approval, costs through calculation and closing, and reports read them as they would in a live deployment.
 - **Covering every area:**
   - **Governance:** groups and repositories on both providers; a baseline with passing and failing rules; findings with owners, deadlines and an overdue one; exceptions, one near expiry; change evidence with merge requests, deployments, a rollback and an incident; register issues mapped to controls; evidence items under review; assessments; control reviews with past quarters and months, one missed quarter and one owner reporting a problem (M28.5); templates with drift and a proposed change set (never applied).
-  - **People and money:** about a dozen people in two departments and three teams; three months of timesheets, one correction; rates in two currencies with exchange rates; CapEx and OpEx classifications; the oldest month closed with an adjustment after closing; a portfolio with initiatives, links, risks, budgets and capacity.
+  - **People and money:** about a dozen people in two departments and three teams; three months of timesheets, one correction; rates in two currencies with exchange rates; CapEx and OpEx classifications; a label map with epics and labels in the fictional GitLab, items it flags, and GitLab fixes for Omar (M29.5); the oldest month closed with an adjustment after closing; a portfolio with initiatives, links, risks, budgets and capacity.
 
 ## Compliance manager walk-through (M27.6)
 
@@ -120,7 +120,7 @@ With notifications on (Settings → Notifications, **Control reviews**, and an e
   - `GET /api/v1/auth/sandbox` lists the personas and the banner. `POST /api/v1/auth/sandbox/sign-in` with `{"persona": ...}` and the header `X-Baluarte-Sandbox: 1` starts a session with the persona's roles in the default workspace, ends any session the browser had, and is audited as `auth.login` with `sandbox_persona`.
   - Outside sandbox mode, or on a live database, both routes answer `404`.
   - In the sandbox, `/api/v1/auth/login` and `/api/v1/auth/callback` redirect to the persona picker (`303` to `/sign-in`), and the web app sends a signed-out visitor there instead of offering identity provider sign-in.
-  - The seven personas are Jordan Ellis (compliance manager, administrator role), Alex Rivera (administrator), Morgan Lee (manager), Fran Okafor (finance), Avery Chen (auditor), Sam Patel (analyst) and Dana Kim (developer, analyst role). Each signs in under the issuer `https://sandbox.invalid`.
+  - The nine personas are Jordan Ellis (compliance manager, administrator role), Alex Rivera (administrator), Morgan Lee (manager), Fran Okafor (finance), Riley Brooks (financial controller, finance role; added in M29.5), Avery Chen (auditor), Sam Patel (analyst), Dana Kim (developer, analyst role) and Omar Haddad (site reliability engineer whose time lives in GitLab, analyst role; added in M29.5). Each signs in under the issuer `https://sandbox.invalid`.
 - **Labelled:**
   - `GET /api/v1/health` and `GET /api/v1/auth/me` include `environment`.
   - The web app shows an orange **Sandbox** mark in the header of every page, signed in or not, and prefixes the browser title with `[Sandbox]`. In the sandbox, the sign-in page lists the personas instead of the identity provider button.
@@ -157,25 +157,39 @@ With notifications on (Settings → Notifications, **Control reviews**, and an e
   - Alex writes the `payments-repository` template and assigns it to `tidewater/payments`. Sam proposes a change set for checkout, which is never approved or applied.
 - **Deadlines:** a deadline cannot be in the past, so none is overdue on the day of the seed; the one due that day is overdue from the next.
 
+## Label map and Fix in GitLab walk-through (M29.5)
+
+The fictional GitLab has epics with finance labels: *Real-time ledger* (`feature`), *Keep the platform running* (`maintenance`) and *Observability* (none). Its issues sit under them, some with their own labels, and its merge requests close issues. Fran proposed the label map (`feature` → CapEx; `maintenance` and `bug` → OpEx; `migration` → 60% CapEx) from the first open month, and Riley approved it ([LABOR_COST.md](LABOR_COST.md#label-map-m29)).
+
+1. As **Fran Okafor**, **Team → Label map**: the map in force, approved by Riley, and its coverage. Ledger issues without a finance label take *Real-time ledger*'s CapEx; the ledger incident labelled `bug` keeps OpEx. Flagged, with their hours: api#205 (`feature` and `maintenance` disagree), the *Observability* epic (no finance label) and ledger#303 (no epic, no label). Below, `migration` is listed as carried by no work item with time.
+2. **Propose a new version:** change an entry and **Preview coverage**. The coverage shows what it would classify before anyone approves it. Fran cannot approve their own; sign in as **Riley Brooks** to approve or reject it.
+3. As **Dana Kim**, **My time → Add time**: a project alone is refused; pick an issue, epic or merge request.
+4. As **Omar Haddad**, **My time**: **Fix in GitLab** lists Morgan's correction ("Make your time on …"), the week they did not log, and infra#61, which has no finance label or epic. The Inbox lists the same.
+5. Choose **Done in GitLab** on each. Each shows **Checking** while Baluarte reads the project again. The fictional GitLab acts as if Omar made the change: the hour is logged, the week filled in, infra#61 labelled `maintenance`. Within a minute each is confirmed and leaves the list.
+6. As **Morgan Lee**, **Timesheets → Still to fix in GitLab** lists the people with items open; **Omar Haddad** opens their list, where Morgan can ask for another correction or withdraw one, but cannot mark it done.
+
+As with **Collect again**, nothing leaves the sandbox: the fictional GitLab changes only for items marked *Done in GitLab*.
+
 ## As built (M20.3)
 
 - **Time window:** three whole months before the current month, plus the current month up to yesterday, all relative to the day of the seed.
 - **Organization and people** (`baluarte.sandbox.workforce`): Alex sets these up through the API.
   - Two departments (Engineering, Finance and operations) and two cost centers (Platform, Payments).
   - A standard 8-hour, five-day week and a United States holiday calendar.
-  - Eleven people. The five personas who sign in are linked to their accounts, and each person has a department, a cost center where one applies, and a GitLab identity.
+  - Twelve people. The seven personas among them who sign in (Riley and Omar from M29.5) are linked to their accounts, and each person has a department, a cost center where one applies, and a GitLab identity.
   - Timesheets stay weekly from Monday, which is the default; a change to the period is never retroactive.
 - **Time from both sources:**
   - Dana and Sam record their own time in Baluarte (source `baluarte`) through the API: development and review against merge requests and issues (time is booked to work items, not projects), plus meetings, support and training. Dana takes two days of vacation.
   - The six engineers log time in GitLab (source `provider`). The fictional GitLab serves their time logs, skipping weekends and holidays, through the same GraphQL query the time collection uses, and the real `gitlab.collect_time` job reads them.
   - Omar logs nothing in the week two weeks before the seed, so that week shows as missing.
 - **Timesheets:**
-  - Every finished week is submitted. Dana and Sam submit through the API. The engineers are never offered on the sign-in page, so the seed gives each of them an account and submits through the timesheet service under that account.
+  - Every finished week is submitted. Dana and Sam submit through the API. Of the engineers, only Omar is offered on the sign-in page, so the seed gives the others an account and submits through the timesheet service under each one's account (Omar's is the persona's).
   - Morgan, their approver, decides through the API. Morgan rejects one of Dana's weeks for a missing Thursday; Dana adds the day and resubmits, and Morgan approves it. Sam's last week is left waiting.
 - **Money** (`baluarte.sandbox.money`):
   - Fran reports in US dollars, adds a euro exchange rate for the contractor, and sets loaded hourly rates for everyone who records time.
   - Fran writes the capitalization policy and the projects' phases.
   - Morgan proposes classifications: the ledger is mixed (70% CapEx), the API and infrastructure are OpEx, and meetings are always OpEx. Fran approves them. Checkout's CapEx proposal stays pending, so its costs are provisional.
+- **Label map** (M29.5): Fran previews and proposes the label map from the first open month, citing the policy; Riley approves it. Morgan asks Omar to log an hour more on their latest issue in GitLab.
 - **Closing with an adjustment:** Fran closes the oldest month. Dana then corrects a week in it by adding two hours, and Morgan approves the correction. Closing the next month posts the difference as an adjustment to the closed month.
 - **Portfolio:** Morgan plans the portfolio through the API.
   - One portfolio holds two programs, three initiatives and a milestone, with product labels and links to the GitLab projects.

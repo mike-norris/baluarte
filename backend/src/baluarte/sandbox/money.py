@@ -1,7 +1,8 @@
-"""The sandbox's money: rates, classifications, closing and the portfolio.
+"""The sandbox's money: rates, classifications, closing, the label map and the portfolio.
 
 One classification is left pending so the current month has provisional costs, and a correction
-in a closed month shows an adjustment posted at the next close.
+in a closed month shows an adjustment posted at the next close. Fran proposes a label map from the
+first open month, after previewing what it classifies and flags; Riley approves it.
 """
 
 from datetime import date, datetime, timedelta
@@ -171,6 +172,40 @@ def close_with_adjustment(acting: Acting, workforce: Workforce) -> None:
         "POST",
         "/finance/periods",
         {"month": f"{second:%Y-%m}", "note": "Month-end close; includes a correction"},
+    )
+
+
+# The label map: GitLab labels that mean CapEx, OpEx or a mixed share. "migration" is used on no
+# work yet, so the coverage lists it as unused.
+LABEL_MAP = (
+    {"label": "feature", "treatment": "capex"},
+    {"label": "maintenance", "treatment": "opex"},
+    {"label": "bug", "treatment": "opex"},
+    {"label": "migration", "treatment": "mixed", "capex_percent": 60},
+)
+
+
+def label_map(acting: Acting, workforce: Workforce) -> None:
+    """Fran previews and proposes the label map from the first open month; Riley approves it."""
+    opened = _next_month(_next_month(_month(workforce.window[0])))
+    fran = acting.as_("fran")
+    policy = fran.call("GET", "/finance/policies")[0]["versions"][0]["id"]
+    entries = list(LABEL_MAP)
+    fran.call("POST", "/finance/label-maps/preview", {"entries": entries})
+    proposed = fran.call(
+        "POST",
+        "/finance/label-maps",
+        {
+            "entries": entries,
+            "effective_from": opened.isoformat(),
+            "policy_version_id": policy,
+            "rationale": "Teams label features and upkeep in GitLab; the epics carry them down.",
+        },
+    )
+    acting.as_("riley").call(
+        "POST",
+        f"/finance/label-maps/{proposed['id']}/approve",
+        {"note": "Matches the capitalization policy"},
     )
 
 
