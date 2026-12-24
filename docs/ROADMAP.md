@@ -340,6 +340,24 @@ Decided 2026-12-22 ([ADR-0032](architecture/ADR-0032-classification-from-labels.
 
 Acceptance: in the sandbox, finance drafts a label map and sees its coverage before approving it, and a second finance user approves it; an issue with no label takes its epic's treatment, and an issue with its own label keeps it; an unlabelled epic, an unlabelled issue with no epic and a conflicting issue are flagged with their hours; a closed month does not change when a label changes, and the change posts as an adjustment; a developer cannot book new time to a project, only to a work item; a developer whose time lives in GitLab sees a correction their approver made, marks it *Done in GitLab*, and it shows *Checking* until the next collection confirms it.
 
+### M30 — Instance check-in
+
+Decided 2026-12-23 ([ADR-0033](architecture/ADR-0033-instance-check-in.md)). Each community deployment checks in once a day with a central registry, so the project knows which instances exist and are still running. Released as v0.9.0.
+
+- A registry of its own: a Supabase project with one table, an Edge Function for registration and check-in, and a daily job that archives instances silent for 90 days.
+- Two levels: *Limited* (the default) sends the public URL's host name; *Extended* adds the repository count, the git systems connected and the compliance frameworks in use. Every check-in also carries the token, the level and the version.
+- A system license token: a UUID the registry issues on the first check-in. It identifies the instance and limits nothing.
+- No Off in the community edition. A failed check-in does nothing, and the sandbox, tests and development mode never check in.
+
+| Step | Delivers |
+|---|---|
+| M30.1 | The registry under `deploy/registry/`: table, Edge Function (register, check in, reactivate), the archive job, row-level security that keeps the table private, tests, and a README; deployed to the registry project |
+| M30.2 | The instance side: the level, token and last attempt stored; the worker's daily check-in with random delay; the body built per level; no call from the sandbox, tests or development mode |
+| M30.3 | Settings → Check-in: the level, the exact next body, an example of each level, the token and the last attempt; `checkin.level_changed` audited; in-app help |
+| M30.4 | Documentation (ADR-0005 superseded in part; SECURITY, NOTIFICATIONS, HARDENING, DEPLOYMENT, QUICKSTART and the help say what leaves and when); a documentation review; acceptance; release v0.9.0 with the check-in disclosed in its upgrade notes |
+
+Acceptance: a new deployment registers on its first check-in and shows its token under Settings → Check-in; the registry holds its host name, version and level, and the IP address it called from; switching to Extended sends the repository count, git systems and frameworks at the next check-in, and the page showed that body beforehand; with the registry unreachable, the deployment works as before and the page shows the failed attempt; an instance silent for 90 days is archived and becomes active again when it checks in; the sandbox sends nothing.
+
 ## Each milestone also
 
 - Tests the behaviour that matters for its area, including isolation, authorization, partial failures and provider capability gaps.
