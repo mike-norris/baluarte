@@ -37,7 +37,11 @@ const OUTCOMES: Record<NonNullable<CheckInInfo["last_outcome"]>, string> = {
 
 function Body({ body, label }: { body: CheckInBody; label: string }) {
   return (
-    <pre aria-label={label} className="small bg-body-tertiary p-2 rounded text-wrap text-break">
+    <pre
+      aria-label={label}
+      className="small bg-body-tertiary p-2 rounded text-break"
+      style={{ whiteSpace: "pre-wrap" }}
+    >
       {JSON.stringify(body, null, 2)}
     </pre>
   );
@@ -137,8 +141,9 @@ function CheckInForm({
         <h4 className="h5">What the next check-in sends</h4>
         <Body body={info.next_body} label="The next check-in's body" />
         <p className="small text-secondary">
-          Sent once a day to <code className="text-break">{info.registry_url}</code>, which also
-          sees the public IP address the request comes from.
+          {info.not_sent ? "Would be sent" : "Sent"} once a day to{" "}
+          <code className="text-break">{info.registry_url}</code>, which also sees the public IP
+          address the request comes from.
         </p>
       </div>
       <details>
