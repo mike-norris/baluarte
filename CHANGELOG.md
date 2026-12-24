@@ -7,7 +7,39 @@ the API or the database schema; the release notes say how to upgrade.
 
 ## [Unreleased]
 
-M29, classification from labels ([ADR-0032](docs/architecture/ADR-0032-classification-from-labels.md)).
+## [0.8.0]
+
+M29, classification from labels
+([ADR-0032](docs/architecture/ADR-0032-classification-from-labels.md),
+[roadmap](docs/ROADMAP.md#m29--classification-from-labels)): finance maps the labels engineering
+already puts on GitLab epics, issues and merge requests to CapEx, OpEx or a mixed share, once.
+- a label map, versioned and citing the capitalization policy, approved by a second finance user,
+  with a preview of what it classifies and flags before approval;
+- classification at the work item: its own mapped label, else its epic's; finance's decisions on
+  an item or epic still win; unlabelled and conflicting work is flagged, never defaulted to OpEx;
+- time booked to work items, not projects;
+- a "Fix in GitLab" list for people whose time lives in GitLab, with *Done in GitLab* and a
+  collection that confirms it.
+
+Upgrade with `helm upgrade … --version 0.8.0`, or with `BALUARTE_VERSION=0.8.0` for Compose.
+
+### Upgrading
+
+- **Back up the database first.** Migrations `0088` to `0091` run in the migration Job (Helm) or
+  the `migrate` service (Compose), as usual. They add tables and columns only: labels on issue
+  and epic context and the label map (`0088`), merge request context and the map version on
+  closed cost lines (`0089`), the "Fix in GitLab"
+  corrections and checks and the `time_check` run kind (`0090`), and merge requests' own labels
+  (`0091`). Nothing existing is rewritten.
+- **Nothing is classified from labels until a label map is approved.** Until then classification
+  is exactly as before. Approving one needs two finance users: one proposes, another approves.
+- **Closed months do not change.** A label map takes effect from an open month; a later label
+  change in a closed month posts as an adjustment at the next close.
+- **New entries and timers name a work item.** A project alone is refused (`project_not_item`) for
+  new time; entries already on a project keep it.
+- **The first collections read more.** Each issue's labels come with its context, and the epics
+  above issues with time and the merge requests with time are read once a day. The GitLab token
+  needs no new scope: every read is a `GET` with `read_api`.
 
 ### Added
 
@@ -1245,7 +1277,8 @@ by default.
   chart, or put Compose behind a TLS reverse proxy as described in docs/DEPLOYMENT.md.
 - The control mapping is guidance for an organization and its auditor, not a certification.
 
-[Unreleased]: https://github.com/mike-norris/baluarte/compare/v0.7.0...HEAD
+[Unreleased]: https://github.com/mike-norris/baluarte/compare/v0.8.0...HEAD
+[0.8.0]: https://github.com/mike-norris/baluarte/compare/v0.7.0...v0.8.0
 [0.7.0]: https://github.com/mike-norris/baluarte/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/mike-norris/baluarte/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/mike-norris/baluarte/compare/v0.4.0...v0.5.0
