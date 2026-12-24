@@ -17,6 +17,7 @@ import { ComplianceCard } from "../compliance/ComplianceCard";
 import { useAuth } from "../auth/context";
 import { ErrorMessage } from "../components/ErrorMessage";
 import { ChangeEvidenceCard } from "../settings/ChangeEvidenceCard";
+import { CheckInCard } from "../settings/CheckInCard";
 import { FindingDeadlinesCard } from "../settings/FindingDeadlinesCard";
 import { LabelWriteTokenCard } from "../settings/LabelWriteTokenCard";
 import { RemediationWriteTokenCard } from "../settings/RemediationWriteTokenCard";
@@ -507,6 +508,7 @@ function SettingsContent({ csrf }: { csrf: string }) {
         ) : (
           <Loading what="system information" />
         )}
+        <CheckInCard csrf={csrf} />
       </Group>
     </>
   );

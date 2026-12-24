@@ -41,9 +41,10 @@ Choices made while planning, which the user can overturn:
 - **What each level sends, exactly.** Every check-in carries the token, the level and the Baluarte
   version. Limited adds the public URL's host name, or nothing when `BALUARTE_PUBLIC_URL` is unset;
   it never sends the container's host name. Extended adds counts and names only: a repository
-  count, the provider kinds of the connections (`gitlab`, `github`), and the names of the
-  frameworks with controls loaded (for example "SOC 2", "ISO 27001"). Never repository, project,
-  group or person names, URLs other than the host name, findings, evidence, costs or settings.
+  count, the provider kinds of the connections (`gitlab`, `github`), and the identifiers of the
+  frameworks chosen in the operating profile (`soc2`, `iso27001`, `nist_800_53_moderate`). Never
+  repository, project, group or person names, URLs other than the host name, findings, evidence,
+  costs or settings.
 - **Once a day, from the worker.** The first check-in is a few minutes after the first start, then
   one every 24 hours with some random delay, so many instances do not call at the same moment.
 - **Failure does nothing.** A check-in that fails is tried again at the next interval. It raises no

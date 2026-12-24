@@ -123,12 +123,22 @@ Sign-in, failed sign-in (with a reason code) and sign-out are written to `audit_
 
 ## Notifications and outbound traffic
 
-Baluarte needs no internet access. [Notifications](NOTIFICATIONS.md) are off until an administrator turns on a channel, and only then does the worker connect out, and only to the SMTP server and webhook host entered.
+Baluarte needs no internet access. The worker's one call to a fixed address is the daily [instance check-in](#instance-check-in), and nothing waits on it. [Notifications](NOTIFICATIONS.md) are off until an administrator turns on a channel, and only then does the worker connect out, and only to the SMTP server and webhook host entered.
 
 - **Always TLS, always verified.** SMTP uses STARTTLS (refusing a server that does not offer it, before any credential is sent) or implicit TLS; the webhook must be https and redirects are not followed. Certificates are verified against the system trust store or a CA entered with the channel, as for audit shipping; there is no option to turn verification off.
 - **Secrets.** The SMTP password and the webhook URL are sealed in `app_secret`, never returned (`configured` or `not_set`), registered with the log redactor when read, and kept out of audit details, delivery errors and test results. A stored SMTP password is sent only to the host and username it was entered for.
 - **No personal data in messages.** Messages carry counts, project paths, rule IDs and links to Baluarte, never people's names or email addresses. A personal project's path names its owner, so it is shown as "personal project" with its GitLab ID. Audit events record the number of recipients, not their addresses.
 - **Audit.** Every settings change (`notifications.settings_changed`) and test (`notifications.test_sent`) is audited; every delivery is recorded in `notification_delivery`.
+
+## Instance check-in
+
+Once a day the worker sends a short check-in to the project's instance registry ([ADR-0033](architecture/ADR-0033-instance-check-in.md)), so the project knows which deployments are running.
+
+- **What is sent.** At the Limited level (the default): the token the registry issued, the level, the Baluarte version and the host name of `BALUARTE_PUBLIC_URL` (nothing when it is unset). Extended adds the number of active repositories, the provider kinds of the connections (`gitlab`, `github`) and the identifiers of the frameworks chosen in the operating profile. Never names of repositories, projects, groups or people, other URLs, findings, evidence, costs, settings or secrets. The registry also sees the public IP address the request comes from. Settings → Check-in shows the exact body the next check-in sends.
+- **The token identifies only.** It is a random UUID the registry issues on the first check-in. Nothing in Baluarte depends on it: a missing, refused or archived token, or an unreachable registry, changes nothing.
+- **How it is sent.** One HTTPS `POST` to an address built into the release, with TLS verification always on, redirects never followed and a 15-second timeout. A failure is recorded on the row (an HTTP status or an error kind, never a body) and tried again the next day; it raises no alert.
+- **Who decides.** Administrators choose Limited or Extended; each change is audited (`checkin.level_changed`). The community edition has no Off. The sandbox and development mode (`BALUARTE_DEVELOPMENT_MODE=true`) never check in. A deployment whose egress does not reach the registry simply never checks in.
+- **The registry.** A Supabase project of its own (`deploy/registry/`). Its table is private: row-level security on with no policies, and nothing granted to the public roles. Instances silent for 90 days are archived.
 
 ## GitLab credential
 

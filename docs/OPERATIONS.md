@@ -214,6 +214,10 @@ The worker sends [notifications](NOTIFICATIONS.md) once a channel is configured 
 
 Notifications need outbound access from the worker to the SMTP server and webhook host only. No new environment variables are needed; the secret key (`BALUARTE_SECRET_KEY_FILE`) must be mounted in the API (to save secrets) and the worker (to send).
 
+## Instance check-in
+
+Once a day the worker checks in with the project's instance registry ([SECURITY.md](SECURITY.md#instance-check-in)). Settings → Check-in shows the level, the body the next check-in sends, the token and the last attempt with its result. A failure (for example `ConnectError` where egress is closed, or an HTTP status) is tried again the next day and raises no alert. The worker logs `event: checkin.attempted` with the outcome. No environment variable or Helm value changes it.
+
 ## Retention
 
 The operating profile ([COMPLIANCE.md](COMPLIANCE.md)) sets how long data is kept: **audit events** (`audit_retention_days`, default 365), **evidence** (`evidence_retention_days`, default 365) and **jobs** (`job_retention_days`, default 90). SOC 2, ISO 27001 and NIST 800-53 profiles require at least 365 days for audit events and evidence. The worker queues the `retention.expire` job once per UTC day; in one transaction it deletes:

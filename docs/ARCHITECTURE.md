@@ -38,4 +38,4 @@ Docker Compose for local/small on-prem installs; Helm for Kubernetes. Prefer ext
 
 ## Architecture decision records
 
-Create `docs/architecture/ADR-XXXX-*.md` when changing foundational choices. Accepted decisions are indexed in [docs/architecture](architecture/README.md): modular monolith, PostgreSQL job queue, read-only v0.1, workspaces and several connections (superseding single GitLab instance), a common provider layer, no cloud dependency, server-side OIDC sessions, and the constraints on every write path.
+Create `docs/architecture/ADR-XXXX-*.md` when changing foundational choices. Accepted decisions are indexed in [docs/architecture](architecture/README.md): modular monolith, PostgreSQL job queue, read-only v0.1, workspaces and several connections (superseding single GitLab instance), a common provider layer, no cloud dependency (apart from the daily instance check-in, ADR-0033), server-side OIDC sessions, and the constraints on every write path.

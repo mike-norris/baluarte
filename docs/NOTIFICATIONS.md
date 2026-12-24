@@ -1,6 +1,6 @@
 # Notifications
 
-Baluarte sends the few things people must act on to email and a chat webhook, once each, and records every delivery (FR-024). Notifications are **off by default**: nothing leaves Baluarte until an administrator turns on a channel under Settings → Notifications, so a deployment without them needs no outbound access.
+Baluarte sends the few things people must act on to email and a chat webhook, once each, and records every delivery (FR-024). Notifications are **off by default**: no message leaves Baluarte until an administrator turns on a channel under Settings → Notifications, so a deployment without them needs no outbound access for notifications. (The daily [instance check-in](SECURITY.md#instance-check-in) is separate.)
 
 ## What is sent, and when
 
