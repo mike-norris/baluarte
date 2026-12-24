@@ -27,6 +27,7 @@ from baluarte.notifications import messages
 from baluarte.notifications import settings as notification_settings
 from baluarte.notifications.settings import (
     Channel,
+    ControlReviewsEvent,
     EventSettings,
     ExpiringEvent,
     FindingsEvent,
@@ -93,6 +94,7 @@ class EventsOut(BaseModel):
     findings_overdue: OverdueEvent
     exceptions_expiring: ExpiringEvent
     timesheets_missing: MissingEvent
+    control_reviews: ControlReviewsEvent
 
 
 class NotificationsConfig(BaseModel):

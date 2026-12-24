@@ -7,6 +7,12 @@ the API or the database schema; the release notes say how to upgrade.
 
 ## [Unreleased]
 
+### Fixed
+
+- Settings failed to load ("Something went wrong") for administrators since 0.7.0: the
+  notification settings the API returned left out the control reviews event, which the page
+  expects.
+
 ## [0.8.0]
 
 M29, classification from labels
