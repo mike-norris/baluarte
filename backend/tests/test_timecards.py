@@ -189,16 +189,30 @@ def test_collection_reads_the_issues_a_merge_request_with_time_closes(engine: En
     fake = server(LOGS, contexts=CONTEXTS)
     # An issue in another project is not kept.
     fake.json(closes, body=[{"iid": 8, "project_id": 100}, {"iid": 2, "project_id": 555}])
+    # Its own labels are read too (M29.5).
+    fake.json("/projects/100/merge_requests/4", body={"iid": 4, "labels": ["Run", "backend"]})
     result = collect(engine, fake)
     assert result.merge_requests == {"ok": 1}
     with Session(engine) as db:
         (row,) = db.scalars(select(MergeRequestContext)).all()
         assert (row.merge_request_iid, row.closes_issue_iids) == (4, [8])
+        assert row.labels == ["Run", "backend"]
         assert merge_requests.SOURCE in set(db.scalars(select(Observation.source)))
     # Read again at once, it is recent enough.
     again = server(LOGS, contexts=CONTEXTS)
     collect(engine, again)
     assert not [r for r in again.requests if r.url.path.endswith("/closes_issues")]
+
+
+def test_a_refused_merge_request_read_leaves_only_its_labels_unknown(engine: Engine) -> None:
+    fake = server(LOGS, contexts=CONTEXTS)
+    fake.json("/projects/100/merge_requests/4/closes_issues", body=[{"iid": 8, "project_id": 100}])
+    fake.json("/projects/100/merge_requests/4", status=403, body={"message": "403 Forbidden"})
+    result = collect(engine, fake)
+    assert result.merge_requests == {"ok": 1, "labels_unread": 1}
+    with Session(engine) as db:
+        (row,) = db.scalars(select(MergeRequestContext)).all()
+        assert (row.closes_issue_iids, row.labels) == ([8], None)
 
 
 def test_an_updated_issue_has_its_context_read_again(carded: Engine) -> None:

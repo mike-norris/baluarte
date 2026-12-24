@@ -57,6 +57,13 @@ PERSONAS: tuple[Persona, ...] = (
         "Rates, CapEx and OpEx, costs, closing and finance reports.",
     ),
     Persona(
+        "riley",
+        "Riley Brooks",
+        "Financial controller",
+        frozenset({Role.FINANCE}),
+        "Approves what Fran proposes, such as the label map; never their own.",
+    ),
+    Persona(
         "avery",
         "Avery Chen",
         "Auditor",
@@ -76,6 +83,13 @@ PERSONAS: tuple[Persona, ...] = (
         "Developer",
         frozenset({Role.ANALYST}),
         "Records time on the work; submits timesheets for Morgan to approve.",
+    ),
+    Persona(
+        "omar",
+        "Omar Haddad",
+        "Site reliability engineer",
+        frozenset({Role.ANALYST}),
+        "Logs time in GitLab; fixes there what Baluarte finds missing or Morgan asks to correct.",
     ),
 )
 

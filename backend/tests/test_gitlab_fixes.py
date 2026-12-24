@@ -23,6 +23,7 @@ from baluarte.db.models import (
     IssueContext,
     Observation,
 )
+from baluarte.integrations.gitlab.timelogs import EVERYTHING as ALL
 from baluarte.timecapture import gitlab_fixes
 
 pytestmark = pytest.mark.db
@@ -135,9 +136,9 @@ def test_an_approver_asks_for_a_correction_and_a_collection_confirms_it(
 
     # A collection that did not read the project, or started before the mark, settles nothing.
     other_project = run_after(migrated_engine, w["instance"])
-    assert gitlab_fixes.settle(migrated_engine, w["instance"], other_project, {999}) == 0
+    assert gitlab_fixes.settle(migrated_engine, w["instance"], other_project, {999: ALL}) == 0
     early = run_after(migrated_engine, w["instance"], datetime.now(UTC) - timedelta(hours=1))
-    assert gitlab_fixes.settle(migrated_engine, w["instance"], early, {w["project"]}) == 0
+    assert gitlab_fixes.settle(migrated_engine, w["instance"], early, {w["project"]: ALL}) == 0
 
     # GitLab now shows two hours: the next collection confirms both.
     seed_log(
@@ -147,13 +148,18 @@ def test_an_approver_asks_for_a_correction_and_a_collection_confirms_it(
         datetime.combine(monday, time(15), UTC),
         1800,
     )
+    # A collection that read the project only from after that day confirms the correction, which
+    # compares what was collected, but leaves the check: it did not read back to its first day.
+    later = datetime.combine(monday + timedelta(days=1), time(), UTC)
+    partial = run_after(migrated_engine, w["instance"])
+    assert gitlab_fixes.settle(migrated_engine, w["instance"], partial, {w["project"]: later}) == 1
     run = run_after(migrated_engine, w["instance"])
-    assert gitlab_fixes.settle(migrated_engine, w["instance"], run, {w["project"]}) == 2
+    assert gitlab_fixes.settle(migrated_engine, w["instance"], run, {w["project"]: ALL}) == 1
     assert not [i for i in items(dev) if i["kind"] == "correction"]
     with Session(migrated_engine) as db:
         assert db.scalars(select(GitLabFixCheck.outcome)).one() == "confirmed"
         row = db.scalars(select(GitLabTimeCorrection)).one()
-        assert (row.confirmed_run_id, row.withdrawn_at) == (run, None)
+        assert (row.confirmed_run_id, row.withdrawn_at) == (partial, None)
 
 
 def test_corrections_are_refused_where_they_do_not_apply_and_can_be_withdrawn(
@@ -212,7 +218,7 @@ def test_missing_time_reopens_when_the_collection_does_not_show_it(
     tasks = dev.get("/api/v1/waiting").json()["tasks"]
     assert not [t for t in tasks if t["kind"] == "gitlab_fix"]
     run = run_after(migrated_engine, w["instance"])
-    assert gitlab_fixes.settle(migrated_engine, w["instance"], run, {w["project"]}) == 1
+    assert gitlab_fixes.settle(migrated_engine, w["instance"], run, {w["project"]: ALL}) == 1
     [still] = [i for i in items(dev) if i["kind"] == "missing_time"]
     assert still["state"] == "reopened" and still["settled_at"] is not None
     # Reopened, it can be marked done again.
@@ -255,7 +261,7 @@ def test_time_on_an_item_with_no_mapped_label_is_listed_until_it_has_one(
         db.execute(update(IssueContext).values(labels=["frontend", "build"]))
         db.commit()
     run = run_after(migrated_engine, w["instance"])
-    assert gitlab_fixes.settle(migrated_engine, w["instance"], run, {w["project"]}) == 1
+    assert gitlab_fixes.settle(migrated_engine, w["instance"], run, {w["project"]: ALL}) == 1
     assert not [i for i in items(dev) if i["kind"] == "label"]
     with Session(migrated_engine) as db:
         assert db.scalars(select(GitLabFixCheck.outcome)).one() == "confirmed"

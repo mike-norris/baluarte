@@ -20,7 +20,9 @@ from baluarte.db.models import (
     CostClassification,
     EvidenceItem,
     Finding,
+    GitLabFixCheck,
     GitLabProject,
+    LabelMapVersion,
     OwnControl,
     PeriodClose,
     Person,
@@ -33,8 +35,12 @@ from baluarte.db.models import (
     TimeEntry,
     Timesheet,
 )
-from baluarte.sandbox.seed import seed
+from baluarte.finance import labels, work_items
+from baluarte.policy.changes import Actor
+from baluarte.sandbox import collect as sandbox_collect
+from baluarte.sandbox.seed import run_jobs, seed
 from baluarte.settings import ConfigurationError
+from baluarte.timecapture import gitlab_fixes
 
 # The start of today: deadlines and timesheets are checked against the real date.
 NOW = datetime.now(UTC).replace(hour=0, minute=0, second=0, microsecond=0)
@@ -112,7 +118,7 @@ def test_the_seed_tells_a_whole_governance_story(sandbox_db: Engine) -> None:
         )
         assert actors and all(actor.startswith("user:") for actor in actors)
         # People and money (M20.3).
-        assert count(db, Person) == 11
+        assert count(db, Person) == 12
         assert count(db, TimeEntry) > 500  # the engineers' time logged in GitLab
         sheets = dict(
             db.execute(select(Timesheet.state, func.count()).group_by(Timesheet.state)).all()
@@ -128,6 +134,37 @@ def test_the_seed_tells_a_whole_governance_story(sandbox_db: Engine) -> None:
         )
         assert classes == {"approved": 4, "proposed": 1}
         assert count(db, PlanItem) == 7 and count(db, Team) == 3 and count(db, PlanBudget) == 1
+        # The label map (M29.5): Fran proposed it, Riley approved it.
+        version = db.scalars(select(LabelMapVersion)).one()
+        assert version.state == "approved"
+        assert version.proposed_by_user_id != version.decided_by_user_id
+        today = NOW.date()
+        mapped = work_items.as_map(work_items.entries(db, [version.id])[version.id])
+        covered = labels.coverage(db, mapped, version.effective_from, today)
+        assert covered.item_minutes > 0 and covered.unused == ["migration"]
+        sources = {f.reference: f.source for f in covered.items + covered.epics}
+        assert sources.get("tidewater/platform/api#205") == "conflict"
+        assert sources.get("tidewater/platform&4") == "epic_unclassified"
+        # Merge requests' own labels are read too, whichever source recorded their time.
+        assert "not_read" not in sources.values()
+        # Omar's time lives in GitLab: Morgan asked for a correction, a week is missing, and an
+        # issue of theirs has no finance label.
+        omar = db.scalars(select(Person).where(Person.display_name == "Omar Haddad")).one()
+        listed = gitlab_fixes.fixes(db, omar, today)
+        assert {f.kind for f in listed} == {"correction", "missing_time", "label"}
+        assert listed[0].requested_by == "Morgan Lee"
+        by = Actor(user_id=omar.user_id, actor=f"user:{omar.user_id}")
+        for fix in listed:
+            gitlab_fixes.mark_done(db, omar, fix.key, by)
+        db.commit()
+        assert {f.state for f in gitlab_fixes.fixes(db, omar, today)} == {"checking"}
+    # The sandbox makes each change in its GitLab; the next collection confirms them.
+    run_jobs(sandbox_db, sandbox_collect.handlers())
+    with Session(sandbox_db) as db:
+        omar = db.get_one(Person, omar.id)
+        assert gitlab_fixes.fixes(db, omar, today) == []
+        outcomes = db.scalars(select(GitLabFixCheck.outcome)).all()
+        assert outcomes and set(outcomes) == {"confirmed"}
     # Seeding again leaves it as it is.
     assert seed(sandbox_db, NOW) is None
 

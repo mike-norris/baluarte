@@ -1,12 +1,13 @@
 """Collection in the sandbox: the fictional providers, as if the people asked made each change.
 
 A sent request's change is made before reading, so evaluation marks the request done as in a
-live deployment. Nothing leaves the process (docs/SANDBOX.md).
+live deployment. So is each item a person marked *Done in GitLab* (M29.4): the missing week is
+logged, the correction made, the issue labelled. Nothing leaves the process (docs/SANDBOX.md).
 """
 
 from collections.abc import Iterable
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 
 from sqlalchemy import Engine, func, select
 from sqlalchemy.orm import Session
@@ -17,8 +18,11 @@ from baluarte.db.models import (
     ChangeRequestFinding,
     Evaluation,
     Finding,
+    GitLabFixCheck,
     GitLabInstance,
     GitLabProject,
+    GitLabTimeCorrection,
+    PersonIdentity,
 )
 from baluarte.integrations.github.jobs import COLLECT as GITHUB_COLLECT
 from baluarte.integrations.github.jobs import COLLECT_ISSUES as GITHUB_COLLECT_ISSUES
@@ -33,7 +37,7 @@ from baluarte.integrations.gitlab.jobs import (
 from baluarte.jobs import queue
 from baluarte.jobs.handlers import Handler
 from baluarte.jobs.queue import ClaimedJob
-from baluarte.sandbox.providers import FictionalGitHub, FictionalGitLab
+from baluarte.sandbox.providers import FIX_LABEL, FictionalGitHub, FictionalGitLab
 
 # Requests whose change counts as made: sent, and those already marked done.
 SENT = ("sent", "done")
@@ -115,6 +119,39 @@ def _make_gitlab(gitlab: FictionalGitLab, asked: Iterable[Asked]) -> None:
                         group["grace"] = min(group["grace"], 24)
 
 
+def _make_fixes(db: Session, gitlab: FictionalGitLab) -> None:
+    """Make in GitLab what each item marked *Done in GitLab* asked for."""
+    for check in db.scalars(select(GitLabFixCheck).order_by(GitLabFixCheck.id)):
+        username = db.scalar(
+            select(PersonIdentity.username).where(
+                PersonIdentity.person_id == check.person_id,
+                PersonIdentity.instance_id == check.instance_id,
+            )
+        )
+        kind, _, rest = check.fix_key.partition(":")
+        if kind == "missing" and username:
+            gitlab.filled.add((username, date.fromisoformat(rest)))
+        elif kind == "correction" and username:
+            correction = db.get(GitLabTimeCorrection, int(rest))
+            project = db.get(GitLabProject, correction.project_id) if correction else None
+            if correction and project:
+                key = (
+                    username,
+                    project.gitlab_id,
+                    correction.item_kind,
+                    correction.item_iid,
+                    correction.work_date,
+                )
+                gitlab.corrected[key] = correction.minutes
+        elif kind == "label":
+            project_id, _, iid = rest.partition(":issue:")
+            project = db.get(GitLabProject, int(project_id)) if iid else None
+            fictional = gitlab.projects.get(project.gitlab_id) if project else None
+            for issue in fictional.issues if fictional else []:
+                if issue["iid"] == int(iid) and FIX_LABEL not in issue["labels"]:
+                    issue["labels"] = [*issue["labels"], FIX_LABEL]
+
+
 def _make_github(github: FictionalGitHub, asked: Iterable[Asked]) -> None:
     for change in asked:
         if change.provider != "github":
@@ -140,6 +177,7 @@ def providers(db: Session) -> tuple[FictionalGitLab, FictionalGitHub]:
     gitlab, github = FictionalGitLab(when), FictionalGitHub(when)
     asked = asked_changes(db)
     _make_gitlab(gitlab, asked)
+    _make_fixes(db, gitlab)
     _make_github(github, asked)
     return gitlab, github
 

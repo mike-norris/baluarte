@@ -9,7 +9,7 @@ import hashlib
 import json
 import random
 import re
-from collections.abc import Callable
+from collections.abc import Callable, Collection
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, timedelta
 from typing import Any
@@ -77,6 +77,9 @@ class Change:
     pipeline: str = "success"
     failed_tests: int = 0
     deployed: bool = True
+    # Issues it closes; its time follows their treatment in the label map.
+    closes: tuple[int, ...] = ()
+    labels: tuple[str, ...] = ()
 
 
 @dataclass
@@ -112,6 +115,21 @@ GROUPS: list[dict[str, Any]] = [
 ]
 
 
+# Epics, by reference, with their labels. Issues take their epic's treatment unless they carry
+# their own. Flagged: an epic with no finance label, an issue with neither epic nor label, and an
+# issue whose finance labels disagree. infra#61 is Omar's: they label it in GitLab.
+LEDGER = "tidewater/payments&1"
+UPKEEP = "tidewater/platform&3"
+OBSERVABILITY = "tidewater/platform&4"
+EPICS: dict[str, tuple[str, list[str]]] = {
+    LEDGER: ("Real-time ledger", ["feature"]),
+    UPKEEP: ("Keep the platform running", ["maintenance"]),
+    OBSERVABILITY: ("Observability", []),
+}
+# The label a person gives an issue in GitLab when Baluarte asks for one (sandbox only).
+FIX_LABEL = "maintenance"
+
+
 def _issue(
     iid: int,
     title: str,
@@ -121,6 +139,7 @@ def _issue(
     closed_days_ago: float | None = None,
     assignee: str | None = None,
     kind: str = "issue",
+    epic: str | None = None,
 ) -> dict[str, Any]:
     return {
         "iid": iid,
@@ -131,6 +150,7 @@ def _issue(
         "closed_days_ago": closed_days_ago,
         "assignee": assignee,
         "type": kind,
+        "epic": epic,
     }
 
 
@@ -142,18 +162,45 @@ def gitlab_projects() -> list[GitLabProjectData]:
             11,
             changes=[
                 Change(
-                    41, "Rate limit the public API", "dana.kim", ("alex.rivera", "morgan.lee"), 26
+                    41,
+                    "Rate limit the public API",
+                    "dana.kim",
+                    ("alex.rivera", "morgan.lee"),
+                    26,
+                    closes=(203,),
                 ),
                 Change(
-                    42, "Rotate signing keys monthly", "priya.nair", ("alex.rivera", "li.wei"), 19
+                    42,
+                    "Rotate signing keys monthly",
+                    "priya.nair",
+                    ("alex.rivera", "li.wei"),
+                    19,
+                    closes=(204,),
                 ),
                 Change(
-                    43, "Add audit fields to accounts", "jonas.weber", ("morgan.lee", "li.wei"), 12
+                    43,
+                    "Add audit fields to accounts",
+                    "jonas.weber",
+                    ("morgan.lee", "li.wei"),
+                    12,
+                    closes=(202,),
                 ),
                 Change(
-                    44, "Retry webhook deliveries", "dana.kim", ("alex.rivera", "priya.nair"), 6
+                    44,
+                    "Retry webhook deliveries",
+                    "dana.kim",
+                    ("alex.rivera", "priya.nair"),
+                    6,
+                    closes=(203,),
                 ),
-                Change(45, "Cache currency rates", "li.wei", ("dana.kim", "morgan.lee"), 2),
+                Change(
+                    45,
+                    "Cache currency rates",
+                    "li.wei",
+                    ("dana.kim", "morgan.lee"),
+                    2,
+                    labels=("performance", "maintenance"),
+                ),
             ],
             rollback_days_ago=5,
             issues=[
@@ -165,6 +212,7 @@ def gitlab_projects() -> list[GitLabProjectData]:
                     70,
                     55,
                     "alex.rivera",
+                    epic=UPKEEP,
                 ),
                 _issue(
                     202,
@@ -174,6 +222,7 @@ def gitlab_projects() -> list[GitLabProjectData]:
                     40,
                     33,
                     "alex.rivera",
+                    epic=UPKEEP,
                 ),
                 _issue(
                     203,
@@ -184,6 +233,7 @@ def gitlab_projects() -> list[GitLabProjectData]:
                     4,
                     "dana.kim",
                     "incident",
+                    epic=OBSERVABILITY,
                 ),
                 _issue(
                     204,
@@ -193,9 +243,17 @@ def gitlab_projects() -> list[GitLabProjectData]:
                     9,
                     None,
                     "jonas.weber",
+                    epic=UPKEEP,
                 ),
+                # Two finance labels that disagree: flagged until one is removed.
                 _issue(
-                    205, "Improve API docs examples", ["docs"], "sam.patel", 30, None, "sam.patel"
+                    205,
+                    "Improve API docs examples",
+                    ["docs", "feature", "maintenance"],
+                    "sam.patel",
+                    30,
+                    None,
+                    "sam.patel",
                 ),
             ],
         ),
@@ -208,10 +266,29 @@ def gitlab_projects() -> list[GitLabProjectData]:
             token_lifetime_days=400,
             changes=[
                 Change(
-                    17, "Terraform: tighten security groups", "omar.haddad", ("alex.rivera",), 22
+                    17,
+                    "Terraform: tighten security groups",
+                    "omar.haddad",
+                    ("alex.rivera",),
+                    22,
+                    closes=(61,),
                 ),
-                Change(18, "Upgrade Kubernetes node pools", "omar.haddad", ("omar.haddad",), 9),
-                Change(19, "Add backup retention policy", "tomas.silva", ("alex.rivera",), 3),
+                Change(
+                    18,
+                    "Upgrade Kubernetes node pools",
+                    "omar.haddad",
+                    ("omar.haddad",),
+                    9,
+                    closes=(61,),
+                ),
+                Change(
+                    19,
+                    "Add backup retention policy",
+                    "tomas.silva",
+                    ("alex.rivera",),
+                    3,
+                    closes=(62,),
+                ),
             ],
             issues=[
                 _issue(
@@ -226,12 +303,13 @@ def gitlab_projects() -> list[GitLabProjectData]:
                 _issue(
                     62,
                     "Backup restore drill failed for ledger replica",
-                    ["incident", "severity::3"],
+                    ["incident", "severity::3", "bug"],
                     "tomas.silva",
                     16,
                     14,
                     "omar.haddad",
                     "incident",
+                    epic=UPKEEP,
                 ),
             ],
         ),
@@ -255,6 +333,7 @@ def gitlab_projects() -> list[GitLabProjectData]:
                     "grace.otieno",
                     ("li.wei", "morgan.lee"),
                     24,
+                    closes=(302,),
                 ),
                 Change(
                     89,
@@ -264,8 +343,11 @@ def gitlab_projects() -> list[GitLabProjectData]:
                     15,
                     failed_tests=2,
                     pipeline="failed",
+                    closes=(301,),
                 ),
-                Change(90, "Reconcile FX fees nightly", "grace.otieno", ("li.wei",), 8),
+                Change(
+                    90, "Reconcile FX fees nightly", "grace.otieno", ("li.wei",), 8, closes=(301,)
+                ),
                 Change(
                     91,
                     "Fix rounding on partial refunds",
@@ -273,6 +355,7 @@ def gitlab_projects() -> list[GitLabProjectData]:
                     ("grace.otieno", "li.wei"),
                     1,
                     deployed=False,
+                    closes=(302,),
                 ),
             ],
             direct_pushes=(11,),
@@ -285,16 +368,18 @@ def gitlab_projects() -> list[GitLabProjectData]:
                     35,
                     28,
                     "grace.otieno",
+                    epic=LEDGER,
                 ),
                 _issue(
                     302,
                     "Ledger totals off by one cent",
-                    ["incident", "severity::1"],
+                    ["incident", "severity::1", "bug"],
                     "grace.otieno",
                     11,
                     10,
                     "li.wei",
                     "incident",
+                    epic=LEDGER,
                 ),
                 _issue(
                     303,
@@ -317,7 +402,14 @@ def gitlab_projects() -> list[GitLabProjectData]:
             reset_on_push=False,
             changes=[
                 Change(12, "Apple Pay button", "jonas.weber", ("dana.kim",), 17),
-                Change(13, "3-D Secure fallback", "jonas.weber", ("jonas.weber",), 4),
+                Change(
+                    13,
+                    "3-D Secure fallback",
+                    "jonas.weber",
+                    ("jonas.weber",),
+                    4,
+                    labels=("feature",),
+                ),
             ],
         ),
         GitLabProjectData(105, "tidewater/web/storefront", 13, visibility="public"),
@@ -392,25 +484,89 @@ def missing_week(now: datetime) -> date:
     return today - timedelta(days=today.weekday() + 14)
 
 
-def time_logs(projects: dict[int, "GitLabProjectData"], now: datetime) -> list[dict[str, Any]]:
+# (username, project, "issue" or "merge_request", iid, day) -> the minutes a person set in GitLab
+# when asked.
+Corrected = dict[tuple[str, int, str, int, date], int]
+# Logs added in GitLab are numbered from here, so the generated logs keep their IDs.
+ADDED = 90000
+
+
+def time_logs(
+    projects: dict[int, "GitLabProjectData"],
+    now: datetime,
+    filled: Collection[tuple[str, date]] = (),
+    corrected: Corrected | None = None,
+) -> list[dict[str, Any]]:
+    """The engineers' time logs, with the (username, Monday) weeks ``filled`` after Baluarte found
+    them missing and the ``corrected`` logs."""
     start, end = time_window(now)
     gap = missing_week(now)
     off = {day for day, _ in holidays(start, end)}
     logs: list[dict[str, Any]] = []
+    added: list[dict[str, Any]] = []
     day = start
     while day <= end:
         if day.weekday() < 5 and day not in off:
             for username, owned in ENGINEERS.items():
-                if username == "omar.haddad" and gap <= day < gap + timedelta(days=7):
-                    continue
+                missing = username == "omar.haddad" and gap <= day < gap + timedelta(days=7)
                 pick = random.Random(f"{username}:{day.isoformat()}")  # noqa: S311 (fictional data)
-                total = pick.choice((480, 480, 480, 480, 480, 480, 420))
+                # A filled-in week covers the whole schedule.
+                total = 480 if missing else pick.choice((480, 480, 480, 480, 480, 480, 420))
                 first = pick.randrange(150, total - 60, 30)
                 for index, minutes in enumerate((first, total - first)):
                     p = projects[owned[index % len(owned)]]
-                    logs.append(_timelog(p, username, day, minutes, pick, len(logs) + 1))
+                    if not missing:
+                        logs.append(_timelog(p, username, day, minutes, pick, len(logs) + 1))
+                    elif (username, gap) in filled:
+                        added.append(_timelog(p, username, day, minutes, pick, ADDED + len(added)))
         day += timedelta(days=1)
+    logs += added
+    for (username, project, kind, iid, on), minutes in (corrected or {}).items():
+        logs = _correct(logs, projects[project], username, kind, iid, on, minutes)
     return sorted(logs, key=lambda log: (log["spentAt"], log["id"]))
+
+
+def _on(log: dict[str, Any], username: str, project: int, kind: str, iid: int, on: date) -> bool:
+    item = log["issue" if kind == "issue" else "mergeRequest"]
+    return (
+        log["user"]["username"] == username
+        and log["_project"] == project
+        and item is not None
+        and item["iid"] == str(iid)
+        and log["spentAt"].startswith(on.isoformat())
+    )
+
+
+def _labels(titles: list[str]) -> dict[str, Any]:
+    return {"nodes": [{"title": title} for title in titles]}
+
+
+def _work(iid: int, labels: list[str]) -> dict[str, Any]:
+    return {"iid": str(iid), "labels": _labels(labels), "milestone": None}
+
+
+def _correct(
+    logs: list[dict[str, Any]],
+    p: "GitLabProjectData",
+    username: str,
+    kind: str,
+    iid: int,
+    on: date,
+    minutes: int,
+) -> list[dict[str, Any]]:
+    """The logs with the person's time on the item that day set to ``minutes``: the first such log
+    keeps its ID and takes the time; the others go."""
+    mine = [log for log in logs if _on(log, username, p.gitlab_id, kind, iid, on)]
+    kept = [log for log in logs if log not in mine]
+    if minutes == 0:
+        return kept
+    if mine:
+        return [*kept, {**mine[0], "timeSpent": minutes * 60}]
+    pick = random.Random(f"{username}:{on.isoformat()}:{iid}")  # noqa: S311 (fictional data)
+    log = _timelog(p, username, on, minutes, pick, ADDED + 5000 + len(logs))
+    item = _work(iid, [])
+    log["issue"], log["mergeRequest"] = (item, None) if kind == "issue" else (None, item)
+    return [*kept, log]
 
 
 def _timelog(
@@ -421,22 +577,16 @@ def _timelog(
     pick: random.Random,
     number: int,
 ) -> dict[str, Any]:
-    def work(iid: int, labels: list[str]) -> dict[str, Any]:
-        return {
-            "iid": str(iid),
-            "labels": {"nodes": [{"title": label} for label in labels]},
-            "milestone": None,
-        }
-
     issue = None
     merge_request = None
     if p.issues and (not p.changes or pick.random() < 0.5):
         chosen = pick.choice(p.issues)
-        issue = work(chosen["iid"], chosen["labels"])
+        issue = _work(chosen["iid"], chosen["labels"])
     elif p.changes:
-        merge_request = work(pick.choice(p.changes).iid, [])
+        change = pick.choice(p.changes)
+        merge_request = _work(change.iid, list(change.labels))
     else:
-        issue = work(1, [])
+        issue = _work(1, [])
     spent = datetime(day.year, day.month, day.day, 17, 0, tzinfo=UTC)
     return {
         "id": f"gid://gitlab/Timelog/{p.gitlab_id * 100000 + number}",
@@ -458,6 +608,9 @@ class FictionalGitLab:
         self.projects = {p.gitlab_id: p for p in gitlab_projects()}
         self.groups = [dict(group) for group in GROUPS]
         self.unanswered: list[str] = []
+        # What people changed in GitLab when Baluarte asked.
+        self.filled: set[tuple[str, date]] = set()
+        self.corrected: Corrected = {}
         self._logs: list[dict[str, Any]] | None = None
 
     def at(self, days_ago: float) -> str:
@@ -576,6 +729,7 @@ class FictionalGitLab:
             "sha": _sha(f"{p.path}!{c.iid}:head"),
             "merge_commit_sha": _sha(f"{p.path}!{c.iid}:merge"),
             "squash_commit_sha": None,
+            "labels": list(c.labels),
         }
 
     def commits(self, p: GitLabProjectData) -> list[dict[str, Any]]:
@@ -870,7 +1024,7 @@ class FictionalGitLab:
                     }
                 )
             if found[2] == "/closes_issues":
-                return _json([])
+                return _json([self.issue(p, i) for i in p.issues if i["iid"] in change.closes])
             if found[2] == "/pipelines":
                 pipeline = self.pipeline_for(p, _sha(f"{p.path}!{change.iid}:head"))
                 return _json([pipeline] if pipeline else [])
@@ -907,8 +1061,56 @@ class FictionalGitLab:
 
     def _timelogs(self) -> list[dict[str, Any]]:
         if self._logs is None:
-            self._logs = time_logs(self.projects, self.now)
+            self._logs = time_logs(self.projects, self.now, self.filled, self.corrected)
         return self._logs
+
+    def _epic(self, reference: str) -> dict[str, Any]:
+        path, iid = reference.split("&")
+        return {
+            "iid": iid,
+            "title": EPICS[reference][0],
+            "webUrl": f"{GITLAB_URL}/groups/{path}/-/epics/{iid}",
+            "reference": reference,
+            "workItemType": {"name": "Epic"},
+        }
+
+    def work_items(self, path: str, iids: Collection[int]) -> list[dict[str, Any]]:
+        """Issue context: each issue's type, labels and the epic above it."""
+        p = next((p for p in self.projects.values() if p.path == path), None)
+        found = []
+        for data in p.issues if p else []:
+            if data["iid"] not in iids:
+                continue
+            epic = self._epic(data["epic"]) if data["epic"] else None
+            found.append(
+                {
+                    "iid": str(data["iid"]),
+                    "title": data["title"],
+                    "webUrl": f"{GITLAB_URL}/{path}/-/issues/{data['iid']}",
+                    "workItemType": {"name": data["type"].title()},
+                    "widgets": [
+                        {
+                            "type": "HIERARCHY",
+                            "parent": epic,
+                            "ancestors": {"nodes": [epic] if epic else []},
+                        },
+                        {"type": "MILESTONE", "milestone": None},
+                        {"type": "TIME_TRACKING", "timeEstimate": 0},
+                        {"type": "LABELS", "labels": _labels(data["labels"])},
+                        {"type": "ITERATION", "iteration": None},
+                    ],
+                }
+            )
+        return found
+
+    def epics(self, path: str, iids: Collection[int]) -> list[dict[str, Any]]:
+        """The group's epics asked for, with their labels."""
+        found = []
+        for reference, (_, labels) in EPICS.items():
+            epic = self._epic(reference)
+            if reference.startswith(f"{path}&") and int(epic["iid"]) in iids:
+                found.append({**epic, "widgets": [{"type": "LABELS", "labels": _labels(labels)}]})
+        return found
 
     def graphql(self, request: httpx.Request) -> httpx.Response:
         """Security policy and time queries: no policies; time logged by the engineers who log
@@ -942,12 +1144,14 @@ class FictionalGitLab:
                 },
             }
             return _json({"data": {"project": {"timelogs": page}}})
+        iids = {int(i) for i in variables.get("iids") or []}
         if "project(fullPath" in query and "workItems" in query:
-            return _json({"data": {"project": {"workItems": empty}}})
-        if "group(fullPath" in query and "workItems(" in query:
-            return _json({"data": {"group": {"workItems": empty}}})
-        if "group(fullPath" in query and "epics(" in query:
-            return _json({"data": {"group": {"epics": empty}}})
+            nodes = self.work_items(str(variables.get("path")), iids)
+            return _json({"data": {"project": {"workItems": {**empty, "nodes": nodes}}}})
+        if "group(fullPath" in query and ("workItems(" in query or "epics(" in query):
+            name = "workItems" if "workItems(" in query else "epics"
+            nodes = self.epics(str(variables.get("path")), iids)
+            return _json({"data": {"group": {name: {**empty, "nodes": nodes}}}})
         root = "target" if "target:" in query else "group"
         found: dict[str, Any] = {"securityPolicyProject": None}
         for policy_type, name in FIELDS.items():

@@ -129,9 +129,11 @@ def test_personas_sign_in_only_in_the_sandbox(migrated_engine: Engine, sandbox_o
         "alex": ["admin"],
         "morgan": ["manager"],
         "fran": ["finance"],
+        "riley": ["finance"],
         "avery": ["auditor"],
         "sam": ["analyst"],
         "dana": ["analyst"],
+        "omar": ["analyst"],
     }
     # A cross-site form cannot send the header; an unknown persona does not exist.
     refused = api.post("/api/v1/auth/sandbox/sign-in", json={"persona": "fran"})
@@ -154,7 +156,7 @@ def test_personas_sign_in_only_in_the_sandbox(migrated_engine: Engine, sandbox_o
     with Session(migrated_engine) as db:
         logins = db.scalars(select(AuditEvent).where(AuditEvent.action == "auth.login")).all()
     assert [e.details["sandbox_persona"] for e in logins] == ["fran", "sam"]
-    assert len(PERSONAS) == 7
+    assert len(PERSONAS) == 9
 
 
 @pytest.mark.db

@@ -7,7 +7,39 @@ the API or the database schema; the release notes say how to upgrade.
 
 ## [Unreleased]
 
-M29, classification from labels ([ADR-0032](docs/architecture/ADR-0032-classification-from-labels.md)).
+## [0.8.0]
+
+M29, classification from labels
+([ADR-0032](docs/architecture/ADR-0032-classification-from-labels.md),
+[roadmap](docs/ROADMAP.md#m29--classification-from-labels)): finance maps the labels engineering
+already puts on GitLab epics, issues and merge requests to CapEx, OpEx or a mixed share, once.
+- a label map, versioned and citing the capitalization policy, approved by a second finance user,
+  with a preview of what it classifies and flags before approval;
+- classification at the work item: its own mapped label, else its epic's; finance's decisions on
+  an item or epic still win; unlabelled and conflicting work is flagged, never defaulted to OpEx;
+- time booked to work items, not projects;
+- a "Fix in GitLab" list for people whose time lives in GitLab, with *Done in GitLab* and a
+  collection that confirms it.
+
+Upgrade with `helm upgrade … --version 0.8.0`, or with `BALUARTE_VERSION=0.8.0` for Compose.
+
+### Upgrading
+
+- **Back up the database first.** Migrations `0088` to `0091` run in the migration Job (Helm) or
+  the `migrate` service (Compose), as usual. They add tables and columns only: labels on issue
+  and epic context and the label map (`0088`), merge request context and the map version on
+  closed cost lines (`0089`), the "Fix in GitLab"
+  corrections and checks and the `time_check` run kind (`0090`), and merge requests' own labels
+  (`0091`). Nothing existing is rewritten.
+- **Nothing is classified from labels until a label map is approved.** Until then classification
+  is exactly as before. Approving one needs two finance users: one proposes, another approves.
+- **Closed months do not change.** A label map takes effect from an open month; a later label
+  change in a closed month posts as an adjustment at the next close.
+- **New entries and timers name a work item.** A project alone is refused (`project_not_item`) for
+  new time; entries already on a project keep it.
+- **The first collections read more.** Each issue's labels come with its context, and the epics
+  above issues with time and the merge requests with time are read once a day. The GitLab token
+  needs no new scope: every read is a `GET` with `read_api`.
 
 ### Added
 
@@ -16,6 +48,8 @@ M29, classification from labels ([ADR-0032](docs/architecture/ADR-0032-classific
 - Classification from labels: with an approved label map in force, time is classified by its item's own mapped label, else its epic's. Finance's classification of the issue still comes first, and of the epic before the epic's label; with no mapped label anywhere, classification is as before. Conflicting labels leave time pending until finance classifies the item. Time on a merge request with no mapped label of its own follows the issue it closes, read from GitLab with time collection. Costs, the close, the reconciliation and the finance export record the source, the labels and the map version (migration `0089`); a label changed after a close posts as an adjustment. Labor cost lines and *What applies* show which labels classified the time, or why it is pending.
 
 - The "Fix in GitLab" list, for people whose issue time comes from GitLab: time missing from a period not yet submitted, corrections their approver asks for, and items whose time no mapped finance label classifies. *Done in GitLab* collects the projects concerned again at once (a `time_check` run); the item shows *Checking* until that collection confirms the change or reopens it, and every time collection settles what it read. Approvers ask for and withdraw corrections and see what their people still have open (migration `0090`). The list is on My time and in the Inbox; approvers see it on the person's time, with *Ask for a correction in GitLab*, and on Timesheets.
+- A merge request's own labels are read with the issues it closes (`GET /projects/:id/merge_requests/:iid`, migration `0091`), so time recorded in Baluarte on a merge request that closes no issue is classified by its labels instead of staying flagged as not read.
+- Sandbox: two personas, Riley Brooks (financial controller, finance) and Omar Haddad (site reliability engineer whose time lives in GitLab). The fictional GitLab has epics, finance labels and merge requests that close issues. Fran proposes a label map and Riley approves it, with items flagged for finance. Morgan asks Omar for a correction, and *Done in GitLab* is confirmed by the next sandbox collection ([SANDBOX.md](docs/SANDBOX.md#label-map-and-fix-in-gitlab-walk-through-m295)).
 
 ### Changed
 
@@ -1243,7 +1277,8 @@ by default.
   chart, or put Compose behind a TLS reverse proxy as described in docs/DEPLOYMENT.md.
 - The control mapping is guidance for an organization and its auditor, not a certification.
 
-[Unreleased]: https://github.com/mike-norris/baluarte/compare/v0.7.0...HEAD
+[Unreleased]: https://github.com/mike-norris/baluarte/compare/v0.8.0...HEAD
+[0.8.0]: https://github.com/mike-norris/baluarte/compare/v0.7.0...v0.8.0
 [0.7.0]: https://github.com/mike-norris/baluarte/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/mike-norris/baluarte/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/mike-norris/baluarte/compare/v0.4.0...v0.5.0

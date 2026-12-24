@@ -4,13 +4,13 @@ from typing import Any
 
 import pytest
 import test_policy_changes
-from sqlalchemy import Engine, select
+from sqlalchemy import Engine
 from sqlalchemy.orm import Session
 from test_sandbox_seed import NOW, sandbox_db
 
 from baluarte import workitems, workspaces
 from baluarte.auth.roles import Role
-from baluarte.db.models import GitLabProject, IssueContext, Observation, Workspace
+from baluarte.db.models import Workspace
 from baluarte.sandbox.seed import seed
 from baluarte.timecapture import records
 
@@ -42,7 +42,7 @@ def test_issues_are_found_by_their_words_or_reference(seeded: Engine) -> None:
         "title": "Change request: rotate database credentials",
         "container": "tidewater/platform/api",
         "state": "opened",
-        "type": None,
+        "type": "Issue",  # from the issue's context, read with its time
     }
     # A reference typed in full comes first, and a partial one still finds it.
     exact = search(seeded, q="tidewater/platform/api#204")
@@ -67,46 +67,20 @@ def test_kinds_limit_the_search_and_each_reference_resolves(seeded: Engine) -> N
 
 
 def test_epics_come_from_issues_ancestors_as_group_references(seeded: Engine) -> None:
-    with Session(seeded) as db:
-        project = db.scalars(
-            select(GitLabProject).where(
-                GitLabProject.path_with_namespace == "tidewater/platform/api"
-            )
-        ).one()
-        observation = db.scalars(
-            select(Observation.id).where(Observation.instance_id == project.instance_id).limit(1)
-        ).one()
-        db.add(
-            IssueContext(
-                project_id=project.id,
-                issue_iid=204,
-                instance_id=project.instance_id,
-                work_item_type="Issue",
-                title="Change request: rotate database credentials",
-                top_type="Epic",
-                top_reference="tidewater#7",
-                top_title="Payments revamp",
-                iteration_status="ok",
-                observation_id=observation,
-            )
-        )
-        db.commit()
-
-    epics = search(seeded, q="revamp")
+    # The sandbox's issues sit under epics, read with the issues' time.
+    epics = search(seeded, q="keep the platform")
     assert epics == [
         {
             "kind": "epic",
-            "reference": "tidewater&7",
-            "title": "Payments revamp",
-            "container": "tidewater",
+            "reference": "tidewater/platform&3",
+            "title": "Keep the platform running",
+            "container": "tidewater/platform",
             "state": None,
             "type": "Epic",
         }
     ]
-    # The issue's type, once read, comes with it.
-    assert search(seeded, q="rotate database")[0]["type"] == "Issue"
     with Session(seeded) as db:
-        assert records.resolve(db, "tidewater&7").kind == "epic"
+        assert records.resolve(db, "tidewater/platform&3").kind == "epic"
 
 
 def test_another_workspace_finds_nothing_and_reading_needs_inventory(seeded: Engine) -> None:

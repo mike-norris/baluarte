@@ -6,7 +6,7 @@ This page records where Baluarte stands against that goal, the constraints that 
 
 ## Where Baluarte stands
 
-Released as v0.7.0, which delivers milestones M11 to M28: M27 built Baluarte for the compliance officer, with the organization's own controls, baselines in plain language, changes to request, evidence snapshots and page capture; M28 asks each control's accountable person to review it on a fixed schedule. Everything below works today in one deployment, with **several workspaces**, each with **several GitLab and GitHub.com connections**. A sandbox shows all of it on fictional data ([SANDBOX.md](SANDBOX.md)).
+Released as v0.8.0, which delivers milestones M11 to M29: M27 built Baluarte for the compliance officer, with the organization's own controls, baselines in plain language, changes to request, evidence snapshots and page capture; M28 asks each control's accountable person to review it on a fixed schedule; M29 classifies time from the labels engineering already puts on GitLab work. Everything below works today in one deployment, with **several workspaces**, each with **several GitLab and GitHub.com connections**. A sandbox shows all of it on fictional data ([SANDBOX.md](SANDBOX.md)).
 
 | Area | Works today | Partial | Missing |
 |---|---|---|---|
@@ -60,7 +60,7 @@ Made to keep the work moving; each is revisited in the milestone that depends on
 | M8 Consistency | Label taxonomy, drift, applied label plans ([ADR-0009](architecture/ADR-0009-label-writes.md)) |
 | M9 Manager space | Manager role, results by group or tag, trends, time tracking, tags ([ADR-0010](architecture/ADR-0010-time-tracking-personal-data.md)) |
 | M10 Notifications | Email and chat webhook, once each, off by default ([NOTIFICATIONS.md](NOTIFICATIONS.md)) |
-| Releases | v0.1.0 and v0.1.1; v0.2.0 (M11 to M20); v0.3.0 (M21 to M24); v0.4.0 (M25 and M26); v0.5.0 (M26 page by page, icons and phones); v0.6.0 (M27, the compliance officer's platform); v0.7.0 (M28, control reviews) |
+| Releases | v0.1.0 and v0.1.1; v0.2.0 (M11 to M20); v0.3.0 (M21 to M24); v0.4.0 (M25 and M26); v0.5.0 (M26 page by page, icons and phones); v0.6.0 (M27, the compliance officer's platform); v0.7.0 (M28, control reviews); v0.8.0 (M29, classification from labels) |
 
 ## Next
 
@@ -323,7 +323,7 @@ Acceptance: in the sandbox, the compliance officer links an accountable person t
 
 ### M29 — Classification from labels
 
-Decided 2026-12-22 ([ADR-0032](architecture/ADR-0032-classification-from-labels.md)). Engineering already records whether work is capital or operating expense, as labels on its epics, issues, tasks and stories in GitLab. This milestone lets finance map those labels once, instead of classifying each item again, and books time to work items rather than projects. It is the next release (v0.8.0).
+Decided 2026-12-22 ([ADR-0032](architecture/ADR-0032-classification-from-labels.md)). Engineering already records whether work is capital or operating expense, as labels on its epics, issues, tasks and stories in GitLab. This milestone lets finance map those labels once, instead of classifying each item again, and books time to work items rather than projects. Done, released as v0.8.0.
 
 - A label map: finance says which of the organization's labels mean CapEx, OpEx or a mixed share; versioned, citing the capitalization policy, approved by a second finance user.
 - Classification at the work item: an item's mapped label, else its epic's; every epic needs one; unlabelled and conflicting work is flagged for finance, never defaulted to OpEx.

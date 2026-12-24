@@ -308,7 +308,19 @@ def seed_people_and_money(engine: Engine, acting: Acting, gitlab_id: int, now: d
     workforce.submit_weeks(acting, engine, people, now)
     money.finance(acting, people)
     money.close_with_adjustment(acting, people)
+    money.label_map(acting, people)
+    workforce.ask_for_correction(acting, engine, people)
     money.portfolio(acting, people, gitlab_id, now)
+    # Time recorded in Baluarte on merge requests and issues needs their context from GitLab: one
+    # more time collection, run with the seed's last jobs.
+    with Session(engine) as db:
+        queue.enqueue(
+            db,
+            COLLECT_TIME,
+            f"sandbox-seed:{COLLECT_TIME}:after-people",
+            connections.payload_for(gitlab_id),
+        )
+        db.commit()
 
 
 def seed(engine: Engine, now: datetime) -> Seeded | None:

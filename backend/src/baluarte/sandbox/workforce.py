@@ -1,25 +1,28 @@
 """The sandbox's people and their time (docs/SANDBOX.md).
 
 Time comes from both sources a deployment can use: Baluarte entries and GitLab logs read from the
-fictional GitLab. The engineers are never offered on the sign-in page, so the seed submits their
-timesheets through the service under their own accounts. A period change is never retroactive,
-so timesheets stay weekly.
+fictional GitLab. Of the engineers, only Omar is offered on the sign-in page, so the seed submits
+their timesheets through the service under their own accounts. A period change is never
+retroactive, so timesheets stay weekly.
 """
 
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
 from typing import Any
+from zoneinfo import ZoneInfo
 
-from sqlalchemy import Engine
+from sqlalchemy import Engine, select
 from sqlalchemy.orm import Session
 
 from baluarte.auth.sessions import upsert_user
-from baluarte.db.models import Person
+from baluarte.db.models import GitLabProject, Person, TimeEntry
 from baluarte.policy.changes import Actor
 from baluarte.sandbox.acting import Acting
 from baluarte.sandbox.personas import ISSUER
 from baluarte.sandbox.providers import ENGINEERS, USERS, holidays, missing_week, time_window
 from baluarte.timecapture import timesheets
+
+TIME_ZONE = "America/New_York"
 
 
 @dataclass(frozen=True)
@@ -36,12 +39,13 @@ PEOPLE: tuple[Someone, ...] = (
     Someone("Alex Rivera", "alex.rivera", "alex", "ENG", "PLT", records_time=False),
     Someone("Morgan Lee", "morgan.lee", "morgan", "ENG", "PAY", records_time=False),
     Someone("Fran Okafor", None, "fran", "OPS", None, records_time=False),
+    Someone("Riley Brooks", None, "riley", "OPS", None, records_time=False),
     Someone("Dana Kim", "dana.kim", "dana", "ENG", "PAY"),
     Someone("Sam Patel", "sam.patel", "sam", "ENG", "PLT"),
     Someone("Priya Nair", "priya.nair", None, "ENG", "PLT"),
     Someone("Jonas Weber", "jonas.weber", None, "ENG", "PAY"),
     Someone("Li Wei", "li.wei", None, "ENG", "PAY"),
-    Someone("Omar Haddad", "omar.haddad", None, "ENG", "PLT"),
+    Someone("Omar Haddad", "omar.haddad", "omar", "ENG", "PLT"),
     Someone("Grace Otieno", "grace.otieno", None, "ENG", "PAY"),
     Someone("Tomas Silva", "tomas.silva", None, "ENG", "PAY"),
 )
@@ -113,7 +117,7 @@ def organize(acting: Acting, gitlab: int, now: datetime) -> Workforce:
         person = alex.call(
             "POST",
             "/people",
-            {"display_name": someone.name, "time_zone": "America/New_York", "user_id": user_id},
+            {"display_name": someone.name, "time_zone": TIME_ZONE, "user_id": user_id},
         )
         person_id = person["id"]
         result.people[someone.name] = person_id
@@ -212,12 +216,19 @@ def _rejected_day(workforce: Workforce) -> date:
     return monday + timedelta(days=7 * 4 + 3)
 
 
-def _engineer_users(engine: Engine, workforce: Workforce) -> dict[str, Actor]:
-    """Accounts for the engineers, as if each had signed in; linked to their people."""
+def _engineer_users(
+    engine: Engine, workforce: Workforce, personas: dict[str, int]
+) -> dict[str, Actor]:
+    """Accounts for the engineers, as if each had signed in; linked to their people. A persona
+    keeps the account it signs in with."""
     found = {}
     with Session(engine) as db:
         for someone in PEOPLE:
             if someone.username not in ENGINEERS:
+                continue
+            if someone.persona:
+                user_id = personas[someone.persona]
+                found[someone.name] = Actor(user_id=user_id, actor=f"user:{user_id}")
                 continue
             user = upsert_user(
                 db,
@@ -238,7 +249,7 @@ def submit_weeks(acting: Acting, engine: Engine, workforce: Workforce, now: date
     start, _ = workforce.window
     weeks = _weeks(start, now.date())
     gap = missing_week(now)
-    engineers = _engineer_users(engine, workforce)
+    engineers = _engineer_users(engine, workforce, acting.user_ids)
     submitted: list[tuple[str, date, int]] = []
     for monday in weeks:
         for persona in ("dana", "sam"):
@@ -276,3 +287,40 @@ def submit_weeks(acting: Acting, engine: Engine, workforce: Workforce, now: date
         "POST", f"/time-capture/timesheets/{sheet['current']['id']}/approve", {"reason": None}
     )
     workforce.dana_weeks[rejected_week] = sheet["current"]["id"]
+
+
+def ask_for_correction(acting: Acting, engine: Engine, workforce: Workforce) -> None:
+    """Morgan asks Omar to log an hour more on their latest issue in GitLab."""
+    zone = ZoneInfo(TIME_ZONE)
+    with Session(engine) as db:
+        latest = db.scalars(
+            select(TimeEntry)
+            .join(GitLabProject, GitLabProject.id == TimeEntry.project_id)
+            .where(TimeEntry.username == "omar.haddad", TimeEntry.issue_iid.is_not(None))
+            .order_by(TimeEntry.spent_at.desc())
+        ).first()
+        if latest is None:
+            return
+        path = db.get_one(GitLabProject, latest.project_id).path_with_namespace
+        day = latest.spent_at.astimezone(zone).date()
+        shown = sum(
+            entry.seconds
+            for entry in db.scalars(
+                select(TimeEntry).where(
+                    TimeEntry.username == "omar.haddad",
+                    TimeEntry.project_id == latest.project_id,
+                    TimeEntry.issue_iid == latest.issue_iid,
+                )
+            )
+            if entry.spent_at.astimezone(zone).date() == day
+        )
+    acting.as_("morgan").call(
+        "POST",
+        f"/time-capture/gitlab-corrections?person_id={workforce.people['Omar Haddad']}",
+        {
+            "reference": f"{path}#{latest.issue_iid}",
+            "work_date": day.isoformat(),
+            "minutes": shown // 60 + 60,
+            "note": "The restore drill ran an hour past what GitLab shows",
+        },
+    )

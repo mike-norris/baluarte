@@ -4375,7 +4375,8 @@ class IssueContext(Base):
 
 class MergeRequestContext(Base):
     """A merge request with logged time, as last read (M29.2, ADR-0032): the issues of its own
-    project it closes, so its time can follow them when it has no label of its own."""
+    project it closes, so its time can follow them when it has no label of its own, and its own
+    labels (M29.5; NULL until read)."""
 
     __tablename__ = "merge_request_context"
     __table_args__ = (Index("ix_merge_request_context_instance", "instance_id"),)
@@ -4386,6 +4387,7 @@ class MergeRequestContext(Base):
     closes_issue_iids: Mapped[list[int]] = mapped_column(
         ARRAY(BigInteger), server_default=text("'{}'::bigint[]")
     )
+    labels: Mapped[list[str] | None] = mapped_column(ARRAY(Text))
     observation_id: Mapped[int] = mapped_column(ForeignKey("observation.id"))
     read_at: Mapped[datetime] = utc_now()
 

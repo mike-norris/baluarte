@@ -11,7 +11,7 @@ Missing time and label items are computed, never stored; only corrections and ch
 """
 
 from collections import defaultdict
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, time, timedelta
 from typing import Literal
@@ -596,10 +596,16 @@ def mark_done(db: Session, person: Person, key: str, by: Actor) -> list[GitLabFi
     return made
 
 
-def settle(engine: Engine, instance_id: int, run_id: int, read: Iterable[int]) -> int:
-    """Settle what a time collection of the connection read: confirm the corrections GitLab now
-    shows, and confirm or reopen the checks marked before the run started whose projects it
-    read. Returns how many were settled."""
+def _covers(check: GitLabFixCheck, read: Mapping[int, datetime]) -> bool:
+    """Whether a collection read every project of the check from its first day."""
+    since = datetime.combine(check.read_from, time.min, UTC)
+    return all(p in read and read[p] <= since for p in check.project_ids)
+
+
+def settle(engine: Engine, instance_id: int, run_id: int, read: Mapping[int, datetime]) -> int:
+    """Settle what a time collection of the connection read (project -> read from): confirm the
+    corrections GitLab now shows, and confirm or reopen the checks marked before the run started
+    that it covers. Returns how many were settled."""
     read_ids = set(read)
     if not read_ids:
         return 0
@@ -620,7 +626,7 @@ def settle(engine: Engine, instance_id: int, run_id: int, read: Iterable[int]) -
                 )
                 .with_for_update(skip_locked=True)
             )
-            if set(c.project_ids) <= read_ids
+            if _covers(c, read)
         ]
         corrections = list(
             db.scalars(
