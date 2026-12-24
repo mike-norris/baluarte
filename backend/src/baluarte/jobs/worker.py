@@ -23,6 +23,7 @@ from sqlalchemy import Engine, create_engine, text
 from sqlalchemy.exc import OperationalError, ProgrammingError, SQLAlchemyError
 from sqlalchemy.orm import Session
 
+from baluarte.checkin import CheckInSchedule
 from baluarte.compliance.retention import RetentionSchedule
 from baluarte.compliance.shipping import ShippingSchedule
 from baluarte.config import ConfigurationError, database_url
@@ -236,6 +237,7 @@ def main(argv: list[str] | None = None) -> int:
             ShippingSchedule(engine),
             NotificationSchedule(engine),
             RelaySchedule(engine),
+            CheckInSchedule(engine),
         )
     worker = Worker(
         engine,
