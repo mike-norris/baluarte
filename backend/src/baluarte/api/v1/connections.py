@@ -47,6 +47,7 @@ from baluarte.integrations.gitlab.freshness import (
 from baluarte.integrations.gitlab.jobs import collection_kinds
 from baluarte.integrations.gitlab.settings import GitLabSettings
 from baluarte.jobs import queue
+from baluarte.policy.evaluation.runner import request_connection_evaluation
 from baluarte.settings import ConfigurationError
 from baluarte.workspaces import configured_settings
 
@@ -92,6 +93,8 @@ class ConnectionOut(BaseModel):
     timeout_seconds: float
     sync_interval_minutes: int
     allow_private_network: bool
+    # Bitbucket only: an administrator acknowledged the workspace is on a paid plan.
+    paid_plan: bool = False
     # How the connection authenticates: ``token``, or for GitHub ``app`` (an App installation).
     auth_kind: Literal["token", "app"] = "token"
     app_id: int | None = None
@@ -136,6 +139,7 @@ def _out(db: Session, row: GitLabInstance, primary: GitLabSettings | None) -> Co
         timeout_seconds=timeout,
         sync_interval_minutes=interval,
         allow_private_network=row.allow_private_network,
+        paid_plan=row.paid_plan,
         auth_kind=row.auth_kind,  # type: ignore[arg-type]
         app_id=row.app_id,
         installation_id=row.installation_id,
@@ -212,6 +216,8 @@ class ConnectionUpdate(BaseModel):
     sync_interval_minutes: int | None = None
     allow_private_network: bool | None = None
     paused: bool | None = None
+    # Bitbucket only: acknowledge (or withdraw) that the workspace is on a paid plan.
+    paid_plan: bool | None = None
 
 
 _ERRORS: dict[int | str, dict[str, Any]] = {
@@ -522,6 +528,10 @@ def change_connection(
     principal: Annotated[Principal, Depends(require(Permission.SETTINGS_MANAGE))],
     db: Annotated[Session, Depends(database)],
 ) -> ConnectionOut:
+    before = db.get(GitLabInstance, connection_id)
+    plan_changed = (
+        body.paid_plan is not None and before is not None and before.paid_plan != body.paid_plan
+    )
     try:
         row = connections.change(
             db,
@@ -533,10 +543,14 @@ def change_connection(
             timeout_seconds=body.timeout_seconds,
             sync_interval_minutes=body.sync_interval_minutes,
             allow_private_network=body.allow_private_network,
+            paid_plan=body.paid_plan,
             paused=body.paused,
         )
     except (ConnectionRefused, ConnectionConflict, LookupError) as exc:
         raise _refused(exc) from exc
+    if plan_changed:
+        # The approval rule is judged differently on a paid plan: judge it again now.
+        request_connection_evaluation(db, "connection_plan", connection_id)
     db.commit()
     return _out(db, row, configured_settings())
 

@@ -165,6 +165,10 @@ class ProjectFacts:
     # never read): the repository's default-branch settings and the organization.
     provider: str = "gitlab"
     github: Mapping[str, ProjectObservation | None] = field(default_factory=dict)
+    # Bitbucket: the repository's observations by source, and whether an administrator
+    # acknowledged the workspace is on a paid plan (Free is assumed).
+    bitbucket: Mapping[str, ProjectObservation | None] = field(default_factory=dict)
+    paid_plan: bool = False
 
 
 @dataclass(frozen=True)

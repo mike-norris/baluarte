@@ -205,9 +205,10 @@ def test_unreported_or_unreadable_settings_are_unknown(
 
 
 def test_rule_types_declare_their_providers() -> None:
-    assert providers_of("gitlab.project.visibility") == ("gitlab", "github")
-    assert providers_of("gitlab.branch.default_protected") == ("gitlab", "github")
-    assert providers_of("gitlab.project.privileged_members") == ("gitlab",)
+    assert providers_of("gitlab.project.visibility") == ("gitlab", "github", "bitbucket")
+    assert providers_of("gitlab.branch.default_protected") == ("gitlab", "github", "bitbucket")
+    assert providers_of("gitlab.project.privileged_members") == ("gitlab", "bitbucket")
+    assert providers_of("gitlab.group.two_factor_required") == ("gitlab", "github")
     assert providers_of("gitlab.security_policy.approval") == ("gitlab",)
 
 

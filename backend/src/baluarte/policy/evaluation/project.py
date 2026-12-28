@@ -22,6 +22,8 @@ from baluarte.db.models import (
     Policy,
 )
 from baluarte.evidence.observations import latest
+from baluarte.integrations.bitbucket.settings import BRANCH_SOURCE as BITBUCKET_BRANCH_SOURCE
+from baluarte.integrations.bitbucket.settings import MEMBERS_SOURCE as BITBUCKET_MEMBERS_SOURCE
 from baluarte.integrations.github.branches import BRANCH_SOURCE as GITHUB_BRANCH_SOURCE
 from baluarte.integrations.github.discovery import ORG_SOURCE as GITHUB_ORG_SOURCE
 from baluarte.integrations.github.repositories import SECURITY_SOURCE as GITHUB_SECURITY_SOURCE
@@ -40,6 +42,8 @@ from baluarte.integrations.gitlab.security_policies import PROJECT_SOURCE as SEC
 from baluarte.integrations.gitlab.settings import GitLabSettings
 from baluarte.policy.assignments import Resolution
 from baluarte.policy.evaluation.access import ACCESS_EVALUATORS, ACCESS_SOURCES
+from baluarte.policy.evaluation.bitbucket import EVALUATORS as BITBUCKET_EVALUATORS
+from baluarte.policy.evaluation.bitbucket import UNSUPPORTED as BITBUCKET_UNSUPPORTED
 from baluarte.policy.evaluation.changes import (
     CHANGE_EVALUATORS,
     CHANGE_RULE_TYPES,
@@ -112,10 +116,16 @@ PROVIDER_EVALUATORS: Mapping[str, Mapping[str, RuleEvaluator]] = {
         **_GITHUB,
     },
     "bitbucket": {
-        rule_type: not_on(evaluator, "Bitbucket")
-        for rule_type, evaluator in {**EVALUATORS, **_GITHUB}.items()
+        **{
+            rule_type: not_on(evaluator, "Bitbucket")
+            for rule_type, evaluator in {**EVALUATORS, **_GITHUB}.items()
+        },
+        **{e.rule_type: e for e in (*BITBUCKET_EVALUATORS, *BITBUCKET_UNSUPPORTED)},
     },
 }
+
+
+BITBUCKET_SOURCES = (BITBUCKET_BRANCH_SOURCE, BITBUCKET_MEMBERS_SOURCE)
 
 
 def providers_of(rule_type: str) -> tuple[str, ...]:
@@ -123,6 +133,8 @@ def providers_of(rule_type: str) -> tuple[str, ...]:
     found = ["gitlab"] if rule_type in EVALUATORS else []
     if rule_type in _GITHUB:
         found.append("github")
+    if any(evaluator.rule_type == rule_type for evaluator in BITBUCKET_EVALUATORS):
+        found.append("bitbucket")
     return tuple(found)
 
 
@@ -362,6 +374,16 @@ def project_context(
     )
     if provider == "github":
         facts = replace(facts, provider=provider, github=github_observations(db, project))
+    elif provider == "bitbucket":
+        connection = db.get(GitLabInstance, project.instance_id)
+        facts = replace(
+            facts,
+            provider=provider,
+            bitbucket={
+                source: project_observation(db, project, source) for source in BITBUCKET_SOURCES
+            },
+            paid_plan=connection is not None and connection.paid_plan,
+        )
     if changes:
         facts = replace(facts, changes=change_history(db, project, evaluated_at))
     if labels:

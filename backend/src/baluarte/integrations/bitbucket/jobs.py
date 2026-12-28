@@ -22,6 +22,7 @@ from baluarte.evidence.observations import Provenance
 from baluarte.integrations.bitbucket.capabilities import detect
 from baluarte.integrations.bitbucket.client import BitbucketClient, workspace_of
 from baluarte.integrations.bitbucket.discovery import discover_workspace
+from baluarte.integrations.bitbucket.settings import read_settings, unread
 from baluarte.integrations.gitlab.capabilities import observe_snapshot, record_snapshot
 from baluarte.integrations.gitlab.client import GitLabError
 from baluarte.integrations.gitlab.jobs import BITBUCKET_COLLECT as COLLECT
@@ -84,9 +85,9 @@ def make_collect(transport: httpx.BaseTransport | None = None) -> Handler:
             groups_run = start_run(engine, url, "groups", job)
             projects_run = start_run(engine, url, "projects", job)
             try:
-                result = discover_workspace(
-                    client, engine, connection, Provenance(projects_run, job.id)
-                )
+                provenance = Provenance(projects_run, job.id)
+                result = discover_workspace(client, engine, connection, provenance)
+                settings = read_settings(client, engine, connection, provenance)
             except GitLabError as error:
                 message = f"Bitbucket discovery failed: {error}"
                 finish_run(engine, groups_run, "failed", error=message)
@@ -105,14 +106,24 @@ def make_collect(transport: httpx.BaseTransport | None = None) -> Handler:
             counts={"workspace": workspace, "projects": result.projects},
         )
         repos = result.repositories
-        unconfirmed = repos.reconciled["unchanged"]
+        problems = []
+        if repos.reconciled["unchanged"]:
+            problems.append(f"{repos.reconciled['unchanged']} repositories could not be confirmed")
+        for part, what in (("branches", "branch restrictions"), ("permissions", "permissions")):
+            if missed := unread(settings[part]):
+                problems.append(f"the {what} of {missed} repositories were not read")
         finish_run(
             engine,
             projects_run,
-            "partial" if unconfirmed else "succeeded",
+            "partial" if problems else "succeeded",
             seen=repos.seen,
-            counts={**repos.reconciled, "listed": dict(repos.listed), "members": result.members},
-            error=f"{unconfirmed} repositories could not be confirmed" if unconfirmed else None,
+            counts={
+                **repos.reconciled,
+                "listed": dict(repos.listed),
+                "members": result.members,
+                **settings,
+            },
+            error="; ".join(problems) or None,
         )
         # The repositories are new evidence: evaluate, once per run.
         with Session(engine) as db:

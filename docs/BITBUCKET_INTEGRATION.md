@@ -9,8 +9,8 @@ Bitbucket Cloud is Baluarte's third provider, read and judge only, with the Free
 | --- | --- |
 | M31.1 Recordings and capability matrix | Done |
 | M31.2 Adapter and connection | Done. See [As built (M31.2)](#as-built-m312) |
-| M31.3 Settings rules | Next |
-| M31.4 Change evidence | Planned |
+| M31.3 Settings rules | Done. See [As built (M31.3)](#as-built-m313) |
+| M31.4 Change evidence | Next |
 | M31.5 Webhooks, sandbox, release v0.10.0 | Planned |
 
 ## Authentication
@@ -96,10 +96,35 @@ with the account's e-mail address over HTTP Basic authentication. A token expire
   recording, and collects the recorded workspace into a database. Every request must be a GET the
   recording holds.
 
+## As built (M31.3)
+
+- **Settings collection.** The `projects` run also reads, for each active repository:
+  - the branch restrictions that apply to its main branch, by glob pattern or, through the
+    effective branching model, by branch type. Users and groups exempted from a restriction are
+    left out of the evidence (source `GET /repositories/:ws/:repo/branch-restrictions`);
+  - who holds `admin`, `write` or `read` on it, from one workspace-wide listing (source
+    `GET /workspaces/:ws/permissions/repositories`).
+  A repository whose settings could not be read is never judged protected or unprotected; the run
+  is `partial` and says how many were not read.
+- **Plan.** Bitbucket does not report a workspace's plan, so Baluarte assumes Free. An
+  administrator acknowledges a paid plan on the Connections page, or with
+  `PATCH /api/v1/connections/:id` and `{"paid_plan": true}`. The change is audited and queues an
+  evaluation of the connection (migration `0095`).
+- **Rules.**
+
+  | Rule type | On Bitbucket |
+  | --- | --- |
+  | `gitlab.project.visibility` | The repository's `is_private`, as `private` or `public` |
+  | `gitlab.branch.default_protected` | Protected when a push, merge, force-push or deletion restriction applies to the main branch. Enforced on every plan |
+  | `gitlab.project.merge_request_approvals` | `unsupported` on Free: merge checks only warn. On an acknowledged paid plan, the required approvals count only when *Prevent a merge with unresolved merge checks* is on; `reset_approvals_on_push` needs *Reset approvals when the source branch is modified*. `forbid_author_approval`, `forbid_committer_approval` and `forbid_override` have no equivalent, so they are `unsupported` |
+  | `gitlab.project.privileged_members` | Members with the repository `admin` permission. `forbid_inactive_accounts` is `unsupported`: account state is not reported |
+  | `gitlab.group.two_factor_required` | `unsupported`: two-step verification is not reported, and only enterprise plans can require it |
+  | Every other rule type | `unsupported` with a reason naming Bitbucket; the change rules come in M31.4 |
+
+  Every pass and fail cites the observation it was judged from.
+
 ## Open questions
 
-- Which plan a workspace is on: the API does not say, and M31.3 needs it to report approval
-  counts on Free as `unsupported`.
 - How Bitbucket signs webhook deliveries, confirmed against a live delivery (M31.5).
 - Pipelines runs, steps and deployments, recorded once Pipelines is on in the test workspace.
 

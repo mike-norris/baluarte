@@ -32,6 +32,11 @@ from baluarte.db.models import (
     PolicyException,
 )
 from baluarte.evidence.observations import verify
+from baluarte.integrations.bitbucket.discovery import (
+    REPOSITORY_SOURCES as BITBUCKET_REPOSITORY_SOURCES,
+)
+from baluarte.integrations.bitbucket.settings import BRANCH_SOURCE as BITBUCKET_BRANCH_SOURCE
+from baluarte.integrations.bitbucket.settings import MEMBERS_SOURCE as BITBUCKET_MEMBERS_SOURCE
 from baluarte.integrations.github.branches import BRANCH_SOURCE as GITHUB_BRANCH_SOURCE
 from baluarte.integrations.github.discovery import ORG_SOURCE as GITHUB_ORG_SOURCE
 from baluarte.integrations.github.discovery import REPOSITORY_SOURCES as GITHUB_REPOSITORY_SOURCES
@@ -48,6 +53,7 @@ from baluarte.policy.assignments import Resolution
 from baluarte.policy.evaluation import changes as change_rules
 from baluarte.policy.evaluation import labels as label_rules
 from baluarte.policy.evaluation.access import ACCESS_SOURCES
+from baluarte.policy.evaluation.bitbucket import VISIBILITY_SOURCE as BITBUCKET_VISIBILITY_SOURCE
 from baluarte.policy.evaluation.deployments import value_of as triggerer_value
 from baluarte.policy.evaluation.engine import ChangeEntry
 from baluarte.policy.evaluation.github import VISIBILITY_SOURCE as GITHUB_VISIBILITY_SOURCE
@@ -107,6 +113,10 @@ EVIDENCE: Mapping[str, Evidence] = {
     GITHUB_SECURITY_SOURCE: Evidence((GITHUB_SECURITY_SOURCE,), _whole),
     GITHUB_BRANCH_SOURCE: Evidence((GITHUB_BRANCH_SOURCE,), _whole),
     GITHUB_ORG_SOURCE: Evidence((GITHUB_ORG_SOURCE,), _whole, target="organization"),
+    # Bitbucket: the repository as listed, its branch restrictions, its permissions.
+    BITBUCKET_VISIBILITY_SOURCE: Evidence(BITBUCKET_REPOSITORY_SOURCES, _visibility),
+    BITBUCKET_BRANCH_SOURCE: Evidence((BITBUCKET_BRANCH_SOURCE,), _whole),
+    BITBUCKET_MEMBERS_SOURCE: Evidence((BITBUCKET_MEMBERS_SOURCE,), _whole),
     # The pipeline-triggerer approval setting, one part of the release protections; the
     # observation is "partial" when another part was not read.
     RELEASE_PROTECTION_SOURCE: Evidence(

@@ -13,7 +13,7 @@ from sqlalchemy import Engine, select
 from sqlalchemy.orm import Session
 from test_connections import client_as
 from test_connections import environment as environment  # the fixture
-from test_github_rules import BASELINE, outcomes
+from test_github_rules import outcomes
 
 from baluarte.auth.roles import Role
 from baluarte.configuration.crypto import load_secret_box
@@ -21,6 +21,7 @@ from baluarte.configuration.store import read_secret_value
 from baluarte.connections import payload_for, token_name
 from baluarte.db.models import (
     AuditEvent,
+    CollectionJob,
     CollectionRun,
     GitLabGroup,
     GitLabInstance,
@@ -36,6 +37,7 @@ from baluarte.integrations.bitbucket.client import (
     workspace_of,
 )
 from baluarte.integrations.bitbucket.jobs import COLLECT, make_collect
+from baluarte.integrations.bitbucket.settings import read_branch
 from baluarte.integrations.gitlab.client import NotFound, RateLimited, Unauthorized
 from baluarte.jobs.queue import enqueue
 from baluarte.jobs.worker import Worker
@@ -168,6 +170,55 @@ def test_capabilities_as_recorded_on_the_free_plan() -> None:
     assert snapshot.token_user is not None and snapshot.token_user.is_admin is False
 
 
+def test_branch_restrictions_apply_by_pattern_or_branch_type() -> None:
+    def restriction(kind: str, value: int | None = None, **match: str) -> dict[str, Any]:
+        return {"kind": kind, "value": value, "branch_match_kind": "glob", **match}
+
+    body = {
+        "values": [
+            restriction("push", pattern="main"),
+            restriction("force", pattern="release/*"),
+            restriction("require_approvals_to_merge", 2, pattern="ma*"),
+            restriction("enforce_merge_checks", pattern="*"),
+            {
+                "kind": "delete",
+                "branch_match_kind": "branching_model",
+                "branch_type": "production",
+            },
+        ]
+    }
+    model = {"production": {"branch": {"name": "main"}}, "development": {"name": "dev"}}
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        if request.url.path.endswith("/effective-branching-model"):
+            return httpx.Response(200, json=model)
+        return httpx.Response(200, json=body)
+
+    with _client(httpx.MockTransport(answer)) as client:
+        observed = read_branch(client, 7, f"{WORKSPACE}/api", "main")
+    payload = observed.payload or {}
+    assert observed.collection_status == "ok"
+    assert payload["rules"] == [{"name": "no deletion"}, {"name": "push restriction"}]
+    assert payload["required_approvals"] == 2
+    assert payload["merge_checks_enforced"] is True
+    assert payload["reset_approvals_on_change"] is False
+
+
+def test_enforced_merge_checks_pass_the_approval_rule() -> None:
+    from baluarte.policy.evaluation.bitbucket import MERGE_REQUEST_APPROVALS_BITBUCKET as rule
+    from baluarte.policy.schema import MergeRequestApprovalsRule
+
+    policy = MergeRequestApprovalsRule(
+        id="r", type="gitlab.project.merge_request_approvals", min_approvals=2
+    )
+    observed = {"branch": "main", "required_approvals": 2, "merge_checks_enforced": True}
+    assert rule.judge(policy, observed)[0] is True
+    assert rule.judge(policy, {**observed, "merge_checks_enforced": False})[0] is False
+    reset = policy.model_copy(update={"reset_approvals_on_push": True})
+    passed, reason = rule.judge(reset, observed)
+    assert passed is False and "reset its approvals" in reason
+
+
 # --- with a database ---------------------------------------------------------------------------
 
 
@@ -298,25 +349,151 @@ def test_a_repository_no_longer_listed_is_looked_up_by_its_path(
     assert state == "active"
 
 
-@pytest.mark.db
-def test_every_rule_is_unsupported_on_bitbucket_until_it_is_judged_there(
-    migrated_engine: Engine, environment: None
-) -> None:
+RULES = """\
+apiVersion: baluarte.io/v1alpha1
+kind: GitLabBaseline
+metadata:
+  name: bitbucket-baseline
+spec:
+  scope:
+    groups: ["*"]
+  rules:
+    - id: private-only
+      type: gitlab.project.visibility
+      allowed: [private]
+    - id: protected
+      type: gitlab.branch.default_protected
+      required: true
+    - id: one-approval
+      type: gitlab.project.merge_request_approvals
+      min_approvals: 1
+    - id: author-cannot-approve
+      type: gitlab.project.merge_request_approvals
+      min_approvals: 1
+      forbid_author_approval: true
+    - id: one-admin
+      type: gitlab.project.privileged_members
+      max_privileged: 1
+    - id: two-factor
+      type: gitlab.group.two_factor_required
+      max_grace_hours: 24
+    - id: labels
+      type: gitlab.labels.consistent
+"""
+
+
+def judged(engine: Engine, policy: str = RULES) -> tuple[int, RecordedBitbucket]:
     bitbucket = RecordedBitbucket(RECORDING)
-    connection_id = int(add(migrated_engine).json()["id"])
-    with Session(migrated_engine) as db:
+    connection_id = int(add(engine).json()["id"])
+    with Session(engine) as db:
         instance = db.get_one(GitLabInstance, connection_id)
         target = Target(
             target_type="instance", target_id=instance.id, path=instance.base_url, state=None
         )
-        assign(db, instance.id, save_version(db, BASELINE).policy, target)
+        assign(db, instance.id, save_version(db, policy).policy, target)
         db.commit()
-    collect(migrated_engine, bitbucket.transport, connection_id)
+    collect(engine, bitbucket.transport, connection_id)
+    assert Worker(engine, {EVALUATE: evaluate}).run_once()
+    return connection_id, bitbucket
+
+
+@pytest.mark.db
+def test_the_settings_rules_are_judged_on_the_free_workspace(
+    migrated_engine: Engine, environment: None
+) -> None:
+    connection_id, bitbucket = judged(migrated_engine)
+    assert bitbucket.unanswered == []
+    assert {r.method for r in bitbucket.requests} == {"GET"}
+    found = outcomes(migrated_engine, connection_id)
+    release, protected = f"{WORKSPACE}/bb-release", f"{WORKSPACE}/bb-protected"
+    table = {key: row.outcome for key, row in found.items() if key[0] in (release, protected)}
+    assert table == {
+        (release, "private-only"): "fail",
+        (release, "protected"): "fail",
+        (release, "one-approval"): "unsupported",
+        (release, "author-cannot-approve"): "unsupported",
+        (release, "one-admin"): "fail",
+        (release, "two-factor"): "unsupported",
+        (release, "labels"): "unsupported",
+        (protected, "private-only"): "pass",
+        (protected, "protected"): "pass",
+        (protected, "one-approval"): "unsupported",
+        (protected, "author-cannot-approve"): "unsupported",
+        (protected, "one-admin"): "fail",
+        (protected, "two-factor"): "unsupported",
+        (protected, "labels"): "unsupported",
+    }
+    assert "push restriction" in (found[(protected, "protected")].reason or "")
+    assert "Free" in (found[(protected, "one-approval")].reason or "")
+    assert "2 members hold the admin permission" in (found[(release, "one-admin")].reason or "")
+    assert "two-step verification" in (found[(release, "two-factor")].reason or "")
+    assert "Bitbucket" in (found[(release, "labels")].reason or "")
+    # Every pass and fail cites the observation it was judged from.
+    assert all(
+        row.observation_id is not None for row in found.values() if row.outcome in ("pass", "fail")
+    )
+
+
+@pytest.mark.db
+def test_an_acknowledged_paid_plan_judges_the_merge_checks(
+    migrated_engine: Engine, environment: None
+) -> None:
+    connection_id, _ = judged(migrated_engine)
+    http = client_as(migrated_engine, Role.ADMIN)
+    changed = http.patch(
+        f"/api/v1/connections/{connection_id}", json={"paid_plan": True}, headers=CSRF
+    )
+    assert changed.status_code == 200, changed.text
+    assert changed.json()["paid_plan"] is True
+    with Session(migrated_engine) as db:
+        details = db.scalars(
+            select(AuditEvent.details).where(AuditEvent.action == "connection.changed")
+        ).one()
+        assert details["paid_plan"] is True
+    # The change queued an evaluation of the connection; it waits briefly for more changes.
+    with Session(migrated_engine) as db:
+        queued = db.scalars(
+            select(CollectionJob).where(
+                CollectionJob.kind == EVALUATE, CollectionJob.state == "queued"
+            )
+        ).one()
+        assert queued.payload == payload_for(connection_id)
+        queued.run_after = queued.created_at
+        db.commit()
     assert Worker(migrated_engine, {EVALUATE: evaluate}).run_once()
     found = outcomes(migrated_engine, connection_id)
-    assert found
-    assert {row.outcome for row in found.values()} == {"unsupported"}
-    assert all("Bitbucket" in (row.reason or "") for row in found.values())
+    protected, release = f"{WORKSPACE}/bb-protected", f"{WORKSPACE}/bb-release"
+    # One approval is required, but Prevent a merge with unresolved merge checks is off.
+    assert found[(protected, "one-approval")].outcome == "fail"
+    assert "only warn" in (found[(protected, "one-approval")].reason or "")
+    assert found[(release, "one-approval")].outcome == "fail"
+    assert found[(protected, "author-cannot-approve")].outcome == "unsupported"
+    assert "own pull requests" in (found[(protected, "author-cannot-approve")].reason or "")
+
+
+@pytest.mark.db
+def test_only_a_bitbucket_connection_acknowledges_a_plan(
+    migrated_engine: Engine, environment: None
+) -> None:
+    from baluarte.connections import ConnectionRefused, change
+
+    connection_id = int(add(migrated_engine).json()["id"])
+    with Session(migrated_engine) as db:
+        other = GitLabInstance(
+            base_url="https://github.com/acme",
+            provider="github",
+            workspace_id=db.get_one(GitLabInstance, connection_id).workspace_id,
+        )
+        db.add(other)
+        db.flush()
+        with pytest.raises(ConnectionRefused):
+            change(db, other.id, actor="test", paid_plan=True)
+        # The same value again changes nothing and is not audited.
+        change(db, connection_id, actor="test", paid_plan=False)
+        assert (
+            db.scalars(select(AuditEvent).where(AuditEvent.action == "connection.changed")).first()
+            is None
+        )
 
 
 @pytest.mark.db

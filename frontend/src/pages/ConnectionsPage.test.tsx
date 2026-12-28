@@ -224,6 +224,39 @@ describe("ConnectionsPage", () => {
     expect(calls.some((call) => call.init?.method === "DELETE")).toBe(true);
   });
 
+  it("assumes Free for a Bitbucket workspace until an administrator acknowledges a paid plan", async () => {
+    const workspace = connection(3, {
+      provider: "bitbucket",
+      name: "Team workspace",
+      url: "https://bitbucket.org/team",
+      primary: false,
+      source: "connections_page",
+      version: "bitbucket.org",
+      edition: null,
+      paid_plan: false,
+    });
+    const calls = api(admin, {
+      "GET /api/v1/connections": () => json({ connections: [primary, workspace] }),
+      "PATCH /api/v1/connections/3": () => json({ ...workspace, paid_plan: true }),
+    });
+    renderAt("/connections");
+    const card = await screen.findByRole("region", { name: "Team workspace" });
+    expect(within(card).getByText("Free (assumed)")).toBeInTheDocument();
+    expect(within(card).getByText(/required approvals show as unsupported/)).toBeInTheDocument();
+
+    await userEvent.click(within(card).getByRole("button", { name: "Acknowledge a paid plan" }));
+
+    expect(await screen.findByText(/Paid plan acknowledged/)).toBeInTheDocument();
+    expect(body(calls.find((call) => call.init?.method === "PATCH"))).toEqual({ paid_plan: true });
+  });
+
+  it("does not offer a plan for GitLab connections", async () => {
+    api(admin);
+    renderAt("/connections");
+    const eu = await screen.findByRole("region", { name: "EU GitLab" });
+    expect(within(eu).queryByRole("button", { name: /paid plan/ })).not.toBeInTheDocument();
+  });
+
   it("collects a connection now", async () => {
     const calls = api(admin, {
       "POST /api/v1/connections/2/collect": () => json({ job_ids: [4, 5, 6] }, 202),
