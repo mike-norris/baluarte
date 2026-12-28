@@ -16,6 +16,7 @@ from baluarte.api.v1 import (
     change_requests,
     change_sets,
     changes,
+    check_in,
     classifications,
     compliance,
     connections,
@@ -108,6 +109,7 @@ protected.include_router(attention.router)
 protected.include_router(jobs.router)
 protected.include_router(audit_events.router)
 protected.include_router(system.router)
+protected.include_router(check_in.router)
 protected.include_router(audit_shipping.router)
 protected.include_router(
     connections.router,

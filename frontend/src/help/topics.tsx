@@ -2997,7 +2997,8 @@ export const helpTopics: readonly HelpTopic[] = [
   {
     slug: "settings",
     title: "Settings",
-    summary: "Identity provider, GitLab connection, review, write tokens and notifications.",
+    summary:
+      "Identity provider, GitLab connection, review, write tokens, notifications and the check-in.",
     group: "Administration",
     paths: ["/settings"],
     body: (
@@ -3045,8 +3046,39 @@ export const helpTopics: readonly HelpTopic[] = [
               "Compliance",
               "The operating profile, retention, session limits, audit log shipping and backups.",
             ],
+            [
+              "Check-in",
+              "How much the daily check-in with the project's registry says: Limited or Extended.",
+            ],
           ]}
         />
+        <h2 className="h3">The daily check-in</h2>
+        <p>
+          Once a day the worker tells the project&apos;s instance registry that this deployment is
+          running. The registry answers with a <strong>system license token</strong> that identifies
+          the deployment and limits nothing. If the registry cannot be reached, nothing changes and
+          the next day&apos;s check-in tries again.{" "}
+          <ShowMe to="/settings" target="settings-check-in">
+            Check-in
+          </ShowMe>{" "}
+          shows the exact body the next check-in sends, an example of each level, the token and the
+          last attempt.
+        </p>
+        <ul>
+          <li>
+            <strong>Limited</strong>, the default, sends the token, the level, Baluarte&apos;s
+            version and the host name of Baluarte&apos;s address. The registry also sees the public
+            IP address the request comes from.
+          </li>
+          <li>
+            <strong>Extended</strong> also sends how many repositories are monitored, which git
+            systems are connected and which compliance frameworks are chosen: counts and names only,
+            never repository, project or people&apos;s names, findings, evidence or costs.
+          </li>
+          <li>
+            The community edition has no Off. The sandbox and development mode never check in.
+          </li>
+        </ul>
         <h2 className="h3">Write tokens, safely</h2>
         <ul>
           <li>

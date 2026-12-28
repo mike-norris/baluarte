@@ -5760,3 +5760,42 @@ class EvidenceItemOwnControl(Base):
     )
     own_control_id: Mapped[int] = mapped_column(ForeignKey("own_control.id"))
     own_control_version_id: Mapped[int] = mapped_column(ForeignKey("own_control_version.id"))
+
+
+CHECK_IN_LEVELS = ("limited", "extended")
+CHECK_IN_OUTCOMES = ("registered", "checked_in", "reactivated", "failed")
+
+
+class InstanceCheckIn(Base):
+    """The instance check-in (M30.2, ADR-0033): the level an administrator chose, the token the
+    registry issued, and the last attempt. One row, written by the worker and the settings page."""
+
+    __tablename__ = "instance_check_in"
+    __table_args__ = (
+        CheckConstraint("id = 1", name="single_row"),
+        one_of("level", CHECK_IN_LEVELS),
+        CheckConstraint(
+            "last_outcome IS NULL OR last_outcome IN ({})".format(
+                ", ".join(f"'{outcome}'" for outcome in CHECK_IN_OUTCOMES)
+            ),
+            name="last_outcome_allowed",
+        ),
+        CheckConstraint(
+            "token IS NULL OR token ~ "
+            "'^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'",
+            name="token_uuid",
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, server_default=text("1"))
+    level: Mapped[str] = mapped_column(Text, server_default="limited")
+    level_changed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    level_changed_by: Mapped[str | None] = mapped_column(Text)
+    token: Mapped[str | None] = mapped_column(Text)
+    registered_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    last_attempt_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    last_outcome: Mapped[str | None] = mapped_column(Text)
+    # Why the last attempt failed, in a few words (an HTTP status or an error kind), never a body.
+    last_error: Mapped[str | None] = mapped_column(Text)
+    last_success_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    last_body: Mapped[dict[str, Any] | None] = mapped_column(JSONB)

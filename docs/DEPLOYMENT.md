@@ -44,6 +44,8 @@ cosign verify ghcr.io/mike-norris/baluarte-app:0.8.1 \
 
 Install the chart with `helm install baluarte oci://ghcr.io/mike-norris/charts/baluarte --version 0.8.1 -f values.yaml`; it pulls the images of the same version from `ghcr.io/mike-norris` (`global.imageRegistry`, which a mirror or air-gapped registry overrides). To run the Compose stack from released images instead of building them, set `BALUARTE_IMAGE_PREFIX=ghcr.io/mike-norris/` and `BALUARTE_VERSION=0.8.1`, then `docker compose pull` and `docker compose up -d --no-build --wait`.
 
+Once running, the worker checks in once a day with the project's instance registry. Limited, the default, sends the version and the host name of `BALUARTE_PUBLIC_URL`; an administrator can choose Extended under Settings → Check-in, which shows the exact body. Nothing at install changes it, and a deployment that cannot reach the registry works as before ([SECURITY.md](SECURITY.md#instance-check-in)).
+
 ## TLS
 
 The Compose overlay `deploy/compose/tls.yaml` encrypts both hops of the local stack:

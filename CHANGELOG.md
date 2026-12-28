@@ -7,6 +7,17 @@ the API or the database schema; the release notes say how to upgrade.
 
 ## [Unreleased]
 
+### Added
+
+- The instance check-in (M30, [ADR-0033](docs/architecture/ADR-0033-instance-check-in.md)):
+  once a day the worker tells the project's instance registry that the deployment is running.
+  Limited, the default, sends the registry's token, the level, the version and the host name of
+  `BALUARTE_PUBLIC_URL`; Extended adds the repository count, the git systems connected and the
+  frameworks chosen. Settings → Check-in shows the exact body. The token identifies the
+  deployment only; if the registry cannot be reached, nothing changes. The community edition has
+  no Off; the sandbox and development mode never check in. Migration `0092`.
+- The registry itself, under `deploy/registry/`, for whoever runs it.
+
 ## [0.8.1]
 
 A fix for Settings, which failed to load for administrators in 0.7.0 and 0.8.0.

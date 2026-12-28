@@ -11,6 +11,7 @@ from collections.abc import Callable, Mapping
 
 from sqlalchemy import Engine
 
+from baluarte.checkin import CHECK_IN, handle_check_in
 from baluarte.compliance.retention import RETENTION_EXPIRE, handle_expire
 from baluarte.compliance.shipping import AUDIT_SHIP, handle_ship
 from baluarte.integrations.github.jobs import COLLECT as GITHUB_COLLECT
@@ -76,6 +77,7 @@ HANDLERS: Mapping[str, Handler] = {
     RETENTION_EXPIRE: handle_expire,
     AUDIT_SHIP: handle_ship,
     NOTIFY_DELIVER: handle_deliver,
+    CHECK_IN: handle_check_in,
 }
 
 

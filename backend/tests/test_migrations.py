@@ -64,6 +64,7 @@ TABLES = {
     "gitlab_security_policy",
     "holiday",
     "holiday_calendar",
+    "instance_check_in",
     "issue_context",
     "issue_control_evidence",
     "issue_control_mapping",
