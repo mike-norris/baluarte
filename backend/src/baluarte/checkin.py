@@ -18,7 +18,7 @@ from typing import Any, Literal, cast
 from urllib.parse import urlsplit
 
 import httpx
-from sqlalchemy import Engine, distinct, func, select
+from sqlalchemy import Engine, func, select
 from sqlalchemy.orm import Session
 
 from baluarte import __version__, audit
@@ -31,7 +31,7 @@ from baluarte.settings import development_mode
 
 logger = logging.getLogger(__name__)
 
-REGISTRY_URL = "https://REGISTRY-PROJECT.supabase.co/functions/v1/baluarte-registry"
+REGISTRY_URL = "https://aeaokkdqiexayzlivfbd.supabase.co/functions/v1/baluarte-registry"
 CONTRACT = "baluarte-checkin/v1"
 CHECK_IN = "instance.check_in"
 DAY_SECONDS = 86400
@@ -82,7 +82,9 @@ def body(db: Session, level: Level, token: str | None) -> dict[str, Any]:
         )
         sent["git_systems"] = sorted(
             db.scalars(
-                select(distinct(GitLabInstance.provider)).where(GitLabInstance.removed_at.is_(None))
+                select(GitLabInstance.provider)
+                .where(GitLabInstance.removed_at.is_(None))
+                .distinct()
             )
         )
         sent["frameworks"] = list(operations.load(db).frameworks)

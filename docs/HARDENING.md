@@ -20,8 +20,9 @@ you, is in [COMPLIANCE.md](COMPLIANCE.md).
   from nothing. They need a CNI that enforces NetworkPolicy. Egress stays open because GitLab, the
   identity provider, the database, SMTP and webhooks are at addresses only you know. Add an egress
   policy for them if your cluster requires one. The worker also makes the daily
-  [instance check-in](SECURITY.md#instance-check-in) over HTTPS; if egress does not reach the
-  registry, it fails quietly and nothing else changes.
+  [instance check-in](SECURITY.md#instance-check-in) over HTTPS to
+  `aeaokkdqiexayzlivfbd.supabase.co` (port 443); if egress does not reach the registry, it fails
+  quietly and nothing else changes.
 - **Web server.**
   - Security headers: Content-Security-Policy, X-Frame-Options, Referrer-Policy, Permissions-Policy
     (everything off except `display-capture` for Baluarte itself, for page capture),
