@@ -200,6 +200,19 @@ def results(engine: Engine, connection_id: int) -> dict[str, Evaluation]:
         return {row.rule_id: row for row in rows}
 
 
+def test_a_repositorys_first_commit_is_not_an_unreviewed_push(
+    migrated_engine: Engine, environment: None
+) -> None:
+    commits = [commit(M6, 2, M5, H6), commit(H6, 2.6, B1), commit(M5, 3, P1), commit(P1, 4)]
+    fake = organization(**{"GET /repos/acme/api/commits": commits})
+    collected_and_evaluated(migrated_engine, fake)
+    with Session(migrated_engine) as db:
+        pushed = db.scalars(select(ChangeRecord).where(ChangeRecord.kind == "direct_push")).one()
+        payload = db.get_one(Observation, pushed.observation_id).payload
+    assert payload["initial"] is True
+    assert pushed.review_outcome == "pass"
+
+
 def test_pull_requests_runs_pushes_and_deployments_are_judged(
     migrated_engine: Engine, environment: None
 ) -> None:

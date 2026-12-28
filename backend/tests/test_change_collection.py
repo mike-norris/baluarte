@@ -9,7 +9,7 @@ from typing import Any
 import httpx
 import pytest
 from gitlab_fake import TOKEN, URL, settings
-from sqlalchemy import Engine, func, select
+from sqlalchemy import Engine, func, select, update
 from sqlalchemy.orm import Session
 
 from baluarte.changes.settings import ChangeEvidenceSettings
@@ -537,6 +537,49 @@ def test_a_commit_a_merge_request_brought_is_not_a_direct_push(
     found = records(migrated_engine)
     assert ("direct_push", sha("o")) not in found
     assert ("direct_push", sha("x")) in found
+
+
+def test_a_repositorys_first_commit_is_recorded_as_initial(
+    migrated_engine: Engine, instance_id: int
+) -> None:
+    repo = busy_repository()
+    repo.commit(sha("r"))
+    repo.commits[0]["parent_ids"] = []
+
+    collect(migrated_engine, instance_id, repo)
+
+    found = records(migrated_engine)
+    first = found[("direct_push", sha("r"))]
+    assert first.outcome != "fail"
+    assert versions(migrated_engine, first)[-1].payload["initial"] is True
+    # Other direct pushes carry no mark and still fail.
+    other = found[("direct_push", sha("d"))]
+    assert "initial" not in versions(migrated_engine, other)[-1].payload
+    assert other.outcome == "fail"
+
+
+def test_a_first_commit_recorded_before_is_corrected_when_listed_again(
+    migrated_engine: Engine, instance_id: int
+) -> None:
+    repo = busy_repository()
+    collect(migrated_engine, instance_id, repo)
+    pushed = records(migrated_engine)[("direct_push", sha("d"))]
+    assert pushed.review_outcome == "fail"
+    # GitLab reports the parents; migration 0093 clears the commit cursor.
+    for item in repo.commits:
+        if item["id"] == sha("d"):
+            item["parent_ids"] = []
+    with Session(migrated_engine) as db:
+        db.execute(update(ChangeCursor).values(last_commit_at=None))
+        db.commit()
+
+    collect(migrated_engine, instance_id, repo)
+
+    corrected = records(migrated_engine)[("direct_push", sha("d"))]
+    # Its review now passes; its failed pipeline still fails it.
+    assert corrected.review_outcome == "pass"
+    assert corrected.outcome == "fail"
+    assert versions(migrated_engine, corrected)[-1].payload["initial"] is True
 
 
 def test_a_rejected_token_stops_the_collection(migrated_engine: Engine, instance_id: int) -> None:

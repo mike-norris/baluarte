@@ -7,6 +7,14 @@ the API or the database schema; the release notes say how to upgrade.
 
 ## [Unreleased]
 
+### Fixed
+
+- A repository's first commit no longer fails `gitlab.change.reviewed` and
+  `gitlab.change.pipeline_passed` as an unreviewed direct push: no merge request or pipeline can
+  come before it. A pipeline that did run on it is still judged. Migration `0093` clears each
+  project's commit cursor, so the next collection lists default-branch commits again from the
+  start of its history and records first commits already seen as `initial`.
+
 ## [0.9.0]
 
 M30, the instance check-in
