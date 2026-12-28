@@ -15,6 +15,37 @@ the API or the database schema; the release notes say how to upgrade.
   project's commit cursor, so the next collection lists default-branch commits again from the
   start of its history and records first commits already seen as `initial`.
 
+## [0.9.0]
+
+M30, the instance check-in
+([ADR-0033](docs/architecture/ADR-0033-instance-check-in.md),
+[roadmap](docs/ROADMAP.md#m30--instance-check-in)): once a day each deployment tells the
+project's instance registry that it is running, so the project knows which deployments exist.
+Settings → Check-in shows exactly what is sent. Builds on 0.8.1, which fixed Settings for
+administrators.
+
+Upgrade with `helm upgrade … --version 0.9.0`, or with `BALUARTE_VERSION=0.9.0` for Compose.
+
+### Upgrading
+
+- **The deployment now checks in once a day.** After the upgrade the worker sends one HTTPS
+  `POST` a day to
+  `https://aeaokkdqiexayzlivfbd.supabase.co/functions/v1/baluarte-registry`, at the Limited
+  level: the token the registry issues, the level, the Baluarte version and the host name of
+  `BALUARTE_PUBLIC_URL`. The registry also sees the IP address the request comes from. Nothing
+  else leaves: no names of repositories, projects, groups or people, findings, evidence, costs,
+  settings or secrets. See [SECURITY.md](docs/SECURITY.md#instance-check-in).
+- **An administrator can choose Extended** under Settings → Check-in, which adds the number of
+  active repositories, the connected git systems and the chosen frameworks. The community
+  edition has no Off. The sandbox and development mode never check in.
+- **Where egress is closed, nothing changes.** A check-in that cannot reach the registry is
+  recorded as failed, tried again the next day and raises no alert. To let it through, allow
+  HTTPS to `aeaokkdqiexayzlivfbd.supabase.co` ([HARDENING.md](docs/HARDENING.md)).
+- **Back up the database first.** Migration `0092` runs in the migration Job (Helm) or the
+  `migrate` service (Compose), as usual. It adds the single-row `instance_check_in` table and
+  rewrites nothing.
+- No environment variables, Helm values, roles or permissions change.
+
 ### Added
 
 - The instance check-in (M30, [ADR-0033](docs/architecture/ADR-0033-instance-check-in.md)):
@@ -1309,7 +1340,8 @@ by default.
   chart, or put Compose behind a TLS reverse proxy as described in docs/DEPLOYMENT.md.
 - The control mapping is guidance for an organization and its auditor, not a certification.
 
-[Unreleased]: https://github.com/mike-norris/baluarte/compare/v0.8.1...HEAD
+[Unreleased]: https://github.com/mike-norris/baluarte/compare/v0.9.0...HEAD
+[0.9.0]: https://github.com/mike-norris/baluarte/compare/v0.8.1...v0.9.0
 [0.8.1]: https://github.com/mike-norris/baluarte/compare/v0.8.0...v0.8.1
 [0.8.0]: https://github.com/mike-norris/baluarte/compare/v0.7.0...v0.8.0
 [0.7.0]: https://github.com/mike-norris/baluarte/compare/v0.6.0...v0.7.0
