@@ -58,7 +58,7 @@ A merge request's payload holds `iid`, `title`, `web_path`, `author`, `merged_by
 | `pipeline` | `id`, `pipeline_status`, `source`, `finished_at`, `tests` (`total`, `success`, `failed`, `skipped`, `error`, or null without a test report), `tests_status`. `{"status": "none"}` when no pipeline ran. |
 | `deployments` | `items`: the successful production deployments of its commits (`id`, `environment`, `status`, `finished_at`). |
 
-A direct push holds `sha`, `title`, `author_name`, `committed_at`, `branch` and `pipeline`. Email addresses and display names are never stored.
+A direct push holds `sha`, `title`, `author_name`, `committed_at`, `branch` and `pipeline`, and `initial: true` when it is the repository's first commit (GitLab lists no `parent_ids`; GitHub no `parents`). Email addresses and display names are never stored.
 
 Each part records what GitLab returned. When a read fails, the part is `{"status": "forbidden" | "not_found" | "failed", "error": ...}` instead. A part that keeps failing across projects (20 times in a row) is not called again in that collection. A 401 stops the collection: every remaining project is recorded as not read, and the run fails.
 
@@ -91,8 +91,8 @@ Capability detection adds probes for these reads (`merge_requests.read`, `merge_
 
 | Check | Pass | Fail | Unknown |
 |---|---|---|---|
-| Review | At least `min_approvals` approvals by people other than the author. | The author approved it (when forbidden), too few approvals, or a direct push (unless allowed). | Approvals not read, or the author not known. |
-| Pipeline | The newest pipeline for the change's last commit succeeded (and, with `require_tests`, has a test report with no failed or erroring tests). | It failed or was canceled, no pipeline ran, or required tests are missing or failed. | The pipeline or a required test report was not read. |
+| Review | At least `min_approvals` approvals by people other than the author, or the repository's first commit, which no merge request can precede. | The author approved it (when forbidden), too few approvals, or a direct push (unless allowed). | Approvals not read, or the author not known. |
+| Pipeline | The newest pipeline for the change's last commit succeeded (and, with `require_tests`, has a test report with no failed or erroring tests), or no pipeline ran for the repository's first commit. | It failed or was canceled, no pipeline ran (except for the first commit), or required tests are missing or failed. | The pipeline or a required test report was not read. |
 | Deployment | It deployed a commit of a change that passes review. | It deployed a change that fails review, or a branch other than the default branch. | It deployed a commit Baluarte has not recorded (a default-branch commit before the history, or a release tag, which the release checks judge), its ref was recorded before tags were, or the change cannot be judged. |
 
 A failure outranks unknown, and unknown outranks pass. `reasons` explains the deciding checks.

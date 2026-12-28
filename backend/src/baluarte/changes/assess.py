@@ -76,6 +76,8 @@ def review(
     """At least ``min_approvals`` approvals by someone other than the author."""
     name = label(payload)
     if payload.get("kind") == "direct_push":
+        if payload.get("initial") is True:
+            return "pass", f"{name} is the repository's first commit, which no review can precede"
         if allow_direct_push:
             return "pass", f"{name} was pushed directly, which the policy allows"
         return "fail", f"{name} was pushed directly to the default branch, without review"
@@ -112,6 +114,8 @@ def pipeline(payload: Mapping[str, Any], require_tests: bool = False) -> Judged:
     part = _part(payload, "pipeline")
     status = part.get("status")
     if status == "none":
+        if payload.get("initial") is True:
+            return "pass", f"{name} is the repository's first commit, before any pipeline"
         return "fail", f"no pipeline ran for {name}"
     if status != "ok":
         return "unknown", f"pipeline of {name}: " + _why(part, "the pipeline")

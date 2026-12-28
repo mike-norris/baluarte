@@ -147,6 +147,20 @@ def test_a_direct_push_fails_review_unless_the_policy_allows_it() -> None:
     assert assess.review(direct_push(), allow_direct_push=True)[0] == "pass"
 
 
+def test_a_repositorys_first_commit_needs_no_review_or_pipeline() -> None:
+    first = direct_push(ran=pipeline(status="none")) | {"initial": True}
+    assert assess.review(first) == (
+        "pass",
+        "commit dddddddd is the repository's first commit, which no review can precede",
+    )
+    assert assess.pipeline(first) == (
+        "pass",
+        "commit dddddddd is the repository's first commit, before any pipeline",
+    )
+    # A pipeline that did run on it is still judged.
+    assert assess.pipeline(direct_push(ran=pipeline("failed")) | {"initial": True})[0] == "fail"
+
+
 # Pipeline
 
 

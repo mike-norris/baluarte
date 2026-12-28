@@ -474,6 +474,12 @@ def _known(db: Session, target: ProjectTarget) -> Known:
     return known
 
 
+def _initial(body: Mapping[str, Any]) -> bool:
+    """Whether a listed commit is the repository's first: it has no parents."""
+    parents = body.get("parent_ids")
+    return isinstance(parents, list) and not parents
+
+
 def _listing(
     client: GitLabClient, parts: Parts, name: str, path: str, params: dict[str, Any]
 ) -> dict[str, Any]:
@@ -642,7 +648,7 @@ class ProjectReader:
                     continue
                 if latest is None or committed > latest:
                     latest = committed
-                if sha in mr_shas or known.pushes.get(sha) is True:
+                if sha in mr_shas or (known.pushes.get(sha) is True and not _initial(body)):
                     continue
                 merged = self.merged_by_request(target, sha, branch)
                 if merged is None:
@@ -830,6 +836,7 @@ class ProjectReader:
             "pipeline": self.pipeline(target, listed["chosen"])
             if listed["status"] == "ok"
             else listed,
+            **({"initial": True} if _initial(body) else {}),
         }
 
 

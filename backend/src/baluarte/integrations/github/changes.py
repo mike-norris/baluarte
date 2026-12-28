@@ -522,7 +522,7 @@ class GitHubReader:
                     continue
                 if latest is None or committed > latest:
                     latest = committed
-                if sha in mr_shas or known.pushes.get(sha) is True:
+                if sha in mr_shas or (known.pushes.get(sha) is True and not _initial(body)):
                     continue
                 merged = self.merged_by_pull_request(base, sha, branch)
                 if merged is None:
@@ -638,7 +638,14 @@ class GitHubReader:
             "committed_at": _committed(body),
             "branch": branch,
             "pipeline": self.pipeline(base, sha, branch),
+            **({"initial": True} if _initial(body) else {}),
         }
+
+
+def _initial(body: Mapping[str, Any]) -> bool:
+    """Whether a listed commit is the repository's first: it has no parents."""
+    parents = body.get("parents")
+    return isinstance(parents, list) and not parents
 
 
 def _committed(body: Mapping[str, Any]) -> str | None:
