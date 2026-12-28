@@ -576,6 +576,7 @@ def change(
     sync_interval_minutes: int | None = None,
     allow_private_network: bool | None = None,
     paused: bool | None = None,
+    paid_plan: bool | None = None,
     resolve: Resolver | None = None,
 ) -> GitLabInstance:
     """Change a connection; the caller commits.
@@ -583,7 +584,8 @@ def change(
     The primary connection's URL, token and timing stay on the Settings page; only its name and
     whether it is paused change here. A URL never changes: add a new connection instead. A
     Bitbucket connection's ``email`` changes with its token; a new token alone keeps the e-mail
-    address stored.
+    address stored. ``paid_plan`` (Bitbucket only) is an administrator's acknowledgement that
+    the workspace is on a paid plan, where merge checks can block a merge.
     """
     connection = db.get(GitLabInstance, connection_id)
     if connection is None or connection.removed_at is not None:
@@ -618,6 +620,11 @@ def change(
         connection.allow_private_network = changed["allow_private_network"] = allow_private_network
     if paused is not None:
         connection.paused = changed["paused"] = paused
+    if paid_plan is not None:
+        if connection.provider != "bitbucket":
+            raise ConnectionRefused("Only a Bitbucket connection has a plan to acknowledge")
+        if paid_plan != connection.paid_plan:
+            connection.paid_plan = changed["paid_plan"] = paid_plan
     if email is not None and connection.provider != "bitbucket":
         raise ConnectionRefused("Only a Bitbucket connection has an e-mail address")
     if email is not None and token is None:

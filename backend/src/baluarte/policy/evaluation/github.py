@@ -430,7 +430,7 @@ EVALUATORS: tuple[RuleEvaluator, ...] = (
 
 def not_on(evaluator: RuleEvaluator, provider: str) -> RuleEvaluator:
     """``evaluator``'s rule type on a provider that cannot judge it: always ``unsupported``."""
-    targets = "repositories" if provider == "GitHub" else "projects"
+    targets = "projects" if provider == "GitLab" else "repositories"
     message = f"Baluarte does not evaluate {evaluator.rule_type} on {provider} {targets}."
     return replace(
         evaluator,

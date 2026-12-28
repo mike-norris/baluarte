@@ -23,6 +23,8 @@ from baluarte.integrations.gitlab.discovery import Discovery, ResourceKind, disc
 WORKSPACE_SOURCE = "GET /workspaces/:ws"
 PROJECTS_SOURCE = "GET /workspaces/:ws/projects"
 REPOS_SOURCE = "GET /repositories/:ws"
+# A repository as listed, or looked up again by its path.
+REPOSITORY_SOURCES = (REPOS_SOURCE, "GET /repositories/:ws/:id")
 GROUP_FIELDS = ("gitlab_id", "parent_gitlab_id", "full_path", "name", "visibility")
 
 

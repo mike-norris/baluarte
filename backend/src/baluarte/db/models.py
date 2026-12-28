@@ -307,6 +307,9 @@ class GitLabInstance(Base):
     sync_interval_minutes: Mapped[int] = mapped_column(Integer, server_default=text("360"))
     # Whether the URL may resolve to a private network address (a self-managed host).
     allow_private_network: Mapped[bool] = mapped_column(Boolean, server_default=text("false"))
+    # Bitbucket only: an administrator acknowledged the workspace is on a paid plan, where merge
+    # checks can block a merge. Bitbucket does not report the plan, so Free is assumed.
+    paid_plan: Mapped[bool] = mapped_column(Boolean, server_default=text("false"))
     # How a connection authenticates: a token (both providers) or, for GitHub, an App
     # installation (``app_id`` and ``installation_id``; the private key is sealed like a token).
     auth_kind: Mapped[str] = mapped_column(Text, server_default="token")

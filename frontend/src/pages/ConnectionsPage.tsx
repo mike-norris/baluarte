@@ -567,6 +567,51 @@ export function healthSentence(connection: Connection): string {
   }
 }
 
+function PlanPanel({
+  connection,
+  busy,
+  act,
+  csrf,
+}: {
+  connection: Connection;
+  busy: boolean;
+  act: (run: () => Promise<string | null>) => Promise<void>;
+  csrf: string;
+}) {
+  const paid = connection.paid_plan === true;
+  return (
+    <div className="border rounded p-3 stack-2">
+      <h3 className="fs-4 fw-semibold mb-0">Bitbucket plan</h3>
+      <p className="mb-0">
+        {paid
+          ? "An administrator acknowledged this workspace is on a paid plan, so required approvals are judged from its merge checks."
+          : "Bitbucket does not report a workspace's plan, so Baluarte assumes Free. On Free, merge checks only warn, so required approvals show as unsupported."}
+      </p>
+      <p className="small text-secondary mb-0">
+        On a paid plan (Standard or Premium), approvals count only when the branch restriction{" "}
+        <em>Prevent a merge with unresolved merge checks</em> is on.
+      </p>
+      <div>
+        <button
+          type="button"
+          className="btn"
+          disabled={busy}
+          onClick={() =>
+            void act(async () => {
+              await changeConnection(connection.id, { paid_plan: !paid }, csrf);
+              return paid
+                ? "Free plan assumed again; the rules are judged again shortly."
+                : "Paid plan acknowledged; the rules are judged again shortly.";
+            })
+          }
+        >
+          {paid ? "Withdraw the paid-plan acknowledgement" : "Acknowledge a paid plan"}
+        </button>
+      </div>
+    </div>
+  );
+}
+
 function ConnectionCard({
   connection,
   manage,
@@ -635,6 +680,16 @@ function ConnectionCard({
               ...(connection.allow_private_network
                 ? ([["Network", "Private network allowed"]] as [string, string][])
                 : []),
+              ...(connection.provider === "bitbucket"
+                ? ([
+                    [
+                      "Plan",
+                      connection.paid_plan
+                        ? "Paid plan (acknowledged by an administrator)"
+                        : "Free (assumed)",
+                    ],
+                  ] as [string, string][])
+                : []),
             ]}
           />
           <dl className="row g-2 mb-1">
@@ -665,6 +720,9 @@ function ConnectionCard({
       {report && <DiagnosticsResult report={report} />}
       {manage && connection.provider === "github" && (
         <WebhookPanel connectionId={connection.id} csrf={csrf} />
+      )}
+      {manage && connection.provider === "bitbucket" && (
+        <PlanPanel connection={connection} busy={busy} act={act} csrf={csrf} />
       )}
       {manage && connection.fixes && <FixesPanel kind="fixes" access={connection.fixes} />}
       {manage && connection.change_sets && (

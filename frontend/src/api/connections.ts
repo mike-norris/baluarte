@@ -30,6 +30,8 @@ export interface Connection {
   timeout_seconds: number;
   sync_interval_minutes: number;
   allow_private_network: boolean;
+  /** Bitbucket only: an administrator acknowledged the workspace is on a paid plan. */
+  paid_plan?: boolean;
   /** ``token``, or for GitHub ``app`` (an App installation). */
   auth_kind?: "token" | "app";
   app_id?: number | null;
@@ -77,7 +79,10 @@ export interface NewBitbucketConnection {
   sync_interval_minutes: number;
 }
 
-export type ConnectionChange = Partial<Omit<NewConnection, "url">> & { paused?: boolean };
+export type ConnectionChange = Partial<Omit<NewConnection, "url">> & {
+  paused?: boolean;
+  paid_plan?: boolean;
+};
 
 export interface DiagnosticCheck {
   id: string;
