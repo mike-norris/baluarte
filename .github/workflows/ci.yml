@@ -18,7 +18,8 @@ jobs:
     name: Backend lint, typecheck and tests
     runs-on: ubuntu-24.04
     # Took 28 to 72 minutes on a hosted runner (about 2,000 tests) before the tests copied one
-    # migrated template database instead of migrating a new one each.
+    # migrated template database instead of migrating a new one each, and about 37 minutes
+    # (about 2,400 tests) before they ran on every CPU.
     timeout-minutes: 120
     defaults:
       run:
@@ -64,7 +65,8 @@ jobs:
       - run: ruff check --output-format=github .
       - run: ruff format --check .
       - run: mypy
-      - run: pytest
+      # One worker per CPU; each test has its own database, each worker its own template.
+      - run: pytest -n auto
 
   frontend:
     name: Frontend audit, lint, typecheck, tests and build
