@@ -24,11 +24,21 @@ from baluarte.policy.evaluation.access import (
     PRIVILEGED_MEMBERS,
     TWO_FACTOR_REQUIRED,
 )
+from baluarte.policy.evaluation.changes import (
+    CHANGE_DEPLOYED_AFTER_REVIEW,
+    CHANGE_PIPELINE_PASSED,
+    CHANGE_REVIEWED,
+)
 from baluarte.policy.evaluation.default_branch import DEFAULT_BRANCH_PROTECTED
 from baluarte.policy.evaluation.engine import ProjectFacts, ProjectObservation, RuleEvaluator
 from baluarte.policy.evaluation.github import not_on
 from baluarte.policy.evaluation.visibility import VISIBILITY
-from baluarte.policy.schema import MergeRequestApprovalsRule, PrivilegedMembersRule, Rule
+from baluarte.policy.schema import (
+    ChangePipelinePassedRule,
+    MergeRequestApprovalsRule,
+    PrivilegedMembersRule,
+    Rule,
+)
 
 BRANCH_CAPABILITY = "branch_restrictions.read"
 MEMBERS_CAPABILITY = "permissions.read"
@@ -237,11 +247,27 @@ VISIBILITY_BITBUCKET = replace(
 )
 
 
+def _no_test_reports(rule: Rule, _project: ProjectFacts) -> str | None:
+    if isinstance(rule, ChangePipelinePassedRule) and rule.require_tests:
+        return (
+            "Baluarte does not read Bitbucket Pipelines test reports, so the policy's requirement "
+            "of a clean test report cannot be checked; runs are judged without it when "
+            "require_tests is false."
+        )
+    return None
+
+
+CHANGE_PIPELINE_PASSED_BITBUCKET = replace(CHANGE_PIPELINE_PASSED, unsupported=_no_test_reports)
+
+
 EVALUATORS: tuple[RuleEvaluator, ...] = (
     VISIBILITY_BITBUCKET,
     DEFAULT_BRANCH_PROTECTED_BITBUCKET,
     MERGE_REQUEST_APPROVALS_BITBUCKET,
     PRIVILEGED_MEMBERS_BITBUCKET,
+    CHANGE_REVIEWED,
+    CHANGE_PIPELINE_PASSED_BITBUCKET,
+    CHANGE_DEPLOYED_AFTER_REVIEW,
 )
 # Rule types Bitbucket cannot judge, with the reason why.
 UNSUPPORTED: tuple[RuleEvaluator, ...] = (TWO_FACTOR_REQUIRED_BITBUCKET,)

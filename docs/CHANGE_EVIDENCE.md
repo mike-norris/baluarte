@@ -85,6 +85,16 @@ On a GitHub connection the `github.collect` job reads changes as a `changes` run
 
 Capability detection adds probes for these reads (`merge_requests.read`, `merge_request_approvals_state.read`, `pipelines.read`, `test_reports.read`, `deployments.read`, `commits.read`). They say what to expect; the rules do not depend on them, because every part of every change records what GitLab returned.
 
+### Bitbucket Cloud
+
+On a Bitbucket connection the `bitbucket.collect` job reads changes as a `changes` run (roadmap M31.4; `backend/src/baluarte/integrations/bitbucket/changes.py`), in the same shape and under the same sources, with `provider: bitbucket`:
+
+- A **pull request** merged into the main branch is a `merge_request` change named `#12`. Bitbucket has no merge time: it is the activity update that fulfilled the pull request. Its approvals are the participants who approve it now, each dated by their latest approval in the activity. Bitbucket lets an author approve their own pull request, so a self-approval is recorded and fails review when the policy forbids it. `merged_by` is who closed it.
+- Bitbucket names a pull request's commits by a 12-character hash. They are resolved to full hashes from the branch's commits, the pull request's commits and Pipelines runs; a squash-merged source commit with none of those stays short.
+- Its **pipeline** is the newest Bitbucket Pipelines run for its source commit: running until it completes, then successful, failed (failed or error) or canceled (stopped or expired). No run is no pipeline. Test reports are not read, so `require_tests` is `unsupported` on Bitbucket.
+- A **direct push** is a first-parent commit of the main branch that no merged pull request brought: its merge commit, its source commit or, merged by fast-forward, one of its commits.
+- A **deployment** to an environment whose name matches a production environment, ignoring case, counts once Bitbucket reports it successful. Bitbucket has no deployment approvals, releases or tag deployments to read, so the release rules are `unsupported` on Bitbucket.
+
 ## Judging a change
 
 `baluarte.changes.assess` judges a change the same way for the stored outcome, the rules and the API. A change's `outcome` is the default checks: reviewed by someone other than its author, and its pipeline passed.

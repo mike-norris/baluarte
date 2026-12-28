@@ -10,8 +10,8 @@ Bitbucket Cloud is Baluarte's third provider, read and judge only, with the Free
 | M31.1 Recordings and capability matrix | Done |
 | M31.2 Adapter and connection | Done. See [As built (M31.2)](#as-built-m312) |
 | M31.3 Settings rules | Done. See [As built (M31.3)](#as-built-m313) |
-| M31.4 Change evidence | Next |
-| M31.5 Webhooks, sandbox, release v0.10.0 | Planned |
+| M31.4 Change evidence | Done. See [As built (M31.4)](#as-built-m314) |
+| M31.5 Webhooks, sandbox, release v0.10.0 | Next |
 
 ## Authentication
 
@@ -119,14 +119,31 @@ with the account's e-mail address over HTTP Basic authentication. A token expire
   | `gitlab.project.merge_request_approvals` | `unsupported` on Free: merge checks only warn. On an acknowledged paid plan, the required approvals count only when *Prevent a merge with unresolved merge checks* is on; `reset_approvals_on_push` needs *Reset approvals when the source branch is modified*. `forbid_author_approval`, `forbid_committer_approval` and `forbid_override` have no equivalent, so they are `unsupported` |
   | `gitlab.project.privileged_members` | Members with the repository `admin` permission. `forbid_inactive_accounts` is `unsupported`: account state is not reported |
   | `gitlab.group.two_factor_required` | `unsupported`: two-step verification is not reported, and only enterprise plans can require it |
-  | Every other rule type | `unsupported` with a reason naming Bitbucket; the change rules come in M31.4 |
+  | Every other rule type | `unsupported` with a reason naming Bitbucket; the change rules are judged from M31.4 |
 
   Every pass and fail cites the observation it was judged from.
+
+## As built (M31.4)
+
+- **Change evidence.** A `changes` run after the `projects` run reads merged pull requests (newest
+  first, with each one's detail, activity and commits), the main branch's commits, Pipelines runs
+  and deployments, and records them as [CHANGE_EVIDENCE.md](CHANGE_EVIDENCE.md#bitbucket-cloud)
+  describes. Every request is a GET.
+- **Rules.** `gitlab.change.reviewed`, `gitlab.change.pipeline_passed` (`require_tests` is
+  `unsupported`) and `gitlab.change.deployed_after_review` are judged on Bitbucket repositories.
+  The release rules stay `unsupported`: Bitbucket has no releases, tag deployments or deployment
+  approvals to read.
+- **Recording.** Re-recorded with the reader's listing of merged pull requests and each pull
+  request's commits (74 exchanges). On the Free test workspace the merge with no approval and the
+  one approved only by its author fail review, the change approved by the second member passes,
+  and every change's pipeline fails: Pipelines is off.
+- **Pages.** Bitbucket changes are named "Pull request #12", "On Bitbucket".
 
 ## Open questions
 
 - How Bitbucket signs webhook deliveries, confirmed against a live delivery (M31.5).
-- Pipelines runs, steps and deployments, recorded once Pipelines is on in the test workspace.
+- Pipelines runs and deployments, recorded once Pipelines is on in the test workspace: they are
+  read with the shapes Bitbucket documents, not yet confirmed against a live run.
 
 ## Capability matrix
 

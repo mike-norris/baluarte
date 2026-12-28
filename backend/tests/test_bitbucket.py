@@ -296,7 +296,12 @@ def test_the_recorded_workspace_is_collected_with_gets_only(
                 )
             ).all()
         )
-        assert runs == {"capabilities": "succeeded", "groups": "succeeded", "projects": "succeeded"}
+        assert runs == {
+            "capabilities": "succeeded",
+            "groups": "succeeded",
+            "projects": "succeeded",
+            "changes": "succeeded",
+        }
         groups = db.scalars(
             select(GitLabGroup.full_path).where(GitLabGroup.instance_id == connection_id)
         ).all()

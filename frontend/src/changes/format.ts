@@ -28,7 +28,7 @@ export const kindLabels: Record<ChangeKind, string> = {
 /** One change's kind in its provider's words: a pull request on GitHub. */
 export function kindLabel(change: Pick<Change, "kind" | "provider">): string {
   if (change.kind === "merge_request") {
-    return change.provider === "github" ? "Pull request" : "Merge request";
+    return change.provider === "gitlab" || !change.provider ? "Merge request" : "Pull request";
   }
   return kindLabels[change.kind];
 }
@@ -57,11 +57,12 @@ export function shortSha(sha: string): string {
   return sha.slice(0, 8);
 }
 
-/** "!12 Title" for a merge request ("#12" on GitHub), "Direct push 1a2b3c4d Title" for a push. */
+/** "!12 Title" for a merge request ("#12" on GitHub and Bitbucket), "Direct push 1a2b3c4d Title"
+ * for a push. */
 export function changeName(
   change: Pick<Change, "kind" | "iid" | "sha" | "title" | "provider">,
 ): string {
-  const mark = change.provider === "github" ? "#" : "!";
+  const mark = change.provider === "gitlab" || !change.provider ? "!" : "#";
   const lead =
     change.kind === "merge_request" && change.iid !== null
       ? `${mark}${String(change.iid)}`
