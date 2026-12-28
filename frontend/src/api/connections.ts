@@ -67,6 +67,16 @@ export interface NewGitHubConnection {
   sync_interval_minutes: number;
 }
 
+/** A Bitbucket Cloud workspace, read with an Atlassian API token and its account's e-mail. */
+export interface NewBitbucketConnection {
+  name: string;
+  workspace: string;
+  email: string;
+  token: string;
+  timeout_seconds: number;
+  sync_interval_minutes: number;
+}
+
 export type ConnectionChange = Partial<Omit<NewConnection, "url">> & { paused?: boolean };
 
 export interface DiagnosticCheck {
@@ -89,13 +99,17 @@ export const sourceLabels: Record<ConnectionSource, string> = {
   connections_page: "Added here",
 };
 
-export const providerLabels: Record<string, string> = { gitlab: "GitLab", github: "GitHub" };
+export const providerLabels: Record<string, string> = {
+  gitlab: "GitLab",
+  github: "GitHub",
+  bitbucket: "Bitbucket",
+};
 
 export function connectionName(connection: Connection): string {
   if (connection.name) return connection.name;
   const url = new URL(connection.url);
-  // A GitHub connection is one organization on github.com.
-  return connection.provider === "github" ? `${url.host}${url.pathname}` : url.host;
+  // A GitHub or Bitbucket connection is one organization or workspace on its site.
+  return connection.provider === "gitlab" ? url.host : `${url.host}${url.pathname}`;
 }
 
 export function listConnections(signal?: AbortSignal): Promise<{ connections: Connection[] }> {
@@ -113,6 +127,18 @@ export async function addGitHubConnection(
   return (await sendJson<Connection>(
     "POST",
     "/api/v1/connections/github",
+    body,
+    csrf,
+  )) as Connection;
+}
+
+export async function addBitbucketConnection(
+  body: NewBitbucketConnection,
+  csrf: string,
+): Promise<Connection> {
+  return (await sendJson<Connection>(
+    "POST",
+    "/api/v1/connections/bitbucket",
     body,
     csrf,
   )) as Connection;

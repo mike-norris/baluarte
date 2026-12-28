@@ -126,7 +126,7 @@ class IssueIn(BaseModel):
 class IssueWritesOut(BaseModel):
     available: bool
     reason: str | None
-    provider: Literal["gitlab", "github"] | None = Field(
+    provider: Literal["gitlab", "github", "bitbucket"] | None = Field(
         description="Where issues are opened: the provider of the connection in use"
     )
 

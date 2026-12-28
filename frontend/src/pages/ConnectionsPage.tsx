@@ -2,6 +2,7 @@ import { useState, type FormEvent } from "react";
 import { Link } from "react-router";
 
 import {
+  addBitbucketConnection,
   addConnection,
   addGitHubConnection,
   changeConnection,
@@ -17,6 +18,7 @@ import {
   testConnection,
   type Connection,
   type Diagnostics,
+  type NewBitbucketConnection,
   type NewConnection,
   type NewGitHubConnection,
 } from "../api/connections";
@@ -348,6 +350,122 @@ function NewGitHubForm({ onAdded }: { onAdded: (message: string) => void }) {
   );
 }
 
+function NewBitbucketForm({ onAdded }: { onAdded: (message: string) => void }) {
+  const csrf = useCsrf();
+  const [problems, setProblems] = useState<string[]>([]);
+  const [saving, setSaving] = useState(false);
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const data = new FormData(form);
+    const text = (name: string) => {
+      const entry = data.get(name);
+      return typeof entry === "string" ? entry.trim() : "";
+    };
+    const found: string[] = [];
+    if (!text("workspace")) found.push("Enter the workspace's name on bitbucket.org.");
+    if (!text("email").includes("@"))
+      found.push("Enter the e-mail address of the token's account.");
+    if (!text("token")) found.push("Enter the API token.");
+    setProblems(found);
+    if (found.length > 0) return;
+    setSaving(true);
+    try {
+      const body: NewBitbucketConnection = {
+        name: text("name"),
+        workspace: text("workspace"),
+        email: text("email"),
+        token: text("token"),
+        timeout_seconds: Number(text("timeout_seconds") || "15"),
+        sync_interval_minutes: Number(text("sync_interval_minutes") || "360"),
+      };
+      const added = await addBitbucketConnection(body, csrf);
+      form.reset();
+      onAdded(`${connectionName(added)} added. Collect it now or wait for its schedule.`);
+    } catch (error) {
+      setProblems(failure(error));
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <form
+      onSubmit={(event) => void submit(event)}
+      aria-label="Add a Bitbucket workspace"
+      noValidate
+      className="card card-body mb-3 stack-3"
+    >
+      <h2 className="fw-semibold">Add a Bitbucket workspace</h2>
+      <Problems messages={problems} />
+      <div className="d-grid gap-3 cols-sm-2">
+        <label className="fw-medium">
+          Workspace on bitbucket.org
+          <input
+            name="workspace"
+            required
+            maxLength={62}
+            placeholder="acme"
+            className="form-control mt-1"
+          />
+          <span className="form-hint">As in bitbucket.org/acme.</span>
+        </label>
+        <label className="fw-medium">
+          Name (optional)
+          <input name="name" maxLength={200} className="form-control mt-1" />
+        </label>
+        <label className="fw-medium">
+          E-mail address of the token&apos;s account
+          <input
+            name="email"
+            type="email"
+            autoComplete="off"
+            maxLength={320}
+            className="form-control mt-1"
+          />
+        </label>
+        <label className="fw-medium">
+          API token
+          <input name="token" type="password" autoComplete="off" className="form-control mt-1" />
+        </label>
+        <label className="fw-medium">
+          Collect every (minutes, 0 for never)
+          <input
+            name="sync_interval_minutes"
+            type="number"
+            min={0}
+            max={10080}
+            defaultValue={360}
+            className="form-control mt-1"
+          />
+        </label>
+        <label className="fw-medium">
+          Timeout (seconds)
+          <input
+            name="timeout_seconds"
+            type="number"
+            min={1}
+            max={120}
+            defaultValue={15}
+            className="form-control mt-1"
+          />
+        </label>
+      </div>
+      <p className="small text-secondary">
+        Create the token at id.atlassian.com, under Security, API tokens: choose{" "}
+        <em>Create API token with scopes</em>, then Bitbucket, and tick only the read scopes for
+        user, workspace, project, repository, pull request and pipeline. The token and e-mail
+        address are sealed in the database and never shown again. Baluarte only reads from
+        Bitbucket.
+      </p>
+      <button type="submit" disabled={saving} className="btn btn-primary">
+        {saving ? "Adding…" : "Add workspace"}
+      </button>
+    </form>
+  );
+}
+
 function WaitingApps({ onChanged }: { onChanged: (message: string) => void }) {
   const csrf = useCsrf();
   const loaded = useLoad("github-apps", fetchGitHubApps);
@@ -669,7 +787,7 @@ export function ConnectionsPage() {
     <div className="stack-3">
       <PageHeader
         title="Connections"
-        subtitle="The GitLab deployments and GitHub organizations Baluarte reads, and their health."
+        subtitle="The GitLab deployments, GitHub organizations and Bitbucket workspaces Baluarte reads, and their health."
       />
       {message && (
         <Notice tone="success" role="status">
@@ -694,6 +812,7 @@ export function ConnectionsPage() {
       {manage && <NewConnectionForm onAdded={changed} />}
       {manage && <WaitingApps onChanged={changed} />}
       {manage && <NewGitHubForm onAdded={changed} />}
+      {manage && <NewBitbucketForm onAdded={changed} />}
     </div>
   );
 }

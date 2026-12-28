@@ -464,6 +464,8 @@ def apply_refusals(db: Session, row: LabelPlan) -> list[str]:
     """Why the plan cannot be applied now (codes); empty when it can."""
     reasons: list[str] = []
     instance = db.get_one(GitLabInstance, row.instance_id)
+    if instance.provider == "bitbucket":
+        return ["read_only_provider"]
     if instance.provider == "github":
         if not _switch(github_writer.label_writes_enabled):
             reasons.append("github_label_writes_disabled")
@@ -497,6 +499,7 @@ def _switch(enabled: Callable[[], bool]) -> bool:
 
 REFUSAL_MESSAGES = {
     "label_writes_disabled": "Label writes are off for this deployment (BALUARTE_LABEL_WRITES).",
+    "read_only_provider": "Bitbucket connections are read only: label plans are not applied.",
     "github_label_writes_disabled": "Label plans on GitHub are off for this deployment "
     f"({github_writer.GITHUB_LABEL_WRITES}).",
     "github_app_required": "The connection uses a token; only GitHub App connections apply "
@@ -800,6 +803,8 @@ def _opened(db: Session, row: LabelPlan, transport: httpx.BaseTransport | None) 
     """How to read and write the plan's labels, or why they cannot be written now."""
     try:
         instance = db.get_one(GitLabInstance, row.instance_id)
+        if instance.provider == "bitbucket":
+            return REFUSAL_MESSAGES["read_only_provider"]
         if instance.provider == "github":
             if not github_writer.label_writes_enabled():
                 return REFUSAL_MESSAGES["github_label_writes_disabled"]

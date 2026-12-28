@@ -108,6 +108,7 @@ REFUSALS = {
     "nothing_left": "Every target has already been included.",
     "approver": "Whoever approved a change set cannot apply, continue or roll it back; someone "
     "else with the permission must.",
+    "read_only_provider": "Bitbucket connections are read only: change sets are not applied.",
     "github_template_writes_disabled": "Change sets on GitHub are off for this deployment "
     f"({github_writer.GITHUB_TEMPLATE_WRITES}).",
     "github_app_required": "The connection uses a token; only GitHub App connections apply "
@@ -582,6 +583,8 @@ def credentials(
     """How to read and write the set's connection, or why the set cannot be written now."""
     try:
         connection = db.get_one(GitLabInstance, row.instance_id)
+        if connection.provider == "bitbucket":
+            return REFUSALS["read_only_provider"]
         box = load_secret_box()
         if connection.provider == "github":
             if not github_writer.template_writes_enabled():
@@ -945,6 +948,8 @@ def _switch(enabled: Callable[[], bool]) -> bool:
 def write_refusals(db: Session, row: TemplateChangeSet) -> list[str]:
     reasons = []
     connection = db.get_one(GitLabInstance, row.instance_id)
+    if connection.provider == "bitbucket":
+        return ["read_only_provider"]
     if connection.provider == "github":
         if not _switch(github_writer.template_writes_enabled):
             reasons.append("github_template_writes_disabled")

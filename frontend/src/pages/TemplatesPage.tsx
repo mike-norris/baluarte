@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 
+import { providerLabels } from "../api/connections";
 import { listProjects, type Project } from "../api/gitlab";
 import type { PolicyError, TargetType } from "../api/policies";
 import {
@@ -577,7 +578,7 @@ function EffectiveTable({ effective }: { effective: EffectiveSettings }) {
     },
     {
       key: "support",
-      header: `On ${effective.provider === "github" ? "GitHub" : "GitLab"}`,
+      header: `On ${providerLabels[effective.provider] ?? "GitLab"}`,
       priority: 2,
       render: (row) => (
         <>

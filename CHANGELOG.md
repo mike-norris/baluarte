@@ -7,6 +7,20 @@ the API or the database schema; the release notes say how to upgrade.
 
 ## [Unreleased]
 
+### Added
+
+- Bitbucket Cloud connections (M31.2, ADR-0034): a workspace added on the Connections page or with
+  `POST /api/v1/connections/bitbucket`, read with an Atlassian API token and its account's e-mail
+  address, both sealed. Collection detects capabilities and discovers the workspace, its projects,
+  repositories and members, with GET requests only. Rules give `unsupported` on Bitbucket
+  repositories until they are judged there (M31.3). Bitbucket connections are read only: change
+  sets, label plans, fixes and issues refuse them. Migration `0094` allows the `bitbucket`
+  provider.
+- Pages name the provider of the connection in use instead of always saying GitLab: the header's
+  freshness badge ("GitHub data", "Bitbucket data"), a repository's ID, and "This organization" or
+  "This workspace" where a baseline applies to the whole connection. The GitLab security policies
+  card shows only for GitLab projects and groups.
+
 ### Fixed
 
 - A repository's first commit no longer fails `gitlab.change.reviewed` and

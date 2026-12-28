@@ -60,6 +60,8 @@ def unavailable(db: Session, instance: GitLabInstance | None) -> str | None:
     """Why requests cannot be opened as issues here, or None when they can."""
     if instance is None:
         return "No connection is in use."
+    if instance.provider == "bitbucket":
+        return "Bitbucket connections are read only: requests cannot be opened as issues there."
     if sandbox_mode():
         return None
     if instance.provider == "github":

@@ -292,7 +292,9 @@ export function BaselinesPage() {
         intro={
           provider === "github"
             ? "Rules checked against your GitHub configuration, for the organization or a repository."
-            : "Rules checked against your GitLab configuration, for the instance, a group or a project."
+            : provider === "bitbucket"
+              ? "Rules checked against your Bitbucket configuration, for the workspace or a repository."
+              : "Rules checked against your GitLab configuration, for the instance, a group or a project."
         }
         action={
           canWrite && policies.data && policies.data.length > 0 ? (

@@ -33,7 +33,7 @@ from baluarte.users import display_names
 router = APIRouter(prefix="/policy-changes", tags=["policies"])
 
 ChangeState = Literal["proposed", "approved", "rejected"]
-Provider = Literal["gitlab", "github"]
+Provider = Literal["gitlab", "github", "bitbucket"]
 Note = Annotated[str, Field(max_length=MAX_NOTE)]
 
 
@@ -176,7 +176,7 @@ def _providers(db: Session, rows: Sequence[PolicyChange]) -> dict[int, Provider]
         return {}
     found = select(GitLabInstance.id, GitLabInstance.provider).where(GitLabInstance.id.in_(ids))
     return {
-        instance_id: "github" if provider == "github" else "gitlab"
+        instance_id: provider  # type: ignore[misc]
         for instance_id, provider in db.execute(found).tuples()
     }
 

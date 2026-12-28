@@ -59,6 +59,23 @@ const GITHUB: Record<string, Place> = {
   "github.repository.security_features": (p) => `${p}/settings/security_analysis`,
 };
 
+/** Bitbucket keeps a repository's settings under its ``admin`` pages. */
+const BITBUCKET: Record<string, Place> = {
+  "gitlab.project.merge_request_approvals": (p) => `${p}/admin/branch-restrictions`,
+  "gitlab.branch.default_protected": (p) => `${p}/admin/branch-restrictions`,
+  "gitlab.project.visibility": (p) => `${p}/admin`,
+  "gitlab.project.privileged_members": (p) => `${p}/admin/permissions`,
+  "gitlab.change.reviewed": (p) => `${p}/pull-requests/?state=MERGED`,
+  "gitlab.change.pipeline_passed": (p) => `${p}/pipelines`,
+  "gitlab.change.deployed_after_review": (p) => `${p}/deployments`,
+};
+
+const PLACES: Record<Provider, Record<string, Place>> = {
+  gitlab: GITLAB,
+  github: GITHUB,
+  bitbucket: BITBUCKET,
+};
+
 /**
  * The provider page where a failing rule is fixed, or null when there is none to point at.
  * Baluarte's own fixes stay the first choice; this is the way that always exists.
@@ -69,7 +86,7 @@ export function fixLink(
   connectionUrl: string,
   path: string,
 ): ProviderLink | null {
-  const place = (provider === "github" ? GITHUB : GITLAB)[ruleType];
+  const place = PLACES[provider][ruleType];
   if (!place) return null;
   const origin = new URL(connectionUrl).origin;
   return {

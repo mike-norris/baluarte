@@ -476,7 +476,7 @@ def _plan_one(
         return
     # Only these two rule types have actions; GitLab security policies, for one, live in a
     # policy project and are never changed.
-    builder = STEPS[provider].get(type(rule))
+    builder = STEPS.get(provider, {}).get(type(rule))
     step, skipped = (None, None) if builder is None else builder(project, rule, evaluation.observed)
     if step is None:
         skip(*(skipped or ("no_action", f"No remediation action exists for {rule.type}.")))

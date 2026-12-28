@@ -842,6 +842,12 @@ def create_plan(
         raise _refusal(
             status.HTTP_409_CONFLICT, "nothing_to_plan", "No group or project is in scope"
         )
+    if instance.provider == "bitbucket":
+        raise _refusal(
+            status.HTTP_409_CONFLICT,
+            "read_only_provider",
+            "Bitbucket connections are read only: label plans are not applied to them.",
+        )
     engine = cast(Engine, db.get_bind())
     if instance.provider == "github":
         try:

@@ -9,7 +9,7 @@ import { TargetPicker, type Picked } from "./TargetPicker";
 import { useProvider } from "../components/WorkspaceSwitcher";
 
 function where(step: { target_type: string; path: string }): string {
-  return step.target_type === "instance" ? "This instance" : step.path;
+  return step.target_type === "instance" ? `This ${wholeName()}` : step.path;
 }
 
 function Result({ picked, version }: { picked: Picked; version: number }) {

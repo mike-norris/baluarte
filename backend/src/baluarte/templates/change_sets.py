@@ -481,6 +481,10 @@ def build(
     db: Session, instance: GitLabInstance, selection: Selection, source: Source
 ) -> dict[str, Any]:
     """The change set document for today's evidence."""
+    if instance.provider == "bitbucket":
+        raise ChangeSetRefused(
+            "Bitbucket connections are read only: change sets are not applied to them"
+        )
     if selection.empty():
         raise ChangeSetRefused("Choose the projects: give at least one selection criterion")
     collections = collection_contexts(db, instance.id, settings_of(instance))

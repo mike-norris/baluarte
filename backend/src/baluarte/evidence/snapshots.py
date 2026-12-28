@@ -236,7 +236,9 @@ def take(
     pdf = render(
         Snapshot(
             connection=instance.name or instance.base_url,
-            provider="GitHub" if instance.provider == "github" else "GitLab",
+            provider={"github": "GitHub", "bitbucket": "Bitbucket"}.get(
+                instance.provider, "GitLab"
+            ),
             project=project.path_with_namespace,
             taken_at=taken_at,
             taken_by=display_names(db, [by.user_id]).get(by.user_id) or by.actor,

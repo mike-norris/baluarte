@@ -45,6 +45,8 @@ import {
 } from "../security-policies/format";
 import { ItemTags } from "../manager/parts";
 import { plural } from "../plural";
+import { currentProvider } from "../api/workspace";
+import { providerName } from "../freshness/FreshnessIndicator";
 import { ProviderLink } from "../provider/ProviderLink";
 import { formatTime } from "../time";
 import { badgeClass, type Tone } from "../ui/Badge";
@@ -443,7 +445,7 @@ export function ProjectPage() {
   return (
     <section aria-labelledby="page-title">
       <Header kind="project" path={project.path_with_namespace} ancestry={ancestry}>
-        <Fact term="GitLab ID">{project.gitlab_id}</Fact>
+        <Fact term={`${providerName()} ID`}>{project.gitlab_id}</Fact>
         <Fact term="State">
           <span className={badgeClass(stateTone[project.state])} title={stateHelp[project.state]}>
             {stateLabels[project.state]}
@@ -497,7 +499,9 @@ export function ProjectPage() {
       ) : (
         <Results gitlabId={project.gitlab_id} />
       )}
-      <SecurityPolicies kind="project" gitlabId={project.gitlab_id} />
+      {currentProvider() === "gitlab" && (
+        <SecurityPolicies kind="project" gitlabId={project.gitlab_id} />
+      )}
     </section>
   );
 }
@@ -516,7 +520,7 @@ export function GroupPage() {
   return (
     <section aria-labelledby="page-title">
       <Header kind="group" path={group.full_path} ancestry={ancestry}>
-        <Fact term="GitLab ID">{group.gitlab_id}</Fact>
+        <Fact term={`${providerName()} ID`}>{group.gitlab_id}</Fact>
         <Fact term="State">
           <span className={badgeClass(stateTone[group.state])} title={stateHelp[group.state]}>
             {stateLabels[group.state]}
@@ -548,7 +552,9 @@ export function GroupPage() {
       />
       {scope.notice}
       <InEffect kind="group" gitlabId={group.gitlab_id} />
-      <SecurityPolicies kind="group" gitlabId={group.gitlab_id} />
+      {currentProvider() === "gitlab" && (
+        <SecurityPolicies kind="group" gitlabId={group.gitlab_id} />
+      )}
     </section>
   );
 }

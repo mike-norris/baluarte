@@ -6,7 +6,7 @@
  */
 
 import type { AssignmentTree, Target, TreeAssignment, TreeEffect } from "../api/policies";
-import { gapReasons } from "./format";
+import { gapReasons, wholeName } from "./format";
 
 export type EffectKind = TreeEffect["status"];
 
@@ -59,7 +59,7 @@ export interface Tree {
 }
 
 function placeLabel(target: Target): string {
-  return target.target_type === "instance" ? "This instance" : target.path;
+  return target.target_type === "instance" ? `This ${wholeName()}` : target.path;
 }
 
 function effect(item: TreeEffect): Effect {

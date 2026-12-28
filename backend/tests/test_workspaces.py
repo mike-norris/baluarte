@@ -43,7 +43,7 @@ def test_default_workspace_id_is_stable(migrated_engine: Engine) -> None:
 
 @pytest.mark.parametrize(
     ("column", "value"),
-    [("provider", "bitbucket"), ("name", "")],
+    [("provider", "gitea"), ("name", "")],
 )
 def test_connection_values_are_checked(migrated_engine: Engine, column: str, value: str) -> None:
     with Session(migrated_engine) as db:

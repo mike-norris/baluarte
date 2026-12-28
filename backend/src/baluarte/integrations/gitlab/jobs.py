@@ -76,6 +76,16 @@ SCHEDULED_KINDS = (DETECT_CAPABILITIES, DISCOVER_GROUPS, DISCOVER_PROJECTS)
 GITHUB_COLLECT = "github.collect"
 # A GitHub connection's issue register alone (``integrations.github.jobs``).
 GITHUB_COLLECT_ISSUES = "github.collect_issues"
+# The Bitbucket collection (``baluarte.integrations.bitbucket.jobs.COLLECT``).
+BITBUCKET_COLLECT = "bitbucket.collect"
+
+
+def collection_kinds(provider: str) -> tuple[str, ...]:
+    """The jobs that collect one connection of ``provider``, in order."""
+    return {"github": (GITHUB_COLLECT,), "bitbucket": (BITBUCKET_COLLECT,)}.get(
+        provider, SCHEDULED_KINDS
+    )
+
 
 # Retries of a scheduled collection, in seconds after each failed attempt: long enough to ride
 # out a network or GitLab outage of some minutes. Manual collection keeps the queue's short
@@ -752,7 +762,7 @@ class AddedConnectionsSchedule:
                     continue
                 bucket = int(now // (minutes * 60))
                 delays = scheduled_retry_delays(minutes)
-                kinds = SCHEDULED_KINDS if connection.provider == "gitlab" else (GITHUB_COLLECT,)
+                kinds = collection_kinds(connection.provider)
                 queued += [
                     queue.enqueue(
                         db,

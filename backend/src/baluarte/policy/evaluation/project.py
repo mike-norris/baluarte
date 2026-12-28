@@ -111,6 +111,10 @@ PROVIDER_EVALUATORS: Mapping[str, Mapping[str, RuleEvaluator]] = {
         **{rule_type: not_on(evaluator, "GitHub") for rule_type, evaluator in EVALUATORS.items()},
         **_GITHUB,
     },
+    "bitbucket": {
+        rule_type: not_on(evaluator, "Bitbucket")
+        for rule_type, evaluator in {**EVALUATORS, **_GITHUB}.items()
+    },
 }
 
 

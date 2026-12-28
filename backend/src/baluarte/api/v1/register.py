@@ -483,7 +483,7 @@ def _queue_collection(db: Session, reason: str) -> list[int]:
     minute = datetime.now(UTC).strftime("%Y%m%dT%H%M")
     queued = []
     for row in connections.active(db):
-        if row.paused:
+        if row.paused or row.provider == "bitbucket":
             continue
         kind = GITHUB_COLLECT_ISSUES if row.provider == "github" else COLLECT_ISSUES
         queued.append(
