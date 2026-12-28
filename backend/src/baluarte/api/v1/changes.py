@@ -102,7 +102,7 @@ class ChangeOut(BaseModel):
     project: ProjectRef
     kind: ChangeKind
     # Where the change was read: a GitHub pull request or a GitLab merge request.
-    provider: Literal["gitlab", "github"] = "gitlab"
+    provider: Literal["gitlab", "github", "bitbucket"] = "gitlab"
     # Merge requests (GitHub pull requests) only.
     iid: int | None
     # The commit on the default branch (merge or squash commit), or the deployed commit.
@@ -247,7 +247,9 @@ def change_out(
             gitlab_id=project.gitlab_id, path=project.path_with_namespace, state=project.state
         ),
         kind=record.kind,  # type: ignore[arg-type]
-        provider="github" if payload.get("provider") == "github" else "gitlab",
+        provider=(
+            payload["provider"] if payload.get("provider") in ("github", "bitbucket") else "gitlab"
+        ),
         iid=record.iid,
         sha=record.sha,
         title=payload.get("title"),

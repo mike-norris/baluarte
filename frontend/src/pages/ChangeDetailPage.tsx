@@ -130,6 +130,12 @@ function Versions({ versions }: { versions: ChangeVersion[] }) {
 
 const back = <Link to={CHANGES}>Changes</Link>;
 
+const PROVIDER_PLACE: Record<NonNullable<ChangeDetail["provider"]>, string> = {
+  gitlab: "In GitLab",
+  github: "On GitHub",
+  bitbucket: "On Bitbucket",
+};
+
 export function ChangeDetailPage() {
   const { changeId = "" } = useParams();
   const asOf = useAsOf();
@@ -194,7 +200,7 @@ export function ChangeDetailPage() {
             <code className="text-break">{change.sha}</code>
           </Field>
           {change.web_path && (
-            <Field term={change.provider === "github" ? "On GitHub" : "In GitLab"}>
+            <Field term={PROVIDER_PLACE[change.provider ?? "gitlab"]}>
               <code>{change.web_path}</code>
             </Field>
           )}

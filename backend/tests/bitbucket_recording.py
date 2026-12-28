@@ -33,6 +33,8 @@ PAGE = 100
 PULL_REQUEST_PAGE = 50
 """Pull request listings and activity refuse a larger ``pagelen``: ``400 Invalid pagelen``."""
 PULL_REQUEST_STATES = {"state": ["MERGED", "OPEN", "DECLINED"]}
+# How change collection lists merged pull requests: newest first.
+MERGED_PULL_REQUESTS = {"state": "MERGED", "sort": "-updated_on"}
 
 
 def request_key(method: str, url: str) -> str:
@@ -111,6 +113,8 @@ def record(client: httpx.Client, workspace: str) -> list[Exchange]:
             rec.get(f"{base}/pullrequests/{pr['id']}")
             list(rec.pages(f"{base}/pullrequests/{pr['id']}/activity", size=PULL_REQUEST_PAGE))
             list(rec.pages(f"{base}/pullrequests/{pr['id']}/statuses", size=PULL_REQUEST_PAGE))
+        for pr in list(rec.pages(f"{base}/pullrequests", MERGED_PULL_REQUESTS, PULL_REQUEST_PAGE)):
+            list(rec.pages(f"{base}/pullrequests/{pr['id']}/commits", size=PULL_REQUEST_PAGE))
         rec.get(f"{base}/pipelines_config")  # 404 until Pipelines is first turned on
         for run in list(rec.pages(f"{base}/pipelines", {"sort": "-created_on"})):
             list(rec.pages(f"{base}/pipelines/{run['uuid']}/steps"))

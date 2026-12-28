@@ -65,6 +65,14 @@ describe("change evidence words", () => {
     expect(pipelinePart(run).text).toBe("Pipeline 42 success; no test report");
   });
 
+  it("names a Bitbucket pull request #12 and its Pipelines run a pipeline", () => {
+    expect(kindLabel({ kind: "merge_request", provider: "bitbucket" })).toBe("Pull request");
+    expect(
+      changeName({ kind: "merge_request", provider: "bitbucket", iid: 12, sha: "a", title: "Fix" }),
+    ).toBe("#12 Fix");
+    expect(pipelinePart({ status: "none" }, "bitbucket").text).toBe("No pipeline");
+  });
+
   it("says when nothing was deployed to a watched environment", () => {
     expect(deploymentPart({ status: "known", items: [] })).toEqual({
       text: "Not deployed to a watched environment",

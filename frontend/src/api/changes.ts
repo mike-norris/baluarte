@@ -69,7 +69,7 @@ export interface Change {
   project: ProjectRef;
   kind: ChangeKind;
   /** Where the change was read; a GitHub pull request is named #12, a GitLab merge request !12. */
-  provider?: "gitlab" | "github";
+  provider?: "gitlab" | "github" | "bitbucket";
   /** The merge request's IID; null for a direct push. */
   iid: number | null;
   sha: string;

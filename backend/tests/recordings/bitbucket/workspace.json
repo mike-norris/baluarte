@@ -1683,6 +1683,19 @@
  },
  {
   "body": {
+   "page": 1,
+   "pagelen": 50,
+   "size": 0,
+   "values": []
+  },
+  "headers": {
+   "content-type": "application/json; charset=utf-8"
+  },
+  "request": "GET /2.0/repositories/testworkspace/bb-release/pullrequests?pagelen=50&sort=-updated_on&state=MERGED",
+  "status": 200
+ },
+ {
+  "body": {
    "error": {
     "data": {
      "arguments": {
@@ -3532,6 +3545,397 @@
    "content-type": "application/json; charset=utf-8"
   },
   "request": "GET /2.0/repositories/testworkspace/bb-protected/pullrequests/1/statuses?pagelen=50",
+  "status": 200
+ },
+ {
+  "body": {
+   "page": 1,
+   "pagelen": 50,
+   "size": 1,
+   "values": [
+    {
+     "author": {
+      "account_id": "account-1",
+      "display_name": "Member 1",
+      "links": {
+       "avatar": {
+        "href": "https://avatar.example.invalid/"
+       },
+       "html": {
+        "href": "https://bitbucket.org/%7B00000000-0000-4000-8000-000000000001%7D/"
+       },
+       "self": {
+        "href": "https://api.bitbucket.org/2.0/users/%7B00000000-0000-4000-8000-000000000001%7D"
+       }
+      },
+      "nickname": "member-1",
+      "type": "user",
+      "uuid": "{00000000-0000-4000-8000-000000000001}"
+     },
+     "close_source_branch": true,
+     "closed_by": {
+      "account_id": "account-1",
+      "display_name": "Member 1",
+      "links": {
+       "avatar": {
+        "href": "https://avatar.example.invalid/"
+       },
+       "html": {
+        "href": "https://bitbucket.org/%7B00000000-0000-4000-8000-000000000001%7D/"
+       },
+       "self": {
+        "href": "https://api.bitbucket.org/2.0/users/%7B00000000-0000-4000-8000-000000000001%7D"
+       }
+      },
+      "nickname": "member-1",
+      "type": "user",
+      "uuid": "{00000000-0000-4000-8000-000000000001}"
+     },
+     "comment_count": 0,
+     "created_on": "2026-12-28T15:14:44.034218+00:00",
+     "description": "",
+     "destination": {
+      "branch": {
+       "name": "main"
+      },
+      "commit": {
+       "hash": "5c55b7a91284",
+       "links": {
+        "html": {
+         "href": "https://bitbucket.org/testworkspace/bb-protected/commits/5c55b7a91284"
+        },
+        "self": {
+         "href": "https://api.bitbucket.org/2.0/repositories/testworkspace/bb-protected/commit/5c55b7a91284"
+        }
+       },
+       "type": "commit"
+      },
+      "repository": {
+       "full_name": "testworkspace/bb-protected",
+       "links": {
+        "avatar": {
+         "href": "https://avatar.example.invalid/"
+        },
+        "html": {
+         "href": "https://bitbucket.org/testworkspace/bb-protected"
+        },
+        "self": {
+         "href": "https://api.bitbucket.org/2.0/repositories/testworkspace/bb-protected"
+        }
+       },
+       "name": "bb-protected",
+       "type": "repository",
+       "uuid": "{00000000-0000-4000-8000-000000000008}"
+      }
+     },
+     "draft": false,
+     "id": 1,
+     "links": {
+      "activity": {
+       "href": "https://api.bitbucket.org/2.0/repositories/testworkspace/bb-protected/pullrequests/1/activity"
+      },
+      "approve": {
+       "href": "https://api.bitbucket.org/2.0/repositories/testworkspace/bb-protected/pullrequests/1/approve"
+      },
+      "comments": {
+       "href": "https://api.bitbucket.org/2.0/repositories/testworkspace/bb-protected/pullrequests/1/comments"
+      },
+      "commits": {
+       "href": "https://api.bitbucket.org/2.0/repositories/testworkspace/bb-protected/pullrequests/1/commits"
+      },
+      "decline": {
+       "href": "https://api.bitbucket.org/2.0/repositories/testworkspace/bb-protected/pullrequests/1/decline"
+      },
+      "diff": {
+       "href": "https://api.bitbucket.org/2.0/repositories/testworkspace/bb-protected/diff/testworkspace/bb-protected:f12dfcc0f06f%0D5c55b7a91284?from_pullrequest_id=1&topic=true"
+      },
+      "diffstat": {
+       "href": "https://api.bitbucket.org/2.0/repositories/testworkspace/bb-protected/diffstat/testworkspace/bb-protected:f12dfcc0f06f%0D5c55b7a91284?from_pullrequest_id=1&topic=true"
+      },
+      "html": {
+       "href": "https://bitbucket.org/testworkspace/bb-protected/pull-requests/1"
+      },
+      "merge": {
+       "href": "https://api.bitbucket.org/2.0/repositories/testworkspace/bb-protected/pullrequests/1/merge"
+      },
+      "mergeability_checks": {
+       "href": "https://api.bitbucket.org/2.0/repositories/testworkspace/bb-protected/pullrequests/1/mergeability/checks"
+      },
+      "request-changes": {
+       "href": "https://api.bitbucket.org/2.0/repositories/testworkspace/bb-protected/pullrequests/1/request-changes"
+      },
+      "self": {
+       "href": "https://api.bitbucket.org/2.0/repositories/testworkspace/bb-protected/pullrequests/1"
+      },
+      "statuses": {
+       "href": "https://api.bitbucket.org/2.0/repositories/testworkspace/bb-protected/pullrequests/1/statuses"
+      }
+     },
+     "merge_commit": {
+      "hash": "5c0229efa46c",
+      "links": {
+       "html": {
+        "href": "https://bitbucket.org/testworkspace/bb-protected/commits/5c0229efa46c"
+       },
+       "self": {
+        "href": "https://api.bitbucket.org/2.0/repositories/testworkspace/bb-protected/commit/5c0229efa46c"
+       }
+      },
+      "type": "commit"
+     },
+     "queued": false,
+     "reason": "",
+     "source": {
+      "branch": {
+       "links": {},
+       "name": "docs-usage"
+      },
+      "commit": {
+       "hash": "f12dfcc0f06f",
+       "links": {
+        "html": {
+         "href": "https://bitbucket.org/testworkspace/bb-protected/commits/f12dfcc0f06f"
+        },
+        "self": {
+         "href": "https://api.bitbucket.org/2.0/repositories/testworkspace/bb-protected/commit/f12dfcc0f06f"
+        }
+       },
+       "type": "commit"
+      },
+      "repository": {
+       "full_name": "testworkspace/bb-protected",
+       "links": {
+        "avatar": {
+         "href": "https://avatar.example.invalid/"
+        },
+        "html": {
+         "href": "https://bitbucket.org/testworkspace/bb-protected"
+        },
+        "self": {
+         "href": "https://api.bitbucket.org/2.0/repositories/testworkspace/bb-protected"
+        }
+       },
+       "name": "bb-protected",
+       "type": "repository",
+       "uuid": "{00000000-0000-4000-8000-000000000008}"
+      }
+     },
+     "state": "MERGED",
+     "summary": {
+      "html": "",
+      "markup": "markdown",
+      "raw": "",
+      "type": "rendered"
+     },
+     "task_count": 0,
+     "title": "Add usage notes",
+     "type": "pullrequest",
+     "updated_on": "2026-12-28T15:44:12.061746+00:00"
+    }
+   ]
+  },
+  "headers": {
+   "content-type": "application/json; charset=utf-8"
+  },
+  "request": "GET /2.0/repositories/testworkspace/bb-protected/pullrequests?pagelen=50&sort=-updated_on&state=MERGED",
+  "status": 200
+ },
+ {
+  "body": {
+   "page": 1,
+   "pagelen": 50,
+   "values": [
+    {
+     "author": {
+      "raw": "Member 1 <member-3@example.invalid>",
+      "type": "author",
+      "user": {
+       "account_id": "account-1",
+       "display_name": "Member 1",
+       "links": {
+        "avatar": {
+         "href": "https://avatar.example.invalid/"
+        },
+        "html": {
+         "href": "https://bitbucket.org/%7B00000000-0000-4000-8000-000000000001%7D/"
+        },
+        "self": {
+         "href": "https://api.bitbucket.org/2.0/users/%7B00000000-0000-4000-8000-000000000001%7D"
+        }
+       },
+       "nickname": "member-1",
+       "type": "user",
+       "uuid": "{00000000-0000-4000-8000-000000000001}"
+      }
+     },
+     "date": "2026-12-28T15:44:07+00:00",
+     "hash": "5c0229efa46c5f634458d6d26593d4644e64acab",
+     "links": {
+      "approve": {
+       "href": "https://api.bitbucket.org/2.0/repositories/testworkspace/bb-protected/commit/5c0229efa46c5f634458d6d26593d4644e64acab/approve"
+      },
+      "comments": {
+       "href": "https://api.bitbucket.org/2.0/repositories/testworkspace/bb-protected/commit/5c0229efa46c5f634458d6d26593d4644e64acab/comments"
+      },
+      "diff": {
+       "href": "https://api.bitbucket.org/2.0/repositories/testworkspace/bb-protected/diff/5c0229efa46c5f634458d6d26593d4644e64acab"
+      },
+      "html": {
+       "href": "https://bitbucket.org/testworkspace/bb-protected/commits/5c0229efa46c5f634458d6d26593d4644e64acab"
+      },
+      "self": {
+       "href": "https://api.bitbucket.org/2.0/repositories/testworkspace/bb-protected/commit/5c0229efa46c5f634458d6d26593d4644e64acab"
+      },
+      "statuses": {
+       "href": "https://api.bitbucket.org/2.0/repositories/testworkspace/bb-protected/commit/5c0229efa46c5f634458d6d26593d4644e64acab/statuses"
+      }
+     },
+     "message": "Merged in docs-usage (pull request #1)\n\nAdd usage notes\n\nApproved-by: Member 2 <member-4@example.invalid>\n",
+     "parents": [
+      {
+       "hash": "5c55b7a91284370b5c929cf2d96fa36fc4f00ee2",
+       "links": {
+        "html": {
+         "href": "https://bitbucket.org/testworkspace/bb-protected/commits/5c55b7a91284370b5c929cf2d96fa36fc4f00ee2"
+        },
+        "self": {
+         "href": "https://api.bitbucket.org/2.0/repositories/testworkspace/bb-protected/commit/5c55b7a91284370b5c929cf2d96fa36fc4f00ee2"
+        }
+       },
+       "type": "commit"
+      },
+      {
+       "hash": "f12dfcc0f06f16cf003768af920045da1c545bd4",
+       "links": {
+        "html": {
+         "href": "https://bitbucket.org/testworkspace/bb-protected/commits/f12dfcc0f06f16cf003768af920045da1c545bd4"
+        },
+        "self": {
+         "href": "https://api.bitbucket.org/2.0/repositories/testworkspace/bb-protected/commit/f12dfcc0f06f16cf003768af920045da1c545bd4"
+        }
+       },
+       "type": "commit"
+      }
+     ],
+     "repository": {
+      "full_name": "testworkspace/bb-protected",
+      "links": {
+       "avatar": {
+        "href": "https://avatar.example.invalid/"
+       },
+       "html": {
+        "href": "https://bitbucket.org/testworkspace/bb-protected"
+       },
+       "self": {
+        "href": "https://api.bitbucket.org/2.0/repositories/testworkspace/bb-protected"
+       }
+      },
+      "name": "bb-protected",
+      "type": "repository",
+      "uuid": "{00000000-0000-4000-8000-000000000008}"
+     },
+     "summary": {
+      "html": "<p>Merged in docs-usage (<a href=\"https://bitbucket.org/testworkspace/bb-protected/pull-requests/1\" rel=\"nofollow\" class=\"ap-connect-link\">pull request #1</a>)</p>\n<p>Add usage notes</p>\n<p>Approved-by: Member 2 <a href=\"/testworkspace/bb-protected/src/5c0229efa46c5f634458d6d26593d4644e64acab/&#109;&#97;&#105;&#108;&#116;&#111;&#58;&#116;&#114;&#97;&#115;&#104;&#98;&#105;&#110;&#49;&#53;&#51;&#50;&#64;&#103;&#109;&#97;&#105;&#108;&#46;&#99;&#111;&#109;\">&#116;&#114;&#97;&#115;&#104;&#98;&#105;&#110;&#49;&#53;&#51;&#50;&#64;&#103;&#109;&#97;&#105;&#108;&#46;&#99;&#111;&#109;</a></p>",
+      "markup": "markdown",
+      "raw": "Merged in docs-usage (pull request #1)\n\nAdd usage notes\n\nApproved-by: Member 2 <member-4@example.invalid>\n",
+      "type": "rendered"
+     },
+     "type": "commit"
+    },
+    {
+     "author": {
+      "raw": "Member 1 <member-3@example.invalid>",
+      "type": "author",
+      "user": {
+       "account_id": "account-1",
+       "display_name": "Member 1",
+       "links": {
+        "avatar": {
+         "href": "https://avatar.example.invalid/"
+        },
+        "html": {
+         "href": "https://bitbucket.org/%7B00000000-0000-4000-8000-000000000001%7D/"
+        },
+        "self": {
+         "href": "https://api.bitbucket.org/2.0/users/%7B00000000-0000-4000-8000-000000000001%7D"
+        }
+       },
+       "nickname": "member-1",
+       "type": "user",
+       "uuid": "{00000000-0000-4000-8000-000000000001}"
+      }
+     },
+     "date": "2026-12-28T15:14:42+00:00",
+     "hash": "f12dfcc0f06f16cf003768af920045da1c545bd4",
+     "links": {
+      "approve": {
+       "href": "https://api.bitbucket.org/2.0/repositories/testworkspace/bb-protected/commit/f12dfcc0f06f16cf003768af920045da1c545bd4/approve"
+      },
+      "comments": {
+       "href": "https://api.bitbucket.org/2.0/repositories/testworkspace/bb-protected/commit/f12dfcc0f06f16cf003768af920045da1c545bd4/comments"
+      },
+      "diff": {
+       "href": "https://api.bitbucket.org/2.0/repositories/testworkspace/bb-protected/diff/f12dfcc0f06f16cf003768af920045da1c545bd4"
+      },
+      "html": {
+       "href": "https://bitbucket.org/testworkspace/bb-protected/commits/f12dfcc0f06f16cf003768af920045da1c545bd4"
+      },
+      "patch": {
+       "href": "https://api.bitbucket.org/2.0/repositories/testworkspace/bb-protected/patch/f12dfcc0f06f16cf003768af920045da1c545bd4"
+      },
+      "self": {
+       "href": "https://api.bitbucket.org/2.0/repositories/testworkspace/bb-protected/commit/f12dfcc0f06f16cf003768af920045da1c545bd4"
+      },
+      "statuses": {
+       "href": "https://api.bitbucket.org/2.0/repositories/testworkspace/bb-protected/commit/f12dfcc0f06f16cf003768af920045da1c545bd4/statuses"
+      }
+     },
+     "message": "Add usage notes\n",
+     "parents": [
+      {
+       "hash": "5c55b7a91284370b5c929cf2d96fa36fc4f00ee2",
+       "links": {
+        "html": {
+         "href": "https://bitbucket.org/testworkspace/bb-protected/commits/5c55b7a91284370b5c929cf2d96fa36fc4f00ee2"
+        },
+        "self": {
+         "href": "https://api.bitbucket.org/2.0/repositories/testworkspace/bb-protected/commit/5c55b7a91284370b5c929cf2d96fa36fc4f00ee2"
+        }
+       },
+       "type": "commit"
+      }
+     ],
+     "repository": {
+      "full_name": "testworkspace/bb-protected",
+      "links": {
+       "avatar": {
+        "href": "https://avatar.example.invalid/"
+       },
+       "html": {
+        "href": "https://bitbucket.org/testworkspace/bb-protected"
+       },
+       "self": {
+        "href": "https://api.bitbucket.org/2.0/repositories/testworkspace/bb-protected"
+       }
+      },
+      "name": "bb-protected",
+      "type": "repository",
+      "uuid": "{00000000-0000-4000-8000-000000000008}"
+     },
+     "summary": {
+      "html": "<p>Add usage notes</p>",
+      "markup": "markdown",
+      "raw": "Add usage notes\n",
+      "type": "rendered"
+     },
+     "type": "commit"
+    }
+   ]
+  },
+  "headers": {
+   "content-type": "application/json; charset=utf-8"
+  },
+  "request": "GET /2.0/repositories/testworkspace/bb-protected/pullrequests/1/commits?pagelen=50",
   "status": 200
  },
  {
@@ -5960,6 +6364,677 @@
  },
  {
   "body": {
+   "page": 1,
+   "pagelen": 50,
+   "size": 2,
+   "values": [
+    {
+     "author": {
+      "account_id": "account-1",
+      "display_name": "Member 1",
+      "links": {
+       "avatar": {
+        "href": "https://avatar.example.invalid/"
+       },
+       "html": {
+        "href": "https://bitbucket.org/%7B00000000-0000-4000-8000-000000000001%7D/"
+       },
+       "self": {
+        "href": "https://api.bitbucket.org/2.0/users/%7B00000000-0000-4000-8000-000000000001%7D"
+       }
+      },
+      "nickname": "member-1",
+      "type": "user",
+      "uuid": "{00000000-0000-4000-8000-000000000001}"
+     },
+     "close_source_branch": true,
+     "closed_by": {
+      "account_id": "account-1",
+      "display_name": "Member 1",
+      "links": {
+       "avatar": {
+        "href": "https://avatar.example.invalid/"
+       },
+       "html": {
+        "href": "https://bitbucket.org/%7B00000000-0000-4000-8000-000000000001%7D/"
+       },
+       "self": {
+        "href": "https://api.bitbucket.org/2.0/users/%7B00000000-0000-4000-8000-000000000001%7D"
+       }
+      },
+      "nickname": "member-1",
+      "type": "user",
+      "uuid": "{00000000-0000-4000-8000-000000000001}"
+     },
+     "comment_count": 0,
+     "created_on": "2026-12-28T15:14:50.484550+00:00",
+     "description": "",
+     "destination": {
+      "branch": {
+       "name": "main"
+      },
+      "commit": {
+       "hash": "b917e725cf55",
+       "links": {
+        "html": {
+         "href": "https://bitbucket.org/testworkspace/bb-self/commits/b917e725cf55"
+        },
+        "self": {
+         "href": "https://api.bitbucket.org/2.0/repositories/testworkspace/bb-self/commit/b917e725cf55"
+        }
+       },
+       "type": "commit"
+      },
+      "repository": {
+       "full_name": "testworkspace/bb-self",
+       "links": {
+        "avatar": {
+         "href": "https://avatar.example.invalid/"
+        },
+        "html": {
+         "href": "https://bitbucket.org/testworkspace/bb-self"
+        },
+        "self": {
+         "href": "https://api.bitbucket.org/2.0/repositories/testworkspace/bb-self"
+        }
+       },
+       "name": "bb-self",
+       "type": "repository",
+       "uuid": "{00000000-0000-4000-8000-000000000006}"
+      }
+     },
+     "draft": false,
+     "id": 2,
+     "links": {
+      "activity": {
+       "href": "https://api.bitbucket.org/2.0/repositories/testworkspace/bb-self/pullrequests/2/activity"
+      },
+      "approve": {
+       "href": "https://api.bitbucket.org/2.0/repositories/testworkspace/bb-self/pullrequests/2/approve"
+      },
+      "comments": {
+       "href": "https://api.bitbucket.org/2.0/repositories/testworkspace/bb-self/pullrequests/2/comments"
+      },
+      "commits": {
+       "href": "https://api.bitbucket.org/2.0/repositories/testworkspace/bb-self/pullrequests/2/commits"
+      },
+      "decline": {
+       "href": "https://api.bitbucket.org/2.0/repositories/testworkspace/bb-self/pullrequests/2/decline"
+      },
+      "diff": {
+       "href": "https://api.bitbucket.org/2.0/repositories/testworkspace/bb-self/diff/testworkspace/bb-self:8b1b8b89c75e%0Db917e725cf55?from_pullrequest_id=2&topic=true"
+      },
+      "diffstat": {
+       "href": "https://api.bitbucket.org/2.0/repositories/testworkspace/bb-self/diffstat/testworkspace/bb-self:8b1b8b89c75e%0Db917e725cf55?from_pullrequest_id=2&topic=true"
+      },
+      "html": {
+       "href": "https://bitbucket.org/testworkspace/bb-self/pull-requests/2"
+      },
+      "merge": {
+       "href": "https://api.bitbucket.org/2.0/repositories/testworkspace/bb-self/pullrequests/2/merge"
+      },
+      "mergeability_checks": {
+       "href": "https://api.bitbucket.org/2.0/repositories/testworkspace/bb-self/pullrequests/2/mergeability/checks"
+      },
+      "request-changes": {
+       "href": "https://api.bitbucket.org/2.0/repositories/testworkspace/bb-self/pullrequests/2/request-changes"
+      },
+      "self": {
+       "href": "https://api.bitbucket.org/2.0/repositories/testworkspace/bb-self/pullrequests/2"
+      },
+      "statuses": {
+       "href": "https://api.bitbucket.org/2.0/repositories/testworkspace/bb-self/pullrequests/2/statuses"
+      }
+     },
+     "merge_commit": {
+      "hash": "fa72c8254d0c",
+      "links": {
+       "html": {
+        "href": "https://bitbucket.org/testworkspace/bb-self/commits/fa72c8254d0c"
+       },
+       "self": {
+        "href": "https://api.bitbucket.org/2.0/repositories/testworkspace/bb-self/commit/fa72c8254d0c"
+       }
+      },
+      "type": "commit"
+     },
+     "queued": false,
+     "reason": "",
+     "source": {
+      "branch": {
+       "links": {},
+       "name": "change-2"
+      },
+      "commit": {
+       "hash": "8b1b8b89c75e",
+       "links": {
+        "html": {
+         "href": "https://bitbucket.org/testworkspace/bb-self/commits/8b1b8b89c75e"
+        },
+        "self": {
+         "href": "https://api.bitbucket.org/2.0/repositories/testworkspace/bb-self/commit/8b1b8b89c75e"
+        }
+       },
+       "type": "commit"
+      },
+      "repository": {
+       "full_name": "testworkspace/bb-self",
+       "links": {
+        "avatar": {
+         "href": "https://avatar.example.invalid/"
+        },
+        "html": {
+         "href": "https://bitbucket.org/testworkspace/bb-self"
+        },
+        "self": {
+         "href": "https://api.bitbucket.org/2.0/repositories/testworkspace/bb-self"
+        }
+       },
+       "name": "bb-self",
+       "type": "repository",
+       "uuid": "{00000000-0000-4000-8000-000000000006}"
+      }
+     },
+     "state": "MERGED",
+     "summary": {
+      "html": "",
+      "markup": "markdown",
+      "raw": "",
+      "type": "rendered"
+     },
+     "task_count": 0,
+     "title": "Second change, approved by its author",
+     "type": "pullrequest",
+     "updated_on": "2026-12-28T15:15:14.252915+00:00"
+    },
+    {
+     "author": {
+      "account_id": "account-1",
+      "display_name": "Member 1",
+      "links": {
+       "avatar": {
+        "href": "https://avatar.example.invalid/"
+       },
+       "html": {
+        "href": "https://bitbucket.org/%7B00000000-0000-4000-8000-000000000001%7D/"
+       },
+       "self": {
+        "href": "https://api.bitbucket.org/2.0/users/%7B00000000-0000-4000-8000-000000000001%7D"
+       }
+      },
+      "nickname": "member-1",
+      "type": "user",
+      "uuid": "{00000000-0000-4000-8000-000000000001}"
+     },
+     "close_source_branch": true,
+     "closed_by": {
+      "account_id": "account-1",
+      "display_name": "Member 1",
+      "links": {
+       "avatar": {
+        "href": "https://avatar.example.invalid/"
+       },
+       "html": {
+        "href": "https://bitbucket.org/%7B00000000-0000-4000-8000-000000000001%7D/"
+       },
+       "self": {
+        "href": "https://api.bitbucket.org/2.0/users/%7B00000000-0000-4000-8000-000000000001%7D"
+       }
+      },
+      "nickname": "member-1",
+      "type": "user",
+      "uuid": "{00000000-0000-4000-8000-000000000001}"
+     },
+     "comment_count": 0,
+     "created_on": "2026-12-28T15:14:47.334928+00:00",
+     "description": "",
+     "destination": {
+      "branch": {
+       "name": "main"
+      },
+      "commit": {
+       "hash": "13caa525c289",
+       "links": {
+        "html": {
+         "href": "https://bitbucket.org/testworkspace/bb-self/commits/13caa525c289"
+        },
+        "self": {
+         "href": "https://api.bitbucket.org/2.0/repositories/testworkspace/bb-self/commit/13caa525c289"
+        }
+       },
+       "type": "commit"
+      },
+      "repository": {
+       "full_name": "testworkspace/bb-self",
+       "links": {
+        "avatar": {
+         "href": "https://avatar.example.invalid/"
+        },
+        "html": {
+         "href": "https://bitbucket.org/testworkspace/bb-self"
+        },
+        "self": {
+         "href": "https://api.bitbucket.org/2.0/repositories/testworkspace/bb-self"
+        }
+       },
+       "name": "bb-self",
+       "type": "repository",
+       "uuid": "{00000000-0000-4000-8000-000000000006}"
+      }
+     },
+     "draft": false,
+     "id": 1,
+     "links": {
+      "activity": {
+       "href": "https://api.bitbucket.org/2.0/repositories/testworkspace/bb-self/pullrequests/1/activity"
+      },
+      "approve": {
+       "href": "https://api.bitbucket.org/2.0/repositories/testworkspace/bb-self/pullrequests/1/approve"
+      },
+      "comments": {
+       "href": "https://api.bitbucket.org/2.0/repositories/testworkspace/bb-self/pullrequests/1/comments"
+      },
+      "commits": {
+       "href": "https://api.bitbucket.org/2.0/repositories/testworkspace/bb-self/pullrequests/1/commits"
+      },
+      "decline": {
+       "href": "https://api.bitbucket.org/2.0/repositories/testworkspace/bb-self/pullrequests/1/decline"
+      },
+      "diff": {
+       "href": "https://api.bitbucket.org/2.0/repositories/testworkspace/bb-self/diff/testworkspace/bb-self:a1d5c8131b90%0D13caa525c289?from_pullrequest_id=1&topic=true"
+      },
+      "diffstat": {
+       "href": "https://api.bitbucket.org/2.0/repositories/testworkspace/bb-self/diffstat/testworkspace/bb-self:a1d5c8131b90%0D13caa525c289?from_pullrequest_id=1&topic=true"
+      },
+      "html": {
+       "href": "https://bitbucket.org/testworkspace/bb-self/pull-requests/1"
+      },
+      "merge": {
+       "href": "https://api.bitbucket.org/2.0/repositories/testworkspace/bb-self/pullrequests/1/merge"
+      },
+      "mergeability_checks": {
+       "href": "https://api.bitbucket.org/2.0/repositories/testworkspace/bb-self/pullrequests/1/mergeability/checks"
+      },
+      "request-changes": {
+       "href": "https://api.bitbucket.org/2.0/repositories/testworkspace/bb-self/pullrequests/1/request-changes"
+      },
+      "self": {
+       "href": "https://api.bitbucket.org/2.0/repositories/testworkspace/bb-self/pullrequests/1"
+      },
+      "statuses": {
+       "href": "https://api.bitbucket.org/2.0/repositories/testworkspace/bb-self/pullrequests/1/statuses"
+      }
+     },
+     "merge_commit": {
+      "hash": "b917e725cf55",
+      "links": {
+       "html": {
+        "href": "https://bitbucket.org/testworkspace/bb-self/commits/b917e725cf55"
+       },
+       "self": {
+        "href": "https://api.bitbucket.org/2.0/repositories/testworkspace/bb-self/commit/b917e725cf55"
+       }
+      },
+      "type": "commit"
+     },
+     "queued": false,
+     "reason": "",
+     "source": {
+      "branch": {
+       "links": {},
+       "name": "change-1"
+      },
+      "commit": {
+       "hash": "a1d5c8131b90",
+       "links": {
+        "html": {
+         "href": "https://bitbucket.org/testworkspace/bb-self/commits/a1d5c8131b90"
+        },
+        "self": {
+         "href": "https://api.bitbucket.org/2.0/repositories/testworkspace/bb-self/commit/a1d5c8131b90"
+        }
+       },
+       "type": "commit"
+      },
+      "repository": {
+       "full_name": "testworkspace/bb-self",
+       "links": {
+        "avatar": {
+         "href": "https://avatar.example.invalid/"
+        },
+        "html": {
+         "href": "https://bitbucket.org/testworkspace/bb-self"
+        },
+        "self": {
+         "href": "https://api.bitbucket.org/2.0/repositories/testworkspace/bb-self"
+        }
+       },
+       "name": "bb-self",
+       "type": "repository",
+       "uuid": "{00000000-0000-4000-8000-000000000006}"
+      }
+     },
+     "state": "MERGED",
+     "summary": {
+      "html": "",
+      "markup": "markdown",
+      "raw": "",
+      "type": "rendered"
+     },
+     "task_count": 0,
+     "title": "First change, merged without review",
+     "type": "pullrequest",
+     "updated_on": "2026-12-28T15:15:05.375204+00:00"
+    }
+   ]
+  },
+  "headers": {
+   "content-type": "application/json; charset=utf-8"
+  },
+  "request": "GET /2.0/repositories/testworkspace/bb-self/pullrequests?pagelen=50&sort=-updated_on&state=MERGED",
+  "status": 200
+ },
+ {
+  "body": {
+   "page": 1,
+   "pagelen": 50,
+   "values": [
+    {
+     "author": {
+      "raw": "Member 1 <member-3@example.invalid>",
+      "type": "author",
+      "user": {
+       "account_id": "account-1",
+       "display_name": "Member 1",
+       "links": {
+        "avatar": {
+         "href": "https://avatar.example.invalid/"
+        },
+        "html": {
+         "href": "https://bitbucket.org/%7B00000000-0000-4000-8000-000000000001%7D/"
+        },
+        "self": {
+         "href": "https://api.bitbucket.org/2.0/users/%7B00000000-0000-4000-8000-000000000001%7D"
+        }
+       },
+       "nickname": "member-1",
+       "type": "user",
+       "uuid": "{00000000-0000-4000-8000-000000000001}"
+      }
+     },
+     "date": "2026-12-28T15:15:09+00:00",
+     "hash": "fa72c8254d0cf782424350ad8efba20ff6234f60",
+     "links": {
+      "approve": {
+       "href": "https://api.bitbucket.org/2.0/repositories/testworkspace/bb-self/commit/fa72c8254d0cf782424350ad8efba20ff6234f60/approve"
+      },
+      "comments": {
+       "href": "https://api.bitbucket.org/2.0/repositories/testworkspace/bb-self/commit/fa72c8254d0cf782424350ad8efba20ff6234f60/comments"
+      },
+      "diff": {
+       "href": "https://api.bitbucket.org/2.0/repositories/testworkspace/bb-self/diff/fa72c8254d0cf782424350ad8efba20ff6234f60"
+      },
+      "html": {
+       "href": "https://bitbucket.org/testworkspace/bb-self/commits/fa72c8254d0cf782424350ad8efba20ff6234f60"
+      },
+      "patch": {
+       "href": "https://api.bitbucket.org/2.0/repositories/testworkspace/bb-self/patch/fa72c8254d0cf782424350ad8efba20ff6234f60"
+      },
+      "self": {
+       "href": "https://api.bitbucket.org/2.0/repositories/testworkspace/bb-self/commit/fa72c8254d0cf782424350ad8efba20ff6234f60"
+      },
+      "statuses": {
+       "href": "https://api.bitbucket.org/2.0/repositories/testworkspace/bb-self/commit/fa72c8254d0cf782424350ad8efba20ff6234f60/statuses"
+      }
+     },
+     "message": "Merged in change-2 (pull request #2)\n\nSecond change, approved by its author\n\nApproved-by: Member 1 <member-3@example.invalid>\n",
+     "parents": [
+      {
+       "hash": "b917e725cf55afd85830096825574c2c3ef7066a",
+       "links": {
+        "html": {
+         "href": "https://bitbucket.org/testworkspace/bb-self/commits/b917e725cf55afd85830096825574c2c3ef7066a"
+        },
+        "self": {
+         "href": "https://api.bitbucket.org/2.0/repositories/testworkspace/bb-self/commit/b917e725cf55afd85830096825574c2c3ef7066a"
+        }
+       },
+       "type": "commit"
+      }
+     ],
+     "repository": {
+      "full_name": "testworkspace/bb-self",
+      "links": {
+       "avatar": {
+        "href": "https://avatar.example.invalid/"
+       },
+       "html": {
+        "href": "https://bitbucket.org/testworkspace/bb-self"
+       },
+       "self": {
+        "href": "https://api.bitbucket.org/2.0/repositories/testworkspace/bb-self"
+       }
+      },
+      "name": "bb-self",
+      "type": "repository",
+      "uuid": "{00000000-0000-4000-8000-000000000006}"
+     },
+     "summary": {
+      "html": "<p>Merged in change-2 (<a href=\"https://bitbucket.org/testworkspace/bb-self/pull-requests/2\" rel=\"nofollow\" class=\"ap-connect-link\">pull request #2</a>)</p>\n<p>Second change, approved by its author</p>\n<p>Approved-by: Member 1 <a href=\"/testworkspace/bb-self/src/fa72c8254d0cf782424350ad8efba20ff6234f60/&#109;&#97;&#105;&#108;&#116;&#111;&#58;&#109;&#100;&#110;&#111;&#114;&#114;&#105;&#115;&#51;&#49;&#49;&#64;&#103;&#109;&#97;&#105;&#108;&#46;&#99;&#111;&#109;\">&#109;&#100;&#110;&#111;&#114;&#114;&#105;&#115;&#51;&#49;&#49;&#64;&#103;&#109;&#97;&#105;&#108;&#46;&#99;&#111;&#109;</a></p>",
+      "markup": "markdown",
+      "raw": "Merged in change-2 (pull request #2)\n\nSecond change, approved by its author\n\nApproved-by: Member 1 <member-3@example.invalid>\n",
+      "type": "rendered"
+     },
+     "type": "commit"
+    }
+   ]
+  },
+  "headers": {
+   "content-type": "application/json; charset=utf-8"
+  },
+  "request": "GET /2.0/repositories/testworkspace/bb-self/pullrequests/2/commits?pagelen=50",
+  "status": 200
+ },
+ {
+  "body": {
+   "page": 1,
+   "pagelen": 50,
+   "values": [
+    {
+     "author": {
+      "raw": "Member 1 <member-3@example.invalid>",
+      "type": "author",
+      "user": {
+       "account_id": "account-1",
+       "display_name": "Member 1",
+       "links": {
+        "avatar": {
+         "href": "https://avatar.example.invalid/"
+        },
+        "html": {
+         "href": "https://bitbucket.org/%7B00000000-0000-4000-8000-000000000001%7D/"
+        },
+        "self": {
+         "href": "https://api.bitbucket.org/2.0/users/%7B00000000-0000-4000-8000-000000000001%7D"
+        }
+       },
+       "nickname": "member-1",
+       "type": "user",
+       "uuid": "{00000000-0000-4000-8000-000000000001}"
+      }
+     },
+     "date": "2026-12-28T15:15:00+00:00",
+     "hash": "b917e725cf55afd85830096825574c2c3ef7066a",
+     "links": {
+      "approve": {
+       "href": "https://api.bitbucket.org/2.0/repositories/testworkspace/bb-self/commit/b917e725cf55afd85830096825574c2c3ef7066a/approve"
+      },
+      "comments": {
+       "href": "https://api.bitbucket.org/2.0/repositories/testworkspace/bb-self/commit/b917e725cf55afd85830096825574c2c3ef7066a/comments"
+      },
+      "diff": {
+       "href": "https://api.bitbucket.org/2.0/repositories/testworkspace/bb-self/diff/b917e725cf55afd85830096825574c2c3ef7066a"
+      },
+      "html": {
+       "href": "https://bitbucket.org/testworkspace/bb-self/commits/b917e725cf55afd85830096825574c2c3ef7066a"
+      },
+      "self": {
+       "href": "https://api.bitbucket.org/2.0/repositories/testworkspace/bb-self/commit/b917e725cf55afd85830096825574c2c3ef7066a"
+      },
+      "statuses": {
+       "href": "https://api.bitbucket.org/2.0/repositories/testworkspace/bb-self/commit/b917e725cf55afd85830096825574c2c3ef7066a/statuses"
+      }
+     },
+     "message": "Merged in change-1 (pull request #1)\n\nFirst change, merged without review\n",
+     "parents": [
+      {
+       "hash": "13caa525c289caf7f516418b8fc2a887a939848a",
+       "links": {
+        "html": {
+         "href": "https://bitbucket.org/testworkspace/bb-self/commits/13caa525c289caf7f516418b8fc2a887a939848a"
+        },
+        "self": {
+         "href": "https://api.bitbucket.org/2.0/repositories/testworkspace/bb-self/commit/13caa525c289caf7f516418b8fc2a887a939848a"
+        }
+       },
+       "type": "commit"
+      },
+      {
+       "hash": "a1d5c8131b903205b5ed8ac00a579cd50ce9ec2b",
+       "links": {
+        "html": {
+         "href": "https://bitbucket.org/testworkspace/bb-self/commits/a1d5c8131b903205b5ed8ac00a579cd50ce9ec2b"
+        },
+        "self": {
+         "href": "https://api.bitbucket.org/2.0/repositories/testworkspace/bb-self/commit/a1d5c8131b903205b5ed8ac00a579cd50ce9ec2b"
+        }
+       },
+       "type": "commit"
+      }
+     ],
+     "repository": {
+      "full_name": "testworkspace/bb-self",
+      "links": {
+       "avatar": {
+        "href": "https://avatar.example.invalid/"
+       },
+       "html": {
+        "href": "https://bitbucket.org/testworkspace/bb-self"
+       },
+       "self": {
+        "href": "https://api.bitbucket.org/2.0/repositories/testworkspace/bb-self"
+       }
+      },
+      "name": "bb-self",
+      "type": "repository",
+      "uuid": "{00000000-0000-4000-8000-000000000006}"
+     },
+     "summary": {
+      "html": "<p>Merged in change-1 (<a href=\"https://bitbucket.org/testworkspace/bb-self/pull-requests/1\" rel=\"nofollow\" class=\"ap-connect-link\">pull request #1</a>)</p>\n<p>First change, merged without review</p>",
+      "markup": "markdown",
+      "raw": "Merged in change-1 (pull request #1)\n\nFirst change, merged without review\n",
+      "type": "rendered"
+     },
+     "type": "commit"
+    },
+    {
+     "author": {
+      "raw": "Member 1 <member-3@example.invalid>",
+      "type": "author",
+      "user": {
+       "account_id": "account-1",
+       "display_name": "Member 1",
+       "links": {
+        "avatar": {
+         "href": "https://avatar.example.invalid/"
+        },
+        "html": {
+         "href": "https://bitbucket.org/%7B00000000-0000-4000-8000-000000000001%7D/"
+        },
+        "self": {
+         "href": "https://api.bitbucket.org/2.0/users/%7B00000000-0000-4000-8000-000000000001%7D"
+        }
+       },
+       "nickname": "member-1",
+       "type": "user",
+       "uuid": "{00000000-0000-4000-8000-000000000001}"
+      }
+     },
+     "date": "2026-12-28T15:14:45+00:00",
+     "hash": "a1d5c8131b903205b5ed8ac00a579cd50ce9ec2b",
+     "links": {
+      "approve": {
+       "href": "https://api.bitbucket.org/2.0/repositories/testworkspace/bb-self/commit/a1d5c8131b903205b5ed8ac00a579cd50ce9ec2b/approve"
+      },
+      "comments": {
+       "href": "https://api.bitbucket.org/2.0/repositories/testworkspace/bb-self/commit/a1d5c8131b903205b5ed8ac00a579cd50ce9ec2b/comments"
+      },
+      "diff": {
+       "href": "https://api.bitbucket.org/2.0/repositories/testworkspace/bb-self/diff/a1d5c8131b903205b5ed8ac00a579cd50ce9ec2b"
+      },
+      "html": {
+       "href": "https://bitbucket.org/testworkspace/bb-self/commits/a1d5c8131b903205b5ed8ac00a579cd50ce9ec2b"
+      },
+      "patch": {
+       "href": "https://api.bitbucket.org/2.0/repositories/testworkspace/bb-self/patch/a1d5c8131b903205b5ed8ac00a579cd50ce9ec2b"
+      },
+      "self": {
+       "href": "https://api.bitbucket.org/2.0/repositories/testworkspace/bb-self/commit/a1d5c8131b903205b5ed8ac00a579cd50ce9ec2b"
+      },
+      "statuses": {
+       "href": "https://api.bitbucket.org/2.0/repositories/testworkspace/bb-self/commit/a1d5c8131b903205b5ed8ac00a579cd50ce9ec2b/statuses"
+      }
+     },
+     "message": "First change, merged without review\n",
+     "parents": [
+      {
+       "hash": "13caa525c289caf7f516418b8fc2a887a939848a",
+       "links": {
+        "html": {
+         "href": "https://bitbucket.org/testworkspace/bb-self/commits/13caa525c289caf7f516418b8fc2a887a939848a"
+        },
+        "self": {
+         "href": "https://api.bitbucket.org/2.0/repositories/testworkspace/bb-self/commit/13caa525c289caf7f516418b8fc2a887a939848a"
+        }
+       },
+       "type": "commit"
+      }
+     ],
+     "repository": {
+      "full_name": "testworkspace/bb-self",
+      "links": {
+       "avatar": {
+        "href": "https://avatar.example.invalid/"
+       },
+       "html": {
+        "href": "https://bitbucket.org/testworkspace/bb-self"
+       },
+       "self": {
+        "href": "https://api.bitbucket.org/2.0/repositories/testworkspace/bb-self"
+       }
+      },
+      "name": "bb-self",
+      "type": "repository",
+      "uuid": "{00000000-0000-4000-8000-000000000006}"
+     },
+     "summary": {
+      "html": "<p>First change, merged without review</p>",
+      "markup": "markdown",
+      "raw": "First change, merged without review\n",
+      "type": "rendered"
+     },
+     "type": "commit"
+    }
+   ]
+  },
+  "headers": {
+   "content-type": "application/json; charset=utf-8"
+  },
+  "request": "GET /2.0/repositories/testworkspace/bb-self/pullrequests/1/commits?pagelen=50",
+  "status": 200
+ },
+ {
+  "body": {
    "error": {
     "data": {
      "arguments": {
@@ -7055,6 +8130,19 @@
    "content-type": "application/json; charset=utf-8"
   },
   "request": "GET /2.0/repositories/testworkspace/bb-deploy/pullrequests/1/statuses?pagelen=50",
+  "status": 200
+ },
+ {
+  "body": {
+   "page": 1,
+   "pagelen": 50,
+   "size": 0,
+   "values": []
+  },
+  "headers": {
+   "content-type": "application/json; charset=utf-8"
+  },
+  "request": "GET /2.0/repositories/testworkspace/bb-deploy/pullrequests?pagelen=50&sort=-updated_on&state=MERGED",
   "status": 200
  },
  {
