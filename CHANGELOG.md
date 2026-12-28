@@ -27,6 +27,12 @@ the API or the database schema; the release notes say how to upgrade.
   `gitlab.change.pipeline_passed` and `gitlab.change.deployed_after_review` are judged on
   Bitbucket repositories; Bitbucket lets authors approve their own pull requests, and such a change
   fails review where the policy forbids it.
+- Bitbucket webhooks (M31.5): a Bitbucket connection's Webhook panel sets up a secret, and
+  `POST /api/v1/webhooks/bitbucket/<id>` accepts deliveries signed with it (`X-Hub-Signature`),
+  each recorded once per `X-Request-UUID`. Pushes, merged and approved pull requests and build
+  statuses read the repository's changes again; repository events queue a collection. The relay
+  pulls Bitbucket deliveries too: its function keeps Bitbucket's headers, and a second relay in the
+  same Supabase project sets `RELAY_NAME` for its own table and pull token.
 - Pages name the provider of the connection in use instead of always saying GitLab: the header's
   freshness badge ("GitHub data", "Bitbucket data"), a repository's ID, and "This organization" or
   "This workspace" where a baseline applies to the whole connection. The GitLab security policies

@@ -1,6 +1,6 @@
 # Webhook relay
 
-Roadmap step **M22.5** ([GITHUB_INTEGRATION.md](GITHUB_INTEGRATION.md#live-organization-m22), [ADR-0025](architecture/ADR-0025-github-live-organization.md)). This guide is written for whoever sets Baluarte up. You do not need to write code or use a command line: everything is done in web pages.
+Roadmap steps **M22.5** and **M31.5** (Bitbucket Cloud, [below](#bitbucket-cloud); [GITHUB_INTEGRATION.md](GITHUB_INTEGRATION.md#live-organization-m22), [ADR-0025](architecture/ADR-0025-github-live-organization.md)). This guide is written for whoever sets Baluarte up. You do not need to write code or use a command line: everything is done in web pages.
 
 ## Do you need a relay?
 
@@ -72,6 +72,28 @@ GitHub sends a `ping` straight away. Within a few seconds Baluarte's Webhook pan
 
 To check the whole path yourself, add a label on GitHub: open any repository, then **Issues**, then **Labels**, then **New label**, give it any name and click **Create label**. Within a few seconds the panel lists a `label` delivery with *Via: Relay* and status *Processed*. Delete the label afterwards if you like; that is a delivery too.
 
+## Bitbucket Cloud
+
+A Bitbucket connection (M31.5) uses the same relay, set up the same way, from its own **Webhook** panel on the Connections page. Only step 3 differs:
+
+1. In Baluarte's Webhook panel click **Set up webhook**. Keep the secret, the URL and the events on screen.
+2. On Bitbucket open a repository, then **Repository settings** (at the bottom of the left menu), then **Webhooks**, then **Add webhook**. You need to be the repository's administrator. On the Free plan a webhook belongs to one repository, so add one to each repository whose changes should arrive at once; the others are read on schedule. Where the workspace's settings offer **Webhooks**, one workspace webhook covers every repository instead.
+3. Give it a title such as `Baluarte`, set **URL** to the URL Baluarte showed and **Secret** to the secret, tick **Active**, choose **Choose from a full list of triggers**, tick the events Baluarte listed (under *Repository*: Push, Updated, Build status created, Build status updated; under *Pull request*: Merged, Approved, Approval removed), and save.
+
+Bitbucket sends no `ping`. To check the whole path, push a commit to the repository, to any branch: within a few seconds the panel lists a `repo:push` delivery with *Via: Relay* and status *Processed*. Bitbucket shows each delivery under the webhook's **View requests**.
+
+Branch restrictions and permissions have no webhook events on Bitbucket: scheduled collection reads them.
+
+### A second relay in the same Supabase project
+
+One relay serves one connection. Secrets belong to the whole Supabase project, so to run the GitHub connection's relay and a Bitbucket connection's relay in one project, give the second one a name, for example `bitbucket`:
+
+1. In a copy of [`relay.sql`](../deploy/webhook-relay/supabase/relay.sql), replace every `baluarte_webhook_delivery` with `baluarte_webhook_delivery_bitbucket`, and run it.
+2. Deploy a second function, for example `baluarte-relay-bitbucket`, from [`index.ts`](../deploy/webhook-relay/supabase/index.ts) with `const RELAY_NAME = "bitbucket";` near the top. Turn off **Verify JWT** for it too.
+3. Save its pull token as the secret `PULL_TOKEN_BITBUCKET` instead of `PULL_TOKEN`.
+
+A separate Supabase project for each relay works as well and needs no changes.
+
 ## When something is wrong
 
 The Webhook panel shows when Baluarte last pulled, what is waiting at the relay, how many deliveries it accepted and refused, and the last error.
@@ -107,7 +129,7 @@ Any host can be a relay: a cloud function, a small container, an API gateway wit
 
 | Request | From | Answer |
 |---|---|---|
-| `POST <address>` with a GitHub delivery | GitHub | Store the raw body and these headers exactly as received: `content-type`, `user-agent`, `x-github-event`, `x-github-delivery`, `x-github-hook-id`, `x-github-hook-installation-target-id`, `x-github-hook-installation-target-type`, `x-hub-signature-256`. Answer `202` quickly. Refuse bodies over 5 MiB (`413`). No token |
+| `POST <address>` with a GitHub or Bitbucket delivery | GitHub or Bitbucket Cloud | Store the raw body and these headers exactly as received: `content-type`, `user-agent`, `x-github-event`, `x-github-delivery`, `x-github-hook-id`, `x-github-hook-installation-target-id`, `x-github-hook-installation-target-type`, `x-hub-signature-256` (GitHub); `x-event-key`, `x-request-uuid`, `x-hook-uuid`, `x-attempt-number`, `x-hub-signature` (Bitbucket). Answer `202` quickly. Refuse bodies over 5 MiB (`413`). No token |
 | `GET <address>?limit=<n>` with `Authorization: Bearer <pull token>` | Baluarte | `200` with `{"deliveries": [{"id", "received_at", "headers", "body_base64", "body_sha256"}], "waiting": <total stored>}`, oldest first, at most `n` (1 to 100). `headers` is an object of lower-case names. `id` is a string or number unique at the relay. Delete anything older than 7 days first. `401` for a wrong token |
 | `DELETE <address>?ids=<id>,<id>` with the token | Baluarte | Delete those deliveries; `200` |
 

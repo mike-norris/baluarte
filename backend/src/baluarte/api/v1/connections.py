@@ -29,6 +29,7 @@ from baluarte.configuration.store import (
 )
 from baluarte.connections import ConnectionConflict, ConnectionRefused
 from baluarte.db.models import GitLabInstance, WebhookDelivery, WebhookRelay
+from baluarte.integrations.bitbucket import webhooks as bitbucket_webhooks
 from baluarte.integrations.github import app_setup, relay, webhooks
 from baluarte.integrations.github import writer as github_writer
 from baluarte.integrations.github.capabilities import (
@@ -736,23 +737,30 @@ class WebhookSecretOut(BaseModel):
     events: list[str]
 
 
-def _github(db: Session, connection_id: int) -> GitLabInstance:
+def _hooked(db: Session, connection_id: int) -> GitLabInstance:
+    """A GitHub or Bitbucket connection, which can take webhooks."""
     row = db.get(GitLabInstance, connection_id)
     if row is None or row.removed_at is not None:
         raise _refused(LookupError(connection_id))
-    if row.provider != "github":
-        raise _refused(ConnectionConflict("Webhooks are set up for GitHub connections only"))
+    if row.provider not in ("github", "bitbucket"):
+        raise _refused(
+            ConnectionConflict("Webhooks are set up for GitHub and Bitbucket connections only")
+        )
     return row
 
 
-def _webhook_url(settings: AuthSettings, connection_id: int) -> str:
-    return f"{settings.public_url.rstrip('/')}/api/v1/webhooks/github/{connection_id}"
+def _webhook_url(settings: AuthSettings, row: GitLabInstance) -> str:
+    return f"{settings.public_url.rstrip('/')}/api/v1/webhooks/{row.provider}/{row.id}"
+
+
+def _webhook_events(row: GitLabInstance) -> list[str]:
+    return bitbucket_webhooks.EVENTS if row.provider == "bitbucket" else WEBHOOK_EVENTS
 
 
 @router.get(
     "/{connection_id}/webhook",
     response_model=WebhookOut,
-    summary="A GitHub connection's webhook",
+    summary="A GitHub or Bitbucket connection's webhook",
     description="Whether a webhook secret is set, the payload URL to give GitHub, the events to "
     f"subscribe and the latest {RECENT_DELIVERIES} deliveries.",
     responses=_ERRORS,
@@ -763,7 +771,7 @@ def read_webhook(
     db: Annotated[Session, Depends(database)],
     settings: Annotated[AuthSettings, Depends(auth_settings)],
 ) -> WebhookOut:
-    row = _github(db, connection_id)
+    row = _hooked(db, connection_id)
     recent = db.scalars(
         select(WebhookDelivery)
         .where(WebhookDelivery.instance_id == row.id)
@@ -772,8 +780,8 @@ def read_webhook(
     ).all()
     return WebhookOut(
         configured=secret_stored(db, webhooks.secret_name(row.id)),
-        url=_webhook_url(settings, row.id),
-        events=WEBHOOK_EVENTS,
+        url=_webhook_url(settings, row),
+        events=_webhook_events(row),
         deliveries=[
             WebhookDeliveryOut(
                 delivery_id=item.delivery_id,
@@ -818,7 +826,7 @@ def relay_resolver() -> connections.Resolver | None:
 @router.put(
     "/{connection_id}/webhook/relay",
     response_model=RelaySetOut,
-    summary="Pull a GitHub connection's webhook deliveries from a relay",
+    summary="Pull a connection's webhook deliveries from a relay",
     description="For a deployment GitHub cannot reach (docs/WEBHOOK_RELAY.md). Saves the relay's "
     "HTTPS address; the worker pulls its deliveries every few seconds and verifies each as a "
     "direct delivery. A pull token is generated the first time, or with `new_token`, and "
@@ -833,7 +841,7 @@ def set_relay(
     db: Annotated[Session, Depends(database)],
     resolve: Annotated[connections.Resolver | None, Depends(relay_resolver)],
 ) -> RelaySetOut:
-    row = _github(db, connection_id)
+    row = _hooked(db, connection_id)
     box = load_secret_box()
     if box is None:
         raise _refused(ConnectionRefused("A relay needs BALUARTE_SECRET_KEY_FILE to be set"))
@@ -874,7 +882,7 @@ def set_relay(
 @router.post(
     "/{connection_id}/webhook/relay/test",
     response_model=RelayTestOut,
-    summary="Test a GitHub connection's relay",
+    summary="Test a connection's relay",
     description="Asks the relay for one delivery with the pull token, without accepting or "
     "acknowledging it, and says whether that worked and how many deliveries wait. Requires the "
     "`X-CSRF-Token` header.",
@@ -887,7 +895,7 @@ def test_relay(
     transport: Annotated[httpx.BaseTransport | None, Depends(github_transport)],
     resolve: Annotated[connections.Resolver | None, Depends(relay_resolver)],
 ) -> RelayTestOut:
-    row = _github(db, connection_id)
+    row = _hooked(db, connection_id)
     found = db.scalar(select(WebhookRelay).where(WebhookRelay.instance_id == row.id))
     if found is None:
         raise _refused(LookupError(connection_id))
@@ -909,7 +917,7 @@ def test_relay(
 @router.delete(
     "/{connection_id}/webhook/relay",
     status_code=status.HTTP_204_NO_CONTENT,
-    summary="Stop pulling a GitHub connection's relay",
+    summary="Stop pulling a connection's relay",
     description="Forgets the relay and its pull token; what is still stored there stays until "
     "the relay deletes it (7 days). Requires the `X-CSRF-Token` header. Audited.",
     responses=_ERRORS,
@@ -919,7 +927,7 @@ def remove_relay(
     principal: Annotated[Principal, Depends(require(Permission.SETTINGS_MANAGE))],
     db: Annotated[Session, Depends(database)],
 ) -> None:
-    row = _github(db, connection_id)
+    row = _hooked(db, connection_id)
     found = db.scalar(select(WebhookRelay).where(WebhookRelay.instance_id == row.id))
     if found is None:
         return
@@ -940,7 +948,7 @@ def remove_relay(
     "/{connection_id}/webhook",
     status_code=status.HTTP_201_CREATED,
     response_model=WebhookSecretOut,
-    summary="Set up or rotate a GitHub connection's webhook secret",
+    summary="Set up or rotate a connection's webhook secret",
     description="Generates a new secret, seals it and returns it once; a previous secret stops "
     "working at once. Give GitHub the URL and the secret, with content type `application/json`. "
     "Requires the `X-CSRF-Token` header. Audited (never the secret).",
@@ -952,7 +960,7 @@ def set_webhook(
     db: Annotated[Session, Depends(database)],
     settings: Annotated[AuthSettings, Depends(auth_settings)],
 ) -> WebhookSecretOut:
-    row = _github(db, connection_id)
+    row = _hooked(db, connection_id)
     box = load_secret_box()
     if box is None:
         raise _refused(ConnectionRefused("Webhook secrets need BALUARTE_SECRET_KEY_FILE to be set"))
@@ -969,14 +977,14 @@ def set_webhook(
     )
     db.commit()
     return WebhookSecretOut(
-        url=_webhook_url(settings, row.id), secret=secret, events=WEBHOOK_EVENTS
+        url=_webhook_url(settings, row), secret=secret, events=_webhook_events(row)
     )
 
 
 @router.delete(
     "/{connection_id}/webhook",
     status_code=status.HTTP_204_NO_CONTENT,
-    summary="Turn off a GitHub connection's webhook",
+    summary="Turn off a connection's webhook",
     description="Forgets the secret, so deliveries are refused; scheduled collection goes on. "
     "Requires the `X-CSRF-Token` header. Audited.",
     responses=_ERRORS,
@@ -986,7 +994,7 @@ def remove_webhook(
     principal: Annotated[Principal, Depends(require(Permission.SETTINGS_MANAGE))],
     db: Annotated[Session, Depends(database)],
 ) -> None:
-    row = _github(db, connection_id)
+    row = _hooked(db, connection_id)
     if not secret_stored(db, webhooks.secret_name(row.id)):
         return
     delete_secret(db, webhooks.secret_name(row.id))
