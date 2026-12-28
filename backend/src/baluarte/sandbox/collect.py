@@ -33,6 +33,7 @@ from baluarte.integrations.gitlab.jobs import (
     COLLECT_TIME,
     DISCOVER_SECURITY_POLICIES,
     SCHEDULED_KINDS,
+    collection_kinds,
 )
 from baluarte.jobs import queue
 from baluarte.jobs.handlers import Handler
@@ -205,7 +206,7 @@ def collect(db: Session, minute: str) -> list[int]:
         .where(GitLabInstance.removed_at.is_(None))
         .order_by(GitLabInstance.id)
     ):
-        kinds = SCHEDULED_KINDS if row.provider == "gitlab" else (GITHUB_COLLECT,)
+        kinds = collection_kinds(row.provider)
         job_ids += [
             queue.enqueue(
                 db,

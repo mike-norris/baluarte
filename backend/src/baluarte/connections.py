@@ -49,6 +49,7 @@ CONNECTION = "connection_id"
 Resolver = Callable[[str], Sequence[str]]
 
 if TYPE_CHECKING:
+    from baluarte.integrations.bitbucket.client import Credential
     from baluarte.integrations.github.client import AppAuth, Auth
 
 
@@ -213,6 +214,31 @@ def github_connection(
     return connection, auth, connection.timeout_seconds
 
 
+def bitbucket_connection(
+    db: Session, connection_id: int, box: SecretBox | None
+) -> tuple[GitLabInstance, "Credential", float]:
+    """A Bitbucket connection with the credential to collect it and its timeout.
+
+    Raises ConnectionRefused when the connection is unknown, removed, not Bitbucket's, or has no
+    credential stored. The e-mail address and API token are sealed as ``connection_token:<id>``.
+    """
+    from baluarte.integrations.bitbucket.client import Credential
+
+    connection = db.get(GitLabInstance, connection_id)
+    if connection is None or connection.removed_at is not None:
+        raise ConnectionRefused(f"Connection {connection_id} does not exist or was removed")
+    if connection.provider != "bitbucket":
+        raise ConnectionRefused(f"Connection {connection_id} is not a Bitbucket connection")
+    secret = read_secret_value(db, token_name(connection.id), box)
+    if secret is None:
+        raise ConnectionRefused(f"Connection {connection_id} has no credential")
+    try:
+        credential = Credential.unsealed(secret)
+    except ValueError as error:
+        raise ConnectionRefused(f"Connection {connection_id}: {error}") from error
+    return connection, credential, connection.timeout_seconds
+
+
 def github_fix_auth(
     db: Session, connection_id: int, box: SecretBox | None, repository_id: int
 ) -> "AppAuth":
@@ -278,14 +304,14 @@ def evaluation_settings_for_job(
 ) -> GitLabSettings:
     """The settings an evaluation runs with, for a connection of any provider.
 
-    Evaluation reads only the database, so a GitHub connection needs no credential here: its URL
-    and schedule (which sets when its collections count as stale) are enough.
+    Evaluation reads only the database, so a GitHub or Bitbucket connection needs no credential
+    here: its URL and schedule (which sets when its collections count as stale) are enough.
     """
     connection_id = connection_of(payload)
     if connection_id is not None:
         with Session(engine) as db:
             connection = db.get(GitLabInstance, connection_id)
-            if connection is not None and connection.provider == "github":
+            if connection is not None and connection.provider != "gitlab":
                 if connection.removed_at is not None:
                     raise PermanentJobError(f"Connection {connection_id} was removed")
                 return GitLabSettings(
@@ -470,6 +496,74 @@ def add_github(
     return connection
 
 
+def add_bitbucket(
+    db: Session,
+    *,
+    name: str,
+    workspace: str,
+    email: str,
+    token: str,
+    timeout_seconds: float,
+    sync_interval_minutes: int,
+    actor: str,
+) -> GitLabInstance:
+    """Add a Bitbucket Cloud workspace to the current workspace; the caller commits.
+
+    The account's e-mail address and API token are sealed together. Adding a removed workspace
+    again restores it, with its data.
+    """
+    from baluarte.integrations.bitbucket.client import Credential, connection_url
+
+    try:
+        url = connection_url(workspace)
+        timeout = checked_timeout(timeout_seconds, "timeout_seconds")
+        interval = checked_interval(sync_interval_minutes, "sync_interval_minutes")
+        credential = Credential(email, token)
+    except (ValueError, ConfigurationError) as exc:
+        raise ConnectionRefused(str(exc)) from exc
+    existing = db.scalars(
+        select(GitLabInstance)
+        .where(GitLabInstance.base_url == url)
+        .execution_options(**{ALL_WORKSPACES: True})
+    ).first()
+    if existing is not None and existing.workspace_id != current_workspace_id(db):
+        raise ConnectionConflict("This Bitbucket workspace is connected in another workspace")
+    if existing is not None and existing.removed_at is None:
+        raise ConnectionConflict("A connection to this Bitbucket workspace already exists")
+    box = _box()
+    connection = existing or GitLabInstance(
+        base_url=url, provider="bitbucket", workspace_id=current_workspace_id(db)
+    )
+    connection.name = name.strip() or None
+    connection.auth_kind = "token"
+    connection.app_id = None
+    connection.installation_id = None
+    connection.timeout_seconds = timeout
+    connection.sync_interval_minutes = interval
+    connection.allow_private_network = False
+    connection.paused = False
+    connection.removed_at = None
+    db.add(connection)
+    db.flush()
+    store_token(db, connection.id, credential.sealed(), box, actor)
+    audit.record(
+        db,
+        actor=actor,
+        action="connection.added" if existing is None else "connection.restored",
+        resource_type="gitlab_instance",
+        resource_id=str(connection.id),
+        details={
+            "provider": "bitbucket",
+            "url": url,
+            "name": connection.name,
+            "auth_kind": "token",
+            "timeout_seconds": timeout,
+            "sync_interval_minutes": interval,
+        },
+    )
+    return connection
+
+
 def change(
     db: Session,
     connection_id: int,
@@ -477,6 +571,7 @@ def change(
     actor: str,
     name: str | None = None,
     token: str | None = None,
+    email: str | None = None,
     timeout_seconds: float | None = None,
     sync_interval_minutes: int | None = None,
     allow_private_network: bool | None = None,
@@ -486,7 +581,9 @@ def change(
     """Change a connection; the caller commits.
 
     The primary connection's URL, token and timing stay on the Settings page; only its name and
-    whether it is paused change here. A URL never changes: add a new connection instead.
+    whether it is paused change here. A URL never changes: add a new connection instead. A
+    Bitbucket connection's ``email`` changes with its token; a new token alone keeps the e-mail
+    address stored.
     """
     connection = db.get(GitLabInstance, connection_id)
     if connection is None or connection.removed_at is not None:
@@ -521,10 +618,17 @@ def change(
         connection.allow_private_network = changed["allow_private_network"] = allow_private_network
     if paused is not None:
         connection.paused = changed["paused"] = paused
+    if email is not None and connection.provider != "bitbucket":
+        raise ConnectionRefused("Only a Bitbucket connection has an e-mail address")
+    if email is not None and token is None:
+        raise ConnectionRefused("A new e-mail address needs the API token too")
     if token is not None:
         if not token.strip():
             raise ConnectionRefused("The token must not be empty")
-        store_token(db, connection.id, token, _box(), actor)
+        box = _box()
+        if connection.provider == "bitbucket":
+            token = _bitbucket_secret(db, connection.id, box, email, token)
+        store_token(db, connection.id, token, box, actor)
         changed["token_replaced"] = True
     if changed:
         audit.record(
@@ -536,6 +640,21 @@ def change(
             details={"url": connection.base_url, **changed},
         )
     return connection
+
+
+def _bitbucket_secret(
+    db: Session, connection_id: int, box: SecretBox, email: str | None, token: str
+) -> str:
+    """The sealed credential for a new token, with ``email`` or the one stored."""
+    from baluarte.integrations.bitbucket.client import Credential
+
+    try:
+        if email is None:
+            stored = read_secret_value(db, token_name(connection_id), box)
+            email = Credential.unsealed(stored).email if stored else ""
+        return Credential(email, token).sealed()
+    except ValueError as error:
+        raise ConnectionRefused(str(error)) from error
 
 
 def remove(db: Session, connection_id: int, actor: str) -> None:

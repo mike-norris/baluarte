@@ -1,10 +1,11 @@
 import { Link } from "react-router";
 
+import { providerName } from "./FreshnessIndicator";
 import { formatTime } from "../time";
 import { useFreshness } from "./context";
 import { statusLabel } from "./status";
 
-/** Collection and evaluation status for pages whose content is derived from GitLab data. */
+/** Collection and evaluation status for pages whose content is derived from provider data. */
 export function CollectionNote() {
   const freshness = useFreshness();
   const collection = freshness?.signals.find((signal) => signal.source === "collection");
@@ -28,8 +29,8 @@ export function CollectionNote() {
       )}
       {freshness.evaluation?.behind_collection && (
         <p>
-          GitLab data was collected after the last successful evaluation, so results may not reflect
-          it yet.
+          {providerName()} data was collected after the last successful evaluation, so results may
+          not reflect it yet.
         </p>
       )}
       <p>

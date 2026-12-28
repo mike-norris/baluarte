@@ -267,7 +267,7 @@ class Workspace(Base):
     created_at: Mapped[datetime] = utc_now()
 
 
-PROVIDERS = ("gitlab", "github")
+PROVIDERS = ("gitlab", "github", "bitbucket")
 AUTH_KINDS = ("token", "app")
 PROVIDER_STATES = ("active", "missing")
 MEMBERSHIP_SUBJECTS = ("organization", "team")

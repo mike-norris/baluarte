@@ -10,6 +10,26 @@ describe("provider links", () => {
     expect(projectUrl("https://github.com/acme", "acme/api")).toBe("https://github.com/acme/api");
   });
 
+  it("points a Bitbucket repository's rules at its admin pages", () => {
+    expect(projectUrl("https://bitbucket.org/acme", "acme/api")).toBe(
+      "https://bitbucket.org/acme/api",
+    );
+    expect(
+      fixLink(
+        "gitlab.branch.default_protected",
+        "bitbucket",
+        "https://bitbucket.org/acme",
+        "acme/api",
+      ),
+    ).toEqual({
+      href: "https://bitbucket.org/acme/api/admin/branch-restrictions",
+      label: "Fix in Bitbucket",
+    });
+    expect(
+      fixLink("gitlab.labels.consistent", "bitbucket", "https://bitbucket.org/acme", "acme/api"),
+    ).toBeNull();
+  });
+
   it("points a failing rule at the settings page that fixes it", () => {
     expect(
       fixLink("gitlab.project.merge_request_approvals", "gitlab", "https://gl.test", "a/b"),

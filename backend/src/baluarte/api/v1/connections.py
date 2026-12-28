@@ -44,7 +44,7 @@ from baluarte.integrations.gitlab.freshness import (
     KindFreshness,
     connection_freshness,
 )
-from baluarte.integrations.gitlab.jobs import GITHUB_COLLECT, SCHEDULED_KINDS
+from baluarte.integrations.gitlab.jobs import collection_kinds
 from baluarte.integrations.gitlab.settings import GitLabSettings
 from baluarte.jobs import queue
 from baluarte.settings import ConfigurationError
@@ -192,9 +192,22 @@ class GitHubConnectionCreate(BaseModel):
     sync_interval_minutes: int = 360
 
 
+class BitbucketConnectionCreate(BaseModel):
+    """A Bitbucket Cloud workspace, read with an Atlassian API token and its account's e-mail."""
+
+    name: str = Field(default="", max_length=200)
+    workspace: str = Field(min_length=1, max_length=62)
+    email: str = Field(min_length=3, max_length=320)
+    token: str = Field(min_length=1, max_length=1000, repr=False)
+    timeout_seconds: float = 15
+    sync_interval_minutes: int = 360
+
+
 class ConnectionUpdate(BaseModel):
     name: str | None = Field(default=None, max_length=200)
     token: str | None = Field(default=None, min_length=1, max_length=1000, repr=False)
+    # A Bitbucket connection's account e-mail address, given with a new token.
+    email: str | None = Field(default=None, min_length=3, max_length=320)
     timeout_seconds: float | None = None
     sync_interval_minutes: int | None = None
     allow_private_network: bool | None = None
@@ -275,6 +288,39 @@ def add_github_connection(
             secret=body.secret,
             app_id=body.app_id,
             installation_id=body.installation_id,
+            timeout_seconds=body.timeout_seconds,
+            sync_interval_minutes=body.sync_interval_minutes,
+            actor=principal.actor,
+        )
+    except (ConnectionRefused, ConnectionConflict) as exc:
+        raise _refused(exc) from exc
+    db.commit()
+    return _out(db, row, configured_settings())
+
+
+@router.post(
+    "/bitbucket",
+    status_code=status.HTTP_201_CREATED,
+    response_model=ConnectionOut,
+    summary="Add a Bitbucket Cloud workspace",
+    description="Its URL is `https://bitbucket.org/<workspace>`. `token` is an Atlassian API "
+    "token created with Bitbucket scopes, and `email` the address of the account it belongs to; "
+    "both are sealed and never returned. Baluarte only reads, so read scopes are enough "
+    "(docs/BITBUCKET_INTEGRATION.md). Requires the `X-CSRF-Token` header.",
+    responses=_ERRORS,
+)
+def add_bitbucket_connection(
+    body: BitbucketConnectionCreate,
+    principal: Annotated[Principal, Depends(require(Permission.SETTINGS_MANAGE))],
+    db: Annotated[Session, Depends(database)],
+) -> ConnectionOut:
+    try:
+        row = connections.add_bitbucket(
+            db,
+            name=body.name,
+            workspace=body.workspace,
+            email=body.email,
+            token=body.token,
             timeout_seconds=body.timeout_seconds,
             sync_interval_minutes=body.sync_interval_minutes,
             actor=principal.actor,
@@ -483,6 +529,7 @@ def change_connection(
             actor=principal.actor,
             name=body.name,
             token=body.token,
+            email=body.email,
             timeout_seconds=body.timeout_seconds,
             sync_interval_minutes=body.sync_interval_minutes,
             allow_private_network=body.allow_private_network,
@@ -576,7 +623,7 @@ def collect_connection(
     if row.paused:
         raise _refused(ConnectionConflict("The connection is paused"))
     minute = datetime.now(UTC).strftime("%Y%m%dT%H%M")
-    kinds = SCHEDULED_KINDS if row.provider == "gitlab" else (GITHUB_COLLECT,)
+    kinds = collection_kinds(row.provider)
     job_ids = [
         queue.enqueue(
             db,

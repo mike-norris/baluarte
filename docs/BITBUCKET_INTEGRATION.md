@@ -8,8 +8,8 @@ Bitbucket Cloud is Baluarte's third provider, read and judge only, with the Free
 | Step | Status |
 | --- | --- |
 | M31.1 Recordings and capability matrix | Done |
-| M31.2 Adapter and connection | Next |
-| M31.3 Settings rules | Planned |
+| M31.2 Adapter and connection | Done. See [As built (M31.2)](#as-built-m312) |
+| M31.3 Settings rules | Next |
 | M31.4 Change evidence | Planned |
 | M31.5 Webhooks, sandbox, release v0.10.0 | Planned |
 
@@ -61,6 +61,48 @@ with the account's e-mail address over HTTP Basic authentication. A token expire
   and lists any request it has no recording for. The replay tests check that the recording names
   no one, that every read was answered, and that the workspace is set up as described above.
 
+## As built (M31.2)
+
+- **A connection is one workspace**, added on the Connections page or with
+  `POST /api/v1/connections/bitbucket` (`workspace`, `email`, `token`, optional `name`,
+  `timeout_seconds` and `sync_interval_minutes`). Its URL is `https://bitbucket.org/<workspace>`,
+  which keeps connection URLs unique; a removed workspace added again is restored with its data.
+  The e-mail address and token are sealed together as the connection's credential and never
+  returned or audited. `PATCH /api/v1/connections/:id` with a new `token` keeps the stored e-mail
+  address unless `email` is given with it.
+- **The client** (`baluarte.integrations.bitbucket.client`) sends only GET requests, with HTTP
+  Basic authentication, whatever the token's scopes allow. It follows each page's `next` link
+  (refusing one that leaves `api.bitbucket.org`), asks for 100 items a page (50 for pull
+  requests), waits out a `429` once when the wait is short, retries server errors, and does not
+  follow redirects. Errors use the shared classes, with Bitbucket's own message.
+- **IDs.** Bitbucket identifies everything by UUID, and Baluarte keys provider rows on a number:
+  each UUID becomes the first 53 bits of its SHA-256 (`provider_id`), small enough for a browser
+  to read exactly. The workspace's and projects'
+  evidence keeps the UUID. A repository no longer listed is looked up again by its stored path,
+  since there is no lookup by that number.
+- **The `bitbucket.collect` job** records the same collection runs as GitLab and GitHub:
+  - `capabilities`: `GET /user`, `GET /workspaces/:ws`, the first page of repositories, members and
+    repository permissions, and one repository's branch restrictions. `members.two_factor` is
+    always `unsupported`. The token's account is recorded, never as an administrator.
+  - `groups`: the workspace as the top group and each Bitbucket project as a group under it.
+  - `projects`: repositories through the shared discovery engine (`is_private` gives `private` or
+    `public`; `mainbranch` the default branch), and the workspace's members.
+  - An evaluation is queued after each collection.
+- **Rules** give `unsupported` on Bitbucket repositories, with a reason naming Bitbucket, until
+  M31.3 judges them there. The inventory statement says the token sees what its account can read.
+- **Read only.** Change sets, label plans, Baluarte's fixes, change requests opened as issues and
+  the issue register refuse Bitbucket connections, or skip them.
+- **Tests.** `tests/test_bitbucket.py` runs the client and capability detection against the
+  recording, and collects the recorded workspace into a database. Every request must be a GET the
+  recording holds.
+
+## Open questions
+
+- Which plan a workspace is on: the API does not say, and M31.3 needs it to report approval
+  counts on Free as `unsupported`.
+- How Bitbucket signs webhook deliveries, confirmed against a live delivery (M31.5).
+- Pipelines runs, steps and deployments, recorded once Pipelines is on in the test workspace.
+
 ## Capability matrix
 
 As recorded on the Free plan, 2026-12-28.
@@ -93,8 +135,3 @@ Settled on the live workspace, outside the recording:
   need a premium plan.
 - An author can approve their own pull request.
 - Turning on Pipelines requires two-step verification on the account that does it.
-
-## Open questions
-
-- How Bitbucket signs webhook deliveries, confirmed against a live delivery (M31.5).
-- Pipelines runs, steps and deployments, recorded once Pipelines is on in the test workspace.

@@ -13,7 +13,7 @@ export interface ConnectionChoice {
   provider?: Provider;
 }
 
-export type Provider = "gitlab" | "github";
+export type Provider = "gitlab" | "github" | "bitbucket";
 
 // Switching connection reloads the page, so one value serves the whole page.
 let provider: Provider = "gitlab";

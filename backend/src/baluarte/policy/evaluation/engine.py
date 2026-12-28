@@ -227,9 +227,13 @@ def _when(moment: datetime | None) -> str:
 
 
 def _connection(context: EvaluationContext) -> str:
-    """How results name the connection: a GitLab instance or a GitHub organization."""
-    if context.project is not None and context.project.provider == "github":
+    """How results name the connection: a GitLab instance, a GitHub organization or a Bitbucket
+    workspace."""
+    provider = context.project.provider if context.project is not None else None
+    if provider == "github":
         return "this GitHub organization"
+    if provider == "bitbucket":
+        return "this Bitbucket workspace"
     return "this GitLab instance"
 
 

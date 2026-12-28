@@ -43,9 +43,10 @@ export const gapReasons: Record<string, string> = {
   too_deep: "nested deeper than GitLab allows",
 };
 
-/** What a whole connection is: a GitLab instance or a GitHub organization. */
+/** What a whole connection is: a GitLab instance, a GitHub organization or a Bitbucket workspace. */
 export function wholeName(provider: Provider = currentProvider()): string {
-  return provider === "github" ? "organization" : "instance";
+  if (provider === "github") return "organization";
+  return provider === "bitbucket" ? "workspace" : "instance";
 }
 
 /** Where an assignment applies, in words: "the whole instance", "group platform", … */

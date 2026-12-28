@@ -60,7 +60,7 @@ class ConnectionChoice(BaseModel):
     name: str | None
     url: str
     primary: bool
-    provider: Literal["gitlab", "github"] = "gitlab"
+    provider: Literal["gitlab", "github", "bitbucket"] = "gitlab"
 
 
 class WorkspaceOut(BaseModel):
@@ -119,7 +119,7 @@ def _out(
                 name=connection.name,
                 url=connection.base_url,
                 primary=primary is not None and connection.base_url == primary.url,
-                provider="github" if connection.provider == "github" else "gitlab",
+                provider=connection.provider,  # type: ignore[arg-type]
             )
             for connection in connections
         ],

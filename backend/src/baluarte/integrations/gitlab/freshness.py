@@ -183,6 +183,20 @@ def population(
     snapshot: dict[str, Any] | None, provider: str = "gitlab", auth_kind: str = "token"
 ) -> Population:
     """The population statement for the token in an instance's capability ``snapshot``."""
+    if provider == "bitbucket":
+        # Bitbucket has no administrator view of a workspace either: the token sees what its
+        # account can read.
+        user = (snapshot or {}).get("token_user")
+        username = user.get("username") if isinstance(user, dict) else None
+        return Population(
+            basis="token_visibility",
+            token_username=username if isinstance(username, str) else None,
+            is_admin=None,
+            statement=(
+                "Inventory covers the workspace's repositories that the token's account can read. "
+                "Repositories it cannot read are not included and are not checked."
+            ),
+        )
     if provider == "github":
         # GitHub has no administrator view of an organization: an App installation or a token
         # sees only the repositories it was granted.
