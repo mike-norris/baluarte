@@ -358,6 +358,25 @@ Decided 2026-12-23 ([ADR-0033](architecture/ADR-0033-instance-check-in.md)). Eac
 
 Acceptance: a new deployment registers on its first check-in and shows its token under Settings → Check-in; the registry holds its host name, version and level, and the IP address it called from; switching to Extended sends the repository count, git systems and frameworks at the next check-in, and the page showed that body beforehand; with the registry unreachable, the deployment works as before and the page shows the failed attempt; an instance silent for 90 days is archived and becomes active again when it checks in; the sandbox sends nothing.
 
+### M31 — Bitbucket Cloud
+
+Decided 2026-12-28 ([ADR-0034](architecture/ADR-0034-bitbucket-cloud.md)). Bitbucket Cloud joins GitLab and GitHub.com as a third provider, read and judge only, with the Free plan first. Release as v0.10.0.
+
+- A Bitbucket connection per workspace, with an Atlassian API token and the account's email; only `GET` requests, whatever the token allows.
+- Projects, repositories and repository permissions; branch restrictions and merge checks; pull requests, approvals, direct pushes, Pipelines runs and deployments.
+- The existing rules judged on Bitbucket. A control the plan cannot enforce is `unsupported`: approval counts on Free only warn, so `gitlab.project.merge_request_approvals` is `unsupported` there, while `gitlab.change.reviewed` still fails an unreviewed merge.
+- Webhooks through the relay, with scheduled collection still the source of completeness; a fictional Bitbucket workspace in the sandbox.
+
+| Step | Delivers |
+| --- | --- |
+| M31.1 | A test workspace on the Free plan with a second member; a probe that records every read Baluarte makes, with tokens, people and IDs replaced; the capability matrix in `docs/BITBUCKET_INTEGRATION.md` (endpoints, scopes, plan limits as observed) |
+| M31.2 | The adapter and connection: workspace slug, email and API token sealed; GET-only client with pagination, rate limits and retries; discovery of projects, repositories and members; capability detection; the connection form, icons and links to Bitbucket |
+| M31.3 | Settings rules on Bitbucket: visibility, default branch protection, merge request approvals (`unsupported` on Free), privileged members (repository `admin`), two-factor (`unsupported`) |
+| M31.4 | Change evidence: pull requests with approvals and merge commits, direct pushes (first commits excluded), Pipelines runs and deployments; the change rules judged as on GitLab and GitHub |
+| M31.5 | Webhooks through the relay, signature checked as recorded, each delivery processed once; the sandbox Bitbucket workspace; help, documentation review, acceptance and release v0.10.0 |
+
+Acceptance: one workspace with GitLab, GitHub and Bitbucket connections is evaluated by one baseline; every Bitbucket result cites recorded evidence; on the Free test workspace, the unprotected public repository fails visibility and protection, the merge with no approval and the one approved only by its author fail review, the change approved by the second member passes, approval counts show `unsupported` with the Free-plan reason, and every request Baluarte sent to Bitbucket was a `GET`; a webhook delivery through the relay is processed once and matches the next scheduled collection.
+
 ## Each milestone also
 
 - Tests the behaviour that matters for its area, including isolation, authorization, partial failures and provider capability gaps.
