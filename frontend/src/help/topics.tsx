@@ -2899,7 +2899,7 @@ export const helpTopics: readonly HelpTopic[] = [
     slug: "connections",
     title: "Connections",
     summary:
-      "Collect from GitLab deployments and GitHub organizations, each with its own credential, schedule and health.",
+      "Collect from GitLab deployments, GitHub organizations and Bitbucket Cloud workspaces, each with its own credential, schedule and health.",
     group: "Connections and inventory",
     paths: ["/connections"],
     body: (
@@ -2969,6 +2969,36 @@ export const helpTopics: readonly HelpTopic[] = [
                 </ol>
                 The SQL, the function and the full guide are in the deployment&apos;s{" "}
                 <code>deploy/webhook-relay</code> folder and <code>docs/WEBHOOK_RELAY.md</code>.
+              </li>
+            </ul>
+          </li>
+          <li>
+            <strong>Bitbucket Cloud workspaces</strong> are added with the workspace&apos;s ID (as
+            in <code>bitbucket.org/&lt;workspace&gt;</code>), an Atlassian account&apos;s e-mail
+            address and an API token created with Bitbucket read scopes at id.atlassian.com. Both
+            are sealed. Baluarte only reads Bitbucket, with GET requests: change sets, label plans,
+            fixes and issues are not offered for it. It collects the workspace, its projects,
+            repositories and members, branch restrictions, repository permissions and changes
+            (merged pull requests, direct pushes, Pipelines runs and deployments).
+            <ul>
+              <li>
+                <strong>Plan.</strong> Bitbucket does not tell Baluarte the workspace&apos;s plan,
+                so it is assumed to be Free, where required approvals only warn, and approval counts
+                show as unsupported. If the workspace pays for Standard or Premium, click{" "}
+                <strong>Acknowledge a paid plan</strong> on its card; approvals then count only when{" "}
+                <em>Prevent a merge with unresolved merge checks</em> is on. The acknowledgement is
+                audited and can be withdrawn.
+              </li>
+              <li>
+                Members&apos; two-step verification is not reported by Bitbucket, so that rule shows
+                as unsupported.
+              </li>
+              <li>
+                A <strong>webhook</strong> works as on GitHub, directly or through a relay. On the
+                Free plan a webhook belongs to one repository: add it in the repository&apos;s
+                settings, then Webhooks, with the address, secret and events the Webhook panel
+                shows. Branch restrictions and permissions have no events; scheduled collection
+                reads them.
               </li>
             </ul>
           </li>

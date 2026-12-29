@@ -84,7 +84,7 @@ A `partial` collection run finished, but some resources could not be confirmed.
 
 - **Confirmed projects:** projects without a `last_error` were confirmed by that run and are evaluated normally.
 - **Unconfirmed projects:** a project that could not be confirmed keeps its `last_error` until it is next seen, and is judged on the values last read for it.
-- **Failed reads:** a read that failed (GitLab or GitHub unreachable, or erroring) does not hide the last good observation: results keep being judged on, and backed by, the last values read. A `forbidden` or `not_found` answer still counts.
+- **Failed reads:** a read that failed (GitLab, GitHub or Bitbucket unreachable, or erroring) does not hide the last good observation: results keep being judged on, and backed by, the last values read. A `forbidden` or `not_found` answer still counts.
 
 ### Collections
 
@@ -290,7 +290,7 @@ results = evaluate_project(db, project, resolution, collections, capabilities)
 
 ### Removed projects
 
-A project that GitLab or GitHub no longer returns is `missing` in the inventory (ADR-0030, M27.1). Its open findings are judged `unknown` at first, because a project can be missing for a moment, for example while it is moved.
+A project that GitLab, GitHub or Bitbucket no longer returns is `missing` in the inventory (ADR-0030, M27.1). Its open findings are judged `unknown` at first, because a project can be missing for a moment, for example while it is moved.
 
 - **Findings resolve:** once three successful project discoveries in a row have started since the project was last seen, its `open` and `excepted` findings resolve with `resolution = project_removed`, kept in history. The run counts them under `findings.project_removed` and does not count the project in `projects`.
 - **Found again:** if a later discovery finds the project, the next run judges it again, and a `fail` reopens the same finding.

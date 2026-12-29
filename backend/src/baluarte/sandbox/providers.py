@@ -22,6 +22,9 @@ GITHUB_URL = f"https://github.com/{GITHUB_ORGANIZATION}"
 # Neither secret is used: the fictional providers accept any request.
 GITLAB_TOKEN = "sandbox-fictional-gitlab-token"  # noqa: S105 (fictional, never sent)
 GITHUB_TOKEN = "sandbox-fictional-github-token"  # noqa: S105 (fictional, never sent)
+BITBUCKET_WORKSPACE = "tidewater-ledger-sandbox"
+BITBUCKET_EMAIL = "reader@tidewater.invalid"
+BITBUCKET_TOKEN = "sandbox-fictional-bitbucket-token"  # noqa: S105 (fictional, never sent)
 
 Json = Any
 
@@ -1469,3 +1472,333 @@ class FictionalGitHub:
                 }
             )
         return None
+
+
+# Bitbucket Cloud
+
+BITBUCKET_URL = f"https://bitbucket.org/{BITBUCKET_WORKSPACE}"
+BITBUCKET_MEMBERS = ("sam.patel", "dana.kim", "priya.nair", "li.wei", "omar.haddad")
+BITBUCKET_NOT_FOUND = {"type": "error", "error": {"message": "Not found"}}
+
+
+def _uuid(seed: str) -> str:
+    """A stable, fictional Bitbucket UUID in braces."""
+    digest = hashlib.sha256(seed.encode()).hexdigest()
+    return f"{{{digest[:8]}-{digest[8:12]}-4{digest[13:16]}-8{digest[17:20]}-{digest[20:32]}}}"
+
+
+def _page(values: list[Any]) -> dict[str, Any]:
+    return {"page": 1, "pagelen": max(len(values), 1), "size": len(values), "values": values}
+
+
+@dataclass
+class BitbucketRepo:
+    slug: str
+    private: bool = True
+    # Branch restrictions on main: push and merge limits, approvals to merge.
+    restricted: bool = True
+    approvals: int | None = 1
+    pipelines: bool = True
+    admins: tuple[str, ...] = ("sam.patel",)
+    pulls: list[Change] = field(default_factory=list)
+    # Commits pushed straight to main: (title, author, days ago).
+    pushes: list[tuple[str, str, float]] = field(default_factory=list)
+
+    def merged(self) -> list[Change]:
+        """Pull requests, newest merge first."""
+        return sorted(self.pulls, key=lambda c: c.merged_days_ago)
+
+
+def bitbucket_repos() -> list[BitbucketRepo]:
+    return [
+        BitbucketRepo(
+            "payments-gateway",
+            approvals=2,
+            pulls=[
+                Change(41, "Card tokenisation", "dana.kim", ("priya.nair", "sam.patel"), 12),
+                Change(42, "Refund webhooks", "priya.nair", ("dana.kim",), 4),
+            ],
+        ),
+        BitbucketRepo(
+            "ops-scripts",
+            restricted=False,
+            approvals=None,
+            pipelines=False,
+            admins=("sam.patel", "li.wei", "omar.haddad"),
+            pulls=[Change(7, "Rotate backup keys", "li.wei", ("li.wei",), 9)],
+            pushes=[("Hotfix cron schedule", "omar.haddad", 2)],
+        ),
+        BitbucketRepo("brand-site", private=False, restricted=False, approvals=None),
+    ]
+
+
+class FictionalBitbucket:
+    """Tidewater Ledger's Bitbucket Cloud workspace on the Free plan, read only."""
+
+    def __init__(self, now: datetime) -> None:
+        self.now = now
+        self.repos = {r.slug: r for r in bitbucket_repos()}
+        self.unanswered: list[str] = []
+
+    def at(self, days_ago: float) -> str:
+        return _iso(self.now - timedelta(days=days_ago))
+
+    @property
+    def transport(self) -> httpx.MockTransport:
+        return httpx.MockTransport(self.handle)
+
+    def user(self, username: str) -> dict[str, Any]:
+        return {
+            "type": "user",
+            "uuid": _uuid(f"user:{username}"),
+            "account_id": f"sandbox-{username}",
+            "nickname": username,
+            "display_name": USERS[username],
+        }
+
+    def repo(self, r: BitbucketRepo) -> dict[str, Any]:
+        return {
+            "type": "repository",
+            "uuid": _uuid(f"repo:{r.slug}"),
+            "slug": r.slug,
+            "name": r.slug,
+            "full_name": f"{BITBUCKET_WORKSPACE}/{r.slug}",
+            "is_private": r.private,
+            "mainbranch": {"type": "branch", "name": "main"},
+            "project": {"type": "project", "key": "TL", "uuid": _uuid("project:TL")},
+            "links": {"html": {"href": f"{BITBUCKET_URL}/{r.slug}"}},
+        }
+
+    def restrictions(self, r: BitbucketRepo) -> list[dict[str, Any]]:
+        if not r.restricted:
+            return []
+        kinds: list[tuple[str, int | None]] = [("push", None), ("force", None), ("delete", None)]
+        if r.approvals:
+            kinds.append(("require_approvals_to_merge", r.approvals))
+        return [
+            {
+                "type": "branchrestriction",
+                "id": index + 1,
+                "kind": kind,
+                "branch_match_kind": "glob",
+                "pattern": "main",
+                "value": value,
+                "users": [],
+                "groups": [],
+            }
+            for index, (kind, value) in enumerate(kinds)
+        ]
+
+    @staticmethod
+    def merge_sha(r: BitbucketRepo, c: Change) -> str:
+        return _sha(f"bitbucket:{r.slug}#{c.iid}:merge")
+
+    @staticmethod
+    def head_sha(r: BitbucketRepo, c: Change) -> str:
+        return _sha(f"bitbucket:{r.slug}#{c.iid}:head")
+
+    @staticmethod
+    def environment_uuid(r: BitbucketRepo) -> str:
+        return _uuid(f"environment:{r.slug}:production")
+
+    def commit(self, sha: str, days: float, message: str, author: str, parents: list[str]) -> Json:
+        return {
+            "type": "commit",
+            "hash": sha,
+            "date": self.at(days),
+            "message": message,
+            "author": {"raw": USERS[author], "user": self.user(author)},
+            "parents": [{"hash": parent} for parent in parents],
+        }
+
+    def commits(self, r: BitbucketRepo) -> list[dict[str, Any]]:
+        """Main's commits, newest first: merges and direct pushes, on a root commit."""
+        entries = [
+            (c.merged_days_ago, self.merge_sha(r, c), f"Merged in pull request #{c.iid}", c.author)
+            for c in r.pulls
+        ]
+        entries += [
+            (days, _sha(f"bitbucket:{r.slug}:push:{title}"), title, author)
+            for title, author, days in r.pushes
+        ]
+        parent = _sha(f"bitbucket:{r.slug}:root")
+        found = [self.commit(parent, 400, "Initial commit", "sam.patel", [])]
+        for days, sha, message, author in sorted(entries, reverse=True):
+            found.append(self.commit(sha, days, message, author, [parent]))
+            parent = sha
+        return found[::-1]
+
+    def pull(self, r: BitbucketRepo, c: Change) -> dict[str, Any]:
+        return {
+            "type": "pullrequest",
+            "id": c.iid,
+            "title": c.title,
+            "state": "MERGED",
+            "author": self.user(c.author),
+            "closed_by": self.user(c.approvers[0] if c.approvers else c.author),
+            "created_on": self.at(c.merged_days_ago + 1),
+            "updated_on": self.at(c.merged_days_ago),
+            "destination": {"branch": {"name": "main"}},
+            "source": {"commit": {"hash": self.head_sha(r, c)[:12]}},
+            "merge_commit": {"hash": self.merge_sha(r, c)[:12]},
+            "participants": [
+                {
+                    "type": "participant",
+                    "role": "REVIEWER",
+                    "approved": True,
+                    "state": "approved",
+                    "participated_on": self.at(c.merged_days_ago + 0.3),
+                    "user": self.user(name),
+                }
+                for name in c.approvers
+            ],
+            "links": {"html": {"href": f"{BITBUCKET_URL}/{r.slug}/pull-requests/{c.iid}"}},
+        }
+
+    def activity(self, c: Change) -> list[dict[str, Any]]:
+        approvals = [
+            {"approval": {"date": self.at(c.merged_days_ago + 0.3), "user": self.user(name)}}
+            for name in c.approvers
+        ]
+        merge = {
+            "update": {
+                "state": "MERGED",
+                "date": self.at(c.merged_days_ago),
+                "changes": {"status": {"old": "open", "new": "fulfilled"}},
+            }
+        }
+        return [*approvals, merge]
+
+    def pipelines(self, r: BitbucketRepo) -> list[dict[str, Any]]:
+        """Oldest first."""
+        if not r.pipelines:
+            return []
+        return [
+            {
+                "type": "pipeline",
+                "uuid": _uuid(f"pipeline:{r.slug}:{c.iid}"),
+                "build_number": 100 + c.iid,
+                "created_on": self.at(c.merged_days_ago - 0.05),
+                "completed_on": self.at(c.merged_days_ago - 0.1),
+                "state": {"name": "COMPLETED", "result": {"name": "SUCCESSFUL"}},
+                "trigger": {"name": "PUSH"},
+                # Run on the pull request's source commit, as a branch pipeline would.
+                "target": {"ref_name": "main", "commit": {"hash": self.head_sha(r, c)}},
+            }
+            for c in reversed(r.merged())
+        ]
+
+    def environments(self, r: BitbucketRepo) -> list[dict[str, Any]]:
+        if not r.pipelines:
+            return []
+        return [{"uuid": self.environment_uuid(r), "name": "Production"}]
+
+    def deployments(self, r: BitbucketRepo) -> list[dict[str, Any]]:
+        if not r.pipelines:
+            return []
+        return [
+            {
+                "type": "deployment",
+                "uuid": _uuid(f"deployment:{r.slug}:{c.iid}"),
+                "environment": {"uuid": self.environment_uuid(r)},
+                "release": {
+                    "commit": {"hash": self.merge_sha(r, c)},
+                    "created_on": self.at(c.merged_days_ago - 0.1),
+                },
+                "state": {
+                    "name": "COMPLETED",
+                    "status": {"name": "SUCCESSFUL"},
+                    "completed_on": self.at(c.merged_days_ago - 0.2),
+                    "deployer": self.user("deploy-bot"),
+                },
+            }
+            for c in r.merged()
+        ]
+
+    def handle(self, request: httpx.Request) -> httpx.Response:
+        if request.method != "GET":
+            return _json(BITBUCKET_NOT_FOUND, 404)
+        path = request.url.path.removeprefix("/2.0")
+        body = self.route(path)
+        if body is None:
+            self.unanswered.append(path)
+            return _json(BITBUCKET_NOT_FOUND, 404)
+        return _json(body)
+
+    def route(self, path: str) -> Json | None:
+        ws = BITBUCKET_WORKSPACE
+        project = {"type": "project", "key": "TL", "name": "Tidewater", "uuid": _uuid("project:TL")}
+        if path == "/user":
+            # Bitbucket does not report two-step verification to other members.
+            return {**self.user("sam.patel"), "has_2fa_enabled": None}
+        if path == f"/workspaces/{ws}":
+            return {
+                "type": "workspace",
+                "uuid": _uuid("workspace"),
+                "slug": ws,
+                "name": "Tidewater Ledger (sandbox)",
+                "is_private": True,
+                "forking_mode": "internal_only",
+                "enforced_signed_commits": False,
+            }
+        if path == f"/workspaces/{ws}/projects":
+            return _page([project])
+        if path == f"/workspaces/{ws}/projects/TL":
+            return project
+        if path == f"/workspaces/{ws}/members":
+            return _page(
+                [{"type": "workspace_membership", "user": self.user(n)} for n in BITBUCKET_MEMBERS]
+            )
+        if path == f"/workspaces/{ws}/permissions/repositories":
+            return _page(
+                [
+                    {
+                        "type": "repository_permission",
+                        "permission": "admin" if name in r.admins else "write",
+                        "repository": self.repo(r),
+                        "user": self.user(name),
+                    }
+                    for r in self.repos.values()
+                    for name in BITBUCKET_MEMBERS
+                ]
+            )
+        if path == f"/repositories/{ws}":
+            return _page([self.repo(r) for r in self.repos.values()])
+        found = re.fullmatch(rf"/repositories/{ws}/([\w.-]+)(/.*)?", path)
+        r = self.repos.get(found[1]) if found else None
+        if found is None or r is None:
+            return None
+        return self.repo_route(r, found[2] or "")
+
+    def repo_route(self, r: BitbucketRepo, rest: str) -> Json | None:
+        if rest == "":
+            return self.repo(r)
+        if rest == "/branch-restrictions":
+            return _page(self.restrictions(r))
+        if rest == "/effective-branching-model":
+            return {
+                "type": "project_branching_model",
+                "development": {"name": "main", "use_mainbranch": True},
+                "branch_types": [],
+            }
+        if rest == "/commits/main":
+            return _page(self.commits(r))
+        if rest == "/pipelines":
+            return _page(self.pipelines(r))
+        if rest == "/environments":
+            return _page(self.environments(r))
+        if rest == "/deployments":
+            return _page(self.deployments(r))
+        if rest == "/pullrequests":
+            return _page([self.pull(r, c) for c in r.merged()])
+        found = re.fullmatch(r"/pullrequests/(\d+)(/activity|/commits)?", rest)
+        if found is None:
+            return None
+        change = next((c for c in r.pulls if c.iid == int(found[1])), None)
+        if change is None:
+            return None
+        if found[2] == "/activity":
+            return _page(self.activity(change))
+        if found[2] == "/commits":
+            return _page([{"type": "commit", "hash": self.merge_sha(r, change)}])
+        return self.pull(r, change)

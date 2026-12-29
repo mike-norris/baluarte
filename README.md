@@ -6,11 +6,11 @@
 
 **Defend the Standard. Prove the Trust.**
 
-Baluarte is a self-hosted, open-source platform that extends **GitLab and GitHub** with security governance and bulk configuration management, compliance assessments and auditable evidence, engineering portfolio planning, developer time tracking, and CapEx/OpEx labor cost reporting. GitLab and GitHub stay the systems of record for code, issues, merge or pull requests and CI/CD; Baluarte connects those records to engineering, security, audit and finance work.
+Baluarte is a self-hosted, open-source platform that extends **GitLab, GitHub and Bitbucket Cloud** with security governance and bulk configuration management, compliance assessments and auditable evidence, engineering portfolio planning, developer time tracking, and CapEx/OpEx labor cost reporting. GitLab, GitHub and Bitbucket stay the systems of record for code, issues, merge or pull requests and CI/CD; Baluarte connects those records to engineering, security, audit and finance work.
 
 ## Scope
 
-Today Baluarte governs self-managed GitLab: it discovers groups and projects, evaluates their configuration against versioned baselines, records verifiable evidence, and applies approved fixes. GitHub, several connections per workspace, configuration templates and bulk changes, the auditable issue register, time approval, finance and portfolio planning follow in the order set out in the [roadmap](docs/ROADMAP.md). Docker Compose and Kubernetes/Helm are deployment targets, not governed resources; Bitbucket and Kubernetes configuration scanning are not planned.
+Baluarte governs self-managed GitLab and GitHub organizations: it discovers groups, projects and repositories, evaluates their configuration against versioned baselines, records verifiable evidence, and applies approved fixes and templates. Bitbucket Cloud workspaces are read only: Baluarte evaluates their repositories and change evidence, and never writes to them ([BITBUCKET_INTEGRATION.md](docs/BITBUCKET_INTEGRATION.md)). Several connections per workspace, the auditable issue register, time approval, finance and portfolio planning are covered in the [roadmap](docs/ROADMAP.md). Docker Compose and Kubernetes/Helm are deployment targets, not governed resources; Bitbucket Data Center and Kubernetes configuration scanning are not planned.
 
 ## Technology
 

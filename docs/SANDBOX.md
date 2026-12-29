@@ -2,7 +2,7 @@
 
 Roadmap M20. Decided in [ADR-0023](architecture/ADR-0023-sandbox.md).
 
-The sandbox is a separate Baluarte environment filled with fictional data, for trying every area without a GitLab or GitHub account, an identity provider or real people's time and pay. It is always called the sandbox: in settings, commands, the interface and the docs.
+The sandbox is a separate Baluarte environment filled with fictional data, for trying every area without a GitLab, GitHub or Bitbucket account, an identity provider or real people's time and pay. It is always called the sandbox: in settings, commands, the interface and the docs.
 
 The rules for the sandbox:
 - **Separate:** it runs as its own deployment with its own database. Sandbox data never sits in a live database, and a live database never runs in sandbox mode.
@@ -30,7 +30,7 @@ After the sandbox, M20 releases v0.2.0.
   - The sandbox seed turns a database into `sandbox` only while it holds no users, connections, people or audit events other than the seed's own. A database trigger then refuses any change to the row.
   - The API and worker refuse to start when the switch and the mark disagree: sandbox mode on a live database, or live mode on a sandbox database.
 - **Refused in the sandbox:**
-  - adding, changing or testing a connection, and every collection job that would call a provider. Collection jobs run against the in-process fictional GitLab and GitHub instead, started by **Collect again** on Changes to request (M27.6);
+  - adding, changing or testing a connection, and every collection job that would call a provider. Collection jobs run against the in-process fictional GitLab, GitHub and Bitbucket instead, started by **Collect again** on Changes to request (M27.6);
   - provider writes of every kind (labels, issues, remediation, templates), whatever the write switches say, with one exception: a change request opened as a GitLab or GitHub issue is answered by the in-process fictional provider, with a made-up issue link, so nothing leaves the sandbox ([CHANGES_TO_REQUEST.md](CHANGES_TO_REQUEST.md#gitlab-issues));
   - notifications (recorded as not sent, with the reason), audit shipping, incoming webhooks (`404`), evidence link checks and the instance check-in (never queued; Settings → Check-in says so);
   - OIDC and local-account sign-in.
@@ -110,7 +110,7 @@ With notifications on (Settings → Notifications, **Control reviews**, and an e
 - **Refused in the sandbox:**
   - Changes to connections and collection, and GitLab diagnostics and discovery, answer `409` with code `sandbox`. Reading them works.
   - The setup routes and incoming webhooks answer `404`.
-  - Creating a GitLab or GitHub client, a GitLab writer that would reach the network, an OIDC client, a notification or audit shipping send, or an evidence link check raises a refusal (`409` with code `sandbox` from the API).
+  - Creating a GitLab, GitHub or Bitbucket client, a GitLab writer that would reach the network, an OIDC client, a notification or audit shipping send, or an evidence link check raises a refusal (`409` with code `sandbox` from the API).
   - Every write switch reads as off.
   - The worker runs only evaluations and retention. Every other job fails at once, without retries, and the collection, shipping and notification schedules do not run.
   - Every HTTP request through httpx's own transports fails, as a last guard behind those refusals.
@@ -136,22 +136,23 @@ With notifications on (Settings → Notifications, **Control reviews**, and an e
 
 - **Command:** `baluarte-sandbox seed` marks the database as `init` does, then seeds it, dated from the start of the current day (UTC). A database that already holds a connection is left as it is. The Compose overlay's one-shot `sandbox-seed` service runs it before the API and worker start.
 - **Fictional providers** (`baluarte.sandbox.providers`):
-  - Tidewater Ledger, a fictional payments company. It has a GitLab instance at `https://gitlab.tidewater.invalid` with four groups and eight projects (one archived, one empty), and a GitHub organization with three repositories.
-  - They answer every read the collectors send, in-process through `httpx.MockTransport`. The GitLab and GitHub clients accept only such an in-process transport in the sandbox, and the outbound guard still refuses any real request. In the sandbox, a connection host under `.invalid` is not resolved.
-  - A GitHub connection's URL must be `https://github.com/<organization>`, so the GitHub connection names the organization `tidewater-ledger-sandbox` on github.com. Nothing calls github.com.
+  - Tidewater Ledger, a fictional payments company. It has a GitLab instance at `https://gitlab.tidewater.invalid` with four groups and eight projects (one archived, one empty), a GitHub organization with three repositories, and a Bitbucket Cloud workspace on the Free plan with three repositories (M31.5).
+  - They answer every read the collectors send, in-process through `httpx.MockTransport`. The GitLab, GitHub and Bitbucket clients accept only such an in-process transport in the sandbox, and the outbound guard still refuses any real request. In the sandbox, a connection host under `.invalid` is not resolved.
+  - A GitHub connection's URL must be `https://github.com/<organization>`, so the GitHub connection names the organization `tidewater-ledger-sandbox` on github.com. Nothing calls github.com. The Bitbucket connection names the workspace `tidewater-ledger-sandbox` on bitbucket.org, read with a fictional e-mail address and token; nothing calls bitbucket.org.
   - Settings are deliberately mixed, so evaluation has something to show:
     - public and internal projects and an unprotected default branch;
     - author approval allowed, too many maintainers including a blocked account, and an access token that lives too long;
     - merge requests approved by their author, a direct push, a failed pipeline with failed tests, and a rollback deployment;
-    - GitHub repositories missing push protection, code scanning or Dependabot.
+    - GitHub repositories missing push protection, code scanning or Dependabot;
+    - Bitbucket repositories with no branch restrictions, too many admins, a pull request approved by its author, a direct push and no Pipelines runs, and a public one. Its plan is not acknowledged as paid, so required approvals show as `unsupported` with the Free-plan reason.
 - **Collected and evaluated:**
-  - The seed adds both connections with `connections.add` and `add_github`, applies a baseline to each, and queues the scheduled collections.
+  - The seed adds the three connections with `connections.add`, `add_github` and `add_bitbucket`, applies a baseline to each, and queues the scheduled collections.
   - The real job handlers run against the fictional providers until the queue is empty: capabilities, groups, projects, security policies, changes, labels, time and issues. The evaluations they queue run too.
   - Findings, results, change records and register issues are what collection and the rule engine recorded.
 - **Decided by the personas** (`baluarte.sandbox.governance`): each signs in and calls the API in-process (`baluarte.sandbox.acting`), so the usual permissions, two-person rules, validation and audit trail apply.
   - Sam defines three register rules (incidents, compliance activities, change requests) before the issues are read.
   - Sam requests exceptions for the public storefront (150 days) and docs (9 days, so it is close to expiry), and Alex approves them.
-  - Alex gives Morgan a manager space over the `tidewater` group. Morgan gives every open GitLab finding an owner, and one is due on the day of the seed; Alex does the same for GitHub.
+  - Alex gives Morgan a manager space over the `tidewater` group. Morgan gives every open GitLab finding an owner, and one is due on the day of the seed; Alex does the same for GitHub and Bitbucket.
   - Dana adds an access review file (SOC 2 CC6.2 and CC6.3), which Avery accepts, and change board minutes (CC8.1) that wait for review.
   - Sam assesses CC6.2 as partially effective, citing the accepted review and the control's status, and Avery approves it.
   - Alex writes the `payments-repository` template and assigns it to `tidewater/payments`. Sam proposes a change set for checkout, which is never approved or applied.

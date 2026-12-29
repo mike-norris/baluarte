@@ -2,13 +2,13 @@
 
 ## Deployment model
 
-Modular monolith with React web client, FastAPI service, Python worker, and PostgreSQL ([ADR-0001](architecture/ADR-0001-modular-monolith.md)), serving several isolated workspaces, each with GitLab and GitHub connections ([ADR-0013](architecture/ADR-0013-workspaces-and-connections.md)). API and worker share one versioned OCI backend image with different commands. Frontend has its own static-serving image. Docker Compose and Helm deploy the same images.
+Modular monolith with React web client, FastAPI service, Python worker, and PostgreSQL ([ADR-0001](architecture/ADR-0001-modular-monolith.md)), serving several isolated workspaces, each with GitLab, GitHub and Bitbucket connections ([ADR-0013](architecture/ADR-0013-workspaces-and-connections.md)). API and worker share one versioned OCI backend image with different commands. Frontend has its own static-serving image. Docker Compose and Helm deploy the same images.
 
 ```text
 Browser -> TLS ingress/proxy -> React UI -> FastAPI -> PostgreSQL
                                          |             ^
                                          v             |
-                                     Job records -> Worker -> provider adapters -> GitLab and GitHub APIs
+                                     Job records -> Worker -> provider adapters -> GitLab, GitHub and Bitbucket APIs
                                          ^
                        provider webhooks (validated, idempotent; roadmap M13)
 ```

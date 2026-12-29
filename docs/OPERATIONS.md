@@ -192,7 +192,7 @@ To restore, scale the API and worker to zero, restore the database with your pro
 
 ## Monitoring collection
 
-Baluarte is not a monitoring system. Losing the connection to GitLab or GitHub, for a minute or a week, changes nothing a person has to act on: there is no warning, notification or failing self-check, and results keep being judged on the last values read, each with the time it was read. Collection retries on schedule and picks up where it left off. Most deployments sit on private networks where reach comes and goes.
+Baluarte is not a monitoring system. Losing the connection to GitLab, GitHub or Bitbucket, for a minute or a week, changes nothing a person has to act on: there is no warning, notification or failing self-check, and results keep being judged on the last values read, each with the time it was read. Collection retries on schedule and picks up where it left off. Most deployments sit on private networks where reach comes and goes.
 
 The one signal is that Baluarte's own worker has stopped: scheduled collection made no attempt at all in twice the interval. An attempt that cannot reach GitLab still counts as the worker running.
 

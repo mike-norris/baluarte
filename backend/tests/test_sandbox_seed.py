@@ -7,6 +7,7 @@ from pathlib import Path
 import pytest
 from sqlalchemy import Engine, func, select
 from sqlalchemy.orm import Session
+from test_github_rules import outcomes as rule_outcomes
 from test_settings_store import write_key
 
 from baluarte import sandbox
@@ -79,7 +80,8 @@ def test_the_seed_tells_a_whole_governance_story(sandbox_db: Engine) -> None:
             ).all()
             == []
         )
-        assert count(db, GitLabProject) == 11  # 8 GitLab projects, 3 GitHub repositories
+        # 8 GitLab projects, 3 GitHub repositories, 3 Bitbucket repositories.
+        assert count(db, GitLabProject) == 14
         states = dict(db.execute(select(Finding.state, func.count()).group_by(Finding.state)).all())
         assert states["open"] >= 10 and states["excepted"] == 2
         open_findings = db.scalars(select(Finding).where(Finding.state == "open")).all()
@@ -88,7 +90,7 @@ def test_the_seed_tells_a_whole_governance_story(sandbox_db: Engine) -> None:
         kinds = dict(
             db.execute(select(ChangeRecord.kind, func.count()).group_by(ChangeRecord.kind)).all()
         )
-        assert kinds["merge_request"] >= 15 and kinds["direct_push"] == 1
+        assert kinds["merge_request"] >= 15 and kinds["direct_push"] == 2
         assert count(db, RegisterIssue) >= 9
         assert count(db, PolicyException, PolicyException.state == "approved") == 2
         assert sorted(db.scalars(select(EvidenceItem.state))) == ["accepted", "submitted"]
@@ -102,6 +104,23 @@ def test_the_seed_tells_a_whole_governance_story(sandbox_db: Engine) -> None:
             == 1
         )
         assert db.scalars(select(TemplateChangeSet.state)).all() == ["proposed"]
+    # Bitbucket (M31.5): a Free workspace, so approval counts are unsupported.
+    judged = {
+        (path.rsplit("/", 1)[-1], rule): row.outcome
+        for (path, rule), row in rule_outcomes(sandbox_db, seeded.bitbucket_id).items()
+    }
+    assert {rule for (_, rule), outcome in judged.items() if outcome == "unsupported"} == {
+        "two-approvals"
+    }
+    assert {key for key, outcome in judged.items() if outcome == "fail"} == {
+        ("brand-site", "private-repositories"),
+        ("brand-site", "protected-default-branch"),
+        ("ops-scripts", "protected-default-branch"),
+        ("ops-scripts", "few-admins"),
+        ("ops-scripts", "reviewed-changes"),
+        ("ops-scripts", "green-pipelines"),
+    }
+    with Session(sandbox_db) as db:
         # Control reviews (M28.5): CM-01 missed its last quarter, AC-03's owner reports a problem.
         keys = dict(db.execute(select(OwnControl.key, OwnControl.id)).all())
         cm01 = reviews.standing(db, keys["CM-01"], seeded.due_today)

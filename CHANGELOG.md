@@ -7,6 +7,29 @@ the API or the database schema; the release notes say how to upgrade.
 
 ## [Unreleased]
 
+## [0.10.0]
+
+M31, Bitbucket Cloud
+([ADR-0034](docs/architecture/ADR-0034-bitbucket-cloud.md),
+[roadmap](docs/ROADMAP.md#m31--bitbucket-cloud)): Bitbucket Cloud workspaces join GitLab and
+GitHub as a third provider, read and judged only, with the Free plan first. Their repositories,
+branch restrictions, permissions and changes are judged by the same baselines, and webhooks
+arrive through the relay. Bitbucket is never written to.
+
+Upgrade with `helm upgrade … --version 0.10.0`, or with `BALUARTE_VERSION=0.10.0` for Compose.
+
+### Upgrading
+
+- **Back up the database first.** Migrations `0093`, `0094` and `0095` run in the migration Job
+  (Helm) or the `migrate` service (Compose), as usual. `0093` clears each project's commit
+  cursor, so the next collection lists default-branch commits again (see Fixed); `0094` allows
+  the `bitbucket` provider; `0095` adds the paid-plan acknowledgement. Nothing else is rewritten.
+- **A relay already running needs no change.** To send Bitbucket deliveries through the same
+  Supabase project, deploy the updated function a second time with its own name
+  ([WEBHOOK_RELAY.md](docs/WEBHOOK_RELAY.md#a-second-relay-in-the-same-supabase-project)).
+- No environment variables, Helm values, roles or permissions change. Bitbucket needs no write
+  switch: Baluarte only sends it `GET` requests.
+
 ### Added
 
 - Bitbucket Cloud connections (M31.2, ADR-0034): a workspace added on the Connections page or with
@@ -33,6 +56,11 @@ the API or the database schema; the release notes say how to upgrade.
   statuses read the repository's changes again; repository events queue a collection. The relay
   pulls Bitbucket deliveries too: its function keeps Bitbucket's headers, and a second relay in the
   same Supabase project sets `RELAY_NAME` for its own table and pull token.
+- The sandbox has a fictional Bitbucket Cloud workspace on the Free plan (M31.5): three
+  repositories judged by their own baseline, with an unrestricted main branch, too many admins, a
+  self-approved pull request, a direct push, a repository without Pipelines and a public one.
+  Required approvals show as `unsupported` with the Free-plan reason. Help, Connections, covers
+  Bitbucket.
 - Pages name the provider of the connection in use instead of always saying GitLab: the header's
   freshness badge ("GitHub data", "Bitbucket data"), a repository's ID, and "This organization" or
   "This workspace" where a baseline applies to the whole connection. The GitLab security policies
