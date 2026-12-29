@@ -32,6 +32,7 @@ import { OutcomeBadge, SeverityBadge } from "../findings/badges";
 import { reasonHelp } from "../findings/format";
 import { statusLabel } from "../freshness/status";
 import { ExclusionNotice } from "../inventory/ExclusionNotice";
+import { SettingsTimeline } from "../inventory/SettingsTimeline";
 import { stateHelp, stateLabels, visibilityLabel } from "../inventory/format";
 import { ResolutionView } from "../policies/EffectivePanel";
 import { baselineHref, gapReasons } from "../policies/format";
@@ -502,6 +503,7 @@ export function ProjectPage() {
       {currentProvider() === "gitlab" && (
         <SecurityPolicies kind="project" gitlabId={project.gitlab_id} />
       )}
+      {!asOf && <SettingsTimeline gitlabId={project.gitlab_id} provider={currentProvider()} />}
     </section>
   );
 }

@@ -25,6 +25,16 @@ the API or the database schema; the release notes say how to upgrade.
   author, or by its only approver, fails. On GitHub the workflow run's trigger names who started
   it; a deployment that only a bot started is judged on the review alone. Off by default, on in the
   recommended baseline.
+- Settings timeline (M32.2, ADR-0035): a project's page lists **Settings changes**: each change
+  Baluarte observed to a setting, what changed, the interval between the last collection that
+  read the old value and the one that saw the new one, and the webhook deliveries received in
+  between. Also `GET /api/v1/gitlab/projects/{gitlab_id}/settings-timeline`. Who made a change is
+  not known on GitHub or Bitbucket free plans, and the page says so.
+
+### Fixed
+
+- Evidence snapshots of Bitbucket repositories include their branch restrictions, permissions
+  and repository settings, and GitHub snapshots include a repository looked up on its own.
 
 ## [0.10.0]
 
