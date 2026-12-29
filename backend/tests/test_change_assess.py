@@ -401,3 +401,38 @@ def test_without_stale_data_approvals_count_with_the_option_on() -> None:
     # GitLab drops approvals on push itself when its setting is on; it records no stale_by.
     assert assess.review(merge_request(), forbid_stale_approval=True)[0] == "pass"
     assert assess.stale_approvers(merge_request()) is None
+
+
+def test_the_author_or_only_approver_may_not_start_the_deployment() -> None:
+    change = merge_request()  # author dev, approved by reviewer
+    shas = dict.fromkeys(assess.shas(change), change)
+
+    def judged(**who: Any) -> tuple[str, str]:
+        shipped = deployment(change["merge_commit_sha"]) | who
+        return assess.deployed_change(shipped, shas, "main", forbid_author_deploy=True)[1]
+
+    # Off, nobody's role is checked.
+    by_author = deployment(change["merge_commit_sha"]) | {"deployer": "dev"}
+    assert assess.deployed_change(by_author, shas, "main")[1][0] == "pass"
+    assert judged(deployer="dev") == (
+        "fail",
+        "deployment 300 (m0000000) was started by dev, the author of !12",
+    )
+    assert judged(deployer="reviewer")[1].endswith("the only approver of !12")
+    assert judged(deployer="ops")[0] == "pass"
+    # GitHub: the workflow run's trigger names the person; a bot means automation.
+    assert judged(deployer="github-actions[bot]", trigger={"triggered_by": "dev"})[0] == "fail"
+    automatic = judged(deployer="github-actions[bot]", trigger={"user": "github-actions[bot]"})
+    assert automatic[0] == "pass"
+    assert "started automatically" in automatic[1]
+    assert judged()[0] == "unknown"
+    # GitLab: the deployer, who ran a manual job, wins over the tag pipeline's user.
+    assert judged(deployer="ops", trigger={"user": "dev"})[0] == "pass"
+
+
+def test_a_second_approver_may_start_the_deployment() -> None:
+    change = merge_request(approved=approvals("reviewer", "second"))
+    shas = dict.fromkeys(assess.shas(change), change)
+    shipped = deployment(change["merge_commit_sha"]) | {"deployer": "reviewer"}
+
+    assert assess.deployed_change(shipped, shas, "main", forbid_author_deploy=True)[1][0] == "pass"

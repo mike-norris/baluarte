@@ -117,6 +117,12 @@
           "minimum": 1,
           "title": "Window Days",
           "type": "integer"
+        },
+        "forbid_author_deploy": {
+          "default": false,
+          "description": "Fail a deployment that the shipped change's author, or its only approver, started. A deployment started by automation is judged on the review alone.",
+          "title": "Forbid Author Deploy",
+          "type": "boolean"
         }
       },
       "required": [

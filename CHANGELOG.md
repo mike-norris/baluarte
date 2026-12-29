@@ -20,6 +20,11 @@ the API or the database schema; the release notes say how to upgrade.
   directly, through a team or as organization owners. Each collection lists every repository's
   collaborators (one more `GET` per repository). `forbid_inactive_accounts` stays `unsupported`:
   GitHub does not report it.
+- Deployer checks (M32.2, ADR-0035): `gitlab.change.deployed_after_review` gains
+  `forbid_author_deploy`. When it is on, a production deployment started by the shipped change's
+  author, or by its only approver, fails. On GitHub the workflow run's trigger names who started
+  it; a deployment that only a bot started is judged on the review alone. Off by default, on in the
+  recommended baseline.
 
 ## [0.10.0]
 

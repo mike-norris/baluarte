@@ -19,6 +19,8 @@ KNOWN = ("ok", "none")
 TRANSIENT = ("failed",)
 
 DEFAULT_MIN_APPROVALS = 1
+# Who started a deployment when only a bot account is recorded.
+AUTOMATION = "automation"
 
 
 def _part(payload: Mapping[str, Any], name: str) -> dict[str, Any]:
@@ -168,13 +170,45 @@ def combine(verdicts: Sequence[Judged]) -> tuple[Verdict, list[str]]:
     return "pass", [reason for _, reason in verdicts]
 
 
+def started_by(deployment: Mapping[str, Any]) -> str | None:
+    """The first person among the deployer and the workflow run's trigger; ``AUTOMATION`` when only
+    bot accounts are recorded, None when nobody is."""
+    trigger = _part(deployment, "trigger")
+    names = [deployment.get("deployer"), trigger.get("triggered_by"), trigger.get("user")]
+    recorded = [name for name in names if isinstance(name, str)]
+    person = next((name for name in recorded if not name.endswith("[bot]")), None)
+    if person is not None:
+        return person
+    return AUTOMATION if recorded else None
+
+
+def _deployer_check(name: str, deployment: Mapping[str, Any], change: Mapping[str, Any]) -> Judged:
+    """Neither the change's author nor its only approver started the deployment that shipped it."""
+    starter = started_by(deployment)
+    if starter is None:
+        return "unknown", f"who started {name} is not recorded"
+    if starter == AUTOMATION:
+        return "pass", f"{name} was started automatically, so its review is the control"
+    author = change.get("author")
+    if not isinstance(author, str):
+        return "unknown", f"the author of {label(change)} is not known"
+    if starter == author:
+        return "fail", f"{name} was started by {starter}, the author of {label(change)}"
+    others = sorted(set(approvers(change) or []) - {author})
+    if others == [starter]:
+        return "fail", f"{name} was started by {starter}, the only approver of {label(change)}"
+    return "pass", f"{name} was started by {starter}, neither the author nor the only approver"
+
+
 def deployed_change(
     deployment: Mapping[str, Any],
     changes: Mapping[str, Mapping[str, Any]],
     default_branch: str | None,
+    forbid_author_deploy: bool = False,
 ) -> tuple[Mapping[str, Any] | None, Judged]:
     """Whether a deployment shipped a reviewed change: the change whose commit it deployed (by
-    any of its SHAs in ``changes``), and the verdict."""
+    any of its SHAs in ``changes``), and the verdict. With ``forbid_author_deploy``, the change's
+    author or only approver must not have started it."""
     name = label(deployment)
     sha = deployment.get("sha")
     found = changes.get(sha) if isinstance(sha, str) else None
@@ -202,9 +236,15 @@ def deployed_change(
             "the collected history",
         )
     verdict, reason = review(found)
-    if verdict == "pass":
-        return found, ("pass", f"{name} deployed {label(found)}, which was reviewed")
-    return found, (verdict, f"{name} deployed {label(found)}: {reason}")
+    if verdict != "pass":
+        return found, (verdict, f"{name} deployed {label(found)}: {reason}")
+    reviewed = f"{name} deployed {label(found)}, which was reviewed"
+    if not forbid_author_deploy:
+        return found, ("pass", reviewed)
+    check, why = _deployer_check(name, deployment, found)
+    if check != "pass":
+        return found, (check, why)
+    return found, ("pass", f"{reviewed}; {why}")
 
 
 def assess(payload: Mapping[str, Any]) -> tuple[Verdict, list[str]]:

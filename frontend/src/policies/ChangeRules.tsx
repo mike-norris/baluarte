@@ -199,8 +199,17 @@ export function ChangeRules({
               onChange({ ...form, deployed: { ...deployed, windowDays } });
             }}
           />
+          <Check
+            checked={deployed.forbidAuthorDeploy}
+            onChange={(checked) => {
+              onChange({ ...form, deployed: { ...deployed, forbidAuthorDeploy: checked } });
+            }}
+          >
+            The change&apos;s author, or its only approver, may not start the deployment
+          </Check>
           <p className={help}>
-            Only deployments to the production environments named in Settings are read.
+            Only deployments to the production environments named in Settings are read. A deployment
+            started by automation is judged on the review alone.
           </p>
           <SeveritySelect
             value={deployed.severity}

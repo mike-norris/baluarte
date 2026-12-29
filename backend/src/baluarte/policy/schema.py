@@ -257,6 +257,15 @@ class ChangeDeployedAfterReviewRule(_Rule):
 
     type: Literal["gitlab.change.deployed_after_review"]
     window_days: WindowDays = 90
+    forbid_author_deploy: Annotated[
+        bool,
+        Field(
+            description=(
+                "Fail a deployment that the shipped change's author, or its only approver, "
+                "started. A deployment started by automation is judged on the review alone."
+            )
+        ),
+    ] = False
 
 
 class ReleaseFollowsPracticeRule(_Rule):
