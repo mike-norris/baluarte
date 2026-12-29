@@ -92,6 +92,7 @@ def organization(**overrides: Any) -> Any:
                 repo(3, "legacy"),
             ],
             "GET /repos/acme/legacy/rules/branches/main": [],
+            "GET /repos/acme/legacy/collaborators": [],
             # api: everything on, and an analysis of the default branch.
             "GET /repos/acme/api": repo(1, "api", security_and_analysis=on),
             "GET /repos/acme/api/code-scanning/analyses": [{"id": 7, "ref": "refs/heads/main"}],

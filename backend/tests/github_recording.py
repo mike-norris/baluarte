@@ -156,7 +156,13 @@ def _text(value: str, names: _Names) -> str:
     )
 
 
+# Short-lived credentials GitHub puts in repository bodies; never kept.
+_SECRET_KEYS = {"temp_clone_token"}
+
+
 def _apply(value: Any, names: _Names, key: str = "") -> Any:
+    if key in _SECRET_KEYS and isinstance(value, str):
+        return "redacted"
     if isinstance(value, dict):
         return {k: _apply(v, names, k) for k, v in value.items()}
     if isinstance(value, list):

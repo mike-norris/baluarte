@@ -15,6 +15,11 @@ the API or the database schema; the release notes say how to upgrade.
   before the last activity update that moved the source branch. It is off by default, so existing
   baselines judge as before, and on in the recommended baseline. Changes collected before the
   upgrade carry no record of stale approvals and are judged as before.
+- Privileged members on GitHub (M32.5, ADR-0035): `gitlab.project.privileged_members` is judged on
+  GitHub repositories from their collaborators, counting people with `admin` or `maintain`
+  directly, through a team or as organization owners. Each collection lists every repository's
+  collaborators (one more `GET` per repository). `forbid_inactive_accounts` stays `unsupported`:
+  GitHub does not report it.
 - Deployer checks (M32.2, ADR-0035): `gitlab.change.deployed_after_review` gains
   `forbid_author_deploy`. When it is on, a production deployment started by the shipped change's
   author, or by its only approver, fails. On GitHub the workflow run's trigger names who started
