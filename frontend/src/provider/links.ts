@@ -38,6 +38,7 @@ const GITLAB: Record<string, Place> = {
   "gitlab.change.reviewed": (p) => `${p}/-/merge_requests?state=merged`,
   "gitlab.change.pipeline_passed": (p) => `${p}/-/merge_requests?state=merged`,
   "gitlab.change.deployed_after_review": (p) => `${p}/-/environments`,
+  "gitlab.change.privileged_active": (p) => `${p}/-/project_members`,
   "gitlab.release.follows_practice": (p) => `${p}/-/releases`,
   "gitlab.deployment.triggerer_cannot_approve": (p) => `${p}/-/settings/ci_cd`,
 };
@@ -54,6 +55,7 @@ const GITHUB: Record<string, Place> = {
   "gitlab.change.reviewed": (p) => `${p}/pulls?q=is%3Apr+is%3Amerged`,
   "gitlab.change.pipeline_passed": (p) => `${p}/pulls?q=is%3Apr+is%3Amerged`,
   "gitlab.change.deployed_after_review": (p) => `${p}/deployments`,
+  "gitlab.change.privileged_active": (p) => `${p}/settings/access`,
   "gitlab.release.follows_practice": (p) => `${p}/releases`,
   "gitlab.deployment.triggerer_cannot_approve": (p) => `${p}/settings/environments`,
   "github.repository.security_features": (p) => `${p}/settings/security_analysis`,
@@ -68,6 +70,7 @@ const BITBUCKET: Record<string, Place> = {
   "gitlab.change.reviewed": (p) => `${p}/pull-requests/?state=MERGED`,
   "gitlab.change.pipeline_passed": (p) => `${p}/pipelines`,
   "gitlab.change.deployed_after_review": (p) => `${p}/deployments`,
+  "gitlab.change.privileged_active": (p) => `${p}/admin/permissions`,
 };
 
 const PLACES: Record<Provider, Record<string, Place>> = {

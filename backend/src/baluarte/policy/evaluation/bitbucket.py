@@ -28,6 +28,7 @@ from baluarte.policy.evaluation.changes import (
     CHANGE_DEPLOYED_AFTER_REVIEW,
     CHANGE_PIPELINE_PASSED,
     CHANGE_REVIEWED,
+    PRIVILEGED_ACTIVE,
 )
 from baluarte.policy.evaluation.default_branch import DEFAULT_BRANCH_PROTECTED
 from baluarte.policy.evaluation.engine import ProjectFacts, ProjectObservation, RuleEvaluator
@@ -268,6 +269,7 @@ EVALUATORS: tuple[RuleEvaluator, ...] = (
     CHANGE_REVIEWED,
     CHANGE_PIPELINE_PASSED_BITBUCKET,
     CHANGE_DEPLOYED_AFTER_REVIEW,
+    PRIVILEGED_ACTIVE,
 )
 # Rule types Bitbucket cannot judge, with the reason why.
 UNSUPPORTED: tuple[RuleEvaluator, ...] = (TWO_FACTOR_REQUIRED_BITBUCKET,)

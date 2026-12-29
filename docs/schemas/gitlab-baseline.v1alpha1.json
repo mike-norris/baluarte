@@ -193,6 +193,61 @@
       "title": "ChangePipelinePassedRule",
       "type": "object"
     },
+    "ChangePrivilegedActiveRule": {
+      "additionalProperties": false,
+      "description": "Passes when every member with Maintainer or Owner access (admin or maintain on GitHub,\nadmin on Bitbucket) authored, merged, approved or deployed a recorded change in the window.",
+      "properties": {
+        "id": {
+          "description": "Unique within the baseline; named in findings.",
+          "pattern": "^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$",
+          "title": "Id",
+          "type": "string"
+        },
+        "severity": {
+          "default": "medium",
+          "enum": [
+            "low",
+            "medium",
+            "high",
+            "critical"
+          ],
+          "title": "Severity",
+          "type": "string"
+        },
+        "description": {
+          "anyOf": [
+            {
+              "maxLength": 1000,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Description"
+        },
+        "type": {
+          "const": "gitlab.change.privileged_active",
+          "title": "Type",
+          "type": "string"
+        },
+        "window_days": {
+          "default": 90,
+          "description": "Judge the changes of the last this many days, up to the evaluation.",
+          "maximum": 365,
+          "minimum": 1,
+          "title": "Window Days",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "id",
+        "type"
+      ],
+      "title": "ChangePrivilegedActiveRule",
+      "type": "object"
+    },
     "ChangeReviewedRule": {
       "additionalProperties": false,
       "description": "Passes when every change to the project's default branch in the window was approved by at\nleast ``min_approvals`` people other than its author, and none was pushed directly unless\n``allow_direct_push``.",
@@ -959,6 +1014,7 @@
                 "gitlab.branch.default_protected": "#/$defs/DefaultBranchProtectedRule",
                 "gitlab.change.deployed_after_review": "#/$defs/ChangeDeployedAfterReviewRule",
                 "gitlab.change.pipeline_passed": "#/$defs/ChangePipelinePassedRule",
+                "gitlab.change.privileged_active": "#/$defs/ChangePrivilegedActiveRule",
                 "gitlab.change.reviewed": "#/$defs/ChangeReviewedRule",
                 "gitlab.deployment.triggerer_cannot_approve": "#/$defs/DeploymentTriggererApprovalRule",
                 "gitlab.group.two_factor_required": "#/$defs/TwoFactorRequiredRule",
@@ -1006,6 +1062,9 @@
               },
               {
                 "$ref": "#/$defs/ChangeDeployedAfterReviewRule"
+              },
+              {
+                "$ref": "#/$defs/ChangePrivilegedActiveRule"
               },
               {
                 "$ref": "#/$defs/ReleaseFollowsPracticeRule"

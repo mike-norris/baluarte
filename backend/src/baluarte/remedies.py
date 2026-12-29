@@ -242,6 +242,22 @@ def _privileged_members(facts: Facts, project_url: str) -> Remedy:
     )
 
 
+def _idle_privileged(facts: Facts, project_url: str) -> Remedy:
+    idle = sorted(str(m.get("username")) for m in facts.observed_dict.get("failing", []))
+    github = facts.github
+    role = "admin" if github else "Maintainer or Owner"
+    return Remedy(
+        key=f"idle:{_parent(facts.project_path)}:{','.join(idle)}",
+        change=f"Remove {role} access from people who no longer use it",
+        who="repository_admin" if github else "group_owner",
+        who_scope=_parent(facts.project_path),
+        kind="setting",
+        place=facts.project_path,
+        url=f"{project_url}/settings/access" if github else f"{project_url}/-/project_members",
+        detail=f"No recent activity: {', '.join(idle)}." if idle else None,
+    )
+
+
 def _access_tokens(facts: Facts, project_url: str) -> Remedy:
     names = sorted(str(token.get("name")) for token in facts.observed_dict.get("tokens", []))
     return Remedy(
@@ -356,6 +372,8 @@ def remedy(facts: Facts) -> Remedy | None:
         return _privileged_members(facts, project_url)
     if rule_type == "gitlab.project.access_tokens":
         return _access_tokens(facts, project_url)
+    if rule_type == "gitlab.change.privileged_active":
+        return _idle_privileged(facts, project_url)
     if rule_type.startswith("gitlab.security_policy."):
         return _security_policy(facts, origin)
     if rule_type in PAST_ACTIVITY:

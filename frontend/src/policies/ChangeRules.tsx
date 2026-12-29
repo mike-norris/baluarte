@@ -4,6 +4,7 @@ import {
   MAX_WINDOW_DAYS,
   MIN_APPROVALS,
   MIN_WINDOW_DAYS,
+  offActiveRule,
   offDeployedRule,
   offPipelineRule,
   offReleaseRule,
@@ -41,7 +42,7 @@ export function ChangeRules({
   /** Rules switched on by "Add recommended rules". */
   added?: readonly RuleKey[];
 }) {
-  const { reviewed, pipeline, deployed, release, triggerer } = form;
+  const { reviewed, pipeline, deployed, active, release, triggerer } = form;
   const add: { label: string; on: () => void }[] = [];
   if (!reviewed.enabled) {
     add.push({
@@ -64,6 +65,14 @@ export function ChangeRules({
       label: "Add rule: deployments reviewed",
       on: () => {
         onChange({ ...form, deployed: { ...offDeployedRule(), enabled: true } });
+      },
+    });
+  }
+  if (!active.enabled) {
+    add.push({
+      label: "Add rule: privileged access in use",
+      on: () => {
+        onChange({ ...form, active: { ...offActiveRule(), enabled: true } });
       },
     });
   }
@@ -215,6 +224,36 @@ export function ChangeRules({
             value={deployed.severity}
             onChange={(severity) => {
               onChange({ ...form, deployed: { ...deployed, severity } });
+            }}
+          />
+        </Card>
+      )}
+
+      {active.enabled && (
+        <Card
+          label="Privileged activity rule"
+          added={added.includes("active")}
+          title="Everyone with privileged access acted on a change"
+          onRemove={() => {
+            onChange({ ...form, active: offActiveRule() });
+          }}
+        >
+          <WindowDays
+            value={active.windowDays}
+            onChange={(windowDays) => {
+              onChange({ ...form, active: { ...active, windowDays } });
+            }}
+          />
+          <p className={help}>
+            Fails for each Maintainer or Owner (admin on GitHub and Bitbucket) who didn&apos;t
+            author, merge, approve or deploy a recorded change in the window. Activity outside
+            Baluarte&apos;s change history isn&apos;t known, so the result is unknown until the
+            history covers the window.
+          </p>
+          <SeveritySelect
+            value={active.severity}
+            onChange={(severity) => {
+              onChange({ ...form, active: { ...active, severity } });
             }}
           />
         </Card>

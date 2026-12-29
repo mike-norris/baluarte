@@ -245,3 +245,15 @@ describe("the deployer check in the deployments rule", () => {
     expect(deployed?.detail).toContain("may not start the deployment");
   });
 });
+
+describe("the privileged activity rule", () => {
+  it("reads back from YAML and states its window", () => {
+    const form = withChangeRules();
+    form.active = { ...form.active, enabled: true, windowDays: 60 };
+    expect(fromDocument(toDocument(form))?.active).toMatchObject({ enabled: true, windowDays: 60 });
+    const active = readableRules(toDocument(form)).find((rule) => rule.id === "privileged-active");
+    expect(active?.sentence).toBe(
+      "Everyone with privileged access acted on a change over the last 60 days",
+    );
+  });
+});

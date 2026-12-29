@@ -20,7 +20,7 @@ describe("the recommended baseline", () => {
 kind: GitLabBaseline
 metadata:
   name: recommended-baseline
-  description: "No public projects; default branches protected; merge requests approved; privileged access, two-factor and access tokens limited; changes reviewed, tested and deployed after review."
+  description: "No public projects; default branches protected; merge requests approved; privileged access, two-factor and access tokens limited; unused privileged access found; changes reviewed, tested and deployed after review."
 spec:
   scope:
     groups: ["*"]
@@ -74,6 +74,10 @@ spec:
       window_days: 90
       forbid_author_deploy: true
       severity: high
+    - id: privileged-active
+      type: gitlab.change.privileged_active
+      window_days: 90
+      severity: medium
 `);
     expect(formProblems(recommendedBaseline())).toEqual([]);
   });
@@ -119,6 +123,7 @@ spec:
       "reviewed",
       "pipeline",
       "deployed",
+      "active",
     ]);
     expect(form.visibility).toEqual(current.visibility);
     expect(form.branch).toEqual(current.branch);

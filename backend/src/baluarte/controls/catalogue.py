@@ -11,7 +11,7 @@ from dataclasses import dataclass
 from baluarte.compliance.catalogue import ISO27001, NIST, SOC2, FrameworkId
 from baluarte.policy.schema import RULE_TYPES
 
-MAPPING_VERSION = "2026.11.3"
+MAPPING_VERSION = "2026.12.1"
 # The edition of each framework the catalogue's controls are taken from.
 EDITIONS: dict[str, str] = {
     "soc2": "AICPA Trust Services Criteria (2017, points of focus revised 2022)",
@@ -259,6 +259,17 @@ DEFAULT_MAPPING: tuple[DefaultPair, ...] = (
                 "A.8.29",
             ): "Passing pipelines and test reports show changes were tested.",
             (NIST, "SA-11"): "The pipeline is the developer's testing of each change.",
+        },
+    ),
+    *_pairs(
+        "gitlab.change.privileged_active",
+        {
+            (SOC2, "CC6.2"): "Privileged access nobody uses shows access that was not removed.",
+            (
+                ISO27001,
+                "A.5.18",
+            ): "Reviewing who still uses privileged access keeps access rights current.",
+            (NIST, "AC-2"): "Inactive privileged accounts are found and their access removed.",
         },
     ),
     *_pairs(

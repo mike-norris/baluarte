@@ -845,10 +845,11 @@ export const helpTopics: readonly HelpTopic[] = [
         <p>
           The recommended baseline uses only rules that work on GitLab Free: project visibility,
           default branch protection, merge request approval settings, privileged members and
-          inactive accounts, two-factor sign-in, project access token lifetime, and the three change
-          rules. On Free, set the approval rule&apos;s minimum to 0 to check only the approval
-          settings, and rely on the change rules for proof of review. The two security policy rules
-          are offered only when GitLab can report security policies.
+          inactive accounts, two-factor sign-in, project access token lifetime, the three change
+          rules, and whether everyone with privileged access still uses it. On Free, set the
+          approval rule&apos;s minimum to 0 to check only the approval settings, and rely on the
+          change rules for proof of review. The two security policy rules are offered only when
+          GitLab can report security policies.
         </p>
         <h2 className="h3">What Baluarte cannot see</h2>
         <ul>

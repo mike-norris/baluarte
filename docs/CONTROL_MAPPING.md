@@ -126,6 +126,12 @@ Mapping version `2026.11.3` adds the pipeline starter rule ([RELEASE_GOVERNANCE.
 |---|---|---|---|
 | `gitlab.deployment.triggerer_cannot_approve` | CC8.1 | A.8.32 | AC-5 |
 
+Mapping version `2026.12.1` adds the privileged activity rule (M32.2, [ADR-0035](architecture/ADR-0035-free-plan-gaps.md)):
+
+| Rule type | SOC 2 | ISO/IEC 27001:2022 | NIST SP 800-53 |
+|---|---|---|---|
+| `gitlab.change.privileged_active` | CC6.2 | A.5.18 | AC-2 |
+
 ## Changes
 
 An organization changes the mapping through `control_mapping_change` rows. Each names a control and carries a justification of 20 to 2,000 characters.

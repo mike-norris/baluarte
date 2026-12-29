@@ -30,6 +30,12 @@ the API or the database schema; the release notes say how to upgrade.
   read the old value and the one that saw the new one, and the webhook deliveries received in
   between. Also `GET /api/v1/gitlab/projects/{gitlab_id}/settings-timeline`. Who made a change is
   not known on GitHub or Bitbucket free plans, and the page says so.
+- Inactive privileged accounts (M32.2, ADR-0035): a new change rule,
+  `gitlab.change.privileged_active`, fails for each Maintainer or Owner (admin or maintain on
+  GitHub, admin on Bitbucket) who did not author, merge, approve or deploy a recorded change in
+  the window, with the date of their last activity. It works on every plan of every provider,
+  where account state is not reported. On in the recommended baseline. Control mapping
+  `2026.12.1` maps it to SOC 2 CC6.2, ISO/IEC 27001 A.5.18 and NIST AC-2.
 
 ### Fixed
 

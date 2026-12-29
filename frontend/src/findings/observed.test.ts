@@ -170,3 +170,22 @@ describe("observed value summaries", () => {
     );
   });
 });
+
+describe("privileged activity", () => {
+  it("names each idle member with their last activity", () => {
+    expect(
+      observedSummary("gitlab.change.privileged_active", {
+        changes: 3,
+        failing: [
+          { username: "dev", last_activity: "2026-10-01T09:00:00Z" },
+          { username: "keeper", last_activity: null },
+        ],
+      }),
+    ).toBe(
+      "2 of 3 privileged members with no recent activity: dev (last 2026-10-01), keeper (none recorded).",
+    );
+    expect(observedSummary("gitlab.change.privileged_active", { changes: 2, failing: [] })).toBe(
+      "All 2 privileged members acted on a change.",
+    );
+  });
+});

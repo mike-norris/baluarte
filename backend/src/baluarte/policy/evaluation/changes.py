@@ -12,16 +12,20 @@ from datetime import timedelta
 from typing import Any
 
 from baluarte.changes import assess
+from baluarte.integrations.bitbucket.settings import MEMBERS_SOURCE as BITBUCKET_MEMBERS_SOURCE
+from baluarte.integrations.github.repositories import MEMBERS_SOURCE as GITHUB_MEMBERS_SOURCE
 from baluarte.integrations.gitlab.changes import CHANGE_READ_SOURCE, by_sha, iso, parse_time
 from baluarte.policy.evaluation.engine import (
     ChangeEntry,
     ChangeHistory,
     ProjectFacts,
+    ProjectObservation,
     RuleEvaluator,
 )
 from baluarte.policy.schema import (
     ChangeDeployedAfterReviewRule,
     ChangePipelinePassedRule,
+    ChangePrivilegedActiveRule,
     ChangeReviewedRule,
     ReleaseFollowsPracticeRule,
     Rule,
@@ -30,6 +34,7 @@ from baluarte.releases import checks as release_checks
 from baluarte.releases.practices import PracticeSettings
 
 RELEASE_RULE_TYPE = "gitlab.release.follows_practice"
+ACTIVE_RULE_TYPE = "gitlab.change.privileged_active"
 
 MAX_LISTED = 50
 # The longest window a rule may ask for; changes this far back are loaded.
@@ -38,6 +43,7 @@ CHANGE_RULE_TYPES = (
     "gitlab.change.reviewed",
     "gitlab.change.pipeline_passed",
     "gitlab.change.deployed_after_review",
+    ACTIVE_RULE_TYPE,
     RELEASE_RULE_TYPE,
 )
 
@@ -67,6 +73,12 @@ def _expected_deployed(rule: Rule) -> dict[str, Any]:
     return {"window_days": rule.window_days, "forbid_author_deploy": rule.forbid_author_deploy}
 
 
+def _expected_active(rule: Rule) -> dict[str, Any]:
+    if not isinstance(rule, ChangePrivilegedActiveRule):
+        raise TypeError(f"not a ChangePrivilegedActiveRule: {rule.type}")
+    return {"window_days": rule.window_days}
+
+
 def _expected_release(rule: Rule) -> dict[str, Any]:
     if not isinstance(rule, ReleaseFollowsPracticeRule):
         raise TypeError(f"not a ReleaseFollowsPracticeRule: {rule.type}")
@@ -77,6 +89,7 @@ EXPECTED: Mapping[str, Callable[[Rule], dict[str, Any]]] = {
     "gitlab.change.reviewed": _expected_reviewed,
     "gitlab.change.pipeline_passed": _expected_pipeline,
     "gitlab.change.deployed_after_review": _expected_deployed,
+    ACTIVE_RULE_TYPE: _expected_active,
     RELEASE_RULE_TYPE: _expected_release,
 }
 # The kinds of change each rule judges, and the listing that must be complete to see them all.
@@ -87,6 +100,10 @@ KINDS: Mapping[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
         ("merge_requests", "commits"),
     ),
     "gitlab.change.deployed_after_review": (("deployment",), ("deployments",)),
+    ACTIVE_RULE_TYPE: (
+        ("merge_request", "direct_push", "deployment"),
+        ("merge_requests", "commits", "deployments"),
+    ),
     RELEASE_RULE_TYPE: (("deployment",), ("deployments",)),
 }
 
@@ -120,27 +137,41 @@ def _judge(
     return judge
 
 
+def _gaps(read: Mapping[str, Any], listings: Sequence[str]) -> list[str]:
+    """Why each listing the rule needs was not read in full."""
+    found = read.get("listed")
+    listed: Mapping[str, Any] = found if isinstance(found, dict) else {}
+    return [
+        f"{name.replace('_', ' ')} could not be listed ({listed.get(name)})"
+        for name in listings
+        if listed.get(name) != "ok"
+    ]
+
+
 def summarise(
     rule_type: str,
     expected: Mapping[str, Any],
     read: Mapping[str, Any],
     entries: Sequence[ChangeEntry],
     window: tuple[Any, Any],
-    release: Mapping[str, Any] | None = None,
+    extra: Mapping[str, Any] | None = None,
 ) -> dict[str, Any] | None:
     """The observed value of a change rule over ``entries`` (every change loaded, oldest first)
     in ``window``; None when the window starts before the project's history does.
 
     The store rebuilds it from the stored observations, so it must depend only on its arguments.
-    ``release`` holds the practice (``Resolved.as_dict``), ``protections`` and
-    ``protections_observation_id``.
+    ``extra`` holds, for the release rule, the practice (``Resolved.as_dict``),
+    ``protections`` and ``protections_observation_id``; for the activity rule, ``members`` and
+    ``members_observation_id``.
     """
     start, end = window
     since = parse_time(read.get("history_since"))
     if since is None or start < since:
         return None
     if rule_type == RELEASE_RULE_TYPE:
-        return _summarise_releases(expected, read, entries, window, release or {})
+        return _summarise_releases(expected, read, entries, window, extra or {})
+    if rule_type == ACTIVE_RULE_TYPE:
+        return _summarise_active(expected, read, entries, window, extra or {})
     kinds, listings = KINDS[rule_type]
     default_branch = read.get("default_branch")
     payloads = [entry.payload for entry in entries if isinstance(entry.payload, dict)]
@@ -172,13 +203,6 @@ def summarise(
                 failing_reasons.append(reason)
         elif verdict == "unknown" and len(unknown_reasons) < MAX_LISTED:
             unknown_reasons.append(reason)
-    found = read.get("listed")
-    listed: Mapping[str, Any] = found if isinstance(found, dict) else {}
-    gaps = [
-        f"{name.replace('_', ' ')} could not be listed ({listed.get(name)})"
-        for name in listings
-        if listed.get(name) != "ok"
-    ]
     return {
         "window_days": expected["window_days"],
         "from": iso(start),
@@ -189,7 +213,7 @@ def summarise(
         "unknown": counts["unknown"],
         "failing": failing,
         "failing_total": counts["fail"],
-        "gaps": gaps,
+        "gaps": _gaps(read, listings),
         # The first reasons of failing changes, else of unknown ones, to explain the outcome
         # without reading every change.
         "reasons": (failing_reasons or unknown_reasons)[:5],
@@ -203,7 +227,13 @@ def evidence_entries(
     deployments the changes they deployed."""
     start, end = window
     kinds, _ = KINDS[rule_type]
-    used = [e for e in entries if e.kind in kinds and start <= e.changed_at <= end]
+    # The activity rule reports each member's last activity, which may predate the window.
+    low = None if rule_type == ACTIVE_RULE_TYPE else start
+    used = [
+        e
+        for e in entries
+        if e.kind in kinds and (low is None or low <= e.changed_at) and e.changed_at <= end
+    ]
     if rule_type in ("gitlab.change.deployed_after_review", RELEASE_RULE_TYPE):
         payloads = {id(e.payload): e for e in entries if isinstance(e.payload, dict)}
         shas = by_sha(reversed([e.payload for e in entries if isinstance(e.payload, dict)]))
@@ -226,13 +256,18 @@ def _observe(rule_type: str) -> Callable[[Rule, ProjectFacts], Any]:
         if history is None or read is None:
             return None
         expected = EXPECTED[rule_type](rule)
-        release: dict[str, Any] | None = None
+        extra: dict[str, Any] | None = None
+        if rule_type == ACTIVE_RULE_TYPE:
+            members = _members(project)
+            if members is None or members.payload is None:
+                return None
+            extra = {"members": members.payload, "members_observation_id": members.observation_id}
         if rule_type == RELEASE_RULE_TYPE:
             facts = project.release
             if facts is None or facts.practice is None:
                 return None
             protections = facts.protections
-            release = {
+            extra = {
                 "practice": facts.practice,
                 "protections": protections.payload if protections is not None else None,
                 "protections_observation_id": (
@@ -245,7 +280,7 @@ def _observe(rule_type: str) -> Callable[[Rule, ProjectFacts], Any]:
             read,
             history.entries,
             window(history, expected["window_days"]),
-            release,
+            extra,
         )
 
     return observe
@@ -285,6 +320,42 @@ def _decide(what: str) -> Callable[[Rule, Any], tuple[bool, str]]:
     return judge
 
 
+def _members(project: ProjectFacts) -> ProjectObservation | None:
+    """The project's privileged-members observation, when it was read."""
+    if project.provider == "github":
+        found = project.github.get(GITHUB_MEMBERS_SOURCE)
+    elif project.provider == "bitbucket":
+        found = project.bitbucket.get(BITBUCKET_MEMBERS_SOURCE)
+    else:
+        found = project.members
+    return found if found is not None and found.status == "ok" else None
+
+
+def _unknown_active(project: ProjectFacts) -> str:
+    if _members(project) is None:
+        return f"The privileged members of project {project.path} have not been read."
+    return _unknown(project)
+
+
+def _judge_active(rule: Rule, observed: Any) -> tuple[bool, str]:
+    days, total, failed = observed["window_days"], observed["changes"], observed["failed"]
+    if failed:
+        who = (
+            "the only privileged member has"
+            if total == 1
+            else f"{failed} of {total} privileged members have"
+        )
+        return False, (
+            f"{who[0].upper()}{who[1:]} no recorded activity in the last {days} days: "
+            + "; ".join(observed["reasons"][:3])
+            + "."
+        )
+    if not total:
+        return True, "No one holds privileged access."
+    who = "The only privileged member" if total == 1 else f"All {total} privileged members"
+    return True, f"{who} acted on a change in the last {days} days."
+
+
 def _unknown_release(project: ProjectFacts) -> str:
     if project.release is None or project.release.practice is None:
         return (
@@ -320,8 +391,10 @@ def _evaluator(rule_type: str, what: str) -> RuleEvaluator:
         expected=EXPECTED[rule_type],
         observe=lambda project: None,
         observe_rule=_observe(rule_type),
-        judge=_decide(what),
-        value_unknown=_unknown_release if rule_type == RELEASE_RULE_TYPE else _unknown,
+        judge=_judge_active if rule_type == ACTIVE_RULE_TYPE else _decide(what),
+        value_unknown={RELEASE_RULE_TYPE: _unknown_release, ACTIVE_RULE_TYPE: _unknown_active}.get(
+            rule_type, _unknown
+        ),
         observed_at=lambda project: (
             project.changes.read.collected_at
             if project.changes is not None and project.changes.read is not None
@@ -337,12 +410,83 @@ CHANGE_DEPLOYED_AFTER_REVIEW = _evaluator(
     "gitlab.change.deployed_after_review", "production deployments"
 )
 RELEASE_FOLLOWS_PRACTICE = _evaluator(RELEASE_RULE_TYPE, "production releases")
+PRIVILEGED_ACTIVE = _evaluator(ACTIVE_RULE_TYPE, "privileged members")
 CHANGE_EVALUATORS = (
     CHANGE_REVIEWED,
     CHANGE_PIPELINE_PASSED,
     CHANGE_DEPLOYED_AFTER_REVIEW,
+    PRIVILEGED_ACTIVE,
     RELEASE_FOLLOWS_PRACTICE,
 )
+
+
+def _people(payload: Mapping[str, Any]) -> set[str]:
+    """Who acted on a change: its author and merger, its approvers, and who deployed it."""
+    found = payload.get("trigger")
+    trigger: Mapping[str, Any] = found if isinstance(found, dict) else {}
+    names = [
+        payload.get("author"),
+        payload.get("merged_by"),
+        payload.get("deployer"),
+        trigger.get("user"),
+        trigger.get("triggered_by"),
+        *(assess.approvers(payload) or []),
+    ]
+    return {name for name in names if isinstance(name, str)}
+
+
+def _summarise_active(
+    expected: Mapping[str, Any],
+    read: Mapping[str, Any],
+    entries: Sequence[ChangeEntry],
+    window: tuple[Any, Any],
+    extra: Mapping[str, Any],
+) -> dict[str, Any]:
+    start, end = window
+    payload = extra.get("members")
+    listed = payload.get("privileged") if isinstance(payload, dict) else None
+    if not isinstance(listed, list):
+        raise ValueError("the activity rule needs the privileged members")
+    usernames = {
+        m["username"] for m in listed if isinstance(m, dict) and isinstance(m.get("username"), str)
+    }
+    privileged = sorted(usernames)
+    kinds, listings = KINDS[ACTIVE_RULE_TYPE]
+    last: dict[str, Any] = {}
+    for entry in entries:
+        if entry.kind not in kinds or entry.changed_at > end or not isinstance(entry.payload, dict):
+            continue
+        for name in _people(entry.payload) & usernames:
+            if name not in last or entry.changed_at > last[name]:
+                last[name] = entry.changed_at
+    since = read.get("history_since")
+    failing = [
+        {"username": name, "last_activity": iso(last[name]) if name in last else None}
+        for name in privileged
+        if name not in last or last[name] < start
+    ]
+    reasons = [
+        f"{item['username']} last acted on {item['last_activity'][:10]}"
+        if item["last_activity"]
+        else f"{item['username']} has no recorded activity since {str(since)[:10]}, when "
+        "Baluarte's change history starts"
+        for item in failing
+    ]
+    return {
+        "window_days": expected["window_days"],
+        "from": iso(start),
+        "to": iso(end),
+        "members_observation_id": extra.get("members_observation_id"),
+        "privileged": privileged,
+        "changes": len(privileged),
+        "passed": len(privileged) - len(failing),
+        "failed": len(failing),
+        "unknown": 0,
+        "failing": failing[:MAX_LISTED],
+        "failing_total": len(failing),
+        "gaps": _gaps(read, listings),
+        "reasons": reasons[:5],
+    }
 
 
 def _summarise_releases(
@@ -399,13 +543,6 @@ def _summarise_releases(
                 failing_reasons.append("; ".join(r for r in judged.reasons))
         elif judged.verdict == "unknown" and len(unknown_reasons) < MAX_LISTED:
             unknown_reasons.append("; ".join(judged.reasons))
-    found = read.get("listed")
-    listed: Mapping[str, Any] = found if isinstance(found, dict) else {}
-    gaps = (
-        []
-        if listed.get("deployments") == "ok"
-        else [f"deployments could not be listed ({listed.get('deployments')})"]
-    )
     return {
         "window_days": expected["window_days"],
         "from": iso(start),
@@ -418,6 +555,6 @@ def _summarise_releases(
         "unknown": counts["unknown"],
         "failing": failing,
         "failing_total": counts["fail"],
-        "gaps": gaps,
+        "gaps": _gaps(read, ("deployments",)),
         "reasons": (failing_reasons or unknown_reasons)[:5],
     }
