@@ -1,11 +1,11 @@
 """Webhook deliveries pulled from a relay outside the network (roadmap M22.5).
 
-Most deployments sit on a private network GitHub cannot reach. GitHub then delivers webhooks to
-a **relay** on the internet that stores each delivery exactly as received, and the worker pulls
-them from inside the network: nothing inbound is opened. The relay never holds the webhook
-secret; Baluarte verifies GitHub's signature on each pulled delivery as on a direct one
-(``baluarte.integrations.github.webhooks.accept``). docs/WEBHOOK_RELAY.md is the guide and the
-contract.
+Most deployments sit on a private network GitHub or Bitbucket cannot reach. They then deliver
+webhooks to a **relay** on the internet that stores each delivery exactly as received, and the
+worker pulls them from inside the network: nothing inbound is opened. The relay never holds the
+webhook secret; Baluarte verifies the provider's signature on each pulled delivery as on a
+direct one (``accept`` in ``baluarte.integrations.github.webhooks`` or ``bitbucket.webhooks``).
+docs/WEBHOOK_RELAY.md is the guide and the contract.
 
 **The contract** (``baluarte-relay/v1``), with ``Authorization: Bearer <pull token>``:
 
@@ -14,7 +14,7 @@ contract.
   "waiting": <how many are stored>}``. ``headers`` holds the delivery's headers by lower-case
   name. A relay deletes anything stored longer than 7 days.
 - ``DELETE <url>?ids=<id>,<id>``: forget those deliveries (acknowledged).
-- GitHub's ``POST <url>`` stores a delivery; it needs no token.
+- The provider's ``POST <url>`` stores a delivery; it needs no token.
 
 **Each pull.** ``RelaySchedule`` runs on every worker loop. Every ``BALUARTE_RELAY_POLL_SECONDS``
 (default 10) per relay, a worker takes the relay's lease, so two workers never pull the same
@@ -53,6 +53,7 @@ from baluarte.configuration.crypto import SecretUnavailable, load_secret_box
 from baluarte.configuration.store import read_secret_value, secret_stored
 from baluarte.connections import ConnectionRefused, Resolver, check_url, relay_token_name
 from baluarte.db.models import GitLabInstance, WebhookRelay
+from baluarte.integrations.bitbucket import webhooks as bitbucket_webhooks
 from baluarte.integrations.github import webhooks
 
 logger = logging.getLogger(__name__)
@@ -87,7 +88,7 @@ class Listing:
 class PullResult:
     pulled: int = 0
     refused: int = 0
-    # Why the latest delivery of this pull was refused, with its GitHub delivery ID.
+    # Why the latest delivery of this pull was refused, with the provider's delivery ID.
     refusal: str | None = None
     acknowledged: int = 0
     waiting: int | None = None
@@ -191,6 +192,18 @@ class RelayClient:
             self._call("DELETE", {"ids": ",".join(ids[start : start + BATCH])})
 
 
+def _hooks(db: Session, connection_id: int) -> Any:
+    """The webhook module for the connection's provider: GitHub's or Bitbucket's."""
+    connection = db.get(GitLabInstance, connection_id)
+    return bitbucket_webhooks if connection and connection.provider == "bitbucket" else webhooks
+
+
+def delivery_name(delivery: Delivery) -> str:
+    """The provider's own ID of a delivery, for messages."""
+    headers = delivery.headers
+    return headers.get("x-github-delivery") or headers.get("x-request-uuid") or "unknown"
+
+
 def _accept_one(
     engine: Engine, connection_id: int, delivery: Delivery
 ) -> tuple[bool | None, str | None]:
@@ -200,14 +213,15 @@ def _accept_one(
         return False, "its body was damaged at the relay (it does not match its SHA-256)"
     headers = delivery.headers
     with Session(engine) as db:
+        hooks = _hooks(db, connection_id)
         try:
-            webhooks.accept(
+            hooks.accept(
                 db,
                 connection_id,
                 delivery.body,
-                headers.get(webhooks.SIGNATURE_HEADER.lower()),
-                headers.get(webhooks.EVENT_HEADER.lower()),
-                headers.get(webhooks.DELIVERY_HEADER.lower()),
+                headers.get(hooks.SIGNATURE_HEADER.lower()),
+                headers.get(hooks.EVENT_HEADER.lower()),
+                headers.get(hooks.DELIVERY_HEADER.lower()),
                 via="relay",
             )
         except webhooks.Refused as refused:
@@ -241,8 +255,7 @@ def pull(
                     result.pulled += 1
                 else:
                     result.refused += 1
-                    github_id = delivery.headers.get(webhooks.DELIVERY_HEADER.lower()) or "unknown"
-                    result.refusal = f"delivery {github_id[:64]}: {why}"[:MAX_ERROR]
+                    result.refusal = f"delivery {delivery_name(delivery)[:64]}: {why}"[:MAX_ERROR]
                     logger.warning(
                         "relay delivery refused",
                         extra={"connection_id": connection_id, "reason": result.refusal},
@@ -308,7 +321,7 @@ class RelaySchedule:
                     WebhookRelay.next_pull_at <= func.now(),
                     or_(WebhookRelay.lease_until.is_(None), WebhookRelay.lease_until < func.now()),
                     GitLabInstance.removed_at.is_(None),
-                    GitLabInstance.provider == "github",
+                    GitLabInstance.provider.in_(("github", "bitbucket")),
                 )
                 .with_for_update(skip_locked=True)
             )

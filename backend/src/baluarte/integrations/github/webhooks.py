@@ -203,7 +203,34 @@ def receive(
 ) -> tuple[Outcome, int | None]:
     """Record a verified delivery once and queue its work. The caller commits."""
     action = payload.get("action")
-    read = None if connection.paused else read_of(event, payload)
+    return record_delivery(
+        db,
+        connection,
+        delivery_id,
+        event,
+        action if isinstance(action, str) else None,
+        _repository_id(payload),
+        body,
+        None if connection.paused else read_of(event, payload),
+        WEBHOOK,
+        via,
+    )
+
+
+def record_delivery(
+    db: Session,
+    connection: GitLabInstance,
+    delivery_id: str,
+    event: str,
+    action: str | None,
+    repository_id: int | None,
+    body: bytes,
+    read: str | None,
+    kind: str,
+    via: Literal["direct", "relay"] = "direct",
+) -> tuple[Outcome, int | None]:
+    """Record a verified delivery once and, when it calls for a ``read``, queue a ``kind`` job
+    for it. Shared by every provider's webhooks. The caller commits."""
     status = "queued" if read is not None else "ignored"
     inserted = db.execute(
         pg_insert(WebhookDelivery)
@@ -211,8 +238,8 @@ def receive(
             instance_id=connection.id,
             delivery_id=delivery_id,
             event=event,
-            action=action if isinstance(action, str) else None,
-            repository_id=_repository_id(payload),
+            action=action,
+            repository_id=repository_id,
             body_sha256=hashlib.sha256(body).hexdigest(),
             status=status,
             error="the connection is paused" if connection.paused else None,
@@ -227,8 +254,8 @@ def receive(
         return "ignored", inserted
     job_id = queue.enqueue(
         db,
-        WEBHOOK,
-        f"{WEBHOOK}:{connection.id}:{delivery_id}",
+        kind,
+        f"{kind}:{connection.id}:{delivery_id}",
         {**(payload_for(connection.id) or {}), "delivery": inserted},
         max_attempts=3,
         delay=DELAY,
@@ -259,13 +286,26 @@ def _settle(
     status: str,
     error: str | None = None,
 ) -> int:
-    """Mark the delivery, and every delivery its read covered, ``status``; how many."""
+    return settle(engine, delivery, read, _same_read(read), started, status, error)
+
+
+def settle(
+    engine: Engine,
+    delivery: WebhookDelivery,
+    read: str,
+    events: list[str],
+    started: datetime,
+    status: str,
+    error: str | None = None,
+) -> int:
+    """Mark the delivery, and every delivery of ``events`` its read covered, ``status``; how
+    many. A repository's read covers only that repository's deliveries."""
     with Session(engine) as db:
         covered = [
             WebhookDelivery.instance_id == delivery.instance_id,
             WebhookDelivery.status == "queued",
             WebhookDelivery.received_at <= started,
-            WebhookDelivery.event.in_(_same_read(read)),
+            WebhookDelivery.event.in_(events),
         ]
         if read not in ("organization", "register"):
             covered.append(WebhookDelivery.repository_id == delivery.repository_id)
@@ -281,7 +321,7 @@ def _settle(
         return int(result.rowcount or 0)  # type: ignore[attr-defined]
 
 
-def _full_collection(engine: Engine, delivery: WebhookDelivery, kind: str = GITHUB_COLLECT) -> int:
+def full_collection(engine: Engine, delivery: WebhookDelivery, kind: str = GITHUB_COLLECT) -> int:
     """Queue a collection of the connection (``kind``) unless one is already waiting to start."""
     with Session(engine) as db:
         waiting = db.scalars(
@@ -319,7 +359,7 @@ def make_handle(transport: httpx.BaseTransport | None = None) -> Any:
             _settle(engine, delivery, "organization", started, "ignored")
             return
         if read == "register":
-            _full_collection(engine, delivery, GITHUB_COLLECT_ISSUES)
+            full_collection(engine, delivery, GITHUB_COLLECT_ISSUES)
             _settle(engine, delivery, read, started, "processed")
             return
         target = (
@@ -329,7 +369,7 @@ def make_handle(transport: httpx.BaseTransport | None = None) -> Any:
         )
         if read == "organization" or target is None:
             # An organization event, or a repository the inventory does not hold yet.
-            _full_collection(engine, delivery)
+            full_collection(engine, delivery)
             _settle(engine, delivery, read, started, "processed")
             return
         try:

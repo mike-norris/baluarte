@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 
 import {
   readWebhook,
@@ -32,13 +32,47 @@ const statusTones: Record<WebhookDelivery["status"], Tone> = {
 };
 
 type Route = "direct" | "relay";
+type Provider = "github" | "bitbucket";
+
+type Words = { name: string; events: string; turnOn: string; check: ReactNode };
+
+const WORDS: Record<Provider, Words> = {
+  github: {
+    name: "GitHub",
+    events: "pull requests, reviews, workflow runs, deployments and setting changes",
+    turnOn: "the GitHub App's settings, or the organization's",
+    check: (
+      <>
+        add a label to any repository on GitHub (<em>Issues</em>, then <em>Labels</em>, then{" "}
+        <em>New label</em>)
+      </>
+    ),
+  },
+  bitbucket: {
+    name: "Bitbucket",
+    events: "pushes, merged and approved pull requests, build statuses and repository changes",
+    turnOn:
+      "each repository's settings, then Webhooks, then Add webhook; on the Free plan a webhook belongs to one repository",
+    check: <>push a commit to a repository that has the webhook</>,
+  },
+};
 
 /**
- * A GitHub connection's signed webhook (roadmap M13.4b): set up or rotate the secret, shown once,
- * and the latest deliveries. GitHub reaches Baluarte directly, or, on a private network, through a
- * relay Baluarte pulls from (M22.5). Scheduled collection goes on either way.
+ * A GitHub or Bitbucket connection's signed webhook (roadmap M13.4b, M31.5): set up or rotate the
+ * secret, shown once, and the latest deliveries. The provider reaches Baluarte directly, or, on a
+ * private network, through a relay Baluarte pulls from (M22.5). Scheduled collection goes on
+ * either way.
  */
-export function WebhookPanel({ connectionId, csrf }: { connectionId: number; csrf: string }) {
+export function WebhookPanel({
+  connectionId,
+  csrf,
+  provider = "github",
+}: {
+  connectionId: number;
+  csrf: string;
+  provider?: Provider;
+}) {
+  const words = WORDS[provider];
   const loaded = useLoad(`webhook:${String(connectionId)}`, (signal) =>
     readWebhook(connectionId, signal),
   );
@@ -66,7 +100,7 @@ export function WebhookPanel({ connectionId, csrf }: { connectionId: number; csr
   const webhook = loaded.data;
   const relay = webhook?.relay ?? null;
   const route: Route = chosen ?? (relay ? "relay" : "direct");
-  // Where GitHub sends deliveries: the relay's address, or Baluarte's own.
+  // Where the provider sends deliveries: the relay's address, or Baluarte's own.
   const payloadUrl = route === "relay" && relay ? relay.url : webhook?.url;
   return (
     <section aria-label="Webhook" className="border rounded p-3 stack-2">
@@ -79,15 +113,14 @@ export function WebhookPanel({ connectionId, csrf }: { connectionId: number; csr
         )}
       </div>
       <p className="small text-secondary mb-0">
-        With a webhook, GitHub tells Baluarte about pull requests, reviews, workflow runs,
-        deployments and setting changes as they happen, so evidence arrives in minutes instead of at
-        the next scheduled collection.
+        With a webhook, {words.name} tells Baluarte about {words.events} as they happen, so evidence
+        arrives in minutes instead of at the next scheduled collection.
       </p>
       {loaded.error && <ErrorMessage error={loaded.error} retry={loaded.retry} />}
       <Problems messages={problems} />
       {webhook && (
         <fieldset className="stack-1">
-          <legend className="fw-medium fs-6 mb-1">How GitHub reaches Baluarte</legend>
+          <legend className="fw-medium fs-6 mb-1">How {words.name} reaches Baluarte</legend>
           <div className="form-check">
             <input
               className="form-check-input"
@@ -99,7 +132,7 @@ export function WebhookPanel({ connectionId, csrf }: { connectionId: number; csr
               onChange={() => setChosen("direct")}
             />
             <label className="form-check-label" htmlFor={`route-direct-${String(connectionId)}`}>
-              Directly: Baluarte has an address GitHub can reach from the internet
+              Directly: Baluarte has an address {words.name} can reach from the internet
             </label>
           </div>
           <div className="form-check">
@@ -120,6 +153,7 @@ export function WebhookPanel({ connectionId, csrf }: { connectionId: number; csr
       )}
       {webhook && route === "relay" && (
         <RelaySection
+          words={words}
           relay={relay}
           busy={busy}
           token={token}
@@ -149,9 +183,13 @@ export function WebhookPanel({ connectionId, csrf }: { connectionId: number; csr
       {shown && (
         <Notice tone="warning" role="status" title="Copy the secret now">
           <p>
-            On GitHub, turn on the webhook (the GitHub App&apos;s settings, or the
-            organization&apos;s) with this payload URL and secret, content type{" "}
-            <code>application/json</code>, and these events. The secret is not shown again.
+            On {words.name}, turn on the webhook ({words.turnOn}) with this URL and secret
+            {provider === "github" && (
+              <>
+                , content type <code>application/json</code>,
+              </>
+            )}{" "}
+            and these events. The secret is not shown again.
           </p>
           <dl className="mb-0">
             <dt>Payload URL</dt>
@@ -171,7 +209,7 @@ export function WebhookPanel({ connectionId, csrf }: { connectionId: number; csr
       )}
       {webhook && !shown && webhook.configured && payloadUrl && (
         <p className="small mb-0">
-          Payload URL on GitHub: <code className="text-break">{payloadUrl}</code>
+          Payload URL on {words.name}: <code className="text-break">{payloadUrl}</code>
         </p>
       )}
       <div className="d-flex flex-wrap gap-2">
@@ -241,6 +279,7 @@ export function WebhookPanel({ connectionId, csrf }: { connectionId: number; csr
 }
 
 function RelaySection({
+  words,
   relay,
   busy,
   token,
@@ -249,6 +288,7 @@ function RelaySection({
   onTest,
   onRemove,
 }: {
+  words: Words;
   relay: WebhookRelay | null;
   busy: boolean;
   token: WebhookRelaySet | null;
@@ -261,10 +301,10 @@ function RelaySection({
   return (
     <div className="stack-2">
       <p className="small text-secondary mb-0">
-        GitHub sends each delivery to a small relay on the internet, which keeps it until Baluarte
-        collects it from inside your network every few seconds. Nothing inbound is opened, and
-        Baluarte still checks GitHub&apos;s signature on every delivery. Help, Connections, has the
-        step-by-step guide for a relay on Supabase.
+        {words.name} sends each delivery to a small relay on the internet, which keeps it until
+        Baluarte collects it from inside your network every few seconds. Nothing inbound is opened,
+        and Baluarte still checks {words.name}&apos;s signature on every delivery. Help,
+        Connections, has the step-by-step guide for a relay on Supabase.
       </p>
       <form
         className="d-flex flex-wrap align-items-end gap-2"
@@ -293,7 +333,8 @@ function RelaySection({
         <Notice tone="warning" role="status" title="Copy the pull token now">
           <p>
             Give the relay this pull token (on Supabase, the Edge Function secret{" "}
-            <code>PULL_TOKEN</code>). It is not shown again.
+            <code>PULL_TOKEN</code>, or <code>PULL_TOKEN_&lt;NAME&gt;</code> for a second relay in
+            the same project). It is not shown again.
           </p>
           <code className="text-break">{token.pull_token}</code>
         </Notice>
@@ -339,8 +380,7 @@ function RelaySection({
           )}
           <p className="text-secondary">
             <strong>Test relay</strong> checks that Baluarte can reach the relay. To check the whole
-            path from GitHub, add a label to any repository on GitHub (<em>Issues</em>, then{" "}
-            <em>Labels</em>, then <em>New label</em>). It appears under <em>Latest deliveries</em>{" "}
+            path from {words.name}, {words.check}. It appears under <em>Latest deliveries</em>{" "}
             within a few seconds.
           </p>
           <div className="d-flex flex-wrap gap-2">

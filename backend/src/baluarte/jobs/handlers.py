@@ -16,6 +16,8 @@ from baluarte.compliance.retention import RETENTION_EXPIRE, handle_expire
 from baluarte.compliance.shipping import AUDIT_SHIP, handle_ship
 from baluarte.integrations.bitbucket.jobs import COLLECT as BITBUCKET_COLLECT
 from baluarte.integrations.bitbucket.jobs import make_collect as make_bitbucket_collect
+from baluarte.integrations.bitbucket.webhooks import WEBHOOK as BITBUCKET_WEBHOOK
+from baluarte.integrations.bitbucket.webhooks import make_handle as make_bitbucket_webhook
 from baluarte.integrations.github.jobs import COLLECT as GITHUB_COLLECT
 from baluarte.integrations.github.jobs import COLLECT_ISSUES as GITHUB_COLLECT_ISSUES
 from baluarte.integrations.github.jobs import make_collect as make_github_collect
@@ -69,6 +71,7 @@ HANDLERS: Mapping[str, Handler] = {
     COLLECT_ISSUES: make_collect_issues(),
     GITHUB_COLLECT: make_github_collect(),
     BITBUCKET_COLLECT: make_bitbucket_collect(),
+    BITBUCKET_WEBHOOK: make_bitbucket_webhook(),
     GITHUB_COLLECT_ISSUES: make_github_collect_issues(),
     GITHUB_WEBHOOK: make_github_webhook(),
     APPLY_LABEL_PLAN: make_apply_label_plan(),

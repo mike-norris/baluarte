@@ -31,6 +31,7 @@ PUBLIC_ROUTES = {
     ("POST", "/api/v1/auth/local/login"),
     # Authenticated by the delivery's signature instead (tests/test_github_webhooks.py).
     ("POST", "/api/v1/webhooks/github/{connection_id}"),
+    ("POST", "/api/v1/webhooks/bitbucket/{connection_id}"),
     # The sandbox's persona sign-in: 404 outside the sandbox (tests/test_sandbox.py).
     ("GET", "/api/v1/auth/sandbox"),
     ("POST", "/api/v1/auth/sandbox/sign-in"),

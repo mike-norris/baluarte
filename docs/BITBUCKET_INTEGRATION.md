@@ -11,7 +11,7 @@ Bitbucket Cloud is Baluarte's third provider, read and judge only, with the Free
 | M31.2 Adapter and connection | Done. See [As built (M31.2)](#as-built-m312) |
 | M31.3 Settings rules | Done. See [As built (M31.3)](#as-built-m313) |
 | M31.4 Change evidence | Done. See [As built (M31.4)](#as-built-m314) |
-| M31.5 Webhooks, sandbox, release v0.10.0 | Next |
+| M31.5 Webhooks, sandbox, release v0.10.0 | Webhooks done. See [Webhooks](#webhooks). Sandbox and release next |
 
 ## Authentication
 
@@ -139,9 +139,31 @@ with the account's e-mail address over HTTP Basic authentication. A token expire
   and every change's pipeline fails: Pipelines is off.
 - **Pages.** Bitbucket changes are named "Pull request #12", "On Bitbucket".
 
+## Webhooks
+
+A Bitbucket connection's **Webhook** panel sets up a secret, shown once, and the address and
+events to give Bitbucket: on the Free plan in each repository's settings (Webhooks), since the
+workspace's settings offer none there. Bitbucket can deliver directly, or
+through the relay ([WEBHOOK_RELAY.md](WEBHOOK_RELAY.md#bitbucket-cloud)), which keeps Bitbucket's
+headers. Deliveries go to `POST /api/v1/webhooks/bitbucket/<connection id>`:
+
+- **Signature.** `X-Hub-Signature` is `sha256=` and the HMAC-SHA256 of the raw body under the
+  secret, checked in constant time before anything is parsed. A webhook without a secret sends no
+  signature, so its deliveries are refused.
+- **Once.** Each `X-Request-UUID` is recorded once; a retry or a repeat answers `duplicate`.
+- **Reads.** `repo:push`, `pullrequest:fulfilled`, `pullrequest:approved`,
+  `pullrequest:unapproved` and `repo:commit_status_created`/`_updated` read that repository's
+  changes again, with GET requests only. A repository created, changed, moved or deleted, or one
+  not yet in the inventory, queues a full collection. Other events are recorded as ignored.
+  Branch restrictions and permissions have no events: scheduled collection reads them.
+
+Confirmed on the Free test workspace (2026-12-29): a repository webhook delivered a push, an
+approval, a merge and two more pushes through the relay; each was verified, recorded once and
+processed, and the next scheduled collection found the merged pull request exactly as the webhook
+had read it.
+
 ## Open questions
 
-- How Bitbucket signs webhook deliveries, confirmed against a live delivery (M31.5).
 - Pipelines runs and deployments, recorded once Pipelines is on in the test workspace: they are
   read with the shapes Bitbucket documents, not yet confirmed against a live run.
 

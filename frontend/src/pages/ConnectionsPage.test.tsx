@@ -250,6 +250,43 @@ describe("ConnectionsPage", () => {
     expect(body(calls.find((call) => call.init?.method === "PATCH"))).toEqual({ paid_plan: true });
   });
 
+  it("sets up a Bitbucket webhook with Bitbucket's words", async () => {
+    const workspace = connection(3, {
+      provider: "bitbucket",
+      name: "Team workspace",
+      url: "https://bitbucket.org/team",
+      primary: false,
+      source: "connections_page",
+      version: "bitbucket.org",
+      edition: null,
+      paid_plan: false,
+    });
+    const hook = {
+      ...webhook(false),
+      url: "https://baluarte.example.test/api/v1/webhooks/bitbucket/3",
+      events: ["repo:push", "pullrequest:fulfilled"],
+    };
+    api(admin, {
+      "GET /api/v1/connections": () => json({ connections: [primary, workspace] }),
+      "GET /api/v1/connections/3/webhook": () => json(hook),
+      "POST /api/v1/connections/3/webhook": () =>
+        json({ url: hook.url, secret: "shown-once", events: hook.events }, 201),
+    });
+    renderAt("/connections");
+    const card = await screen.findByRole("region", { name: "Team workspace" });
+    const panel = await within(card).findByRole("region", { name: "Webhook" });
+    expect(within(panel).getByText("How Bitbucket reaches Baluarte")).toBeInTheDocument();
+
+    await userEvent.click(within(panel).getByRole("button", { name: "Set up webhook" }));
+
+    expect(await within(panel).findByText("shown-once")).toBeInTheDocument();
+    expect(
+      within(panel).getByText(/each repository's settings, then Webhooks/),
+    ).toBeInTheDocument();
+    expect(within(panel).queryByText("application/json")).not.toBeInTheDocument();
+    expect(within(panel).getByText("repo:push, pullrequest:fulfilled")).toBeInTheDocument();
+  });
+
   it("does not offer a plan for GitLab connections", async () => {
     api(admin);
     renderAt("/connections");

@@ -4,7 +4,7 @@
 // turn off "Verify JWT" for it, and set the secret PULL_TOKEN to the pull token Baluarte shows.
 //
 // Contract baluarte-relay/v1:
-//   POST (GitHub):   stores the delivery exactly as received; answers 202. No token.
+//   POST (GitHub or Bitbucket): stores the delivery exactly as received; answers 202. No token.
 //   GET  (Baluarte): ?limit=n (1-100, default 50) with "Authorization: Bearer <PULL_TOKEN>";
 //                    the oldest deliveries first, as
 //                    {"deliveries": [{id, received_at, headers, body_base64, body_sha256}],
@@ -12,8 +12,8 @@
 //                    Deliveries older than 7 days are deleted first.
 //   DELETE (Baluarte): ?ids=1,2,3 with the token; forgets those deliveries.
 //
-// The relay never holds the webhook secret and never parses a delivery: Baluarte checks
-// GitHub's signature itself.
+// The relay never holds the webhook secret and never parses a delivery: Baluarte checks the
+// provider's signature itself.
 
 const CONTRACT = "baluarte-relay/v1";
 const MAX_BODY = 5 * 1024 * 1024;
@@ -27,11 +27,24 @@ const KEPT_HEADERS = [
   "x-github-hook-installation-target-id",
   "x-github-hook-installation-target-type",
   "x-hub-signature-256",
+  // Bitbucket Cloud.
+  "x-event-key",
+  "x-request-uuid",
+  "x-hook-uuid",
+  "x-attempt-number",
+  "x-hub-signature",
 ];
 
+// Empty for a project's only relay. Secrets belong to the whole project, so a second relay in
+// the same project (for another connection) gets a name, such as "bitbucket": it then reads the
+// secret PULL_TOKEN_BITBUCKET and its own table baluarte_webhook_delivery_bitbucket (relay.sql).
+const RELAY_NAME = "";
+if (!/^[a-z0-9_]{0,20}$/.test(RELAY_NAME)) throw new Error("RELAY_NAME: a-z, 0-9 and _ only");
+const suffix = RELAY_NAME ? `_${RELAY_NAME}` : "";
+
 const supabaseUrl = Deno.env.get("SUPABASE_URL") ?? "";
-const pullToken = Deno.env.get("PULL_TOKEN") ?? "";
-const table = `${supabaseUrl}/rest/v1/baluarte_webhook_delivery`;
+const pullToken = Deno.env.get(`PULL_TOKEN${suffix.toUpperCase()}`) ?? "";
+const table = `${supabaseUrl}/rest/v1/baluarte_webhook_delivery${suffix}`;
 
 // The project's secret API key (SUPABASE_SECRET_KEYS, newer projects) or its legacy service
 // role key; both are given to every function by Supabase.
@@ -89,8 +102,10 @@ function allowed(request: Request): boolean {
 }
 
 async function store(request: Request): Promise<Response> {
-  if (!request.headers.get("x-github-event") || !request.headers.get("x-github-delivery")) {
-    return answer(400, { error: "not a GitHub webhook delivery" });
+  const github = request.headers.get("x-github-event") && request.headers.get("x-github-delivery");
+  const bitbucket = request.headers.get("x-event-key") && request.headers.get("x-request-uuid");
+  if (!github && !bitbucket) {
+    return answer(400, { error: "not a GitHub or Bitbucket webhook delivery" });
   }
   const declared = Number(request.headers.get("content-length") ?? "0");
   if (declared > MAX_BODY) return answer(413, { error: "too large" });

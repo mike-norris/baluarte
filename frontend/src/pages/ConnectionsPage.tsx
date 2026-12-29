@@ -718,8 +718,8 @@ function ConnectionCard({
         </div>
       </details>
       {report && <DiagnosticsResult report={report} />}
-      {manage && connection.provider === "github" && (
-        <WebhookPanel connectionId={connection.id} csrf={csrf} />
+      {manage && (connection.provider === "github" || connection.provider === "bitbucket") && (
+        <WebhookPanel connectionId={connection.id} csrf={csrf} provider={connection.provider} />
       )}
       {manage && connection.provider === "bitbucket" && (
         <PlanPanel connection={connection} busy={busy} act={act} csrf={csrf} />
