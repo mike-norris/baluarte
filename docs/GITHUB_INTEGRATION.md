@@ -18,6 +18,7 @@ Each fact names its source page on docs.github.com (REST API version `2022-11-28
 | M22.3 Install from Baluarte | The App created through GitHub's manifest flow and installed on the organization from the Connections page; its ID, private key, webhook secret and installation ID sealed without anyone typing or handling them | Done: created and installed on the test organization from a local deployment, and collected through the App. See [As built (M22.3)](#as-built-m223) |
 | M22.4 Releases | GitHub releases read into change evidence, and release practices and release checks judged on GitHub as on GitLab | Done: a tag release approved by a second account checked on the test organization. See [As built (M22.4)](#as-built-m224) |
 | M22.5 Webhook relay | For deployments GitHub cannot reach: webhook deliveries are stored at a small relay outside the network and pulled by Baluarte. A ready-made Supabase relay with a click-by-click guide, and an open relay contract for other hosts | Done: built in, with the Supabase relay and the guide in [WEBHOOK_RELAY.md](WEBHOOK_RELAY.md). See [As built (M22.5)](#as-built-m225) |
+| M32.1 Free-plan probes ([ADR-0035](architecture/ADR-0035-free-plan-gaps.md)) | The reads the free-plan bridges need, probed on the free test organization | Done. See [Free-plan probes (M32.1)](#free-plan-probes-m321) |
 | M22.6 Acceptance | One workspace with a GitLab connection and a live GitHub connection, evaluated by one baseline, with GitHub changes arriving both by scheduled collection and through the relay; known limitations brought up to date | Done: see [As built (M22.6)](#as-built-m226) |
 
 ## Authentication
@@ -294,6 +295,22 @@ Checked on the local deployment, with the GitLab connection and the test organiz
   - Baluarte reads GitHub and does not change it: change sets, label plans and remediation apply to GitLab only.
   - GitHub Enterprise Server and behaviour that needs a paid plan are not tested.
   - The scripted GitHub used in the tests is rebuilt from recordings of the free-plan test organization.
+
+## Free-plan probes (M32.1)
+
+Probed on the free test organization on 2026-12-29 with the GitHub CLI, for the free-plan gaps
+([ADR-0035](architecture/ADR-0035-free-plan-gaps.md)). Each read is added to the recording with the
+step that first uses it.
+
+| Read | Endpoint | Answer on Free | Used by |
+| --- | --- | --- | --- |
+| Dependabot alerts | `GET /repos/:owner/:repo/dependabot/alerts` | `200` on public and private repositories once alerts are on; `403 Dependabot alerts are disabled for this repository` otherwise, a setting, not the plan. Turned on for the private test repository to confirm | Vulnerability evidence (M32.5): `403 disabled` is `unknown` with that reason |
+| Collaborators | `GET /repos/:owner/:repo/collaborators?affiliation=all` | `role_name` and `permissions` (`admin`, `maintain`, …) on public and private repositories | Privileged members (M32.5) |
+| Environments | `GET /repos/:owner/:repo/environments` | Public: `protection_rules` such as `required_reviewers`. Private on Free: none can be made | Deployer checks (M32.2) on private repositories, where nothing protects a deployment |
+| Deployments | `GET /repos/:owner/:repo/deployments` | `creator` on each deployment | Deployer checks (M32.2) |
+| Reviews | `GET /repos/:owner/:repo/pulls/:number/reviews` | `submitted_at` (read today) and `commit_id`, the commit each review was given on | Stale approvals (M32.2) |
+| Organization audit log | `GET /orgs/:org/audit-log` | `404`; GitHub documents it for Enterprise Cloud | The settings change timeline instead (M32.2) |
+| Fine-grained tokens | `GET /orgs/:org/personal-access-tokens` | `404` with a user's token; needs a GitHub App with organization `personal_access_tokens` read | Access tokens (M32.5), with that permission as optional |
 
 ## Open questions
 

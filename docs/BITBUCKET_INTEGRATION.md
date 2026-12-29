@@ -12,6 +12,7 @@ Bitbucket Cloud is Baluarte's third provider, read and judge only, with the Free
 | M31.3 Settings rules | Done. See [As built (M31.3)](#as-built-m313) |
 | M31.4 Change evidence | Done. See [As built (M31.4)](#as-built-m314) |
 | M31.5 Webhooks, sandbox, release v0.10.0 | Done. See [Webhooks](#webhooks) and [SANDBOX.md](SANDBOX.md) |
+| M32.1 Free-plan probes ([ADR-0035](architecture/ADR-0035-free-plan-gaps.md)) | Done. See [Free-plan probes (M32.1)](#free-plan-probes-m321) |
 
 ## Authentication
 
@@ -161,6 +162,27 @@ Confirmed on the Free test workspace (2026-12-29): a repository webhook delivere
 approval, a merge and two more pushes through the relay; each was verified, recorded once and
 processed, and the next scheduled collection found the merged pull request exactly as the webhook
 had read it.
+
+## Free-plan probes (M32.1)
+
+Probed on the Free test workspace on 2026-12-29, every request a `GET`, for the free-plan gaps
+([ADR-0035](architecture/ADR-0035-free-plan-gaps.md)). Each read is added to the recording with the
+step that first uses it.
+
+| Read | Endpoint | Answer on Free | Used by |
+| --- | --- | --- | --- |
+| Approval and update times | `GET …/pullrequests/:id/activity` | Each `approval` and `update` has a `date` | Stale approvals (M32.2) |
+| Pull request commits | `GET …/pullrequests/:id/commits` | Each commit's `date`. Two merged pull requests in the test workspace were approved before their last commit | Stale approvals (M32.2) |
+| Code Insights reports | `GET …/commit/:commit/reports` | `200` with a page of reports; empty until a tool posts one | Security scan evidence (M32.4) |
+| The pipeline file | `GET …/src/:commit/bitbucket-pipelines.yml` | The file's text, or `404 No such file or directory` | Pipeline scan step (M32.4) |
+| Tags | `GET …/refs/tags` | Each tag with its `target` commit, the commit's `parents` and `date`. A lightweight tag has no `message`, `tagger` or `date` of its own | Tags as releases (M32.4) |
+| Branch restrictions | `GET …/branch-restrictions` | `users` and `groups` on each restriction; a `push` restriction with neither lets nobody push | Merge restriction rule (M32.3) |
+| Workspace members | `GET /workspaces/:ws/members` | No last activity or account state | Inactive accounts come from activity Baluarte records (M32.2) |
+| Access tokens | `GET …/access-tokens`, `GET /workspaces/:ws/access-tokens` | `404 There is no API hosted at this URL` | No listing: `gitlab.project.access_tokens` stays `unsupported`, with a compensating own control offered (M32.4) |
+| Audit log | `GET /workspaces/:ws/audit-log` | `404 There is no API hosted at this URL` | The settings change timeline instead (M32.2) |
+
+Still open: Pipelines runs, deployments and who started each run. They need Pipelines turned on in
+the test workspace, which needs two-step verification on the account that turns it on (M32.4).
 
 ## Open questions
 
