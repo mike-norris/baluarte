@@ -15,6 +15,8 @@ from sqlalchemy.orm import Session
 
 from baluarte import connections
 from baluarte.db.models import CollectionJob, GitLabInstance
+from baluarte.integrations.bitbucket.jobs import COLLECT as BITBUCKET_COLLECT
+from baluarte.integrations.bitbucket.jobs import make_collect as make_bitbucket_collect
 from baluarte.integrations.github.jobs import COLLECT as GITHUB_COLLECT
 from baluarte.integrations.github.jobs import COLLECT_ISSUES as GITHUB_COLLECT_ISSUES
 from baluarte.integrations.github.jobs import make_collect as make_github_collect
@@ -58,10 +60,14 @@ from baluarte.sandbox import (
 from baluarte.sandbox.acting import Acting
 from baluarte.sandbox.personas import PERSONAS, auth_settings
 from baluarte.sandbox.providers import (
+    BITBUCKET_EMAIL,
+    BITBUCKET_TOKEN,
+    BITBUCKET_WORKSPACE,
     GITHUB_ORGANIZATION,
     GITHUB_TOKEN,
     GITLAB_TOKEN,
     GITLAB_URL,
+    FictionalBitbucket,
     FictionalGitHub,
     FictionalGitLab,
 )
@@ -145,17 +151,52 @@ spec:
 """
 
 
+BITBUCKET_BASELINE = """\
+apiVersion: baluarte.io/v1alpha1
+kind: GitLabBaseline
+metadata:
+  name: tidewater-bitbucket
+  description: Tidewater Ledger's minimum for Bitbucket repositories (sandbox)
+spec:
+  scope:
+    groups: ["*"]
+  rules:
+    - id: private-repositories
+      type: gitlab.project.visibility
+      allowed: [private]
+    - id: protected-default-branch
+      type: gitlab.branch.default_protected
+      required: true
+      severity: high
+    - id: two-approvals
+      type: gitlab.project.merge_request_approvals
+      min_approvals: 2
+    - id: few-admins
+      type: gitlab.project.privileged_members
+      max_privileged: 2
+    - id: reviewed-changes
+      type: gitlab.change.reviewed
+      window_days: 30
+    - id: green-pipelines
+      type: gitlab.change.pipeline_passed
+      window_days: 30
+"""
+
+
 @dataclass
 class Seeded:
     gitlab_id: int | None = None
     github_id: int | None = None
+    bitbucket_id: int | None = None
     jobs: Mapping[str, int] = field(default_factory=dict)
     unanswered: list[str] = field(default_factory=list)
     # The day the first GitLab finding is due: the database's today when owners were set.
     due_today: date | None = None
 
 
-def handlers(gitlab: FictionalGitLab, github: FictionalGitHub) -> dict[str, Handler]:
+def handlers(
+    gitlab: FictionalGitLab, github: FictionalGitHub, bitbucket: FictionalBitbucket
+) -> dict[str, Handler]:
     """The collection and evaluation jobs, reading the fictional providers."""
     lab = gitlab.transport
     hub = github.transport
@@ -170,11 +211,12 @@ def handlers(gitlab: FictionalGitLab, github: FictionalGitHub) -> dict[str, Hand
         COLLECT_TIME: make_collect_time(lab),
         GITHUB_COLLECT: make_github_collect(hub),
         GITHUB_COLLECT_ISSUES: make_github_collect_issues(hub),
+        BITBUCKET_COLLECT: make_bitbucket_collect(bitbucket.transport),
         EVALUATE: evaluate,
     }
 
 
-def _connections(db: Session) -> tuple[int, int]:
+def _connections(db: Session) -> tuple[int, int, int]:
     gitlab = connections.add(
         db,
         name="Tidewater GitLab",
@@ -197,8 +239,18 @@ def _connections(db: Session) -> tuple[int, int]:
         sync_interval_minutes=0,
         actor=ACTOR,
     )
+    bitbucket = connections.add_bitbucket(
+        db,
+        name="Tidewater Bitbucket",
+        workspace=BITBUCKET_WORKSPACE,
+        email=BITBUCKET_EMAIL,
+        token=BITBUCKET_TOKEN,
+        timeout_seconds=15,
+        sync_interval_minutes=0,
+        actor=ACTOR,
+    )
     db.flush()
-    return gitlab.id, github.id
+    return gitlab.id, github.id, bitbucket.id
 
 
 def _baseline(db: Session, connection_id: int, source: str) -> None:
@@ -256,23 +308,24 @@ def seed_governance(engine: Engine, now: datetime) -> Seeded:
     """Connections, collection and evaluation."""
     gitlab = FictionalGitLab(now)
     github = FictionalGitHub(now)
+    bitbucket = FictionalBitbucket(now)
     result = Seeded()
     with Session(engine) as db:
-        result.gitlab_id, result.github_id = _connections(db)
+        result.gitlab_id, result.github_id, result.bitbucket_id = _connections(db)
         _baseline(db, result.gitlab_id, GITLAB_BASELINE)
         _baseline(db, result.github_id, GITHUB_BASELINE)
+        _baseline(db, result.bitbucket_id, BITBUCKET_BASELINE)
         for kind in (DETECT_CAPABILITIES, DISCOVER_GROUPS, DISCOVER_PROJECTS):
             queue.enqueue(
                 db, kind, f"sandbox-seed:{kind}", connections.payload_for(result.gitlab_id)
             )
-        queue.enqueue(
-            db,
-            GITHUB_COLLECT,
-            f"sandbox-seed:{GITHUB_COLLECT}",
-            connections.payload_for(result.github_id),
-        )
+        for kind, connection in (
+            (GITHUB_COLLECT, result.github_id),
+            (BITBUCKET_COLLECT, result.bitbucket_id),
+        ):
+            queue.enqueue(db, kind, f"sandbox-seed:{kind}", connections.payload_for(connection))
         db.commit()
-    jobs = handlers(gitlab, github)
+    jobs = handlers(gitlab, github, bitbucket)
     acting = acting_for(engine)
     try:
         governance.register_rules(acting)
@@ -283,7 +336,9 @@ def seed_governance(engine: Engine, now: datetime) -> Seeded:
         # ``now`` may be from before midnight when a seed runs across it.
         with Session(engine) as db:
             result.due_today = database_today(db)
-        governance.finding_owners(acting, result.gitlab_id, result.github_id, result.due_today)
+        governance.finding_owners(
+            acting, result.gitlab_id, result.github_id, result.bitbucket_id, result.due_today
+        )
         for name in ("jordan", "alex", "morgan"):
             acting.as_(name)  # signs in, which records their user IDs
         control_reviews.controls(engine, acting.user_ids, result.due_today)
@@ -297,7 +352,7 @@ def seed_governance(engine: Engine, now: datetime) -> Seeded:
     finally:
         acting.close()
     result.jobs = run_jobs(engine, jobs)
-    result.unanswered = sorted(set(gitlab.unanswered + github.unanswered))
+    result.unanswered = sorted(set(gitlab.unanswered + github.unanswered + bitbucket.unanswered))
     return result
 
 

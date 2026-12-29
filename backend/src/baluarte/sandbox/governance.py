@@ -72,12 +72,13 @@ def manager_space(acting: Acting, connection: int) -> None:
     )
 
 
-def finding_owners(acting: Acting, gitlab: int, github: int, today: date) -> None:
+def finding_owners(acting: Acting, gitlab: int, github: int, bitbucket: int, today: date) -> None:
     """Owners for every open finding: Morgan for the GitLab groups, Alex (who administers the
-    GitHub organization) for its repositories. The first GitLab one is due today."""
+    GitHub organization and the Bitbucket workspace) for their repositories. The first GitLab
+    one is due today."""
     manager_space(acting, gitlab)
     owners = [acting.user_ids["alex"], acting.user_ids["morgan"], acting.user_ids["dana"]]
-    for persona, connection in (("morgan", gitlab), ("alex", github)):
+    for persona, connection in (("morgan", gitlab), ("alex", github), ("alex", bitbucket)):
         person = acting.as_(persona)
         findings = sorted(_open_findings(person, connection), key=lambda f: f["id"])
         for index, finding in enumerate(findings):

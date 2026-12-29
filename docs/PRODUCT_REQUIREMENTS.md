@@ -2,7 +2,7 @@
 
 ## Objective
 
-Baluarte extends GitLab and GitHub with:
+Baluarte extends GitLab, GitHub and Bitbucket Cloud with:
 
 - security governance and bulk configuration management;
 - compliance assessments and auditable evidence;
@@ -10,7 +10,7 @@ Baluarte extends GitLab and GitHub with:
 - developer time tracking and labor cost allocation;
 - financial reporting for CapEx and OpEx.
 
-GitLab and GitHub remain the systems of record for repositories, code, issues, merge or pull requests and CI/CD. Baluarte connects those records to engineering, security, audit and finance work, for organizations that use GitLab, GitHub or both, with several connections of each. It reduces manual SOC 2, ISO 27001 and NIST audit preparation without claiming that a tool alone establishes compliance.
+GitLab, GitHub and Bitbucket remain the systems of record for repositories, code, issues, merge or pull requests and CI/CD. Baluarte connects those records to engineering, security, audit and finance work, for organizations that use GitLab, GitHub or both, with several connections of each. It reduces manual SOC 2, ISO 27001 and NIST audit preparation without claiming that a tool alone establishes compliance.
 
 Baluarte is self-hosted. Its distinguishing promises are:
 
@@ -76,6 +76,7 @@ Baluarte is self-hosted. Its distinguishing promises are:
 | FR-041 | Period closing and locking, authorized reopening, audited adjustments, roll-ups without double counting | M17 | Locking and reconciliation tests |
 | FR-042 | Portfolios, programs, initiatives, milestones, dependencies, capacity and budgets linked to provider records, time and costs | M18 | Linking and roll-up tests |
 | FR-043 | Engineering, security, time and finance reports with drill-down, defined formulas and coverage, fiscal calendars, and CSV and spreadsheet exports traceable to source records | M19 | Report traceability tests |
+| FR-044 | Bitbucket Cloud workspaces collected read only with GET requests: repositories, branch restrictions, permissions and change evidence judged by the same baselines, with Free-plan limits reported as unsupported and signed webhooks through the relay | M31 | Recorded workspace tests, GET-only checks, live acceptance on a Free workspace |
 
 ## Acceptance workflows
 
@@ -86,7 +87,7 @@ Baluarte is self-hosted. Its distinguishing promises are:
 
 ## Exclusions
 
-- Bitbucket and other providers; Kubernetes cluster auditing.
+- Bitbucket Data Center, writes to Bitbucket Cloud, and other providers; Kubernetes cluster auditing.
 - Compliance certification, or claims that applying a template or closing an issue proves a control works.
 - Claims that current settings prove historical compliance.
 - Hours inferred from commits, merge or pull requests or other activity; ranking engineers by activity counts.

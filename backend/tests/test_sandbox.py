@@ -193,6 +193,7 @@ def test_the_sandbox_refuses_connections_webhooks_setup_and_writes(
     assert api.post("/api/v1/gitlab/projects/discover", headers=csrf).status_code == 409
     assert api.get("/api/v1/connections").status_code == 200  # reading is fine
     assert api.post("/api/v1/webhooks/github/1", content=b"{}").status_code == 404
+    assert api.post("/api/v1/webhooks/bitbucket/3", content=b"{}").status_code in (400, 404)
     assert (
         api.post("/api/v1/auth/local/login", json={"username": "a", "password": "b"}).status_code
         == 404

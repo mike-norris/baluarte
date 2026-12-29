@@ -32,7 +32,8 @@ def test_a_sent_request_is_done_after_collecting_again(sandbox_db: Engine) -> No
         kept = jordan.call("POST", "/change-requests/saved", {"key": other["key"]})
 
         queued = jordan.call("POST", "/change-requests/sandbox-collect")
-        assert len(queued["job_ids"]) == 4  # GitLab's three scheduled kinds, GitHub's one
+        # GitLab's three scheduled kinds, GitHub's one and Bitbucket's one.
+        assert len(queued["job_ids"]) == 5
         # A second press in the same minute shares the jobs.
         assert jordan.call("POST", "/change-requests/sandbox-collect") == queued
     finally:

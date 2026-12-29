@@ -24,6 +24,7 @@ from baluarte.db.models import (
     GitLabTimeCorrection,
     PersonIdentity,
 )
+from baluarte.integrations.bitbucket.jobs import COLLECT as BITBUCKET_COLLECT
 from baluarte.integrations.github.jobs import COLLECT as GITHUB_COLLECT
 from baluarte.integrations.github.jobs import COLLECT_ISSUES as GITHUB_COLLECT_ISSUES
 from baluarte.integrations.gitlab.jobs import (
@@ -38,7 +39,12 @@ from baluarte.integrations.gitlab.jobs import (
 from baluarte.jobs import queue
 from baluarte.jobs.handlers import Handler
 from baluarte.jobs.queue import ClaimedJob
-from baluarte.sandbox.providers import FIX_LABEL, FictionalGitHub, FictionalGitLab
+from baluarte.sandbox.providers import (
+    FIX_LABEL,
+    FictionalBitbucket,
+    FictionalGitHub,
+    FictionalGitLab,
+)
 
 # Requests whose change counts as made: sent, and those already marked done.
 SENT = ("sent", "done")
@@ -52,6 +58,7 @@ COLLECT_KINDS = (
     COLLECT_TIME,
     GITHUB_COLLECT,
     GITHUB_COLLECT_ISSUES,
+    BITBUCKET_COLLECT,
 )
 
 
@@ -191,7 +198,8 @@ def handlers() -> dict[str, Handler]:
         def handle(job: ClaimedJob, engine: Engine) -> None:
             with Session(engine) as db:
                 gitlab, github = providers(db)
-            seeded_handlers(gitlab, github)[kind](job, engine)
+            # Bitbucket is read only: no request changes it.
+            seeded_handlers(gitlab, github, FictionalBitbucket(github.now))[kind](job, engine)
 
         return handle
 
