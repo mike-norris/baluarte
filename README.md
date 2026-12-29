@@ -14,11 +14,16 @@ Baluarte governs self-managed GitLab and GitHub organizations: it discovers grou
 
 ## Technology
 
-Python 3.12+ / FastAPI / SQLAlchemy / Alembic / PostgreSQL; React / TypeScript / Vite / Tabler (Bootstrap 5); OCI images; Docker Compose and Helm. OIDC authentication. Apache or cloud services are not required. See [architecture](docs/ARCHITECTURE.md) and [requirements](docs/PRODUCT_REQUIREMENTS.md).
+Python 3.12+ / FastAPI / SQLAlchemy / Alembic / PostgreSQL; React / TypeScript / Vite / Tabler (Bootstrap 5); OCI images; Docker Compose and Helm. Sign-in with local accounts, GitHub or OIDC ([SIGN_IN.md](docs/SIGN_IN.md)). Apache or cloud services are not required. See [architecture](docs/ARCHITECTURE.md) and [requirements](docs/PRODUCT_REQUIREMENTS.md).
 
 ## Status
 
-v0.1.0: read-only GitLab inventory, policy evaluation and findings, reviewed governance changes, control mapping, evidence export, audit packages and an auditor report, notifications, and dry-run remediation plans. Since then, on main: approved remediation plans applied with a separate write token, and in-app help. See the [changelog](CHANGELOG.md) and the [roadmap](docs/ROADMAP.md). Released images and the Helm chart are published to `ghcr.io/mike-norris`; see [releases](docs/DEPLOYMENT.md#releases).
+v0.10.0 is the current release. Baluarte governs GitLab and GitHub organizations and reads Bitbucket Cloud workspaces, with several workspaces and connections in one deployment. It covers:
+- **Governance:** versioned baselines in plain language, findings, approved fixes and configuration templates.
+- **Compliance:** the organization's own controls and scheduled control reviews, evidence and audit packages.
+- **Engineering work:** an issue register, time capture and approval, CapEx/OpEx classification from labels, labor costs, portfolio planning and reports.
+
+A sandbox shows all of it on fictional data. See the [changelog](CHANGELOG.md) and the [roadmap](docs/ROADMAP.md). Released images and the Helm chart are published to `ghcr.io/mike-norris`; see [releases](docs/DEPLOYMENT.md#releases).
 
 ## Try it
 

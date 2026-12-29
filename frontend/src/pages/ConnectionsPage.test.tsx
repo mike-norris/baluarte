@@ -275,7 +275,7 @@ describe("ConnectionsPage", () => {
     renderAt("/connections");
     const card = await screen.findByRole("region", { name: "Team workspace" });
     const panel = await within(card).findByRole("region", { name: "Webhook" });
-    expect(within(panel).getByText("How Bitbucket reaches Baluarte")).toBeInTheDocument();
+    expect(await within(panel).findByText("How Bitbucket reaches Baluarte")).toBeInTheDocument();
 
     await userEvent.click(within(panel).getByRole("button", { name: "Set up webhook" }));
 
