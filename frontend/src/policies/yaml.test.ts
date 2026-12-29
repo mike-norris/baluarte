@@ -72,6 +72,7 @@ spec:
     - id: deployments-reviewed
       type: gitlab.change.deployed_after_review
       window_days: 90
+      forbid_author_deploy: true
       severity: high
 `);
     expect(formProblems(recommendedBaseline())).toEqual([]);

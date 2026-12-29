@@ -179,6 +179,8 @@ export interface DeployedRule {
   enabled: boolean;
   id: string;
   windowDays: number;
+  /** The shipped change's author, or its only approver, may not start the deployment. */
+  forbidAuthorDeploy: boolean;
   severity: Severity;
   description: string;
 }
@@ -412,6 +414,7 @@ export function offDeployedRule(): DeployedRule {
     enabled: false,
     id: "deployments-reviewed",
     windowDays: DEFAULT_WINDOW_DAYS,
+    forbidAuthorDeploy: false,
     severity: "high",
     description: "",
   };
@@ -537,7 +540,7 @@ export function recommendedBaseline(
     tokens: on(offTokensRule()),
     reviewed: on({ ...offReviewedRule(), forbidStaleApproval: true }),
     pipeline: on(offPipelineRule()),
-    deployed: on(offDeployedRule()),
+    deployed: on({ ...offDeployedRule(), forbidAuthorDeploy: true }),
     release: offReleaseRule(),
     triggerer: offTriggererRule(),
     labels: offLabelsRule(),
@@ -821,6 +824,7 @@ function accessRuleDocuments(form: BaselineForm): Record<string, unknown>[] {
       id: deployed.id,
       type: DEPLOYED_TYPE,
       window_days: deployed.windowDays,
+      forbid_author_deploy: deployed.forbidAuthorDeploy,
       severity: deployed.severity,
       description: deployed.description.trim() || null,
     });
@@ -1190,11 +1194,13 @@ export function fromDocument(document: unknown): BaselineForm | null {
       };
     } else if (rule.type === DEPLOYED_TYPE && !form.deployed.enabled) {
       const window = windowDays(rule.window_days);
-      if (window === undefined) return null;
+      const authorDeploy = flag(rule.forbid_author_deploy, false);
+      if (window === undefined || authorDeploy === null) return null;
       form.deployed = {
         enabled: true,
         id: rule.id,
         windowDays: window,
+        forbidAuthorDeploy: authorDeploy,
         severity,
         description: text(rule.description),
       };
@@ -1429,7 +1435,12 @@ export function readableRules(document: unknown): ReadableRule[] {
       return {
         id,
         sentence: `Every production deployment ${over} deployed a reviewed change`,
-        detail: description,
+        detail: detail(
+          rule.forbid_author_deploy === true
+            ? "The change's author, or its only approver, may not start the deployment."
+            : null,
+          description,
+        ),
         severity,
       };
     }

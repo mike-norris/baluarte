@@ -64,7 +64,7 @@ def _expected_pipeline(rule: Rule) -> dict[str, Any]:
 def _expected_deployed(rule: Rule) -> dict[str, Any]:
     if not isinstance(rule, ChangeDeployedAfterReviewRule):
         raise TypeError(f"not a ChangeDeployedAfterReviewRule: {rule.type}")
-    return {"window_days": rule.window_days}
+    return {"window_days": rule.window_days, "forbid_author_deploy": rule.forbid_author_deploy}
 
 
 def _expected_release(rule: Rule) -> dict[str, Any]:
@@ -113,7 +113,9 @@ def _judge(
             )
         if rule_type == "gitlab.change.pipeline_passed":
             return assess.pipeline(payload, expected["require_tests"])
-        return assess.deployed_change(payload, shas, default_branch)[1]
+        return assess.deployed_change(
+            payload, shas, default_branch, expected.get("forbid_author_deploy", False)
+        )[1]
 
     return judge
 

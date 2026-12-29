@@ -15,6 +15,11 @@ the API or the database schema; the release notes say how to upgrade.
   before the last activity update that moved the source branch. It is off by default, so existing
   baselines judge as before, and on in the recommended baseline. Changes collected before the
   upgrade carry no record of stale approvals and are judged as before.
+- Deployer checks (M32.2, ADR-0035): `gitlab.change.deployed_after_review` gains
+  `forbid_author_deploy`. When it is on, a production deployment started by the shipped change's
+  author, or by its only approver, fails. On GitHub the workflow run's trigger names who started
+  it; a deployment that only a bot started is judged on the review alone. Off by default, on in the
+  recommended baseline.
 
 ## [0.10.0]
 

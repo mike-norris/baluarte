@@ -35,7 +35,7 @@ describe("change rules in the baseline form", () => {
         forbidStaleApproval: true,
       }),
       expect.objectContaining({ enabled: true, windowDays: 90, requireTests: false }),
-      expect.objectContaining({ enabled: true, windowDays: 90 }),
+      expect.objectContaining({ enabled: true, windowDays: 90, forbidAuthorDeploy: true }),
     ]);
     expect(emptyBaseline().reviewed.enabled).toBe(false);
     expect(toYaml(basicBaseline())).not.toContain("gitlab.change");
@@ -58,6 +58,7 @@ describe("change rules in the baseline form", () => {
     - id: deployments-reviewed
       type: gitlab.change.deployed_after_review
       window_days: 90
+      forbid_author_deploy: false
       severity: high
 `);
   });
@@ -80,6 +81,7 @@ describe("change rules in the baseline form", () => {
       { id: "deployments", type: "gitlab.change.deployed_after_review" },
     );
     const form = fromDocument(document);
+    expect(form?.deployed.forbidAuthorDeploy).toBe(false);
     expect(form?.reviewed).toMatchObject({
       enabled: true,
       windowDays: 90,
@@ -229,5 +231,17 @@ describe("stale approvals in the change review rule", () => {
     expect(reviewed?.detail).toContain(
       "An approval given before the change's last push doesn't count.",
     );
+  });
+});
+
+describe("the deployer check in the deployments rule", () => {
+  it("reads the option back from YAML and states it in the sentence", () => {
+    const form = withChangeRules();
+    form.deployed = { ...form.deployed, forbidAuthorDeploy: true };
+    expect(fromDocument(toDocument(form))?.deployed.forbidAuthorDeploy).toBe(true);
+    const deployed = readableRules(toDocument(form)).find(
+      (rule) => rule.id === "deployments-reviewed",
+    );
+    expect(deployed?.detail).toContain("may not start the deployment");
   });
 });
