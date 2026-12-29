@@ -159,6 +159,7 @@ export interface ReviewedRule {
   minApprovals: number;
   forbidSelfApproval: boolean;
   allowDirectPush: boolean;
+  forbidStaleApproval: boolean;
   severity: Severity;
   description: string;
 }
@@ -387,6 +388,7 @@ export function offReviewedRule(): ReviewedRule {
     minApprovals: 1,
     forbidSelfApproval: true,
     allowDirectPush: false,
+    forbidStaleApproval: false,
     severity: "high",
     description: "",
   };
@@ -533,7 +535,7 @@ export function recommendedBaseline(
     members: on(offMembersRule()),
     twoFactor: on(offTwoFactorRule()),
     tokens: on(offTokensRule()),
-    reviewed: on(offReviewedRule()),
+    reviewed: on({ ...offReviewedRule(), forbidStaleApproval: true }),
     pipeline: on(offPipelineRule()),
     deployed: on(offDeployedRule()),
     release: offReleaseRule(),
@@ -799,6 +801,7 @@ function accessRuleDocuments(form: BaselineForm): Record<string, unknown>[] {
       min_approvals: reviewed.minApprovals,
       forbid_self_approval: reviewed.forbidSelfApproval,
       allow_direct_push: reviewed.allowDirectPush,
+      forbid_stale_approval: reviewed.forbidStaleApproval,
       severity: reviewed.severity,
       description: reviewed.description.trim() || null,
     });
@@ -1152,7 +1155,14 @@ export function fromDocument(document: unknown): BaselineForm | null {
       const approvals = rule.min_approvals === undefined ? 1 : rule.min_approvals;
       const self = flag(rule.forbid_self_approval, true);
       const direct = flag(rule.allow_direct_push, false);
-      if (window === undefined || !isWhole(approvals) || self === null || direct === null) {
+      const stale = flag(rule.forbid_stale_approval, false);
+      if (
+        window === undefined ||
+        !isWhole(approvals) ||
+        self === null ||
+        direct === null ||
+        stale === null
+      ) {
         return null;
       }
       form.reviewed = {
@@ -1162,6 +1172,7 @@ export function fromDocument(document: unknown): BaselineForm | null {
         minApprovals: approvals,
         forbidSelfApproval: self,
         allowDirectPush: direct,
+        forbidStaleApproval: stale,
         severity,
         description: text(rule.description),
       };
@@ -1393,6 +1404,9 @@ export function readableRules(document: unknown): ReadableRule[] {
           rule.allow_direct_push === true
             ? "Direct pushes are allowed."
             : "A direct push to the default branch fails.",
+          rule.forbid_stale_approval === true
+            ? "An approval given before the change's last push doesn't count."
+            : null,
           description,
         ),
         severity,

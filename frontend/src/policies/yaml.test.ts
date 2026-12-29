@@ -62,6 +62,7 @@ spec:
       min_approvals: 1
       forbid_self_approval: true
       allow_direct_push: false
+      forbid_stale_approval: true
       severity: high
     - id: changes-pipeline-passed
       type: gitlab.change.pipeline_passed

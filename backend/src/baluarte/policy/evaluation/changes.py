@@ -51,6 +51,7 @@ def _expected_reviewed(rule: Rule) -> dict[str, Any]:
         "min_approvals": found.min_approvals,
         "forbid_self_approval": found.forbid_self_approval,
         "allow_direct_push": found.allow_direct_push,
+        "forbid_stale_approval": found.forbid_stale_approval,
     }
 
 
@@ -108,6 +109,7 @@ def _judge(
                 expected["min_approvals"],
                 expected["forbid_self_approval"],
                 expected["allow_direct_push"],
+                expected.get("forbid_stale_approval", False),
             )
         if rule_type == "gitlab.change.pipeline_passed":
             return assess.pipeline(payload, expected["require_tests"])

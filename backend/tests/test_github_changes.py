@@ -382,3 +382,24 @@ def test_a_deployment_in_progress_is_recorded_once_it_succeeds(
     paths = [request.url.path for request in fake.requests]
     # A recorded deployment's statuses are not read again.
     assert "/repos/acme/api/deployments/70/statuses" not in paths
+
+
+def test_a_review_on_an_earlier_commit_is_stale() -> None:
+    reviews = [
+        {
+            "user": {"login": "ada"},
+            "state": "APPROVED",
+            "submitted_at": "2026-01-02T00:00:00Z",
+            "commit_id": "old",
+        },
+        {
+            "user": {"login": "lin"},
+            "state": "APPROVED",
+            "submitted_at": "2026-01-03T00:00:00Z",
+            "commit_id": "head",
+        },
+        {"user": {"login": "max"}, "state": "APPROVED", "submitted_at": "2026-01-03T00:00:00Z"},
+    ]
+    assert reviews_part(reviews, "dev", "head")["stale_by"] == ["ada"]
+    # Without the head commit nothing can be said.
+    assert "stale_by" not in reviews_part(reviews, "dev")

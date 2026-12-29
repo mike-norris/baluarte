@@ -381,3 +381,23 @@ def test_the_sample_is_reproducible_and_sorted() -> None:
     assert first != other
     assert sampling.draw([3, 1, 2], 10, seed=1) == [1, 2, 3]
     assert sampling.draw([], 5, seed=1) == []
+
+
+def test_stale_approvals_count_only_when_the_option_is_off() -> None:
+    part = {**approvals("reviewer", "second"), "stale_by": ["reviewer"]}
+    change = merge_request(approved=part)
+
+    assert assess.review(change)[0] == "pass"
+    verdict, reason = assess.review(change, forbid_stale_approval=True)
+    assert verdict == "pass"
+    assert reason == "!12 was approved by second"
+    verdict, reason = assess.review(change, min_approvals=2, forbid_stale_approval=True)
+    assert verdict == "fail"
+    assert "1 approval by someone other than its author; 2 required" in reason
+    assert "reviewer approved before its last push, which does not count" in reason
+
+
+def test_without_stale_data_approvals_count_with_the_option_on() -> None:
+    # GitLab drops approvals on push itself when its setting is on; it records no stale_by.
+    assert assess.review(merge_request(), forbid_stale_approval=True)[0] == "pass"
+    assert assess.stale_approvers(merge_request()) is None
