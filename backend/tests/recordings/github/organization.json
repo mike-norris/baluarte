@@ -2233,7 +2233,7 @@
    "svn_url": "https://github.com/testorg/beta-private",
    "tags_url": "https://api.github.com/repos/testorg/beta-private/tags",
    "teams_url": "https://api.github.com/repos/testorg/beta-private/teams",
-   "temp_clone_token": "ABZQDDITUCFHM2SHXSP3IO3LGQET4",
+   "temp_clone_token": "redacted",
    "topics": [],
    "trees_url": "https://api.github.com/repos/testorg/beta-private/git/trees{/sha}",
    "updated_at": "2026-12-04T21:21:20Z",
