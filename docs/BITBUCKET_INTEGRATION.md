@@ -171,8 +171,8 @@ step that first uses it.
 
 | Read | Endpoint | Answer on Free | Used by |
 | --- | --- | --- | --- |
-| Approval and update times | `GET …/pullrequests/:id/activity` | Each `approval` and `update` has a `date` | Stale approvals (M32.2) |
-| Pull request commits | `GET …/pullrequests/:id/commits` | Each commit's `date`. Two merged pull requests in the test workspace were approved before their last commit | Stale approvals (M32.2) |
+| Approval and update times | `GET …/pullrequests/:id/activity` | Each `approval` and `update` has a `date`; each update carries the `source` commit at that moment | Stale approvals (M32.2) |
+| Pull request commits | `GET …/pullrequests/:id/commits` | Each commit's `date`. The list includes the merge commit, so a commit dated after an approval is not by itself a later push; the activity's updates say when the source commit moved | Stale approvals (M32.2) |
 | Code Insights reports | `GET …/commit/:commit/reports` | `200` with a page of reports; empty until a tool posts one | Security scan evidence (M32.4) |
 | The pipeline file | `GET …/src/:commit/bitbucket-pipelines.yml` | The file's text, or `404 No such file or directory` | Pipeline scan step (M32.4) |
 | Tags | `GET …/refs/tags` | Each tag with its `target` commit, the commit's `parents` and `date`. A lightweight tag has no `message`, `tagger` or `date` of its own | Tags as releases (M32.4) |
