@@ -126,6 +126,15 @@ export function ChangeRules({
           >
             Allow direct pushes to the default branch
           </Check>
+          <Check
+            checked={reviewed.forbidStaleApproval}
+            onChange={(checked) => {
+              onChange({ ...form, reviewed: { ...reviewed, forbidStaleApproval: checked } });
+            }}
+          >
+            An approval given before the change&apos;s last push doesn&apos;t count (GitHub and
+            Bitbucket)
+          </Check>
           <p className={help}>
             With no changes in the window the rule passes. A change whose approvals can&apos;t be
             read makes the result unknown.

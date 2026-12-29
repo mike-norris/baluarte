@@ -252,6 +252,12 @@
           "description": "Accept commits pushed to the default branch without review.",
           "title": "Allow Direct Push",
           "type": "boolean"
+        },
+        "forbid_stale_approval": {
+          "default": false,
+          "description": "Do not count an approval given before the change's last push, where the provider records it (GitHub and Bitbucket).",
+          "title": "Forbid Stale Approval",
+          "type": "boolean"
         }
       },
       "required": [
