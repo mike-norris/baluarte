@@ -149,7 +149,7 @@ Approval policies (`gitlab.security_policy.approval`) are judged separately: a p
 | Capability | None: every edition lists members. |
 | Unknown when | Within the limit but some members' access level was not reported; or, with `forbid_inactive_accounts`, some members' state was not reported and none is known to be inactive. Too many known privileged members fail regardless. |
 
-Bot users of project and group access tokens are members and count like anyone else.
+Bot users of project and group access tokens are members and count like anyone else. On GitHub the members are the repository's collaborators with `admin` or `maintain` (M32.5); on Bitbucket, members with the repository `admin` permission. Neither reports whether an account is active, so `forbid_inactive_accounts` is `unsupported` there.
 
 ### `gitlab.group.two_factor_required`
 

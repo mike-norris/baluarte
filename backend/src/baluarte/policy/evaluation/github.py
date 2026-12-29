@@ -22,8 +22,12 @@ from typing import Any
 
 from baluarte.integrations.github.branches import BRANCH_SOURCE
 from baluarte.integrations.github.discovery import ORG_SOURCE
-from baluarte.integrations.github.repositories import SECURITY_SOURCE
-from baluarte.policy.evaluation.access import MERGE_REQUEST_APPROVALS, TWO_FACTOR_REQUIRED
+from baluarte.integrations.github.repositories import MEMBERS_SOURCE, SECURITY_SOURCE
+from baluarte.policy.evaluation.access import (
+    MERGE_REQUEST_APPROVALS,
+    PRIVILEGED_MEMBERS,
+    TWO_FACTOR_REQUIRED,
+)
 from baluarte.policy.evaluation.changes import (
     CHANGE_DEPLOYED_AFTER_REVIEW,
     CHANGE_PIPELINE_PASSED,
@@ -40,6 +44,7 @@ from baluarte.policy.schema import (
     ChangePipelinePassedRule,
     GitHubSecurityFeaturesRule,
     MergeRequestApprovalsRule,
+    PrivilegedMembersRule,
     Rule,
     TwoFactorRequiredRule,
 )
@@ -271,17 +276,35 @@ def _security_rule(rule: Rule) -> GitHubSecurityFeaturesRule:
     return rule
 
 
-def _security_observation(project: ProjectFacts) -> ProjectObservation | None:
-    return project.github.get(SECURITY_SOURCE)
+def _repository_payload(
+    project: ProjectFacts, source: str, key: str, kind: type
+) -> dict[str, Any] | None:
+    """The payload of a read of ``source`` that succeeded and holds ``key`` as a ``kind``."""
+    observation = project.github.get(source)
+    if observation is None or observation.status != "ok" or observation.payload is None:
+        return None
+    if not isinstance(observation.payload.get(key), kind):
+        return None
+    return observation.payload
+
+
+def _repository_unknown(project: ProjectFacts, source: str, what: str) -> str:
+    observation = project.github.get(source)
+    if observation is None:
+        return f"The {what} of repository {project.path} have not been read yet."
+    detail = f": {observation.error}" if observation.error else ""
+    return (
+        f"The {what} of repository {project.path} could not be read ({observation.status}){detail}."
+    )
+
+
+def _repository_at(project: ProjectFacts, source: str) -> Any:
+    observation = project.github.get(source)
+    return observation.collected_at if observation is not None else project.last_seen_at
 
 
 def _security(project: ProjectFacts) -> dict[str, Any] | None:
-    observation = _security_observation(project)
-    if observation is None or observation.status != "ok" or observation.payload is None:
-        return None
-    if not isinstance(observation.payload.get("features"), dict):
-        return None
-    return observation.payload
+    return _repository_payload(project, SECURITY_SOURCE, "features", dict)
 
 
 def _feature_status(observed: dict[str, Any], feature: str) -> Any:
@@ -326,19 +349,11 @@ def _security_judge(rule: Rule, observed: Any) -> tuple[bool, str]:
 
 
 def _security_unknown(project: ProjectFacts) -> str:
-    observation = _security_observation(project)
-    if observation is None:
-        return f"The security features of repository {project.path} have not been read yet."
-    detail = f": {observation.error}" if observation.error else ""
-    return (
-        f"The security features of repository {project.path} could not be read "
-        f"({observation.status}){detail}."
-    )
+    return _repository_unknown(project, SECURITY_SOURCE, "security features")
 
 
 def _security_at(project: ProjectFacts) -> Any:
-    observation = _security_observation(project)
-    return observation.collected_at if observation is not None else project.last_seen_at
+    return _repository_at(project, SECURITY_SOURCE)
 
 
 SECURITY_FEATURES = RuleEvaluator(
@@ -413,11 +428,52 @@ TRIGGERER_CANNOT_APPROVE_GITHUB = replace(
 )
 
 
+# Privileged members ---------------------------------------------------------------------------
+
+
+def _members(project: ProjectFacts) -> dict[str, Any] | None:
+    return _repository_payload(project, MEMBERS_SOURCE, "privileged", list)
+
+
+def _members_judge(rule: Rule, observed: Any) -> tuple[bool, str]:
+    if not isinstance(rule, PrivilegedMembersRule):
+        raise TypeError(f"not a privileged members rule: {rule.type}")
+    count = len(observed["privileged"])
+    holders = f"{count} collaborator{' holds' if count == 1 else 's hold'} admin or maintain"
+    if count > rule.max_privileged:
+        return False, f"{holders}; the policy allows at most {rule.max_privileged}."
+    return True, f"{holders} (at most {rule.max_privileged} allowed)."
+
+
+def _members_unsupported(rule: Rule, _project: ProjectFacts) -> str | None:
+    if isinstance(rule, PrivilegedMembersRule) and rule.forbid_inactive_accounts:
+        return "GitHub does not report whether a collaborator's account is active."
+    return None
+
+
+def _members_unknown(project: ProjectFacts) -> str:
+    return _repository_unknown(project, MEMBERS_SOURCE, "collaborators")
+
+
+PRIVILEGED_MEMBERS_GITHUB = replace(
+    PRIVILEGED_MEMBERS,
+    source=MEMBERS_SOURCE,
+    capability=None,
+    observe=_members,
+    judge=_members_judge,
+    value_unknown=_members_unknown,
+    undecided=lambda _rule, _observed: None,
+    unsupported=_members_unsupported,
+    observed_at=lambda project: _repository_at(project, MEMBERS_SOURCE),
+)
+
+
 EVALUATORS: tuple[RuleEvaluator, ...] = (
     VISIBILITY_GITHUB,
     DEFAULT_BRANCH_PROTECTED_GITHUB,
     MERGE_REQUEST_APPROVALS_GITHUB,
     TWO_FACTOR_REQUIRED_GITHUB,
+    PRIVILEGED_MEMBERS_GITHUB,
     LABELS_CONSISTENT,
     SECURITY_FEATURES,
     CHANGE_REVIEWED,

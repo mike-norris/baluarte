@@ -92,6 +92,16 @@ def organization(**overrides: Any) -> Any:
             # legacy: private on a plan without branch protection.
             "GET /repos/acme/legacy/branches/main/protection": upgrade,
             "GET /repos/acme/legacy/rules/branches/main": [],
+            # web: six people with admin or maintain, one more than the baseline allows.
+            "GET /repos/acme/web/collaborators": [
+                *({"login": f"admin-{n}", "permissions": {"admin": True}} for n in range(5)),
+                {"login": "keeper", "permissions": {"admin": False, "maintain": True}},
+                {"login": "dev", "permissions": {"push": True}},
+            ],
+            # legacy: a token that may not list collaborators.
+            "GET /repos/acme/legacy/collaborators": lambda _: httpx.Response(
+                403, json={"message": "Must have push access to view repository collaborators."}
+            ),
             **overrides,
         }
     )
@@ -142,19 +152,19 @@ def test_one_baseline_is_judged_on_github_repositories(
         ("acme/api", "two-reviews"): "pass",
         ("acme/api", "no-override"): "unsupported",
         ("acme/api", "two-factor"): "pass",
-        ("acme/api", "few-maintainers"): "unsupported",
+        ("acme/api", "few-maintainers"): "pass",
         ("acme/web", "private-only"): "fail",
         ("acme/web", "protected"): "pass",
         ("acme/web", "two-reviews"): "fail",
         ("acme/web", "no-override"): "unsupported",
         ("acme/web", "two-factor"): "pass",
-        ("acme/web", "few-maintainers"): "unsupported",
+        ("acme/web", "few-maintainers"): "fail",
         ("acme/legacy", "private-only"): "pass",
         ("acme/legacy", "protected"): "unsupported",
         ("acme/legacy", "two-reviews"): "unsupported",
         ("acme/legacy", "no-override"): "unsupported",
         ("acme/legacy", "two-factor"): "pass",
-        ("acme/legacy", "few-maintainers"): "unsupported",
+        ("acme/legacy", "few-maintainers"): "unknown",
     }
     # Every pass and fail rests on a stored GitHub observation.
     for row in found.values():
@@ -168,13 +178,25 @@ def test_one_baseline_is_judged_on_github_repositories(
     assert "bypass_actors" not in str(protected.observed)
     assert "no setting equivalent" in found[("acme/api", "no-override")].reason
     assert "plan" in found[("acme/legacy", "protected")].reason
-    assert "on GitHub repositories" in found[("acme/api", "few-maintainers")].reason
+    assert found[("acme/api", "few-maintainers")].reason == (
+        "1 collaborator holds admin or maintain (at most 5 allowed)."
+    )
+    assert "6 collaborators hold admin or maintain" in found[("acme/web", "few-maintainers")].reason
+    assert found[("acme/web", "few-maintainers")].observed["privileged"][-1] == {
+        "username": "keeper",
+        "permission": "maintain",
+    }
+    assert "push access" in found[("acme/legacy", "few-maintainers")].reason
     with Session(migrated_engine) as db:
         opened = {
             (row.rule_id, row.state)
             for row in db.scalars(select(Finding).where(Finding.state == "open"))
         }
-    assert opened == {("private-only", "open"), ("two-reviews", "open")}
+    assert opened == {
+        ("private-only", "open"),
+        ("two-reviews", "open"),
+        ("few-maintainers", "open"),
+    }
 
 
 def test_unreported_or_unreadable_settings_are_unknown(
@@ -207,7 +229,7 @@ def test_unreported_or_unreadable_settings_are_unknown(
 def test_rule_types_declare_their_providers() -> None:
     assert providers_of("gitlab.project.visibility") == ("gitlab", "github", "bitbucket")
     assert providers_of("gitlab.branch.default_protected") == ("gitlab", "github", "bitbucket")
-    assert providers_of("gitlab.project.privileged_members") == ("gitlab", "bitbucket")
+    assert providers_of("gitlab.project.privileged_members") == ("gitlab", "github", "bitbucket")
     assert providers_of("gitlab.group.two_factor_required") == ("gitlab", "github")
     assert providers_of("gitlab.security_policy.approval") == ("gitlab",)
 
@@ -223,7 +245,7 @@ def test_rule_coverage_marks_rule_types_github_does_not_judge(
     supported = {item.rule_type: item.supported for item in report.rule_types}
     assert supported["gitlab.project.visibility"] is True
     assert supported["gitlab.branch.default_protected"] is True
-    assert supported["gitlab.project.privileged_members"] is False
+    assert supported["gitlab.project.privileged_members"] is True
     assert supported["gitlab.project.access_tokens"] is False
     # Judged on GitHub since M13.4a.
     assert supported["gitlab.change.reviewed"] is not False

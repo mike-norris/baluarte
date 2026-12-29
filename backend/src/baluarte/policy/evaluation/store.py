@@ -41,6 +41,7 @@ from baluarte.integrations.github.branches import BRANCH_SOURCE as GITHUB_BRANCH
 from baluarte.integrations.github.discovery import ORG_SOURCE as GITHUB_ORG_SOURCE
 from baluarte.integrations.github.discovery import REPOSITORY_SOURCES as GITHUB_REPOSITORY_SOURCES
 from baluarte.integrations.github.repositories import LABELS_SOURCE as GITHUB_LABELS_SOURCE
+from baluarte.integrations.github.repositories import MEMBERS_SOURCE as GITHUB_MEMBERS_SOURCE
 from baluarte.integrations.github.repositories import SECURITY_SOURCE as GITHUB_SECURITY_SOURCE
 from baluarte.integrations.gitlab.branches import PROTECTION_SOURCE
 from baluarte.integrations.gitlab.changes import CHANGE_READ_SOURCE, parse_time
@@ -111,6 +112,7 @@ EVIDENCE: Mapping[str, Evidence] = {
     # GitHub: the repository as listed, its default-branch settings, its organization.
     GITHUB_VISIBILITY_SOURCE: Evidence(GITHUB_REPOSITORY_SOURCES, _visibility),
     GITHUB_SECURITY_SOURCE: Evidence((GITHUB_SECURITY_SOURCE,), _whole),
+    GITHUB_MEMBERS_SOURCE: Evidence((GITHUB_MEMBERS_SOURCE,), _whole),
     GITHUB_BRANCH_SOURCE: Evidence((GITHUB_BRANCH_SOURCE,), _whole),
     GITHUB_ORG_SOURCE: Evidence((GITHUB_ORG_SOURCE,), _whole, target="organization"),
     # Bitbucket: the repository as listed, its branch restrictions, its permissions.

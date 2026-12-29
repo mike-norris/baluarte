@@ -241,7 +241,8 @@ def make_collect(transport: httpx.BaseTransport | None = None) -> Handler:
                 provenance = Provenance(projects_run, job.id)
                 result = discover_organization(client, engine, connection, provenance)
                 branches = read_branches(client, engine, connection, provenance)
-                security = read_repositories(client, engine, connection, provenance)["security"]
+                repository_reads = read_repositories(client, engine, connection, provenance)
+                security, members = repository_reads["security"], repository_reads["members"]
             except GitLabError as error:
                 message = f"GitHub discovery failed: {error}"
                 finish_run(engine, groups_run, "failed", error=message)
@@ -264,6 +265,10 @@ def make_collect(transport: httpx.BaseTransport | None = None) -> Handler:
             problems.append(
                 f"the security features of {unread(security.items())} repositories were not read"
             )
+        if unread(members.items()):
+            problems.append(
+                f"the collaborators of {unread(members.items())} repositories were not read"
+            )
         finish_run(
             engine,
             projects_run,
@@ -276,6 +281,7 @@ def make_collect(transport: httpx.BaseTransport | None = None) -> Handler:
                 "members": result.members,
                 "branches": branches,
                 "security": security,
+                "privileged": members,
             },
             error="; ".join(problems) or None,
         )
