@@ -106,6 +106,13 @@ def github(**overrides: Any) -> FakeGitHub:
         "GET /repos/acme/web/code-scanning/analyses": [],
         "GET /repos/acme/api/labels": [],
         "GET /repos/acme/web/labels": [],
+        "GET /repos/acme/api/collaborators": [
+            {"login": "ada", "permissions": {"admin": True, "maintain": True, "push": True}},
+            {"login": "grace", "permissions": {"admin": False, "maintain": False, "push": True}},
+        ],
+        "GET /repos/acme/web/collaborators": [
+            {"login": "ada", "permissions": {"admin": True, "maintain": True, "push": True}}
+        ],
         "GET /repos/acme/api/pulls": [],
         "GET /repos/acme/web/pulls": [],
         "GET /repos/acme/api/commits": [],

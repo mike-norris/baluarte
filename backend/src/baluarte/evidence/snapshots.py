@@ -60,6 +60,7 @@ SETTINGS_SOURCES: tuple[str, ...] = (
     access.TWO_FACTOR_SOURCE,
     security_policies.PROJECT_SOURCE,
     github_repositories.SECURITY_SOURCE,
+    github_repositories.MEMBERS_SOURCE,
     release_protections.RELEASE_PROTECTION_SOURCE,
     labels.PROJECT_SOURCE,
     github_repositories.LABELS_SOURCE,

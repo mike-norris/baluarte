@@ -365,7 +365,7 @@
    "subscriptions_url": "https://api.github.com/users/member-2/subscriptions",
    "twitter_username": null,
    "type": "User",
-   "updated_at": "2026-12-09T20:41:56Z",
+   "updated_at": "2026-12-28T15:03:07Z",
    "url": "https://api.github.com/users/member-2",
    "user_view_type": "public"
   },
@@ -1778,6 +1778,74 @@
   "status": 404
  },
  {
+  "body": [
+   {
+    "avatar_url": "https://avatars.githubusercontent.com/u/1005?v=4",
+    "events_url": "https://api.github.com/users/member-2/events{/privacy}",
+    "followers_url": "https://api.github.com/users/member-2/followers",
+    "following_url": "https://api.github.com/users/member-2/following{/other_user}",
+    "gists_url": "https://api.github.com/users/member-2/gists{/gist_id}",
+    "gravatar_id": "",
+    "html_url": "https://github.com/member-2",
+    "id": 1005,
+    "login": "member-2",
+    "node_id": "N_00005",
+    "organizations_url": "https://api.github.com/users/member-2/orgs",
+    "permissions": {
+     "admin": true,
+     "maintain": true,
+     "pull": true,
+     "push": true,
+     "triage": true
+    },
+    "received_events_url": "https://api.github.com/users/member-2/received_events",
+    "repos_url": "https://api.github.com/users/member-2/repos",
+    "role_name": "admin",
+    "site_admin": false,
+    "starred_url": "https://api.github.com/users/member-2/starred{/owner}{/repo}",
+    "subscriptions_url": "https://api.github.com/users/member-2/subscriptions",
+    "type": "User",
+    "url": "https://api.github.com/users/member-2",
+    "user_view_type": "public"
+   },
+   {
+    "avatar_url": "https://avatars.githubusercontent.com/u/1004?v=4",
+    "events_url": "https://api.github.com/users/member-1/events{/privacy}",
+    "followers_url": "https://api.github.com/users/member-1/followers",
+    "following_url": "https://api.github.com/users/member-1/following{/other_user}",
+    "gists_url": "https://api.github.com/users/member-1/gists{/gist_id}",
+    "gravatar_id": "",
+    "html_url": "https://github.com/member-1",
+    "id": 1004,
+    "login": "member-1",
+    "node_id": "N_00004",
+    "organizations_url": "https://api.github.com/users/member-1/orgs",
+    "permissions": {
+     "admin": false,
+     "maintain": false,
+     "pull": true,
+     "push": false,
+     "triage": false
+    },
+    "received_events_url": "https://api.github.com/users/member-1/received_events",
+    "repos_url": "https://api.github.com/users/member-1/repos",
+    "role_name": "read",
+    "site_admin": false,
+    "starred_url": "https://api.github.com/users/member-1/starred{/owner}{/repo}",
+    "subscriptions_url": "https://api.github.com/users/member-1/subscriptions",
+    "type": "User",
+    "url": "https://api.github.com/users/member-1",
+    "user_view_type": "public"
+   }
+  ],
+  "headers": {
+   "content-type": "application/json; charset=utf-8",
+   "x-ratelimit-resource": "core"
+  },
+  "request": "GET /repos/testorg/beta-classic/collaborators?affiliation=all&per_page=100",
+  "status": 200
+ },
+ {
   "body": {
    "allow_auto_merge": false,
    "allow_forking": true,
@@ -1962,6 +2030,74 @@
   "status": 404
  },
  {
+  "body": [
+   {
+    "avatar_url": "https://avatars.githubusercontent.com/u/1005?v=4",
+    "events_url": "https://api.github.com/users/member-2/events{/privacy}",
+    "followers_url": "https://api.github.com/users/member-2/followers",
+    "following_url": "https://api.github.com/users/member-2/following{/other_user}",
+    "gists_url": "https://api.github.com/users/member-2/gists{/gist_id}",
+    "gravatar_id": "",
+    "html_url": "https://github.com/member-2",
+    "id": 1005,
+    "login": "member-2",
+    "node_id": "N_00005",
+    "organizations_url": "https://api.github.com/users/member-2/orgs",
+    "permissions": {
+     "admin": true,
+     "maintain": true,
+     "pull": true,
+     "push": true,
+     "triage": true
+    },
+    "received_events_url": "https://api.github.com/users/member-2/received_events",
+    "repos_url": "https://api.github.com/users/member-2/repos",
+    "role_name": "admin",
+    "site_admin": false,
+    "starred_url": "https://api.github.com/users/member-2/starred{/owner}{/repo}",
+    "subscriptions_url": "https://api.github.com/users/member-2/subscriptions",
+    "type": "User",
+    "url": "https://api.github.com/users/member-2",
+    "user_view_type": "public"
+   },
+   {
+    "avatar_url": "https://avatars.githubusercontent.com/u/1004?v=4",
+    "events_url": "https://api.github.com/users/member-1/events{/privacy}",
+    "followers_url": "https://api.github.com/users/member-1/followers",
+    "following_url": "https://api.github.com/users/member-1/following{/other_user}",
+    "gists_url": "https://api.github.com/users/member-1/gists{/gist_id}",
+    "gravatar_id": "",
+    "html_url": "https://github.com/member-1",
+    "id": 1004,
+    "login": "member-1",
+    "node_id": "N_00004",
+    "organizations_url": "https://api.github.com/users/member-1/orgs",
+    "permissions": {
+     "admin": false,
+     "maintain": false,
+     "pull": true,
+     "push": false,
+     "triage": false
+    },
+    "received_events_url": "https://api.github.com/users/member-1/received_events",
+    "repos_url": "https://api.github.com/users/member-1/repos",
+    "role_name": "read",
+    "site_admin": false,
+    "starred_url": "https://api.github.com/users/member-1/starred{/owner}{/repo}",
+    "subscriptions_url": "https://api.github.com/users/member-1/subscriptions",
+    "type": "User",
+    "url": "https://api.github.com/users/member-1",
+    "user_view_type": "public"
+   }
+  ],
+  "headers": {
+   "content-type": "application/json; charset=utf-8",
+   "x-ratelimit-resource": "core"
+  },
+  "request": "GET /repos/testorg/beta-open/collaborators?affiliation=all&per_page=100",
+  "status": 200
+ },
+ {
   "body": {
    "allow_auto_merge": false,
    "allow_forking": false,
@@ -2097,7 +2233,7 @@
    "svn_url": "https://github.com/testorg/beta-private",
    "tags_url": "https://api.github.com/repos/testorg/beta-private/tags",
    "teams_url": "https://api.github.com/repos/testorg/beta-private/teams",
-   "temp_clone_token": "ABZQDDMRJCM4DA4I64NUOS3LEBQI6",
+   "temp_clone_token": "ABZQDDITUCFHM2SHXSP3IO3LGQET4",
    "topics": [],
    "trees_url": "https://api.github.com/repos/testorg/beta-private/git/trees{/sha}",
    "updated_at": "2026-12-04T21:21:20Z",
@@ -2127,6 +2263,74 @@
   },
   "request": "GET /repos/testorg/beta-private/code-scanning/analyses?per_page=1&ref=refs%2Fheads%2Fmain",
   "status": 403
+ },
+ {
+  "body": [
+   {
+    "avatar_url": "https://avatars.githubusercontent.com/u/1005?v=4",
+    "events_url": "https://api.github.com/users/member-2/events{/privacy}",
+    "followers_url": "https://api.github.com/users/member-2/followers",
+    "following_url": "https://api.github.com/users/member-2/following{/other_user}",
+    "gists_url": "https://api.github.com/users/member-2/gists{/gist_id}",
+    "gravatar_id": "",
+    "html_url": "https://github.com/member-2",
+    "id": 1005,
+    "login": "member-2",
+    "node_id": "N_00005",
+    "organizations_url": "https://api.github.com/users/member-2/orgs",
+    "permissions": {
+     "admin": true,
+     "maintain": true,
+     "pull": true,
+     "push": true,
+     "triage": true
+    },
+    "received_events_url": "https://api.github.com/users/member-2/received_events",
+    "repos_url": "https://api.github.com/users/member-2/repos",
+    "role_name": "admin",
+    "site_admin": false,
+    "starred_url": "https://api.github.com/users/member-2/starred{/owner}{/repo}",
+    "subscriptions_url": "https://api.github.com/users/member-2/subscriptions",
+    "type": "User",
+    "url": "https://api.github.com/users/member-2",
+    "user_view_type": "public"
+   },
+   {
+    "avatar_url": "https://avatars.githubusercontent.com/u/1004?v=4",
+    "events_url": "https://api.github.com/users/member-1/events{/privacy}",
+    "followers_url": "https://api.github.com/users/member-1/followers",
+    "following_url": "https://api.github.com/users/member-1/following{/other_user}",
+    "gists_url": "https://api.github.com/users/member-1/gists{/gist_id}",
+    "gravatar_id": "",
+    "html_url": "https://github.com/member-1",
+    "id": 1004,
+    "login": "member-1",
+    "node_id": "N_00004",
+    "organizations_url": "https://api.github.com/users/member-1/orgs",
+    "permissions": {
+     "admin": false,
+     "maintain": false,
+     "pull": true,
+     "push": false,
+     "triage": false
+    },
+    "received_events_url": "https://api.github.com/users/member-1/received_events",
+    "repos_url": "https://api.github.com/users/member-1/repos",
+    "role_name": "read",
+    "site_admin": false,
+    "starred_url": "https://api.github.com/users/member-1/starred{/owner}{/repo}",
+    "subscriptions_url": "https://api.github.com/users/member-1/subscriptions",
+    "type": "User",
+    "url": "https://api.github.com/users/member-1",
+    "user_view_type": "public"
+   }
+  ],
+  "headers": {
+   "content-type": "application/json; charset=utf-8",
+   "x-ratelimit-resource": "core"
+  },
+  "request": "GET /repos/testorg/beta-private/collaborators?affiliation=all&per_page=100",
+  "status": 200
  },
  {
   "body": {
@@ -2313,6 +2517,74 @@
   "status": 404
  },
  {
+  "body": [
+   {
+    "avatar_url": "https://avatars.githubusercontent.com/u/1005?v=4",
+    "events_url": "https://api.github.com/users/member-2/events{/privacy}",
+    "followers_url": "https://api.github.com/users/member-2/followers",
+    "following_url": "https://api.github.com/users/member-2/following{/other_user}",
+    "gists_url": "https://api.github.com/users/member-2/gists{/gist_id}",
+    "gravatar_id": "",
+    "html_url": "https://github.com/member-2",
+    "id": 1005,
+    "login": "member-2",
+    "node_id": "N_00005",
+    "organizations_url": "https://api.github.com/users/member-2/orgs",
+    "permissions": {
+     "admin": true,
+     "maintain": true,
+     "pull": true,
+     "push": true,
+     "triage": true
+    },
+    "received_events_url": "https://api.github.com/users/member-2/received_events",
+    "repos_url": "https://api.github.com/users/member-2/repos",
+    "role_name": "admin",
+    "site_admin": false,
+    "starred_url": "https://api.github.com/users/member-2/starred{/owner}{/repo}",
+    "subscriptions_url": "https://api.github.com/users/member-2/subscriptions",
+    "type": "User",
+    "url": "https://api.github.com/users/member-2",
+    "user_view_type": "public"
+   },
+   {
+    "avatar_url": "https://avatars.githubusercontent.com/u/1004?v=4",
+    "events_url": "https://api.github.com/users/member-1/events{/privacy}",
+    "followers_url": "https://api.github.com/users/member-1/followers",
+    "following_url": "https://api.github.com/users/member-1/following{/other_user}",
+    "gists_url": "https://api.github.com/users/member-1/gists{/gist_id}",
+    "gravatar_id": "",
+    "html_url": "https://github.com/member-1",
+    "id": 1004,
+    "login": "member-1",
+    "node_id": "N_00004",
+    "organizations_url": "https://api.github.com/users/member-1/orgs",
+    "permissions": {
+     "admin": false,
+     "maintain": false,
+     "pull": true,
+     "push": false,
+     "triage": false
+    },
+    "received_events_url": "https://api.github.com/users/member-1/received_events",
+    "repos_url": "https://api.github.com/users/member-1/repos",
+    "role_name": "read",
+    "site_admin": false,
+    "starred_url": "https://api.github.com/users/member-1/starred{/owner}{/repo}",
+    "subscriptions_url": "https://api.github.com/users/member-1/subscriptions",
+    "type": "User",
+    "url": "https://api.github.com/users/member-1",
+    "user_view_type": "public"
+   }
+  ],
+  "headers": {
+   "content-type": "application/json; charset=utf-8",
+   "x-ratelimit-resource": "core"
+  },
+  "request": "GET /repos/testorg/beta-release/collaborators?affiliation=all&per_page=100",
+  "status": 200
+ },
+ {
   "body": {
    "allow_auto_merge": false,
    "allow_forking": true,
@@ -2495,6 +2767,74 @@
   },
   "request": "GET /repos/testorg/beta-ruleset/code-scanning/analyses?per_page=1&ref=refs%2Fheads%2Fmain",
   "status": 404
+ },
+ {
+  "body": [
+   {
+    "avatar_url": "https://avatars.githubusercontent.com/u/1005?v=4",
+    "events_url": "https://api.github.com/users/member-2/events{/privacy}",
+    "followers_url": "https://api.github.com/users/member-2/followers",
+    "following_url": "https://api.github.com/users/member-2/following{/other_user}",
+    "gists_url": "https://api.github.com/users/member-2/gists{/gist_id}",
+    "gravatar_id": "",
+    "html_url": "https://github.com/member-2",
+    "id": 1005,
+    "login": "member-2",
+    "node_id": "N_00005",
+    "organizations_url": "https://api.github.com/users/member-2/orgs",
+    "permissions": {
+     "admin": true,
+     "maintain": true,
+     "pull": true,
+     "push": true,
+     "triage": true
+    },
+    "received_events_url": "https://api.github.com/users/member-2/received_events",
+    "repos_url": "https://api.github.com/users/member-2/repos",
+    "role_name": "admin",
+    "site_admin": false,
+    "starred_url": "https://api.github.com/users/member-2/starred{/owner}{/repo}",
+    "subscriptions_url": "https://api.github.com/users/member-2/subscriptions",
+    "type": "User",
+    "url": "https://api.github.com/users/member-2",
+    "user_view_type": "public"
+   },
+   {
+    "avatar_url": "https://avatars.githubusercontent.com/u/1004?v=4",
+    "events_url": "https://api.github.com/users/member-1/events{/privacy}",
+    "followers_url": "https://api.github.com/users/member-1/followers",
+    "following_url": "https://api.github.com/users/member-1/following{/other_user}",
+    "gists_url": "https://api.github.com/users/member-1/gists{/gist_id}",
+    "gravatar_id": "",
+    "html_url": "https://github.com/member-1",
+    "id": 1004,
+    "login": "member-1",
+    "node_id": "N_00004",
+    "organizations_url": "https://api.github.com/users/member-1/orgs",
+    "permissions": {
+     "admin": false,
+     "maintain": false,
+     "pull": true,
+     "push": false,
+     "triage": false
+    },
+    "received_events_url": "https://api.github.com/users/member-1/received_events",
+    "repos_url": "https://api.github.com/users/member-1/repos",
+    "role_name": "read",
+    "site_admin": false,
+    "starred_url": "https://api.github.com/users/member-1/starred{/owner}{/repo}",
+    "subscriptions_url": "https://api.github.com/users/member-1/subscriptions",
+    "type": "User",
+    "url": "https://api.github.com/users/member-1",
+    "user_view_type": "public"
+   }
+  ],
+  "headers": {
+   "content-type": "application/json; charset=utf-8",
+   "x-ratelimit-resource": "core"
+  },
+  "request": "GET /repos/testorg/beta-ruleset/collaborators?affiliation=all&per_page=100",
+  "status": 200
  },
  {
   "body": [

@@ -7,6 +7,14 @@ the API or the database schema; the release notes say how to upgrade.
 
 ## [Unreleased]
 
+### Added
+
+- Privileged members on GitHub (M32.5, ADR-0035): `gitlab.project.privileged_members` is judged on
+  GitHub repositories from their collaborators, counting people with `admin` or `maintain`
+  directly, through a team or as organization owners. Each collection lists every repository's
+  collaborators (one more `GET` per repository). `forbid_inactive_accounts` stays `unsupported`:
+  GitHub does not report it.
+
 ## [0.10.0]
 
 M31, Bitbucket Cloud

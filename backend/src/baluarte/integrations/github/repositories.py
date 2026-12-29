@@ -27,6 +27,11 @@ from baluarte.scope.exclusions import coverage
 
 SECURITY_SOURCE = "GET /repos/:owner/:repo (security_and_analysis, code scanning)"
 LABELS_SOURCE = "GET /repos/:owner/:repo/labels"
+MEMBERS_SOURCE = "GET /repos/:owner/:repo/collaborators (privileged)"
+# Collaborator permissions that count as privileged: GitLab's Maintainer and Owner.
+PRIVILEGED = ("admin", "maintain")
+# Collaborator permissions, strongest first.
+_PERMISSIONS = (*PRIVILEGED, "push", "triage", "pull")
 # The features of ``security_and_analysis`` kept, by the name rules use.
 _REPORTED = (
     "advanced_security",
@@ -97,6 +102,36 @@ def read_security(client: GitHubClient, row_id: int, full_name: str, branch: str
     )
 
 
+def read_members(client: GitHubClient, row_id: int, full_name: str) -> Observed:
+    """Collaborators with ``admin`` or ``maintain``: direct, through a team or as org owner."""
+    ref = f"/repos/{full_name}/collaborators"
+    privileged: list[dict[str, str]] = []
+    levels: dict[str, int] = {}
+    try:
+        for page in client.paginate(ref, {"affiliation": "all"}):
+            for item in page:
+                login = item.get("login") if isinstance(item, dict) else None
+                if not isinstance(login, str):
+                    continue
+                permissions = item.get("permissions") or {}
+                level = next((name for name in _PERMISSIONS if permissions.get(name)), "none")
+                levels[level] = levels.get(level, 0) + 1
+                if level in PRIVILEGED:
+                    privileged.append({"username": login, "permission": level})
+    except RateLimited:
+        raise
+    except GitLabError as error:
+        return Observed(row_id, MEMBERS_SOURCE, ref, _status(error), error=str(error))
+    privileged.sort(key=lambda member: member["username"])
+    return Observed(
+        row_id,
+        MEMBERS_SOURCE,
+        ref,
+        "ok",
+        payload={"privileged": privileged, "by_permission": dict(sorted(levels.items()))},
+    )
+
+
 def read_labels(client: GitHubClient, row_id: int, full_name: str) -> Observed:
     """One repository's labels, in GitLab's project label shape."""
     ref = f"/repos/{full_name}/labels"
@@ -153,15 +188,18 @@ def read_repositories(
     connection: GitLabInstance,
     provenance: Provenance | None = None,
 ) -> dict[str, dict[str, int]]:
-    """Read and record each repository's security features; counts by status."""
+    """Read and record each repository's security and privileged members; counts by status."""
     counts: dict[str, int] = {}
+    members: dict[str, int] = {}
     for row_id, full_name, branch, _ in targets(engine, connection.id):
         observed = read_security(client, row_id, full_name, branch)
+        privileged = read_members(client, row_id, full_name)
         with Session(engine) as db:
-            record(db, connection.id, "project_id", [observed], provenance)
+            record(db, connection.id, "project_id", [observed, privileged], provenance)
             db.commit()
         _count(counts, observed)
-    return {"security": counts}
+        _count(members, privileged)
+    return {"security": counts, "members": members}
 
 
 def read_all_labels(

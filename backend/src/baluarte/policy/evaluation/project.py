@@ -26,6 +26,7 @@ from baluarte.integrations.bitbucket.settings import BRANCH_SOURCE as BITBUCKET_
 from baluarte.integrations.bitbucket.settings import MEMBERS_SOURCE as BITBUCKET_MEMBERS_SOURCE
 from baluarte.integrations.github.branches import BRANCH_SOURCE as GITHUB_BRANCH_SOURCE
 from baluarte.integrations.github.discovery import ORG_SOURCE as GITHUB_ORG_SOURCE
+from baluarte.integrations.github.repositories import MEMBERS_SOURCE as GITHUB_MEMBERS_SOURCE
 from baluarte.integrations.github.repositories import SECURITY_SOURCE as GITHUB_SECURITY_SOURCE
 from baluarte.integrations.gitlab.access import (
     ACCESS_TOKENS_SOURCE,
@@ -329,6 +330,7 @@ def github_observations(
     return {
         GITHUB_BRANCH_SOURCE: project_observation(db, project, GITHUB_BRANCH_SOURCE),
         GITHUB_SECURITY_SOURCE: project_observation(db, project, GITHUB_SECURITY_SOURCE),
+        GITHUB_MEMBERS_SOURCE: project_observation(db, project, GITHUB_MEMBERS_SOURCE),
         GITHUB_ORG_SOURCE: (
             ProjectObservation(
                 observation_id=org_observation.id,

@@ -1395,6 +1395,17 @@ class FictionalGitHub:
             return _json([{"id": r.repo_id, "ref": "refs/heads/main", "created_at": self.at(1)}])
         if rest == "/labels":
             return _json([])
+        if rest == "/collaborators":
+            levels = {"sam.patel": "admin", "li.wei": "maintain"}
+            return _json(
+                [
+                    {
+                        **self._github_user(name),
+                        "permissions": {levels.get(name, "push"): True},
+                    }
+                    for name in ("sam.patel", "dana.kim", "priya.nair", "li.wei")
+                ]
+            )
         if rest == "/pulls":
             return _json(
                 [self.pull(r, c) for c in sorted(r.pulls, key=lambda c: c.merged_days_ago)]
