@@ -377,6 +377,25 @@ Done; released as v0.10.0. Decided 2026-12-28 ([ADR-0034](architecture/ADR-0034-
 
 Acceptance: one workspace with GitLab, GitHub and Bitbucket connections is evaluated by one baseline; every Bitbucket result cites recorded evidence; on the Free test workspace, the unprotected public repository fails visibility and protection, the merge with no approval and the one approved only by its author fail review, the change approved by the second member passes, approval counts show `unsupported` with the Free-plan reason, and every request Baluarte sent to Bitbucket was a `GET`; a webhook delivery through the relay is processed once and matches the next scheduled collection.
 
+### M32 — Free-plan gaps
+
+Decided 2026-12-29 ([ADR-0035](architecture/ADR-0035-free-plan-gaps.md)). GitHub Free (on private repositories) and Bitbucket Free cannot enforce or report several controls that GitLab and paid plans can. Baluarte bridges each gap by judging what happened, by running a compensating control it records, or by checking the strongest control the plan enforces. Release as v0.11.0. Tracked in [issue 410](https://github.com/mike-norris/baluarte/issues/410).
+
+- Detective controls from data already collected: stale approvals, the deployer is not the author or only approver, inactive privileged accounts, a settings change timeline.
+- Compensating controls: an independent review after the merge (**reviewed after merge**), `unsupported` results **compensated by** an owned control, Bitbucket two-step verification attested, "Fix in Bitbucket" and "Fix in GitHub" lists, merges limited to a small group.
+- New reads, each probed on the free test workspace or organization first: Code Insights reports, the pipeline file, tags and access tokens on Bitbucket; privileged members, access tokens and Dependabot alerts on GitHub.
+
+| Step | Delivers |
+| --- | --- |
+| M32.1 | Probes on GitHub Free and Bitbucket Free: each new read recorded with its answer on the plan, and the capability matrices updated (#387, #388) |
+| M32.2 | Stale approvals (a `gitlab.change.reviewed` option), deployer checks, inactive privileged accounts, the settings change timeline (#389–#392) |
+| M32.3 | Reviewed after merge, compensated results, Bitbucket two-step attestation, "Fix in Bitbucket" and "Fix in GitHub", the merge restriction rule (#393–#397) |
+| M32.4 | Bitbucket: Code Insights reports, the pipeline scan step, tags as releases, access tokens, Pipelines confirmed on a live run (#398–#402) |
+| M32.5 | GitHub: privileged members, access tokens, Dependabot alerts, private repositories on Free naming what covers them (#403–#406) |
+| M32.6 | Sandbox data for every bridge, help, documentation review, acceptance and release v0.11.0 (#407, #408) |
+
+Acceptance: on the free test workspace and organization, a change approved before its last commit fails review where the option is on; an unreviewed merge opens a review that only someone other than the author can record, after which it reads reviewed after merge and is sampled separately; an `unsupported` result linked to a met own control reads compensated and becomes uncovered when the control's review is overdue; removing a branch restriction shows on the timeline and opens a finding; each new read is backed by a recording; no existing baseline's results change on upgrade.
+
 ## Each milestone also
 
 - Tests the behaviour that matters for its area, including isolation, authorization, partial failures and provider capability gaps.
