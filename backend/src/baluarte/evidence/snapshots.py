@@ -33,6 +33,8 @@ from baluarte.evidence.report import (
     _table,
     text,
 )
+from baluarte.integrations.bitbucket import discovery as bitbucket_discovery
+from baluarte.integrations.bitbucket import settings as bitbucket_settings
 from baluarte.integrations.github import branches as github_branches
 from baluarte.integrations.github import discovery as github_discovery
 from baluarte.integrations.github import repositories as github_repositories
@@ -51,9 +53,11 @@ from baluarte.users import display_names
 # setting and is left out.
 SETTINGS_SOURCES: tuple[str, ...] = (
     *PROJECT_SOURCES,
-    github_discovery.REPOS_SOURCE,
+    *github_discovery.REPOSITORY_SOURCES,
+    *bitbucket_discovery.REPOSITORY_SOURCES,
     branches.PROTECTION_SOURCE,
     github_branches.BRANCH_SOURCE,
+    bitbucket_settings.BRANCH_SOURCE,
     access.APPROVALS_SOURCE,
     access.MEMBERS_SOURCE,
     access.ACCESS_TOKENS_SOURCE,
@@ -61,9 +65,16 @@ SETTINGS_SOURCES: tuple[str, ...] = (
     security_policies.PROJECT_SOURCE,
     github_repositories.SECURITY_SOURCE,
     github_repositories.MEMBERS_SOURCE,
+    bitbucket_settings.MEMBERS_SOURCE,
     release_protections.RELEASE_PROTECTION_SOURCE,
     labels.PROJECT_SOURCE,
     github_repositories.LABELS_SOURCE,
+)
+# Sources whose observations are compared with each other: a listing and a lookup of one record.
+SOURCE_FAMILIES: tuple[tuple[str, ...], ...] = (
+    tuple(PROJECT_SOURCES),
+    github_discovery.REPOSITORY_SOURCES,
+    bitbucket_discovery.REPOSITORY_SOURCES,
 )
 # Lines of one payload printed; the digest still covers all of it.
 MAX_PAYLOAD_LINES = 2000

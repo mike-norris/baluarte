@@ -12,6 +12,7 @@ from baluarte.auth.dependencies import Principal, database, require
 from baluarte.auth.roles import Permission
 from baluarte.db.models import GitLabGroup, GitLabProject, Observation
 from baluarte.evidence.observations import TargetColumn, verify
+from baluarte.evidence.timeline import timeline
 from baluarte.integrations.gitlab.capabilities import CAPABILITY_SOURCE
 from baluarte.workspaces import current_connection_id
 
@@ -87,6 +88,49 @@ def _instance_id(db: Session) -> int | None:
     return current_connection_id(db)
 
 
+def _project(db: Session, gitlab_id: int) -> GitLabProject:
+    instance_id = _instance_id(db)
+    project = None
+    if instance_id is not None:
+        project = db.scalars(
+            select(GitLabProject).where(
+                GitLabProject.instance_id == instance_id, GitLabProject.gitlab_id == gitlab_id
+            )
+        ).first()
+    if project is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "No such project in the inventory")
+    return project
+
+
+class DifferenceOut(BaseModel):
+    path: str
+    before: str | None
+    after: str | None
+
+
+class DeliveryOut(BaseModel):
+    event: str
+    action: str | None
+    received_at: datetime
+
+
+class SettingChangeOut(BaseModel):
+    source: str
+    before_id: int
+    after_id: int
+    before_digest: str | None
+    after_digest: str | None
+    last_seen_at: datetime
+    seen_at: datetime
+    differences: list[DifferenceOut]
+    more: int
+    deliveries: list[DeliveryOut]
+
+
+class SettingsTimelineOut(BaseModel):
+    items: list[SettingChangeOut]
+
+
 Before = Annotated[int | None, Query(gt=0)]
 Limit = Annotated[int, Query(ge=1, le=200)]
 
@@ -105,19 +149,29 @@ def project_observations(
     before_id: Before = None,
     limit: Limit = 50,
 ) -> ObservationPage:
-    instance_id = _instance_id(db)
-    project_id = (
-        db.scalars(
-            select(GitLabProject.id).where(
-                GitLabProject.instance_id == instance_id, GitLabProject.gitlab_id == gitlab_id
-            )
-        ).first()
-        if instance_id is not None
-        else None
-    )
-    if instance_id is None or project_id is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "No such project in the inventory")
-    return _page(db, instance_id, "project_id", project_id, before_id, limit)
+    project = _project(db, gitlab_id)
+    return _page(db, project.instance_id, "project_id", project.id, before_id, limit)
+
+
+@router.get(
+    "/projects/{gitlab_id}/settings-timeline",
+    response_model=SettingsTimelineOut,
+    summary="Changes to a project's settings that Baluarte observed",
+    description=(
+        "Newest first, at most 100. Each change is between two successful reads of a setting "
+        "whose digests differ: it happened after `last_seen_at`, the last collection that still "
+        "read the old value, and no later than `seen_at`. `deliveries` are the repository's "
+        "webhook deliveries received in between. Who made the change is not recorded."
+    ),
+    responses={404: {"description": "The project is not in the inventory"}},
+)
+def project_settings_timeline(
+    gitlab_id: Annotated[int, Path(gt=0)],
+    _: Annotated[Principal, Depends(require(Permission.EVIDENCE_READ))],
+    db: Annotated[Session, Depends(database)],
+) -> SettingsTimelineOut:
+    changes = timeline(db, _project(db, gitlab_id))
+    return SettingsTimelineOut.model_validate({"items": changes}, from_attributes=True)
 
 
 @router.get(

@@ -18,6 +18,7 @@ const PROJECT = "GET /api/v1/gitlab/projects/105";
 const PROJECT_EFFECTIVE = "GET /api/v1/gitlab/projects/105/effective-policies";
 const PROJECT_RESULTS = "GET /api/v1/gitlab/projects/105/evaluations";
 const PROJECT_COVERAGE = "GET /api/v1/gitlab/security-policies/coverage?kind=project";
+const PROJECT_TIMELINE = "GET /api/v1/gitlab/projects/105/settings-timeline";
 const GROUP = "GET /api/v1/gitlab/groups/42";
 const GROUP_EFFECTIVE = "GET /api/v1/gitlab/groups/42/effective-policies";
 const GROUP_COVERAGE = "GET /api/v1/gitlab/security-policies/coverage?kind=group";
@@ -226,7 +227,42 @@ describe("a project's page", () => {
         ],
       }),
     [PROJECT_COVERAGE]: () => json(coverage([], [coverageRow(105, "platform/api")])),
+    [PROJECT_TIMELINE]: () => json({ items: [] }),
   };
+
+  it("shows what changed in its settings between collections, and says who is not known", async () => {
+    api({
+      ...projectRoutes,
+      [PROJECT_TIMELINE]: () =>
+        json({
+          items: [
+            {
+              source: "GET /projects/:id/protected_branches",
+              before_id: 6,
+              after_id: 25,
+              before_digest: "a".repeat(64),
+              after_digest: "b".repeat(64),
+              last_seen_at: "2026-12-28T10:00:00Z",
+              seen_at: "2026-12-29T10:00:00Z",
+              differences: [{ path: "protected", before: "true", after: "false" }],
+              more: 2,
+              deliveries: [
+                { event: "repository", action: "edited", received_at: "2026-12-29T09:00:00Z" },
+              ],
+            },
+          ],
+        }),
+    });
+    renderAt("/inventory/projects/105");
+
+    const card = await screen.findByRole("region", { name: "Settings changes" });
+    expect(await within(card).findByRole("cell", { name: "protected" })).toBeInTheDocument();
+    expect(within(card).getByText("And 2 more.")).toBeInTheDocument();
+    expect(
+      within(card).getByText(/Webhook deliveries in between: repository \(edited\)/),
+    ).toBeInTheDocument();
+    expect(within(card).getByText(/audit events/)).toBeInTheDocument();
+  });
 
   it("shows what was collected, what applies and why, and its results", async () => {
     api(projectRoutes);

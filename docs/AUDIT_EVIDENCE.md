@@ -28,6 +28,16 @@ Each stored evaluation names the observation it judged (`evaluation.observation_
 
 Read them with `GET /api/v1/gitlab/projects/{gitlab_id}/observations`, `GET /api/v1/gitlab/groups/{gitlab_id}/observations` and `GET /api/v1/gitlab/instance/observations` (`evidence:read`).
 
+### Settings timeline
+
+Because a new observation is stored only when what was read changes, each successful read of a setting whose digest differs from the read before it is a change Baluarte saw (M32.2, [ADR-0035](architecture/ADR-0035-free-plan-gaps.md)). A project's page lists them under **Settings changes**, newest first, and `GET /api/v1/gitlab/projects/{gitlab_id}/settings-timeline` (`evidence:read`) returns up to 100.
+
+- **What changed:** the settings are the ones an evidence snapshot covers: visibility, branch protection and restrictions, approvals, members and permissions, tokens, two-factor, security features, release protections and labels, on GitLab, GitHub and Bitbucket. Each change lists every value that was added, removed or changed by its path, with both observation IDs and digests.
+- **When:** after `last_seen_at`, the last collection that still read the old value (a later collection of the same kind that stored nothing new counts; one whose read of the setting failed does not), and no later than `seen_at`, the read that saw the new value.
+- **Narrowed by webhooks:** the repository's webhook deliveries received in that interval are listed with their event and time.
+- **Who:** not known. GitHub's organization audit log needs Enterprise and Bitbucket Free has none (both probed in M32.1); on GitLab, audit events (Premium) record it. The page says so.
+- **Findings:** a removed protection opens a finding through the baseline's rules at the evaluation after the collection that saw it, as any failing rule does; the timeline adds the interval, not a separate alert.
+
 ## Export
 
 `POST /api/v1/evidence/exports` (BAL-027) exports scoped evidence as one JSON document (`"format": "json"`) or a ZIP of CSV files (`"format": "csv"`). It needs `evidence:export`, which admins and auditors have and analysts do not: an export is a bulk copy of inventory and evidence.
