@@ -105,10 +105,31 @@ def merged_at(activity: Iterable[Any]) -> str | None:
     return found
 
 
+def last_push_at(activity: Iterable[Any]) -> str | None:
+    """When the source branch last moved after the pull request opened: the latest activity update
+    whose source commit differs from the update before it."""
+    updates = []
+    for entry in activity:
+        update = _object(_object(entry).get("update"))
+        moment = _text(update.get("date"))
+        commit = _hash(_object(update.get("source")).get("commit"))
+        if moment and commit and (when := parse_time(moment)) is not None:
+            updates.append((when, moment, commit))
+    found: str | None = None
+    previous: str | None = None
+    for _, moment, commit in sorted(updates):
+        if previous is not None and commit != previous:
+            found = moment
+        previous = commit
+    return found
+
+
 def approvals_part(
     body: Mapping[str, Any], activity: Iterable[Any], author: str | None
 ) -> dict[str, Any]:
-    """Who approves the pull request now (its participants), dated by their latest approval."""
+    """Who approves the pull request now (its participants), dated by their latest approval;
+    ``stale_by`` names those whose latest approval came before the last push."""
+    activity = list(activity)
     dates: dict[str, str] = {}
     for entry in activity:
         approval = _object(_object(entry).get("approval"))
@@ -129,9 +150,20 @@ def approvals_part(
     approved.sort(key=lambda entry: (entry["username"] or "", entry["approved_at"] or ""))
     names = [entry["username"] for entry in approved]
     known = author is not None and all(isinstance(name, str) for name in names)
+    pushed = parse_time(last_push_at(activity))
+    stale: list[str] = []
+    if pushed is not None:
+        stale = sorted(
+            entry["username"]
+            for entry in approved
+            if entry["username"]
+            and (approved_on := parse_time(entry["approved_at"])) is not None
+            and approved_on < pushed
+        )
     return {
         "status": "ok",
         "approved_by": approved,
+        "stale_by": stale,
         # Required approvals are a branch restriction, judged by
         # ``gitlab.project.merge_request_approvals``.
         "approvals_required": None,

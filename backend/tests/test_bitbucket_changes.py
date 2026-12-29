@@ -22,6 +22,7 @@ from baluarte.integrations.bitbucket.changes import (
     approvals_part,
     deployment_payload,
     first_parents,
+    last_push_at,
     merged_at,
     pipeline_part,
 )
@@ -234,3 +235,27 @@ def test_the_recorded_changes_are_judged(migrated_engine: Engine, environment: N
     assert all(
         row.observation_id is not None for row in found.values() if row.outcome in ("pass", "fail")
     )
+
+
+def test_an_approval_before_the_last_push_is_stale() -> None:
+    def update(at: str, commit: str) -> dict[str, Any]:
+        return {"update": {"date": at, "source": {"commit": {"hash": commit}}}}
+
+    body = {
+        "participants": [
+            {"approved": True, "user": {"nickname": "ana"}},
+            {"approved": True, "user": {"nickname": "ben"}},
+        ]
+    }
+    activity = [
+        update("2026-12-29T13:55:54Z", "bbb222"),
+        {"approval": {"date": "2026-12-29T13:56:30Z", "user": {"nickname": "ben"}}},
+        {"approval": {"date": "2026-12-29T13:55:14Z", "user": {"nickname": "ana"}}},
+        update("2026-12-29T13:54:13Z", "aaa111"),
+        update("2026-12-29T13:54:13Z", "aaa111"),
+    ]
+    assert last_push_at(activity) == "2026-12-29T13:55:54Z"
+    assert approvals_part(body, activity, "cy")["stale_by"] == ["ana"]
+    # No push after the pull request opened: nothing is stale.
+    assert last_push_at(activity[1:]) is None
+    assert approvals_part(body, activity[1:], "cy")["stale_by"] == []

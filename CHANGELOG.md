@@ -9,6 +9,12 @@ the API or the database schema; the release notes say how to upgrade.
 
 ### Added
 
+- Stale approvals (M32.2, ADR-0035): `gitlab.change.reviewed` gains `forbid_stale_approval`. When
+  it is on, an approval given before the change's last push does not count, as GitHub and
+  Bitbucket record it: on GitHub, a review given on an earlier commit; on Bitbucket, an approval
+  before the last activity update that moved the source branch. It is off by default, so existing
+  baselines judge as before, and on in the recommended baseline. Changes collected before the
+  upgrade carry no record of stale approvals and are judged as before.
 - Privileged members on GitHub (M32.5, ADR-0035): `gitlab.project.privileged_members` is judged on
   GitHub repositories from their collaborators, counting people with `admin` or `maintain`
   directly, through a team or as organization owners. Each collection lists every repository's

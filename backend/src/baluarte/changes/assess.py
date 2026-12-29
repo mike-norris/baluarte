@@ -58,6 +58,14 @@ def approvers(payload: Mapping[str, Any]) -> list[str] | None:
     return [name for name in names if isinstance(name, str)]
 
 
+def stale_approvers(payload: Mapping[str, Any]) -> list[str] | None:
+    """Approvers who approved before the last push; None when the provider does not record that."""
+    stale = _part(payload, "approvals").get("stale_by")
+    if not isinstance(stale, list):
+        return None
+    return [name for name in stale if isinstance(name, str)]
+
+
 def self_approved(payload: Mapping[str, Any]) -> bool | None:
     """Whether the author approved their own merge request; None when that is not known."""
     names = approvers(payload)
@@ -72,8 +80,10 @@ def review(
     min_approvals: int = DEFAULT_MIN_APPROVALS,
     forbid_self_approval: bool = True,
     allow_direct_push: bool = False,
+    forbid_stale_approval: bool = False,
 ) -> Judged:
-    """At least ``min_approvals`` approvals by someone other than the author."""
+    """At least ``min_approvals`` approvals by someone other than the author; with
+    ``forbid_stale_approval``, approvals recorded as given before the last push do not count."""
     name = label(payload)
     if payload.get("kind") == "direct_push":
         if payload.get("initial") is True:
@@ -90,14 +100,20 @@ def review(
     author = payload.get("author")
     if not isinstance(author, str):
         return "unknown", f"the author of {name} is not known, so independent approval is not"
-    others = sorted({approver for approver in names if approver != author})
     if forbid_self_approval and author in names:
         return "fail", f"{name} was approved by its author {author}"
+    stale = sorted(stale_approvers(payload) or []) if forbid_stale_approval else []
+    others = sorted(set(names) - {author} - set(stale))
     if len(others) < min_approvals:
         count = len(others)
+        before = (
+            f"; {', '.join(stale)} approved before its last push, which does not count"
+            if stale
+            else ""
+        )
         return "fail", (
             f"{name} had {count} approval{'' if count == 1 else 's'} by someone other than its "
-            f"author; {min_approvals} required"
+            f"author; {min_approvals} required{before}"
         )
     return "pass", f"{name} was approved by {', '.join(others)}"
 

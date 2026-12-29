@@ -70,10 +70,13 @@ def _web_path(url: Any) -> str | None:
     return (urlparse(url).path or None) if isinstance(url, str) else None
 
 
-def reviews_part(reviews: Iterable[Any], author: str | None) -> dict[str, Any]:
+def reviews_part(
+    reviews: Iterable[Any], author: str | None, head: str | None = None
+) -> dict[str, Any]:
     """Who approved a pull request: each reviewer's latest approving or change-requesting review.
 
-    A comment does not change a reviewer's verdict; a dismissed review withdraws it.
+    A comment does not change a reviewer's verdict; a dismissed review withdraws it. With the head
+    commit, ``stale_by`` names approvers whose review was given on an earlier commit.
     """
     latest: dict[str, dict[str, Any]] = {}
     unnamed = False
@@ -90,7 +93,11 @@ def reviews_part(reviews: Iterable[Any], author: str | None) -> dict[str, Any]:
         submitted = _text(review.get("submitted_at")) or ""
         current = latest.get(login)
         if current is None or submitted >= current["submitted_at"]:
-            latest[login] = {"state": state, "submitted_at": submitted}
+            latest[login] = {
+                "state": state,
+                "submitted_at": submitted,
+                "commit_id": _text(review.get("commit_id")),
+            }
     approved = sorted(
         (
             {"username": login, "approved_at": entry["submitted_at"] or None}
@@ -104,7 +111,7 @@ def reviews_part(reviews: Iterable[Any], author: str | None) -> dict[str, Any]:
         approved.append({"username": None, "approved_at": None})
     names = [entry["username"] for entry in approved]
     known = author is not None and all(isinstance(name, str) for name in names)
-    return {
+    part: dict[str, Any] = {
         "status": "ok",
         "approved_by": approved,
         # Required reviews are a branch setting on GitHub, judged by
@@ -114,6 +121,13 @@ def reviews_part(reviews: Iterable[Any], author: str | None) -> dict[str, Any]:
         "self_approved": (author in names) if known else None,
         "committer_approved": None,
     }
+    if head is not None:
+        part["stale_by"] = sorted(
+            login
+            for login, entry in latest.items()
+            if entry["state"] == "APPROVED" and entry["commit_id"] not in (None, head)
+        )
+    return part
 
 
 def runs_part(runs: Iterable[Any]) -> dict[str, Any]:
@@ -351,8 +365,9 @@ class GitHubReader:
     def _body(self, path: str) -> dict[str, Any]:
         return {"status": "ok", "body": self.client.get_json(path)}
 
-    def _reviews(self, path: str, author: str | None) -> dict[str, Any]:
-        return reviews_part([item for page in self.client.paginate(path) for item in page], author)
+    def _reviews(self, path: str, author: str | None, head: str | None) -> dict[str, Any]:
+        reviews = [item for page in self.client.paginate(path) for item in page]
+        return reviews_part(reviews, author, head)
 
     def _listing(self, name: str, fetch: Callable[[], list[dict[str, Any]]]) -> dict[str, Any]:
         return self.parts.read(name, lambda: {"status": "ok", "items": fetch()})
@@ -482,7 +497,12 @@ class GitHubReader:
                     payload["merged_by"] = _login(single["body"].get("merged_by"))
             payload["approvals"] = self.parts.read(
                 "approvals",
-                partial(self._reviews, f"{base}/pulls/{number}/reviews", payload["author"]),
+                partial(
+                    self._reviews,
+                    f"{base}/pulls/{number}/reviews",
+                    payload["author"],
+                    payload["sha"],
+                ),
             )
             payload["pipeline"] = self.pipeline(base, payload["sha"], None)
             payload["deployments"] = deployments_part(

@@ -54,7 +54,7 @@ A merge request's payload holds `iid`, `title`, `web_path`, `author`, `merged_by
 
 | Part | Holds |
 |---|---|
-| `approvals` | `approved_by` (`username`, `approved_at`), `approvals_required` and `approvals_left` (Enterprise Edition only, else null), `self_approved`, `committer_approved` (always null, see below). |
+| `approvals` | `approved_by` (`username`, `approved_at`), `approvals_required` and `approvals_left` (Enterprise Edition only, else null), `self_approved`, `committer_approved` (always null, see below), and on GitHub and Bitbucket `stale_by`: the approvers whose latest approval came before the last push (M32.2). GitLab records no `stale_by`: it drops approvals on push itself when `reset_approvals_on_push` is on, which `gitlab.project.merge_request_approvals` judges. |
 | `pipeline` | `id`, `pipeline_status`, `source`, `finished_at`, `tests` (`total`, `success`, `failed`, `skipped`, `error`, or null without a test report), `tests_status`. `{"status": "none"}` when no pipeline ran. |
 | `deployments` | `items`: the successful production deployments of its commits (`id`, `environment`, `status`, `finished_at`). |
 
@@ -78,7 +78,7 @@ Each part records what GitLab returned. When a read fails, the part is `{"status
 
 On a GitHub connection the `github.collect` job reads changes as a `changes` run (roadmap M13.4a; `backend/src/baluarte/integrations/github/changes.py`). They are recorded in the same shape and under the same sources as GitLab's, with `provider: github`, so the cursor, versions, judging, the rules, reading as of a moment and the evidence package are shared:
 
-- A **pull request** merged into the default branch is a `merge_request` change; `iid` is its number and reasons name it `#12`. Its approvals are its reviews: each reviewer's latest approving or change-requesting review counts, a comment changes nothing, and a dismissed review withdraws an approval. GitHub never lets an author approve their own pull request. `merged_by` is null (the listing does not include it).
+- A **pull request** merged into the default branch is a `merge_request` change; `iid` is its number and reasons name it `#12`. Its approvals are its reviews: each reviewer's latest approving or change-requesting review counts, a comment changes nothing, and a dismissed review withdraws an approval. An approval whose review was given on a commit other than the head is in `stale_by`. GitHub never lets an author approve their own pull request. `merged_by` is null (the listing does not include it).
 - Its **pipeline** is the Actions workflow runs for its head commit, combined: the latest attempt of each workflow counts; one still running makes it `running`; one that failed, timed out or needed approval makes it `failed`; one cancelled makes it `canceled`; otherwise it succeeded. No runs is no pipeline. GitHub has no test report API, so `tests_status` is `none` and `require_tests` is `unsupported` on GitHub.
 - A **direct push** is a first-parent commit of the default branch (worked out by following each listed commit's first parent from the branch head) that is not a commit of a recorded pull request and that `GET …/commits/:sha/pulls` ties to no pull request merged into the branch. Only the commit author's name is kept.
 - A **deployment** to a production environment counts once its newest status is `success`, finished when that status was created. GitHub lists deployments by when they were created, not when they succeeded, so each collection lists them back to the cursor and at least `redeploy_days` (7 by default): a deployment still in progress is recorded at the first collection after it succeeds. Only a deployment that succeeds more than `redeploy_days` after it was created is missed. Statuses are read only for deployments not yet recorded.
@@ -89,7 +89,7 @@ Capability detection adds probes for these reads (`merge_requests.read`, `merge_
 
 On a Bitbucket connection the `bitbucket.collect` job reads changes as a `changes` run (roadmap M31.4; `backend/src/baluarte/integrations/bitbucket/changes.py`), in the same shape and under the same sources, with `provider: bitbucket`:
 
-- A **pull request** merged into the main branch is a `merge_request` change named `#12`. Bitbucket has no merge time: it is the activity update that fulfilled the pull request. Its approvals are the participants who approve it now, each dated by their latest approval in the activity. Bitbucket lets an author approve their own pull request, so a self-approval is recorded and fails review when the policy forbids it. `merged_by` is who closed it.
+- A **pull request** merged into the main branch is a `merge_request` change named `#12`. Bitbucket has no merge time: it is the activity update that fulfilled the pull request. Its approvals are the participants who approve it now, each dated by their latest approval in the activity. The last push is the latest activity update whose source commit differs from the update before it; an approval before it is in `stale_by`. Bitbucket lets an author approve their own pull request, so a self-approval is recorded and fails review when the policy forbids it. `merged_by` is who closed it.
 - Bitbucket names a pull request's commits by a 12-character hash. They are resolved to full hashes from the branch's commits, the pull request's commits and Pipelines runs; a squash-merged source commit with none of those stays short.
 - Its **pipeline** is the newest Bitbucket Pipelines run for its source commit: running until it completes, then successful, failed (failed or error) or canceled (stopped or expired). No run is no pipeline. Test reports are not read, so `require_tests` is `unsupported` on Bitbucket.
 - A **direct push** is a first-parent commit of the main branch that no merged pull request brought: its merge commit, its source commit or, merged by fast-forward, one of its commits.
@@ -111,7 +111,7 @@ A failure outranks unknown, and unknown outranks pass. `reasons` explains the de
 
 | Rule type | Passes when |
 |---|---|
-| `gitlab.change.reviewed` | Every merge request and direct push in the window passes review. Options: `window_days` (1-365, default 90), `min_approvals` (1-20, default 1), `forbid_self_approval` (default true), `allow_direct_push` (default false). |
+| `gitlab.change.reviewed` | Every merge request and direct push in the window passes review. Options: `window_days` (1-365, default 90), `min_approvals` (1-20, default 1), `forbid_self_approval` (default true), `allow_direct_push` (default false), `forbid_stale_approval` (default false: on, an approval in `stale_by` does not count; on in the recommended baseline, M32.2). |
 | `gitlab.change.pipeline_passed` | Every merge request and direct push in the window passes the pipeline check. Options: `window_days`, `require_tests` (default false). |
 | `gitlab.change.deployed_after_review` | Every production deployment in the window deployed a reviewed change. Option: `window_days`. |
 | `gitlab.release.follows_practice` | Every production release in the window followed the project's release practice ([RELEASE_GOVERNANCE.md](RELEASE_GOVERNANCE.md#release-checks-rg3)). Option: `window_days`. |

@@ -229,6 +229,15 @@ class ChangeReviewedRule(_Rule):
     allow_direct_push: Annotated[
         bool, Field(description="Accept commits pushed to the default branch without review.")
     ] = False
+    forbid_stale_approval: Annotated[
+        bool,
+        Field(
+            description=(
+                "Do not count an approval given before the change's last push, where the provider "
+                "records it (GitHub and Bitbucket)."
+            )
+        ),
+    ] = False
 
 
 class ChangePipelinePassedRule(_Rule):

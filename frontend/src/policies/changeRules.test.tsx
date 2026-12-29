@@ -28,7 +28,12 @@ describe("change rules in the baseline form", () => {
   it("switches them on in the recommended baseline and leaves them out of a blank one", () => {
     const recommended = recommendedBaseline();
     expect([recommended.reviewed, recommended.pipeline, recommended.deployed]).toEqual([
-      expect.objectContaining({ enabled: true, windowDays: 90, minApprovals: 1 }),
+      expect.objectContaining({
+        enabled: true,
+        windowDays: 90,
+        minApprovals: 1,
+        forbidStaleApproval: true,
+      }),
       expect.objectContaining({ enabled: true, windowDays: 90, requireTests: false }),
       expect.objectContaining({ enabled: true, windowDays: 90 }),
     ]);
@@ -43,6 +48,7 @@ describe("change rules in the baseline form", () => {
       min_approvals: 2
       forbid_self_approval: true
       allow_direct_push: false
+      forbid_stale_approval: false
       severity: high
     - id: changes-pipeline-passed
       type: gitlab.change.pipeline_passed
@@ -210,5 +216,18 @@ describe("change rule cards", () => {
 
     await user.click(within(card).getByRole("button", { name: "Remove rule" }));
     expect(latest.triggerer.enabled).toBe(false);
+  });
+});
+
+describe("stale approvals in the change review rule", () => {
+  it("reads the option back from YAML and states it in the sentence", () => {
+    const form = withChangeRules();
+    form.reviewed = { ...form.reviewed, forbidStaleApproval: true };
+    expect(fromDocument(toDocument(form))?.reviewed.forbidStaleApproval).toBe(true);
+    expect(fromDocument(toDocument(withChangeRules()))?.reviewed.forbidStaleApproval).toBe(false);
+    const reviewed = readableRules(toDocument(form)).find((rule) => rule.id === "changes-reviewed");
+    expect(reviewed?.detail).toContain(
+      "An approval given before the change's last push doesn't count.",
+    );
   });
 });
