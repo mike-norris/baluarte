@@ -38,6 +38,7 @@ Record a decision here when it changes or establishes a foundational choice: run
 | [ADR-0032](ADR-0032-classification-from-labels.md) | Classification from work item labels: a label map finance approves, epics inherited by their items, timesheets on work items, a "Fix in GitLab" list | Accepted |
 | [ADR-0033](ADR-0033-instance-check-in.md) | Instance check-in: a daily call to a central registry, Limited by default or Extended, a token that identifies the instance only, no Off in the community edition | Accepted |
 | [ADR-0034](ADR-0034-bitbucket-cloud.md) | Bitbucket Cloud, read and judge: one workspace per connection, an API token, GET only, controls the plan cannot enforce are `unsupported`, webhooks through the relay | Accepted |
+| [ADR-0035](ADR-0035-free-plan-gaps.md) | Free-plan gaps: detective controls from collected data, "reviewed after merge" and "compensated by" outcomes, the strongest enforced control, new reads probed first | Accepted |
 
 ## Template
 
