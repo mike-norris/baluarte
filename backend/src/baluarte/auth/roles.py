@@ -53,6 +53,8 @@ class Permission(StrEnum):
     # Approve or reject change sets (never one's own), and apply, continue, cancel or roll back
     # approved ones while template writes are switched on.
     CHANGES_APPROVE = "changes:approve"
+    # Record a review of a change after it merged without one (M32.3). Not auditors.
+    CHANGES_REVIEW = "changes:review"
     SETTINGS_MANAGE = "settings:manage"
     # Create local accounts, give them roles, reset their passwords, disable and delete them.
     USERS_MANAGE = "users:manage"
@@ -132,6 +134,7 @@ ROLE_PERMISSIONS: Mapping[Role, frozenset[Permission]] = {
         Permission.EVIDENCE_MANAGE,
         Permission.ASSESSMENTS_WRITE,
         Permission.PORTFOLIO_READ,
+        Permission.CHANGES_REVIEW,
     },
     Role.AUDITOR: _READ
     | {
@@ -150,6 +153,7 @@ ROLE_PERMISSIONS: Mapping[Role, frozenset[Permission]] = {
     Role.MANAGER: _READ
     | {
         Permission.FINDINGS_MANAGE,
+        Permission.CHANGES_REVIEW,
         Permission.MANAGER_READ,
         Permission.TIME_READ,
         Permission.TIME_READ_PEOPLE,

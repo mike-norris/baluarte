@@ -194,6 +194,8 @@ function changes(observed: Payload): string | null {
   const parts = (["passed", "failed", "unknown"] as const).map(
     (key) => `${String(whole(observed[key]) ?? 0)} ${key}`,
   );
+  const afterMerge = whole(observed.reviewed_after_merge);
+  if (afterMerge !== null) parts.splice(1, 0, `${String(afterMerge)} reviewed after merge`);
   return `${plural(total, "change")} in the window: ${parts.join(", ")}`;
 }
 

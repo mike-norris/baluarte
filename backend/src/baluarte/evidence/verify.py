@@ -36,14 +36,27 @@ REQUIRED = {
     "baluarte.evidence-package/v1": {"zip": "exceptions.csv"},
     "baluarte.evidence-package/v2": {"zip": "exceptions.csv"},
     "baluarte.evidence-package/v3": {"zip": "exceptions.csv"},
+    "baluarte.evidence-package/v4": {"zip": "exceptions.csv"},
 }
 # What an audit-period package must hold besides the exceptions.
 PACKAGE_FILES = ("changes.csv", "change_sample.csv", "change_evidence.jsonl")
 # What a package of format v2 also holds: template change sets.
 CHANGE_SET_FILES = ("change_sets.csv", "change_set_items.csv")
 # Formats with change sets (package v2 on) and with evidence management (package v3, register v2).
-CHANGE_SET_FORMATS = ("baluarte.evidence-package/v2", "baluarte.evidence-package/v3")
-EVIDENCE_FORMATS = ("baluarte.evidence-package/v3", "baluarte.register-export/v2")
+CHANGE_SET_FORMATS = (
+    "baluarte.evidence-package/v2",
+    "baluarte.evidence-package/v3",
+    "baluarte.evidence-package/v4",
+)
+EVIDENCE_FORMATS = (
+    "baluarte.evidence-package/v3",
+    "baluarte.evidence-package/v4",
+    "baluarte.register-export/v2",
+)
+# What a CSV export puts an apostrophe before, so a spreadsheet does not run it as a formula.
+FORMULA_START = ("=", "+", "-", "@", "\t", "\r")
+# Package v4 on: post-merge reviews (M32.3).
+POST_MERGE_FORMATS = ("baluarte.evidence-package/v4",)
 EVIDENCE_FILES = (
     "framework_versions.csv",
     "assessments.csv",
@@ -170,6 +183,8 @@ def verify_zip(archive: zipfile.ZipFile, report: Report) -> tuple[dict[str, Any]
         verify_package(contents, manifest["evidence_package"], report)
         if manifest.get("export_format") in CHANGE_SET_FORMATS:
             verify_change_sets(contents, report)
+        if manifest.get("export_format") in POST_MERGE_FORMATS:
+            verify_post_merge_reviews(contents, report)
     if isinstance(manifest.get("register_export"), dict):
         verify_register(contents, observations, report)
     if manifest.get("export_format") in EVIDENCE_FORMATS:
@@ -425,6 +440,32 @@ def verify_package(contents: dict[str, bytes], package: dict[str, Any], report: 
     evidenced = {observation.get("change_id") for observation in evidence}
     for change_id in listed:
         report.check(change_id in evidenced, f"change {change_id}: sampled but without evidence")
+
+
+def verify_post_merge_reviews(contents: dict[str, bytes], report: Report) -> None:
+    """Each post-merge review against its digest, for a change of the package."""
+    name = "post_merge_reviews.csv"
+    if not report.check(name in contents, f"{name}: required by an evidence package v4"):
+        return
+    changes = {row["id"] for row in _csv_rows(contents["changes.csv"])}
+    for row in _csv_rows(contents[name]):
+        ident = f"post-merge review {row.get('id')}"
+        report.check(row.get("change_id") in changes, f"{ident}: its change is not in changes.csv")
+        note = row.get("note") or ""
+        # The note as written, or without the apostrophe the export adds before a formula.
+        notes = {note, note[1:]} if note[:1] == "'" and note[1:2] in FORMULA_START else {note}
+        review = {
+            "change_record_id": int(row["change_id"]),
+            "reviewer_user_id": int(row["reviewer_user_id"]),
+            "reviewer_usernames": sorted(json.loads(row.get("reviewer_usernames") or "[]")),
+            "reviewed_at": row.get("reviewed_at"),
+        }
+        matches = row.get("digest") in {sha256(canonical({**review, "note": n})) for n in notes}
+        if row.get("digest_valid") == "false":
+            report.warn(f"{ident}: it no longer matched its digest when exported")
+            report.check(not matches, f"{ident}: digest_valid false but it matches")
+        else:
+            report.check(matches, f"{ident}: does not match its digest")
 
 
 def verify_register(contents: dict[str, bytes], observations: list[Any], report: Report) -> None:

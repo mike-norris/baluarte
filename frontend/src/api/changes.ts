@@ -105,9 +105,40 @@ export interface ChangeVersion {
   payload: Record<string, unknown> | null;
 }
 
+/** A review of the change recorded in Baluarte after it merged without one (M32.3). */
+export interface PostMergeReview {
+  id: number;
+  reviewer: string;
+  reviewer_name?: string | null;
+  /** The reviewer's provider usernames, checked against the author and merger. */
+  reviewer_usernames: string[];
+  note: string;
+  reviewed_at: string;
+  digest_valid: boolean;
+}
+
 export interface ChangeDetail extends Change, AsOfAnswer {
   /** Newest first. */
   versions: ChangeVersion[];
+  post_merge_review?: PostMergeReview | null;
+}
+
+export const MAX_POST_MERGE_NOTE = 2000;
+
+/** Record a post-merge review (``changes:review``); never by the change's author or merger. */
+export async function reviewAfterMerge(
+  id: number,
+  note: string,
+  csrfToken: string,
+): Promise<PostMergeReview> {
+  const result = await sendJson<PostMergeReview>(
+    "POST",
+    `/api/v1/changes/${String(id)}/post-merge-review`,
+    { note },
+    csrfToken,
+  );
+  if (result === null) throw new Error("The API returned no content.");
+  return result;
 }
 
 export interface ChangePage extends AsOfAnswer {

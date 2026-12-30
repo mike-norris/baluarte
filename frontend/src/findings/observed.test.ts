@@ -189,3 +189,17 @@ describe("privileged activity", () => {
     );
   });
 });
+
+describe("reviewed after merge", () => {
+  it("counts changes reviewed after merge apart from those that passed", () => {
+    expect(
+      observedSummary("gitlab.change.reviewed", {
+        changes: 4,
+        passed: 2,
+        failed: 1,
+        unknown: 0,
+        reviewed_after_merge: 1,
+      }),
+    ).toBe("4 changes in the window: 2 passed, 1 reviewed after merge, 1 failed, 0 unknown");
+  });
+});

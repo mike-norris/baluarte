@@ -143,7 +143,7 @@ def test_an_assessed_control_is_exported_and_verified_offline(
     archive = package(engine, auditor(engine))
     names = set(archive.namelist())
     manifest = json.loads(archive.read("manifest.json"))
-    assert manifest["export_format"] == "baluarte.evidence-package/v3"
+    assert manifest["export_format"] == "baluarte.evidence-package/v4"
     assert f"evidence/files/{minutes['sha256']}" in names
     assert archive.read(f"evidence/files/{minutes['sha256']}") == PDF
 

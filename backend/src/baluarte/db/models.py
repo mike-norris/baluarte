@@ -2322,6 +2322,34 @@ class ChangeRecord(Base):
     updated_at: Mapped[datetime] = utc_now()
 
 
+MAX_POST_MERGE_NOTE = 2000
+
+
+class PostMergeReview(Base):
+    """A review of a change after it merged without the review its baseline requires (M32.3,
+    ADR-0035). ``reviewer_usernames`` are the reviewer's provider usernames when they recorded
+    it, checked against the author and merger. One per change; append-only (trigger)."""
+
+    __tablename__ = "post_merge_review"
+    __table_args__ = (
+        UniqueConstraint("change_record_id"),
+        Index("ix_post_merge_review_project", "project_id", "reviewed_at"),
+        CheckConstraint(f"length(note) BETWEEN 1 AND {MAX_POST_MERGE_NOTE}", name="note_length"),
+        sha256_hex("digest"),
+    )
+
+    id: Mapped[int] = pk()
+    instance_id: Mapped[int] = mapped_column(ForeignKey("gitlab_instance.id"))
+    project_id: Mapped[int] = mapped_column(ForeignKey("gitlab_project.id"))
+    change_record_id: Mapped[int] = mapped_column(ForeignKey("change_record.id"))
+    reviewer: Mapped[str] = mapped_column(Text)
+    reviewer_user_id: Mapped[int] = mapped_column(BigInteger)
+    reviewer_usernames: Mapped[list[str]] = mapped_column(JSONB)
+    note: Mapped[str] = mapped_column(Text)
+    reviewed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    digest: Mapped[str] = mapped_column(Text)
+
+
 class ChangeCursor(Base):
     """How far a project's changes have been read, so each collection reads only what is new.
 

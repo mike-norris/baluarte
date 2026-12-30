@@ -94,6 +94,8 @@ export interface ApprovalRule {
 
 export const MIN_APPROVALS = 1;
 export const MAX_APPROVALS = 20;
+export const MIN_POST_MERGE_DAYS = 1;
+export const MAX_POST_MERGE_DAYS = 90;
 
 /** The project's own merge request approval settings and rules, for the default branch. */
 export interface ProjectApprovalsRule {
@@ -160,6 +162,8 @@ export interface ReviewedRule {
   forbidSelfApproval: boolean;
   allowDirectPush: boolean;
   forbidStaleApproval: boolean;
+  /** Days after merge for an independent review in Baluarte to count, or null for none. */
+  postMergeReviewDays: number | null;
   severity: Severity;
   description: string;
 }
@@ -402,6 +406,7 @@ export function offReviewedRule(): ReviewedRule {
     forbidSelfApproval: true,
     allowDirectPush: false,
     forbidStaleApproval: false,
+    postMergeReviewDays: null,
     severity: "high",
     description: "",
   };
@@ -831,6 +836,7 @@ function accessRuleDocuments(form: BaselineForm): Record<string, unknown>[] {
       forbid_self_approval: reviewed.forbidSelfApproval,
       allow_direct_push: reviewed.allowDirectPush,
       forbid_stale_approval: reviewed.forbidStaleApproval,
+      post_merge_review_days: reviewed.postMergeReviewDays,
       severity: reviewed.severity,
       description: reviewed.description.trim() || null,
     });
@@ -1006,6 +1012,13 @@ export function formProblems(form: BaselineForm): string[] {
   if (form.reviewed.enabled) {
     range("Reviewed changes window", form.reviewed.windowDays, MIN_WINDOW_DAYS, MAX_WINDOW_DAYS);
     range("Reviewed changes approvals", form.reviewed.minApprovals, MIN_APPROVALS, MAX_APPROVALS);
+    range(
+      "Post-merge review",
+      form.reviewed.postMergeReviewDays,
+      MIN_POST_MERGE_DAYS,
+      MAX_POST_MERGE_DAYS,
+      true,
+    );
   }
   if (form.pipeline.enabled) {
     range("Change pipelines window", form.pipeline.windowDays, MIN_WINDOW_DAYS, MAX_WINDOW_DAYS);
@@ -1200,12 +1213,14 @@ export function fromDocument(document: unknown): BaselineForm | null {
       const self = flag(rule.forbid_self_approval, true);
       const direct = flag(rule.allow_direct_push, false);
       const stale = flag(rule.forbid_stale_approval, false);
+      const afterMerge = optionalWhole(rule.post_merge_review_days);
       if (
         window === undefined ||
         !isWhole(approvals) ||
         self === null ||
         direct === null ||
-        stale === null
+        stale === null ||
+        afterMerge === undefined
       ) {
         return null;
       }
@@ -1217,6 +1232,7 @@ export function fromDocument(document: unknown): BaselineForm | null {
         forbidSelfApproval: self,
         allowDirectPush: direct,
         forbidStaleApproval: stale,
+        postMergeReviewDays: afterMerge,
         severity,
         description: text(rule.description),
       };
@@ -1462,6 +1478,9 @@ export function readableRules(document: unknown): ReadableRule[] {
             : "A direct push to the default branch fails.",
           rule.forbid_stale_approval === true
             ? "An approval given before the change's last push doesn't count."
+            : null,
+          isWhole(rule.post_merge_review_days)
+            ? `A change merged without that review counts as reviewed after merge if someone else reviews it in Baluarte within ${plural(rule.post_merge_review_days, "day")}.`
             : null,
           description,
         ),

@@ -1,8 +1,10 @@
 import { Card, Check, help, SeveritySelect, WholeNumber } from "./AccessRules";
 import {
   MAX_APPROVALS,
+  MAX_POST_MERGE_DAYS,
   MAX_WINDOW_DAYS,
   MIN_APPROVALS,
+  MIN_POST_MERGE_DAYS,
   MIN_WINDOW_DAYS,
   offActiveRule,
   offDeployedRule,
@@ -144,6 +146,21 @@ export function ChangeRules({
             An approval given before the change&apos;s last push doesn&apos;t count (GitHub and
             Bitbucket)
           </Check>
+          <WholeNumber
+            label="Review after merge within days (optional)"
+            value={reviewed.postMergeReviewDays}
+            min={MIN_POST_MERGE_DAYS}
+            max={MAX_POST_MERGE_DAYS}
+            optional
+            onChange={(value) => {
+              onChange({ ...form, reviewed: { ...reviewed, postMergeReviewDays: value } });
+            }}
+          />
+          <p className={help}>
+            For plans that can&apos;t require approval before a merge. A change merged without the
+            review counts as reviewed after merge, not failed, if someone other than its author or
+            merger records a review of it in Baluarte within this many days. Leave empty to fail it.
+          </p>
           <p className={help}>
             With no changes in the window the rule passes. A change whose approvals can&apos;t be
             read makes the result unknown.

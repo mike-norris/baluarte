@@ -39,7 +39,8 @@ Settled with the user on 2026-12-29.
   a finding that someone other than its author and committers must review within the baseline's
   deadline. The review is recorded in Baluarte. The change then reads **reviewed after merge**:
   counted as reviewed, but always shown, exported and sampled apart from reviews before the merge.
-  An overdue review stays a failure.
+  An overdue review stays a failure. Provider APIs name committers by email, not username, so
+  independence is checked against the author and the person who merged the change.
 - **Compensated results.** An `unsupported` rule result can be linked to one of the organization's
   own controls ([ADR-0030](ADR-0030-compliance-officer-platform.md)) as its compensating control.
   While that control is met and its review ([ADR-0031](ADR-0031-control-reviews.md)) is not
