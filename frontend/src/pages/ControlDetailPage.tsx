@@ -20,6 +20,7 @@ import { conclusionTones } from "../assessments/format";
 import { PastReadOnly } from "../asof/PastReadOnly";
 import { useAuth } from "../auth/context";
 import { ErrorMessage } from "../components/ErrorMessage";
+import { CompensateButton, CompensationNote } from "../controls/Compensation";
 import { ChangeForm, type ChangeIntent } from "../controls/ChangeForm";
 import {
   changePerson,
@@ -182,7 +183,7 @@ function MappedRules({
   );
 }
 
-function RuleResults({ control }: { control: ControlDetail }) {
+function RuleResults({ control, onChange }: { control: ControlDetail; onChange: () => void }) {
   return (
     <section aria-labelledby="results-title">
       <h2 id="results-title" className="card-title">
@@ -196,11 +197,13 @@ function RuleResults({ control }: { control: ControlDetail }) {
             <caption className="visually-hidden">Results per rule</caption>
             <thead>
               <tr>
-                {["Rule", "Pass", "Fail", "Unknown", "Excepted", "Findings"].map((header) => (
-                  <th key={header} scope="col">
-                    {header}
-                  </th>
-                ))}
+                {["Rule", "Pass", "Fail", "Unknown", "Excepted", "Compensated", "Findings"].map(
+                  (header) => (
+                    <th key={header} scope="col">
+                      {header}
+                    </th>
+                  ),
+                )}
               </tr>
             </thead>
             <tbody>
@@ -213,11 +216,14 @@ function RuleResults({ control }: { control: ControlDetail }) {
                       <span className="d-block small text-secondary">
                         {ruleTypeLabel(rule.rule_type)}
                       </span>
+                      <CompensationNote rule={rule} />
+                      <CompensateButton rule={rule} onDone={onChange} />
                     </th>
                     <td>{rule.counts.pass}</td>
                     <td>{rule.counts.fail}</td>
                     <td>{rule.counts.unknown}</td>
                     <td>{rule.counts.excepted}</td>
+                    <td>{rule.counts.compensated ?? 0}</td>
                     <td>
                       <Link to={findingsHref({ policy, rule: rule.rule_id })}>
                         {`Findings for ${rule.rule_id}`}
@@ -635,7 +641,12 @@ export function ControlDetailPage() {
           )}
         </section>
       )}
-      <RuleResults control={control} />
+      <RuleResults
+        control={control}
+        onChange={() => {
+          setReload((n) => n + 1);
+        }}
+      />
       <History changes={control.changes} />
     </section>
   );

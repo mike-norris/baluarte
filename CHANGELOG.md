@@ -9,6 +9,12 @@ the API or the database schema; the release notes say how to upgrade.
 
 ### Added
 
+- **Compensated results (M32.3, #394).** One of the organization's own controls can be the compensating control for a baseline rule the provider can't report.
+  - **Linking:** a rule with unsupported results offers **Add compensating control** on its control's page, with a justification. Linking and ending need `policy:write`, are audited, and links are never changed or deleted.
+  - **Counting:** while the control is met (or met elsewhere), isn't retired and has no overdue review, the rule's unsupported results count as **compensated** toward met, always counted apart. Otherwise they stay unknown and the rule says why.
+  - **In audits:** the auditor report adds a Compensated column, and audit packages add `compensating_controls.csv` with each link's coverage at the period's end.
+  - **Unchanged without links:** with no links, every result reads as before.
+
 - **Review after merge (M32.3, #393).** A compensating control where the plan can't require approval before a merge (Bitbucket Free, GitHub Free private repositories).
   - **The option:** the change review rule takes `post_merge_review_days` (1-90, off by default).
   - **Recording:** someone with the new `changes:review` permission (admins, analysts and managers, never auditors) records a review of a failed change on its page. They can't be its author or merger, judged by the provider usernames linked to their person.

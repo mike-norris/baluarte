@@ -185,6 +185,7 @@ class ControlRow:
     failed: int
     unknown: int
     excepted: int
+    compensated: int = 0
 
 
 @dataclass(frozen=True)
@@ -338,6 +339,7 @@ class ReportBuilder:
                     failed=item.counts.fail,
                     unknown=item.counts.unknown,
                     excepted=item.counts.excepted,
+                    compensated=item.counts.compensated,
                 )
             )
         not_met = [
@@ -914,6 +916,7 @@ def _controls(data: ReportData, styles: _Styles) -> list[Flowable]:
             str(row.failed),
             str(row.unknown),
             str(row.excepted),
+            str(row.compensated),
         ]
         for row in data.controls
     ]
@@ -922,14 +925,25 @@ def _controls(data: ReportData, styles: _Styles) -> list[Flowable]:
         Paragraph(
             "Each control's status from the evaluation run named on the cover, with the rule "
             "types mapped to it and the results of those rules: pass, fail, unknown (including "
-            "unsupported) and excepted.",
+            "unsupported), excepted, and compensated: unsupported results of a rule whose "
+            "compensating control, one of the organization's own, was met with no overdue review.",
             styles.small,
         ),
         _table(
             styles,
-            ["Control", "Title", "Status", "Rule types", "Pass", "Fail", "Unknown", "Excepted"],
+            [
+                "Control",
+                "Title",
+                "Status",
+                "Rule types",
+                "Pass",
+                "Fail",
+                "Unknown",
+                "Excepted",
+                "Compensated",
+            ],
             rows,
-            [1.05, 2.7, 1.25, 3.2, 0.75, 0.7, 1.35, 1.25],
+            [1.05, 2.4, 1.25, 2.3, 0.75, 0.7, 1.2, 1.15, 1.45],
         ),
     ]
 

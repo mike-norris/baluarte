@@ -34,6 +34,7 @@ TABLES = {
     "closed_issue",
     "collection_job",
     "collection_run",
+    "compensating_control",
     "compliance_attestation",
     "compliance_exception",
     "configuration_template",

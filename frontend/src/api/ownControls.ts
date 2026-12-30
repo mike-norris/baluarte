@@ -1,7 +1,7 @@
 /** The organization's own controls (M27.3): their versions, status and review. */
 
 import { ApiError, getJson } from "./client";
-import type { ControlStatus, FrameworkId } from "./controls";
+import type { ControlCounts, ControlRule, ControlStatus, FrameworkId } from "./controls";
 import type { Person } from "./policies";
 import { changeFailure, detailMessage, postJson, readDetail } from "./send";
 import { scopeHeaders } from "./workspaceChoice";
@@ -83,12 +83,19 @@ export interface OwnControlVersion extends OwnControlFields {
   decision_note: string | null;
 }
 
-export interface Counts {
-  pass: number;
-  fail: number;
-  unknown: number;
-  excepted: number;
-  projects: number;
+export type Counts = ControlCounts;
+
+/** A baseline rule the control compensates for; ended links stay listed. */
+export interface CompensatingLink {
+  id: number;
+  policy_name: string;
+  rule_id: string;
+  own_control_id: number;
+  justification: string;
+  created_by: Person;
+  created_at: string;
+  ended_by: Person | null;
+  ended_at: string | null;
 }
 
 export interface OwnControl {
@@ -101,13 +108,10 @@ export interface OwnControl {
 }
 
 export interface OwnControlDetail extends OwnControl {
-  rules: {
-    policy: { name: string; version: number };
-    rule_id: string;
-    rule_type: string;
-    counts: Counts;
-  }[];
+  rules: (ControlRule & { policy: { name: string; version: number } })[];
   versions: OwnControlVersion[];
+  /** Absent from older responses. */
+  compensates?: CompensatingLink[];
 }
 
 export interface OwnControlList {
@@ -157,6 +161,23 @@ export function decideOwnControl(
     note === null ? {} : { note },
     csrfToken,
   );
+}
+
+export const MIN_COMPENSATING_JUSTIFICATION = 20;
+export const MAX_COMPENSATING_JUSTIFICATION = 2000;
+
+/** Make the control a baseline rule's compensating control. */
+export function compensate(
+  controlId: number,
+  body: { policy_name: string; rule_id: string; justification: string },
+  csrfToken: string,
+): Promise<CompensatingLink> {
+  return postJson(`${OWN}/${String(controlId)}/compensates`, body, csrfToken);
+}
+
+/** End a link; the rule's unsupported results are unknown again. */
+export function endCompensation(linkId: number, csrfToken: string): Promise<CompensatingLink> {
+  return postJson(`/api/v1/compensating-controls/${String(linkId)}/end`, {}, csrfToken);
 }
 
 export const MAX_TABLE_BYTES = 2 * 1024 * 1024;

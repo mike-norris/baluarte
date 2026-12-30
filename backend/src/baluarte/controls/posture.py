@@ -7,7 +7,7 @@ supporting evidence, not a certification.
 
 import hashlib
 from collections import defaultdict
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import date, datetime
 from typing import Any, Literal, Protocol
@@ -129,15 +129,23 @@ class Counts:
     fail: int = 0
     unknown: int = 0
     excepted: int = 0
+    # Unsupported results of a rule whose compensating control is covered; they count toward met.
+    compensated: int = 0
+    # Of the unknown results, those the provider cannot report: a compensating control can help.
+    unsupported: int = 0
     projects: set[int] = field(default_factory=set)
 
-    def add(self, outcome: str, project_id: int) -> None:
+    def add(self, outcome: str, project_id: int, compensated: bool = False) -> None:
         if outcome == "pass":
             self.passed += 1
         elif outcome in ("fail", "excepted"):
             setattr(self, outcome, getattr(self, outcome) + 1)
+        elif outcome == "unsupported" and compensated:
+            self.compensated += 1
         else:
             self.unknown += 1
+            if outcome == "unsupported":
+                self.unsupported += 1
         self.projects.add(project_id)
 
     def merge(self, other: "Counts") -> None:
@@ -145,11 +153,31 @@ class Counts:
         self.fail += other.fail
         self.unknown += other.unknown
         self.excepted += other.excepted
+        self.compensated += other.compensated
+        self.unsupported += other.unsupported
         self.projects |= other.projects
 
     @property
     def results(self) -> int:
-        return self.passed + self.fail + self.unknown + self.excepted
+        return self.passed + self.fail + self.unknown + self.excepted + self.compensated
+
+
+@dataclass(frozen=True)
+class Compensation:
+    """The own control linked to a baseline rule as its compensating control, and whether it
+    covers the rule's unsupported results: it is met (or met elsewhere) with no overdue review."""
+
+    link_id: int
+    own_control_id: int
+    key: str
+    name: str
+    covered: bool
+    # Why it does not cover them, when it does not.
+    reason: str | None = None
+
+
+# A baseline rule: its baseline's name and the rule's ID.
+RuleKey = tuple[str, str]
 
 
 @dataclass(frozen=True)
@@ -160,6 +188,7 @@ class RuleCounts:
     rule_id: str
     rule_type: str
     counts: Counts
+    compensation: Compensation | None = None
 
 
 @dataclass(frozen=True)
@@ -200,11 +229,14 @@ def _rule_counts(
     run: EvaluationRun | None,
     as_of: datetime | None = None,
     where: Sequence[ColumnElement[bool]] = (),
+    compensations: Mapping[RuleKey, Compensation] | None = None,
 ) -> dict[str, list[RuleCounts]]:
     """Results of the run per rule type, then per (baseline, rule); ``where`` narrows the
-    projects (conditions on ``GitLabProject``)."""
+    projects (conditions on ``GitLabProject``). An unsupported result of a rule in
+    ``compensations`` counts as compensated while its control covers it."""
     if run is None:
         return {}
+    compensations = compensations or {}
     found: dict[tuple[str, str, int, str], Counts] = defaultdict(Counts)
     rows = db.execute(
         select(
@@ -225,10 +257,17 @@ def _rule_counts(
         )
     )
     for policy, version, rule_id, rule_type, outcome, project_id in rows:
-        found[(rule_type, policy, version, rule_id)].add(outcome, project_id)
+        link = compensations.get((policy, rule_id))
+        found[(rule_type, policy, version, rule_id)].add(
+            outcome, project_id, link is not None and link.covered
+        )
     by_type: dict[str, list[RuleCounts]] = defaultdict(list)
     for (rule_type, policy, version, rule_id), counts in sorted(found.items()):
-        by_type[rule_type].append(RuleCounts(policy, version, rule_id, rule_type, counts))
+        by_type[rule_type].append(
+            RuleCounts(
+                policy, version, rule_id, rule_type, counts, compensations.get((policy, rule_id))
+            )
+        )
     return by_type
 
 
@@ -272,13 +311,15 @@ def posture(
     where: Sequence[ColumnElement[bool]] = (),
 ) -> Posture:
     """Each control's status now, or as it stood at ``as_of``: from the latest run that finished
-    by then, with the mapping and monitoring scope in force then.
+    by then, with the mapping, monitoring scope and compensating controls in force then.
 
     ``run`` reads that evaluation run instead of looking one up (an evidence package's run), and
     ``where`` counts only the projects it selects (conditions on ``GitLabProject``)."""
+    from baluarte.controls.own import compensations  # own imports this module
+
     if run is None:
         run = latest_run(db, instance_id, as_of)
-    by_type = _rule_counts(db, run, as_of, where)
+    by_type = _rule_counts(db, run, as_of, where, compensations(db, instance_id, run, as_of))
     mapping = effective(db, as_of)
     today: date = (
         as_of.date() if as_of is not None else db.execute(select(func.current_date())).scalar_one()

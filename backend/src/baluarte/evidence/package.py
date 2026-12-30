@@ -21,17 +21,20 @@ from sqlalchemy.orm import aliased
 from baluarte.changes import post_merge
 from baluarte.changes.records import history
 from baluarte.compliance.catalogue import FrameworkId
+from baluarte.controls import own
 from baluarte.controls.posture import effective as effective_mapping
 from baluarte.controls.posture import mapping_summary
 from baluarte.db.models import (
     CapturedFile,
     ChangeCursor,
     ChangeRecord,
+    CompensatingControl,
     Evaluation,
     Finding,
     GitLabGroup,
     GitLabProject,
     Observation,
+    OwnControl,
     PostMergeReview,
     ScopeExclusion,
     TemplateChangeSet,
@@ -151,6 +154,21 @@ PACKAGE_COLUMNS: dict[str, tuple[str, ...]] = {
         "digest",
         "digest_valid",
     ),
+    "compensating_controls": (
+        "id",
+        "policy_name",
+        "rule_id",
+        "own_control_key",
+        "own_control_name",
+        "justification",
+        "created_by",
+        "created_at",
+        "ended_by",
+        "ended_at",
+        "covered",
+        "not_covered_because",
+        "compensated_results",
+    ),
     "change_sample": (
         "position",
         "change_id",
@@ -228,6 +246,10 @@ assessments.csv        Approved control assessments whose period overlaps the pa
 control_reviews.csv    When there are any: reviews of the organization's own controls whose
                        period overlaps the package's, by the control's accountable person
                        (works or does not, note, evidence item IDs, late or not).
+compensating_controls.csv When there are any: own controls linked to a baseline rule as its
+                       compensating control at some point in the period, whether each covered
+                       the rule at the period's end (met, not retired, no overdue review) and
+                       why not, and how many of the run's unsupported results it compensated.
 assessment_evidence.csv Every citation of those assessments with the digest fixed when cited;
                        included false, with a reason, when its target is not in the package.
 evidence_items.csv     Accepted evidence items for the period and every item an assessment
@@ -875,6 +897,71 @@ class EvidencePackage(EvidenceExport):
                 }
             )
 
+    def _compensating_links(self) -> list[CompensatingControl]:
+        if not hasattr(self, "_links"):
+            self._links = list(
+                self.db.scalars(
+                    select(CompensatingControl)
+                    .where(
+                        CompensatingControl.created_at < self.to,
+                        or_(
+                            CompensatingControl.ended_at.is_(None),
+                            CompensatingControl.ended_at > self.request.period_from,
+                        ),
+                    )
+                    .order_by(CompensatingControl.id)
+                )
+            )
+        return self._links
+
+    def compensating_controls(self) -> Iterator[dict[str, Any]]:
+        """Compensating control links of the period, judged at its end by the package's run."""
+        links = self._compensating_links()
+        found = own.compensations(self.db, self.instance_id, self.run, self.to)
+        unsupported = {
+            (policy, rule): count
+            for policy, rule, count in self.db.execute(
+                select(Evaluation.policy_name, Evaluation.rule_id, func.count())
+                .join(GitLabProject, GitLabProject.id == Evaluation.project_id)
+                .where(*self._evaluation_conditions(), Evaluation.outcome == "unsupported")
+                .group_by(Evaluation.policy_name, Evaluation.rule_id)
+            ).tuples()
+        }
+        keys = dict(
+            self.db.execute(
+                select(OwnControl.id, OwnControl.key).where(
+                    OwnControl.id.in_({link.own_control_id for link in links})
+                )
+            )
+            .tuples()
+            .all()
+        )
+        for link in links:
+            rule = (link.policy_name, link.rule_id)
+            current = found.get(rule)
+            if current is not None and current.link_id != link.id:
+                current = None
+            covered = current is not None and current.covered
+            yield _safe(
+                {
+                    "id": link.id,
+                    "policy_name": link.policy_name,
+                    "rule_id": link.rule_id,
+                    "own_control_key": keys[link.own_control_id],
+                    "own_control_name": current.name if current else None,
+                    "justification": link.justification,
+                    "created_by": link.created_by,
+                    "created_at": _ts(link.created_at),
+                    "ended_by": link.ended_by,
+                    "ended_at": _ts(link.ended_at),
+                    "covered": covered,
+                    "not_covered_because": (
+                        current.reason if current else "the link had ended by the period's end"
+                    ),
+                    "compensated_results": unsupported.get(rule, 0) if covered else 0,
+                }
+            )
+
     def change_evidence(self) -> Iterator[dict[str, Any]]:
         """Every observation of each sampled change, oldest first."""
         for start in range(0, len(self.sampled), PAGE):
@@ -923,6 +1010,11 @@ class EvidencePackage(EvidenceExport):
             ("framework_versions", self.framework_versions),
             ("assessments", self.assessments),
             *([("control_reviews", self.control_reviews)] if self.records.reviews else []),
+            *(
+                [("compensating_controls", self.compensating_controls)]
+                if self._compensating_links()
+                else []
+            ),
             ("assessment_evidence", self.assessment_evidence),
             ("evidence_items", self.evidence_items),
             *([("evidence_gaps", self.evidence_gaps)] if self._gap_reports else []),

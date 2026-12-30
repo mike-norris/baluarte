@@ -5775,6 +5775,41 @@ class OwnControlReviewEvidence(Base):
     evidence_item_id: Mapped[int] = mapped_column(ForeignKey("evidence_item.id"), index=True)
 
 
+class CompensatingControl(Base):
+    """An own control that compensates for a baseline rule the provider cannot judge (M32.3,
+    ADR-0035). While the link is open and the control is covered, the rule's ``unsupported``
+    results count as compensated. One open link per rule; a trigger allows only ending it, once.
+    User IDs are recorded values, not foreign keys."""
+
+    __tablename__ = "compensating_control"
+    __table_args__ = (
+        Index(
+            "uq_compensating_control_open_rule",
+            "policy_name",
+            "rule_id",
+            unique=True,
+            postgresql_where=text("ended_at IS NULL"),
+        ),
+        CheckConstraint(
+            f"length(justification) BETWEEN {MIN_JUSTIFICATION} AND {MAX_JUSTIFICATION}",
+            name="justification_length",
+        ),
+        CheckConstraint("(ended_at IS NULL) = (ended_by IS NULL)", name="ended_together"),
+    )
+
+    id: Mapped[int] = pk()
+    policy_name: Mapped[str] = mapped_column(Text)
+    rule_id: Mapped[str] = mapped_column(Text)
+    own_control_id: Mapped[int] = mapped_column(ForeignKey("own_control.id"), index=True)
+    justification: Mapped[str] = mapped_column(Text)
+    created_by: Mapped[str] = mapped_column(Text)
+    created_by_user_id: Mapped[int | None] = mapped_column(BigInteger)
+    created_at: Mapped[datetime] = utc_now()
+    ended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    ended_by: Mapped[str | None] = mapped_column(Text)
+    ended_by_user_id: Mapped[int | None] = mapped_column(BigInteger)
+
+
 class EvidenceItemOwnControl(Base):
     """An own control an evidence item supports, with the control's version in force when it was
     linked (M27.3). Added or removed only while the item is a draft (a trigger)."""

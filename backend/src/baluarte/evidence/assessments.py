@@ -347,6 +347,7 @@ def _counts(counts: Counts) -> dict[str, int]:
         "fail": counts.fail,
         "unknown": counts.unknown,
         "excepted": counts.excepted,
+        **({"compensated": counts.compensated} if counts.compensated else {}),
         "projects": len(counts.projects),
     }
 
