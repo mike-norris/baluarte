@@ -21,7 +21,7 @@ dependencies = [
   "reportlab>=5.1",
   "sqlalchemy>=2.1",
   "uvicorn[standard]>=0.54",
-  "xlsxwriter>=3.2",
+  "xlsxwriter>=3.3.7",
 ]
 
 [project.optional-dependencies]
