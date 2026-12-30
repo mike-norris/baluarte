@@ -268,6 +268,14 @@ class ChangeDeployedAfterReviewRule(_Rule):
     ] = False
 
 
+class ChangePrivilegedActiveRule(_Rule):
+    """Passes when every member with Maintainer or Owner access (admin or maintain on GitHub,
+    admin on Bitbucket) authored, merged, approved or deployed a recorded change in the window."""
+
+    type: Literal["gitlab.change.privileged_active"]
+    window_days: WindowDays = 90
+
+
 class ReleaseFollowsPracticeRule(_Rule):
     """Passes when every production deployment in the window followed the project's release
     practice (docs/RELEASE_GOVERNANCE.md): a ref the practice expects, for a tag a protected one,
@@ -337,6 +345,7 @@ Rule = Annotated[
     | ChangeReviewedRule
     | ChangePipelinePassedRule
     | ChangeDeployedAfterReviewRule
+    | ChangePrivilegedActiveRule
     | ReleaseFollowsPracticeRule
     | DeploymentTriggererApprovalRule
     | LabelsConsistentRule
@@ -355,6 +364,7 @@ RULE_TYPES = (
     "gitlab.change.reviewed",
     "gitlab.change.pipeline_passed",
     "gitlab.change.deployed_after_review",
+    "gitlab.change.privileged_active",
     "gitlab.release.follows_practice",
     "gitlab.deployment.triggerer_cannot_approve",
     "gitlab.labels.consistent",

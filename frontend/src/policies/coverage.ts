@@ -5,6 +5,7 @@
 
 import { getJson } from "../api/client";
 import {
+  ACTIVE_TYPE,
   APPROVAL_TYPE,
   BRANCH_TYPE,
   DEPLOYED_TYPE,
@@ -100,6 +101,10 @@ export const ruleTypeInfo: Record<string, { name: string; proves: string }> = {
     name: "Deployed after review",
     proves: "What reached production was a reviewed change.",
   },
+  [ACTIVE_TYPE]: {
+    name: "Privileged access in use",
+    proves: "Everyone with privileged access still uses it.",
+  },
   [RELEASE_TYPE]: {
     name: "Releases follow practice",
     proves:
@@ -146,6 +151,7 @@ export const EVERY_TIER_TYPES: readonly string[] = [
   REVIEWED_TYPE,
   PIPELINE_TYPE,
   DEPLOYED_TYPE,
+  ACTIVE_TYPE,
 ];
 
 /** Whether the instance's detected capabilities say security policies can be read. */

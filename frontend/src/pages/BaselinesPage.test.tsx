@@ -81,10 +81,10 @@ describe("baselines: rule coverage", () => {
     renderAt("/governance");
 
     const card = await screen.findByRole("region", { name: "Rule coverage" });
-    expect(await within(card).findByText("2 of 11 rule types in force")).toBeInTheDocument();
+    expect(await within(card).findByText("2 of 12 rule types in force")).toBeInTheDocument();
     const missing = within(card).getByRole("list", { name: "Not in force" });
     const items = within(missing).getAllByRole("listitem");
-    expect(items).toHaveLength(9);
+    expect(items).toHaveLength(10);
     expect(missing).toHaveTextContent("Privileged members");
     expect(missing).toHaveTextContent(
       "Maintainer and Owner access is limited, and no inactive account keeps it.",
@@ -133,7 +133,7 @@ describe("baselines: rule coverage", () => {
     renderAt("/governance");
 
     const card = await screen.findByRole("region", { name: "Rule coverage" });
-    expect(await within(card).findByText("11 of 11 rule types in force")).toBeInTheDocument();
+    expect(await within(card).findByText("12 of 12 rule types in force")).toBeInTheDocument();
     expect(card).toHaveTextContent("Every rule type is used by an applied baseline.");
     expect(card).toHaveTextContent("Label consistency: in force");
     expect(card).toHaveTextContent("label taxonomy v3");
@@ -159,7 +159,7 @@ describe("baselines: rule coverage", () => {
       "href",
       "/governance/baselines/new?from=starter-baseline&version=2&add=recommended",
     );
-    expect(screen.getByText("(7 missing)")).toBeInTheDocument();
+    expect(screen.getByText("(8 missing)")).toBeInTheDocument();
   });
 
   it("counts the security policy rules as missing only where the instance reports them", async () => {
@@ -169,7 +169,7 @@ describe("baselines: rule coverage", () => {
     await screen.findByRole("link", {
       name: "Add recommended rules to starter-baseline",
     });
-    expect(screen.getByText("(9 missing)")).toBeInTheDocument();
+    expect(screen.getByText("(10 missing)")).toBeInTheDocument();
   });
 
   it("hides the action when the baseline has every recommended rule", async () => {
@@ -180,14 +180,14 @@ describe("baselines: rule coverage", () => {
     }));
     api(analyst, () => json(complete));
     renderAt("/governance");
-    await screen.findByText("2 of 11 rule types in force");
+    await screen.findByText("2 of 12 rule types in force");
     expect(screen.queryByRole("link", { name: /Add recommended rules/ })).not.toBeInTheDocument();
   });
 
   it("hides the action from readers", async () => {
     api(auditor, () => json(coverageFixture()));
     renderAt("/governance");
-    await screen.findByText("2 of 11 rule types in force");
+    await screen.findByText("2 of 12 rule types in force");
     expect(screen.queryByRole("link", { name: /Add recommended rules/ })).not.toBeInTheDocument();
   });
 
@@ -197,7 +197,7 @@ describe("baselines: rule coverage", () => {
     renderAt("/governance");
 
     const card = await screen.findByRole("region", { name: "Rule coverage" });
-    expect(await within(card).findByText("2 of 11 rule types in force")).toBeInTheDocument();
+    expect(await within(card).findByText("2 of 12 rule types in force")).toBeInTheDocument();
     expect(within(card).queryByRole("button")).not.toBeInTheDocument();
     expect(card.querySelector("table")).toBeNull();
     expect(screen.queryByRole("link", { name: /Add recommended rules/ })).not.toBeInTheDocument();

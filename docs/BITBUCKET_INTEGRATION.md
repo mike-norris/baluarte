@@ -131,7 +131,8 @@ with the account's e-mail address over HTTP Basic authentication. A token expire
   and deployments, and records them as [CHANGE_EVIDENCE.md](CHANGE_EVIDENCE.md#bitbucket-cloud)
   describes. Every request is a GET.
 - **Rules.** `gitlab.change.reviewed`, `gitlab.change.pipeline_passed` (`require_tests` is
-  `unsupported`) and `gitlab.change.deployed_after_review` are judged on Bitbucket repositories.
+  `unsupported`), `gitlab.change.deployed_after_review` and `gitlab.change.privileged_active`
+  (M32.2) are judged on Bitbucket repositories.
   The release rules stay `unsupported`: Bitbucket has no releases, tag deployments or deployment
   approvals to read.
 - **Recording.** Re-recorded with the reader's listing of merged pull requests and each pull

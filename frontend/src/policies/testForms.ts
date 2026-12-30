@@ -2,6 +2,7 @@
 
 import { LABELS_TYPE, type Coverage } from "./coverage";
 import {
+  ACTIVE_TYPE,
   APPROVAL_TYPE,
   BRANCH_TYPE,
   DEPLOYED_TYPE,
@@ -41,6 +42,7 @@ const ALL_TYPES = [
   REVIEWED_TYPE,
   PIPELINE_TYPE,
   DEPLOYED_TYPE,
+  ACTIVE_TYPE,
   LABELS_TYPE,
 ];
 

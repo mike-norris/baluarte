@@ -197,6 +197,18 @@ function changes(observed: Payload): string | null {
   return `${plural(total, "change")} in the window: ${parts.join(", ")}`;
 }
 
+function active(observed: Payload): string | null {
+  const total = whole(observed.changes);
+  if (total === null) return null;
+  const idle = records(observed.failing).map((member) =>
+    typeof member.last_activity === "string"
+      ? `${String(member.username)} (last ${member.last_activity.slice(0, 10)})`
+      : `${String(member.username)} (none recorded)`,
+  );
+  if (idle.length === 0) return `All ${plural(total, "privileged member")} acted on a change.`;
+  return `${String(idle.length)} of ${plural(total, "privileged member")} with no recent activity: ${idle.join(", ")}.`;
+}
+
 function releases(observed: Payload): string | null {
   const total = whole(observed.changes);
   if (total === null) return null;
@@ -225,6 +237,8 @@ export function observedSummary(ruleType: string, observed: unknown): string | n
     case "gitlab.change.pipeline_passed":
     case "gitlab.change.deployed_after_review":
       return changes(observed);
+    case "gitlab.change.privileged_active":
+      return active(observed);
     case "gitlab.release.follows_practice":
       return releases(observed);
     case "gitlab.deployment.triggerer_cannot_approve":

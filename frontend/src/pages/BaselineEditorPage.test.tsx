@@ -117,7 +117,7 @@ describe("baseline editor: recommended rules", () => {
     ).toBeInTheDocument();
     const notice = await screen.findByText(/^Recommended rules added, marked Added:/);
     expect(notice).toHaveTextContent(
-      "Project merge request approvals, Group two-factor authentication, Project access tokens, Changes reviewed, Pipelines passed, Deployed after review.",
+      "Project merge request approvals, Group two-factor authentication, Project access tokens, Changes reviewed, Pipelines passed, Deployed after review, Privileged access in use.",
     );
     expect(screen.getByText(/keep their settings/)).toBeInTheDocument();
 
@@ -143,7 +143,7 @@ describe("baseline editor: recommended rules", () => {
     expect(screen.getByRole("checkbox", { name: "Private" })).toBeChecked();
     expect(screen.getByRole("checkbox", { name: "Internal" })).not.toBeChecked();
     // Visibility and branch protection were already on: not marked.
-    expect(screen.getAllByText("Added")).toHaveLength(6);
+    expect(screen.getAllByText("Added")).toHaveLength(7);
 
     await user.click(screen.getByRole("button", { name: "Save new version" }));
 

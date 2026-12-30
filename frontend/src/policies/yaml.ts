@@ -185,6 +185,15 @@ export interface DeployedRule {
   description: string;
 }
 
+/** Every privileged member acted on a recorded change in the window. */
+export interface ActiveRule {
+  enabled: boolean;
+  id: string;
+  windowDays: number;
+  severity: Severity;
+  description: string;
+}
+
 /** Every production release in the window followed the project's release practice. */
 export interface ReleaseRule {
   enabled: boolean;
@@ -280,6 +289,7 @@ export interface BaselineForm {
   reviewed: ReviewedRule;
   pipeline: PipelineRule;
   deployed: DeployedRule;
+  active: ActiveRule;
   /** Off unless added, and not recommended: it needs a release practice assigned. */
   release: ReleaseRule;
   /** Off unless added, and not recommended: deployment approvals need GitLab Premium. */
@@ -301,6 +311,7 @@ export const TOKENS_TYPE = "gitlab.project.access_tokens";
 export const REVIEWED_TYPE = "gitlab.change.reviewed";
 export const PIPELINE_TYPE = "gitlab.change.pipeline_passed";
 export const DEPLOYED_TYPE = "gitlab.change.deployed_after_review";
+export const ACTIVE_TYPE = "gitlab.change.privileged_active";
 export const RELEASE_TYPE = "gitlab.release.follows_practice";
 export const TRIGGERER_TYPE = "gitlab.deployment.triggerer_cannot_approve";
 export const LABELS_TYPE = "gitlab.labels.consistent";
@@ -420,6 +431,17 @@ export function offDeployedRule(): DeployedRule {
   };
 }
 
+/** The privileged activity rule as "Add rule" first shows it. */
+export function offActiveRule(): ActiveRule {
+  return {
+    enabled: false,
+    id: "privileged-active",
+    windowDays: DEFAULT_WINDOW_DAYS,
+    severity: "medium",
+    description: "",
+  };
+}
+
 /** The rule switches of the form, one per rule type the form can show. */
 export function offReleaseRule(): ReleaseRule {
   return {
@@ -469,6 +491,7 @@ export const ruleKeys = [
   "reviewed",
   "pipeline",
   "deployed",
+  "active",
   "release",
   "triggerer",
   "labels",
@@ -488,6 +511,7 @@ export const ruleKeyTypes: Record<RuleKey, string> = {
   reviewed: REVIEWED_TYPE,
   pipeline: PIPELINE_TYPE,
   deployed: DEPLOYED_TYPE,
+  active: ACTIVE_TYPE,
   release: RELEASE_TYPE,
   triggerer: TRIGGERER_TYPE,
   labels: LABELS_TYPE,
@@ -501,7 +525,7 @@ export interface RecommendedOptions {
 }
 
 const RECOMMENDED_DESCRIPTION =
-  "No public projects; default branches protected; merge requests approved; privileged access, two-factor and access tokens limited; changes reviewed, tested and deployed after review.";
+  "No public projects; default branches protected; merge requests approved; privileged access, two-factor and access tokens limited; unused privileged access found; changes reviewed, tested and deployed after review.";
 const RECOMMENDED_SECURITY_DESCRIPTION = " GitLab scan execution and approval policies in place.";
 
 /**
@@ -541,6 +565,7 @@ export function recommendedBaseline(
     reviewed: on({ ...offReviewedRule(), forbidStaleApproval: true }),
     pipeline: on(offPipelineRule()),
     deployed: on({ ...offDeployedRule(), forbidAuthorDeploy: true }),
+    active: on(offActiveRule()),
     release: offReleaseRule(),
     triggerer: offTriggererRule(),
     labels: offLabelsRule(),
@@ -603,6 +628,7 @@ export function emptyBaseline(): BaselineForm {
     reviewed: offReviewedRule(),
     pipeline: offPipelineRule(),
     deployed: offDeployedRule(),
+    active: offActiveRule(),
     release: offReleaseRule(),
     triggerer: offTriggererRule(),
     labels: offLabelsRule(),
@@ -829,6 +855,16 @@ function accessRuleDocuments(form: BaselineForm): Record<string, unknown>[] {
       description: deployed.description.trim() || null,
     });
   }
+  const { active } = form;
+  if (active.enabled) {
+    rules.push({
+      id: active.id,
+      type: ACTIVE_TYPE,
+      window_days: active.windowDays,
+      severity: active.severity,
+      description: active.description.trim() || null,
+    });
+  }
   const { release } = form;
   if (release.enabled) {
     rules.push({
@@ -908,6 +944,7 @@ export function formProblems(form: BaselineForm): string[] {
     form.reviewed,
     form.pipeline,
     form.deployed,
+    form.active,
     form.release,
   ];
   if (!rules.some((rule) => rule.enabled)) {
@@ -980,6 +1017,9 @@ export function formProblems(form: BaselineForm): string[] {
       MIN_WINDOW_DAYS,
       MAX_WINDOW_DAYS,
     );
+  }
+  if (form.active.enabled) {
+    range("Privileged activity window", form.active.windowDays, MIN_WINDOW_DAYS, MAX_WINDOW_DAYS);
   }
   if (form.release.enabled) {
     range("Release practice window", form.release.windowDays, MIN_WINDOW_DAYS, MAX_WINDOW_DAYS);
@@ -1201,6 +1241,16 @@ export function fromDocument(document: unknown): BaselineForm | null {
         id: rule.id,
         windowDays: window,
         forbidAuthorDeploy: authorDeploy,
+        severity,
+        description: text(rule.description),
+      };
+    } else if (rule.type === ACTIVE_TYPE && !form.active.enabled) {
+      const window = windowDays(rule.window_days);
+      if (window === undefined) return null;
+      form.active = {
+        enabled: true,
+        id: rule.id,
+        windowDays: window,
         severity,
         description: text(rule.description),
       };
@@ -1441,6 +1491,14 @@ export function readableRules(document: unknown): ReadableRule[] {
             : null,
           description,
         ),
+        severity,
+      };
+    }
+    if (rule.type === ACTIVE_TYPE) {
+      return {
+        id,
+        sentence: `Everyone with privileged access acted on a change ${over}`,
+        detail: description,
         severity,
       };
     }
