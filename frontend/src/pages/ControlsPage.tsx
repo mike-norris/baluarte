@@ -48,13 +48,15 @@ function Mapped({ control }: { control: Control }) {
 
 function Results({ control }: { control: Control }) {
   const { counts } = control;
-  if (counts.pass + counts.fail + counts.unknown + counts.excepted === 0) {
+  const compensated = counts.compensated ?? 0;
+  if (counts.pass + counts.fail + counts.unknown + counts.excepted + compensated === 0) {
     return <span className="text-secondary">No results</span>;
   }
   return (
     <span className="text-nowrap tabular-nums">
       {`${String(counts.pass)} pass, ${String(counts.fail)} fail, ${String(counts.unknown)} unknown`}
       {counts.excepted > 0 && `, ${String(counts.excepted)} excepted`}
+      {compensated > 0 && `, ${String(compensated)} compensated`}
       <span className="d-block small text-secondary">{`${String(counts.projects)} projects`}</span>
     </span>
   );

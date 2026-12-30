@@ -167,7 +167,7 @@ Each control's status comes from the results of its mapped rule types in the lat
 | `unknown` | No failure, but some result is `unknown` or `unsupported`. |
 | `met` | Every result passed or is excepted by an approved exception. |
 
-Counts are results (one per project and rule): `pass`, `fail`, `unknown` (including unsupported), `excepted`, and the number of projects with at least one result.
+Counts are results (one per project and rule): `pass`, `fail`, `unknown` (including unsupported), `excepted`, `compensated` (unsupported results a covering compensating control counts toward met, [OWN_CONTROLS.md](OWN_CONTROLS.md#compensating-controls)), and the number of projects with at least one result. `unsupported` says how many of the unknown results the provider can't report.
 
 ## API
 

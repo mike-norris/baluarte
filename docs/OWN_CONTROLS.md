@@ -24,6 +24,16 @@ An organization keeps its own control catalogue in Baluarte: its own control IDs
 
 A control's status comes from the results of its rule types in the latest successful evaluation run, exactly as a framework control's does ([CONTROL_MAPPING.md](CONTROL_MAPPING.md#status)): `met` when every result passes or is excepted, `not_met` when one fails, `unknown`, `no_results`, `not_covered` without rules, and `manual`, `not_applicable` or `review_overdue` from its record. A failure outranks `manual`.
 
+## Compensating controls
+
+Where a provider plan can't report a setting, its rule's result is `unsupported`, which an auditor reads as "not tested". One of your own controls can be that rule's **compensating control** (M32.3, [ADR-0035](architecture/ADR-0035-free-plan-gaps.md)). An example is a manual release review standing in for branch protection a free plan can't report.
+
+- **Linking.** On a control's page, or a framework control's, a rule with unsupported results offers **Add compensating control**. Choose the control and say how it covers the rule (20 to 2,000 characters). Linking and ending need `policy:write`. A rule has at most one open link; the control's page lists every rule it compensates for, and **End link** ends one.
+- **Coverage.** While the control is `met` (or `manual`, met elsewhere), isn't retired, and has no overdue scheduled review ([CONTROL_REVIEWS.md](CONTROL_REVIEWS.md)), the rule's unsupported results count as **compensated**: toward met, like a pass. They're always counted apart, never as the provider enforcing the setting. Otherwise they stay unknown, and the rule says why the control doesn't cover it.
+- **No loops.** The compensating control's own status is judged without compensation, so two links can't prop each other up.
+- **Record.** Links can be ended but never changed or deleted (a database trigger). Both steps are audited as `compensating_control.linked` and `compensating_control.ended`.
+- **In audits.** The auditor report's Controls table adds a Compensated column, and evidence gaps judge controls the same way. An audit package adds `compensating_controls.csv` when a link was open during the period. Each row has the rule, the control, the justification, who linked and ended it, whether it covered the rule at the period's end and why not, and how many of the run's results it compensated.
+
 ## Versions and review
 
 Every change adds a version (`own_control_version`); nothing is overwritten, and a trigger keeps versions append-only. The version in force is the latest active one; the one before it becomes `superseded`.
@@ -70,6 +80,10 @@ Audited as `own_control.changed`, `own_control.approved` and `own_control.reject
 | `POST /api/v1/own-controls/import` | `policy:write` | `{controls: [...], justification, dry_run}`, each control as for adding one. Returns each row's `action` (`add`, `change`, `unchanged`), `changes_met`, `state` and `reasons`. All or nothing: any reason is 409 `import_refused` with every row in `detail.rows`. |
 | `POST /api/v1/own-controls/versions/{id}/approve` | `policy:write` | `{}` or `{"note": ...}`; someone other than the proposer. |
 | `POST /api/v1/own-controls/versions/{id}/reject` | `policy:write` | `{"note": ...}`, required. |
+| `POST /api/v1/own-controls/{id}/compensates` | `policy:write` | `{policy_name, rule_id, justification}`: makes the control the rule's compensating control. 201; 404 for an unknown control; 409 `refused` when the control is retired, the baseline or rule is unknown, or the rule already has an open link. |
+| `POST /api/v1/compensating-controls/{id}/end` | `policy:write` | Ends a link. 409 `refused` when it already ended. |
+
+A control's detail lists `compensates`, its links with open ones first. Counts carry `compensated` and `unsupported` (the unknown results the provider can't report), and each rule its `compensation`: the control's `key` and `name`, `covered`, and the `reason` when it doesn't cover the rule.
 
 A conflict is 409 with `{code, message, reasons: [{code, message}]}`: `key_taken`, `rule_type_unknown`, `framework_control_unknown`, `justification_required`, `evidence_ref_required`, `review_by_required`, `review_by_past`, `review_by_too_far`, `pending`, `unchanged`, `retired` or, in an import, `key_repeated`, or `not_proposed` when the version was already decided. Deciding your own version is 403 with code `own_change`.
 

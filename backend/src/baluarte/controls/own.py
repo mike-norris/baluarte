@@ -14,21 +14,30 @@ from dataclasses import dataclass, field, replace
 from datetime import date, datetime
 from typing import Any, Literal
 
-from sqlalchemy import ColumnElement, func, select
+from sqlalchemy import ColumnElement, func, or_, select
 from sqlalchemy.orm import Session
 
 from baluarte import audit
+from baluarte.controls import reviews
 from baluarte.controls.catalogue import control, known_rule_type
 from baluarte.controls.changes import review_by_conflicts
 from baluarte.controls.posture import (
+    Compensation,
     ControlStatus,
     Counts,
     RuleCounts,
+    RuleKey,
     _rule_counts,
     latest_run,
     status_of,
 )
-from baluarte.db.models import AppUser, EvaluationRun, OwnControl, OwnControlVersion
+from baluarte.db.models import (
+    AppUser,
+    CompensatingControl,
+    EvaluationRun,
+    OwnControl,
+    OwnControlVersion,
+)
 from baluarte.policy.changes import Actor, ChangeConflict, NotAllowed, review_required
 from baluarte.settings import own_decision_refused
 
@@ -479,15 +488,18 @@ def posture(
     where: Sequence[ColumnElement[bool]] = (),
     include_retired: bool = False,
     results_as_of: datetime | None = None,
+    compensate: bool = True,
 ) -> OwnPostures:
     """Each own control's status from the latest evaluation run (or ``run``), with the version
     and monitoring scope in force then. ``where`` narrows the projects (``GitLabProject``).
     ``results_as_of`` reads the run and monitoring scope at that time instead, keeping the
-    versions of ``as_of``."""
+    versions of ``as_of``. Without ``compensate``, unsupported results stay unknown even where a
+    compensating control covers them."""
     results_at = results_as_of or as_of
     if run is None:
         run = latest_run(db, instance_id, results_at)
-    by_type = _rule_counts(db, run, results_at, where)
+    found = compensations(db, instance_id, run, as_of) if compensate else None
+    by_type = _rule_counts(db, run, results_at, where, found)
     today: date = (
         as_of.date() if as_of is not None else db.execute(select(func.current_date())).scalar_one()
     )
@@ -510,3 +522,69 @@ def posture(
             )
         )
     return OwnPostures(evaluation_run_id=run.id if run else None, controls=out)
+
+
+def links_in_force(db: Session, as_of: datetime | None = None) -> list[CompensatingControl]:
+    """Compensating control links open now, or at ``as_of``."""
+    statement = select(CompensatingControl)
+    if as_of is None:
+        statement = statement.where(CompensatingControl.ended_at.is_(None))
+    else:
+        statement = statement.where(
+            CompensatingControl.created_at <= as_of,
+            or_(CompensatingControl.ended_at.is_(None), CompensatingControl.ended_at > as_of),
+        )
+    return list(db.scalars(statement.order_by(CompensatingControl.id)))
+
+
+UNCOVERED: dict[str, str] = {
+    "not_met": "it is not met",
+    "unknown": "its own results are unknown",
+    "no_results": "it has no results",
+    "not_covered": "no rule types or record decide it",
+    "not_applicable": "it is recorded as not applicable",
+    "review_overdue": "its record is past its review date",
+}
+
+
+def uncovered(db: Session, item: OwnPosture | None, today: date) -> str | None:
+    """Why an own control does not cover a rule it compensates for; None when it does."""
+    if item is None:
+        return "it was not in force"
+    if item.version.retired:
+        return "it is retired"
+    if item.status not in ("met", "manual"):
+        return UNCOVERED[item.status]
+    overdue = reviews.standing(db, item.control.id, today).overdue
+    if overdue:
+        return f"its review for the period ending {overdue[0].period.end.isoformat()} is overdue"
+    return None
+
+
+def compensations(
+    db: Session, instance_id: int | None, run: EvaluationRun | None, as_of: datetime | None = None
+) -> dict[RuleKey, Compensation]:
+    """Each rule's compensating control in force, and whether it covers the rule's unsupported
+    results. The control's own status is judged without compensation, so links cannot prop each
+    other up."""
+    links = links_in_force(db, as_of)
+    if not links:
+        return {}
+    found = posture(db, instance_id, as_of, run, include_retired=True, compensate=False)
+    by_id = {item.control.id: item for item in found.controls}
+    today: date = (
+        as_of.date() if as_of is not None else db.execute(select(func.current_date())).scalar_one()
+    )
+    out: dict[RuleKey, Compensation] = {}
+    for link in links:
+        item = by_id.get(link.own_control_id)
+        reason = uncovered(db, item, today)
+        out[(link.policy_name, link.rule_id)] = Compensation(
+            link_id=link.id,
+            own_control_id=link.own_control_id,
+            key=item.control.key if item else db.get_one(OwnControl, link.own_control_id).key,
+            name=item.version.name if item else "",
+            covered=reason is None,
+            reason=reason,
+        )
+    return out

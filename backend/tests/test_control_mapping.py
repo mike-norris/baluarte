@@ -204,7 +204,15 @@ def test_controls_show_the_default_mapping_and_status_from_the_latest_run(world:
         }
     ]
     assert access["status"] == "not_met"
-    assert access["counts"] == {"pass": 1, "fail": 1, "unknown": 0, "excepted": 0, "projects": 2}
+    assert access["counts"] == {
+        "pass": 1,
+        "fail": 1,
+        "unknown": 0,
+        "excepted": 0,
+        "compensated": 0,
+        "unsupported": 0,
+        "projects": 2,
+    }
     assert access["change"] is None
     # Only default-branch protection is mapped, and it could not be read.
     assert found["nist_800_53_moderate:CM-5"]["status"] == "unknown"
@@ -718,7 +726,16 @@ def test_a_control_with_its_rules_and_history(world: World) -> None:
             "policy": {"name": "default-gitlab-baseline", "version": 1},
             "rule_id": "project-visibility",
             "rule_type": VISIBILITY,
-            "counts": {"pass": 1, "fail": 1, "unknown": 0, "excepted": 0, "projects": 2},
+            "counts": {
+                "pass": 1,
+                "fail": 1,
+                "unknown": 0,
+                "excepted": 0,
+                "compensated": 0,
+                "unsupported": 0,
+                "projects": 2,
+            },
+            "compensation": None,
         }
     ]
     assert [(c["kind"], c["rule_type"]) for c in body["changes"]] == [("map", VISIBILITY)]

@@ -61,9 +61,26 @@ export interface ControlChangeRef {
 export interface ControlCounts {
   pass: number;
   fail: number;
+  /** Includes unsupported results no compensating control covers. */
   unknown: number;
   excepted: number;
+  /** Unsupported results a covering compensating control counts toward met. */
+  compensated?: number;
+  /** Of the unknown results, those the provider cannot report. */
+  unsupported?: number;
   projects: number;
+}
+
+/** The own control linked to a rule as its compensating control. */
+export interface Compensation {
+  link_id: number;
+  own_control_id: number;
+  key: string;
+  name: string;
+  /** Whether it counts the rule's unsupported results as compensated. */
+  covered: boolean;
+  /** Why it does not, when it does not. */
+  reason: string | null;
 }
 
 /** A built-in pair the organization removed, with the active change that removed it. */
@@ -125,6 +142,7 @@ export interface ControlRule {
   rule_id: string;
   rule_type: string;
   counts: ControlCounts;
+  compensation?: Compensation | null;
 }
 
 export interface ControlDetail extends Control, AsOfAnswer {

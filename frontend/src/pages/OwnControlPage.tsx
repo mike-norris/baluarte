@@ -14,6 +14,7 @@ import { useKeptLoad } from "../api/useLoad";
 import { useAuth } from "../auth/context";
 import { ErrorMessage } from "../components/ErrorMessage";
 import { changePerson, decidedBy, frameworkText, ruleTypeLabel } from "../controls/format";
+import { CompensateButton, CompensatesCard, CompensationNote } from "../controls/Compensation";
 import { ControlReviews } from "../controls/ControlReviews";
 import { OwnControlAssessments } from "../controls/OwnControlAssessments";
 import { OwnControlEvidence } from "../controls/OwnControlEvidence";
@@ -193,14 +194,20 @@ export function OwnControlPage() {
             <h2 className="card-title">Results of its rules</h2>
             <ul className="list-unstyled mb-0">
               {control.rules.map((rule) => (
-                <li key={`${rule.policy.name}:${rule.rule_id}`}>
+                <li key={`${rule.policy.name}:${rule.rule_id}`} className="mb-2">
                   {`${ruleTypeLabel(rule.rule_type)} in ${rule.policy.name}: ${String(rule.counts.pass)} pass, ${String(rule.counts.fail)} fail, ${String(rule.counts.unknown)} unknown`}
+                  {rule.counts.compensated
+                    ? `, ${String(rule.counts.compensated)} compensated`
+                    : ""}
+                  <CompensationNote rule={rule} />
+                  <CompensateButton rule={rule} onDone={reload} />
                 </li>
               ))}
             </ul>
           </div>
         </div>
       )}
+      <CompensatesCard links={control.compensates ?? []} onChange={reload} />
       <ControlReviews controlId={control.id} controlKey={control.key} />
       <OwnControlEvidence id={control.key} version={control.version} />
       <OwnControlAssessments id={control.key} retired={control.version.retired} />

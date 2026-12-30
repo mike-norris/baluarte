@@ -6,6 +6,7 @@ changed it, with the justification. Proposing, approving and rejecting a change 
 """
 
 from collections.abc import Iterable, Sequence
+from dataclasses import asdict
 from datetime import date, datetime
 from typing import Annotated, Literal
 
@@ -28,7 +29,14 @@ from baluarte.controls.changes import (
     NotAllowed,
     Proposal,
 )
-from baluarte.controls.posture import ControlPosture, ControlStatus, Counts, MappedRule, posture
+from baluarte.controls.posture import (
+    ControlPosture,
+    ControlStatus,
+    Counts,
+    MappedRule,
+    RuleCounts,
+    posture,
+)
 from baluarte.db.models import (
     MAX_EVIDENCE_REF,
     MAX_JUSTIFICATION,
@@ -90,11 +98,16 @@ class StatusChangeOut(BaseModel):
 
 
 class CountsOut(BaseModel):
-    # Results (one per project and rule) by outcome; unknown includes unsupported.
+    # Results (one per project and rule) by outcome; unknown includes unsupported results that no
+    # covering compensating control turns into compensated.
     pass_: int = Field(alias="pass")
     fail: int
     unknown: int
     excepted: int
+    compensated: int = 0
+    unsupported: int = Field(
+        0, description="Of the unknown results, those the provider cannot report"
+    )
     # Projects with at least one result.
     projects: int
 
@@ -128,11 +141,25 @@ class PolicyRef(BaseModel):
     version: int
 
 
+class CompensationOut(BaseModel):
+    link_id: int
+    own_control_id: int
+    key: str
+    name: str
+    covered: bool = Field(
+        description="Whether it turns the rule's unsupported results into compensated"
+    )
+    reason: str | None = Field(None, description="Why it does not cover them")
+
+
 class RuleOut(BaseModel):
     policy: PolicyRef
     rule_id: str
     rule_type: str
     counts: CountsOut
+    compensation: CompensationOut | None = Field(
+        None, description="The rule's compensating control, when it has one"
+    )
 
 
 class Person(BaseModel):
@@ -250,8 +277,21 @@ def counts_out(counts: Counts) -> CountsOut:
             "fail": counts.fail,
             "unknown": counts.unknown,
             "excepted": counts.excepted,
+            "compensated": counts.compensated,
+            "unsupported": counts.unsupported,
             "projects": len(counts.projects),
         }
+    )
+
+
+def rule_out(rule: RuleCounts) -> RuleOut:
+    found = rule.compensation
+    return RuleOut(
+        policy=PolicyRef(name=rule.policy, version=rule.version),
+        rule_id=rule.rule_id,
+        rule_type=rule.rule_type,
+        counts=counts_out(rule.counts),
+        compensation=CompensationOut(**asdict(found)) if found is not None else None,
     )
 
 
@@ -455,15 +495,7 @@ def read_control(
         **control_out(found).model_dump(by_alias=True),
         framework_version=in_force.version,
         description=own.description if own is not None else None,
-        rules=[
-            RuleOut(
-                policy=PolicyRef(name=rule.policy, version=rule.version),
-                rule_id=rule.rule_id,
-                rule_type=rule.rule_type,
-                counts=counts_out(rule.counts),
-            )
-            for rule in found.rules
-        ],
+        rules=[rule_out(rule) for rule in found.rules],
         changes=change_out(db, history, as_of),
         as_of=as_of,
         evaluation_run=_run(db, current.evaluation_run_id),

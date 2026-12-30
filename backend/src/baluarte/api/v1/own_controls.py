@@ -18,17 +18,17 @@ from baluarte.api.v1.controls import (
     AsOf,
     CountsOut,
     Person,
-    PolicyRef,
     RejectIn,
     RuleOut,
     _instance_id,
     _own_change,
     counts_out,
+    rule_out,
 )
 from baluarte.auth.dependencies import Principal, database, require
 from baluarte.auth.roles import Permission
 from baluarte.compliance.catalogue import FrameworkId
-from baluarte.controls import own
+from baluarte.controls import compensating, own
 from baluarte.controls.catalogue import control
 from baluarte.controls.own import Actor, ChangeConflict, Draft, NotAllowed, OwnConflict
 from baluarte.controls.posture import ControlStatus
@@ -40,6 +40,7 @@ from baluarte.db.models import (
     MAX_OWN_CONTROL_NAME,
     MAX_OWN_CONTROL_OWNER,
     MIN_JUSTIFICATION,
+    CompensatingControl,
     OwnControlVersion,
 )
 from baluarte.policy.changes import review_required
@@ -206,9 +207,32 @@ class OwnControlsPage(BaseModel):
     controls: list[OwnControlOut]
 
 
+class CompensatesIn(BaseModel):
+    policy_name: Annotated[str, Field(min_length=1, max_length=200)]
+    rule_id: Annotated[str, Field(min_length=1, max_length=200)]
+    justification: Annotated[
+        str, Field(min_length=MIN_JUSTIFICATION, max_length=MAX_JUSTIFICATION)
+    ] = Field(description="How the control covers what the provider cannot report")
+
+
+class CompensatesOut(BaseModel):
+    id: int
+    policy_name: str
+    rule_id: str
+    own_control_id: int
+    justification: str
+    created_by: Person
+    created_at: datetime
+    ended_by: Person | None
+    ended_at: datetime | None
+
+
 class OwnControlDetail(OwnControlOut):
     rules: list[RuleOut]
     versions: list[VersionOut] = Field(description="Every version, newest first")
+    compensates: list[CompensatesOut] = Field(
+        description="Baseline rules the control compensates for, open links first"
+    )
 
 
 def _framework_refs(pairs: list[list[str]]) -> list[FrameworkControlRef]:
@@ -368,17 +392,100 @@ def get_own_control(
     )
     return OwnControlDetail(
         **out.model_dump(),
-        rules=[
-            RuleOut(
-                policy=PolicyRef(name=r.policy, version=r.version),
-                rule_id=r.rule_id,
-                rule_type=r.rule_type,
-                counts=counts_out(r.counts),
-            )
-            for r in item.rules
-        ],
+        rules=[rule_out(r) for r in item.rules],
         versions=version_outs(db, history),
+        compensates=compensates_outs(db, compensating.for_control(db, control_id)),
     )
+
+
+def compensates_outs(db: Session, rows: list[CompensatingControl]) -> list[CompensatesOut]:
+    names = display_names(
+        db, [r.created_by_user_id for r in rows] + [r.ended_by_user_id for r in rows]
+    )
+
+    def person(actor: str, user_id: int | None) -> Person:
+        return Person(actor=actor, user_id=user_id, display_name=names.get(user_id or 0))
+
+    return [
+        CompensatesOut(
+            id=r.id,
+            policy_name=r.policy_name,
+            rule_id=r.rule_id,
+            own_control_id=r.own_control_id,
+            justification=r.justification,
+            created_by=person(r.created_by, r.created_by_user_id),
+            created_at=r.created_at,
+            ended_by=person(r.ended_by, r.ended_by_user_id) if r.ended_by is not None else None,
+            ended_at=r.ended_at,
+        )
+        for r in rows
+    ]
+
+
+def _refused(error: compensating.Refused) -> HTTPException:
+    return HTTPException(
+        status.HTTP_409_CONFLICT, detail={"code": "refused", "message": str(error)}
+    )
+
+
+@router.post(
+    "/own-controls/{control_id}/compensates",
+    response_model=CompensatesOut,
+    status_code=status.HTTP_201_CREATED,
+    summary="Make the control a baseline rule's compensating control",
+    description="While the control is met (or recorded as met elsewhere), is not retired and has "
+    "no overdue review, the rule's `unsupported` results count as compensated instead of "
+    "unknown. One open link per rule. Requires the `X-CSRF-Token` header. Audited as "
+    "`compensating_control.linked`.",
+    responses={
+        404: {"description": "No such control"},
+        409: {"description": "The control is retired, the rule is unknown or already linked"},
+    },
+)
+def link_compensating_control(
+    control_id: Annotated[int, Path(gt=0)],
+    body: CompensatesIn,
+    principal: Annotated[Principal, Depends(require(Permission.POLICY_WRITE))],
+    db: Annotated[Session, Depends(database)],
+) -> CompensatesOut:
+    try:
+        row = compensating.link(
+            db, control_id, body.policy_name, body.rule_id, body.justification, _actor(principal)
+        )
+    except LookupError:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "No such control") from None
+    except compensating.Refused as error:
+        raise _refused(error) from None
+    db.commit()
+    [out] = compensates_outs(db, [row])
+    return out
+
+
+@router.post(
+    "/compensating-controls/{link_id}/end",
+    response_model=CompensatesOut,
+    summary="End a compensating control link",
+    description="The rule's `unsupported` results are unknown again. Requires the "
+    "`X-CSRF-Token` header. Audited as `compensating_control.ended`.",
+    responses={
+        404: {"description": "No such link"},
+        409: {"description": "The link has already ended"},
+    },
+)
+def end_compensating_control(
+    link_id: Annotated[int, Path(gt=0)],
+    principal: Annotated[Principal, Depends(require(Permission.POLICY_WRITE))],
+    db: Annotated[Session, Depends(database)],
+) -> CompensatesOut:
+    try:
+        row = compensating.end(db, link_id, _actor(principal))
+    except LookupError:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "No such link") from None
+    except compensating.Refused as error:
+        raise _refused(error) from None
+    db.commit()
+    [out] = compensates_outs(db, [row])
+    return out
 
 
 @router.post(

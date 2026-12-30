@@ -82,6 +82,8 @@ def test_an_own_control_is_met_by_its_rule_types_not_its_framework_controls(
         "fail": 1,
         "unknown": 0,
         "excepted": 0,
+        "compensated": 0,
+        "unsupported": 0,
         "projects": 2,
     }
     assert actions(world.engine) == ["own_control.changed", "own_control.changed"]
