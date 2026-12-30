@@ -205,7 +205,7 @@ As built (M15.5b):
 
 ## Exports and acceptance (M15.6)
 
-- The evidence package (format `baluarte.evidence-package/v3`) and the register export add `framework_versions.csv`, `assessments.csv`, `assessment_evidence.csv`, `evidence_items.csv` and the accepted files under `evidence/files/<sha256>`; restricted items are included only for those who may read them, and their absence is listed.
+- The evidence package (format `baluarte.evidence-package/v3` and later) and the register export add `framework_versions.csv`, `assessments.csv`, `assessment_evidence.csv`, `evidence_items.csv` and the accepted files under `evidence/files/<sha256>`; restricted items are included only for those who may read them, and their absence is listed.
 - `baluarte-verify-export` checks each file against its SHA-256, each citation against an included item or collected record, and that no assessment was reviewed by its assessor outside development mode.
 - **Acceptance:** a control assessed by a person, citing an uploaded file and collected evidence, approved by a reviewer, exported and verified offline, with a stale item and a missing control reported as gaps.
 

@@ -9,16 +9,17 @@ from datetime import datetime
 from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Path, Query, status
-from pydantic import AwareDatetime, BaseModel
+from pydantic import AwareDatetime, BaseModel, StringConstraints
 from sqlalchemy import Select, not_, select, tuple_
 from sqlalchemy.orm import Session
 
+from baluarte import audit
 from baluarte.api.v1.evaluations import ProjectRef
 from baluarte.auth.dependencies import Principal, database, require
 from baluarte.auth.roles import Permission
-from baluarte.changes import assess
+from baluarte.changes import assess, post_merge
 from baluarte.changes.records import history, outcome_at, versions_at
-from baluarte.db.models import ChangeRecord, GitLabProject, Observation
+from baluarte.db.models import AppUser, ChangeRecord, GitLabProject, Observation, PostMergeReview
 from baluarte.evidence.as_of import RunRef, run_at, run_ref
 from baluarte.evidence.observations import verify
 from baluarte.scope.exclusions import coverage
@@ -125,6 +126,21 @@ class ChangeOut(BaseModel):
     complete: bool
 
 
+class PostMergeReviewOut(BaseModel):
+    id: int
+    reviewer: str
+    # The reviewer's display name now, or None when unknown.
+    reviewer_name: str | None = None
+    reviewer_usernames: list[str]
+    note: str
+    reviewed_at: datetime
+    digest_valid: bool
+
+
+class PostMergeReviewIn(BaseModel):
+    note: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=2000)]
+
+
 class ChangeVersion(BaseModel):
     observation_id: int
     collected_at: datetime
@@ -135,6 +151,7 @@ class ChangeVersion(BaseModel):
 
 
 class ChangeDetail(ChangeOut):
+    post_merge_review: PostMergeReviewOut | None = None
     # Every observation of the change (by ``as_of``), newest first.
     versions: list[ChangeVersion]
     as_of: datetime | None = None
@@ -443,8 +460,12 @@ def read_change(
     versions = [
         o for o in history(db, row[0], row[1].gitlab_id) if as_of is None or o.collected_at <= as_of
     ]
+    review = post_merge.reviews_for(db, [change_id]).get(change_id)
+    if review is not None and as_of is not None and review.reviewed_at > as_of:
+        review = None
     return ChangeDetail(
         **dict(out),
+        post_merge_review=_review_out(db, review) if review is not None else None,
         versions=[
             ChangeVersion(
                 observation_id=o.id,
@@ -459,3 +480,68 @@ def read_change(
         as_of=as_of,
         evaluation_run=run_ref(run_at(db, instance_id, as_of)),
     )
+
+
+def _review_out(db: Session, review: PostMergeReview) -> PostMergeReviewOut:
+    user = db.get(AppUser, review.reviewer_user_id)
+    return PostMergeReviewOut(
+        id=review.id,
+        reviewer=review.reviewer,
+        reviewer_name=user.display_name if user is not None else None,
+        reviewer_usernames=list(review.reviewer_usernames),
+        note=review.note,
+        reviewed_at=review.reviewed_at,
+        digest_valid=post_merge.verified(review),
+    )
+
+
+@router.post(
+    "/changes/{change_id}/post-merge-review",
+    response_model=PostMergeReviewOut,
+    status_code=status.HTTP_201_CREATED,
+    summary="Record a review of a change after it merged",
+    description="A compensating control where approval before merge cannot be required (M32.3). "
+    "The reviewer must not be the change's author or the person who merged it, judged by the "
+    "provider usernames linked to the reviewer's person on the change's connection. One review per "
+    "change; it is never changed or deleted. A baseline whose review rule sets "
+    "`post_merge_review_days` counts it as 'reviewed after merge' when it came in time.",
+    responses={
+        404: {"description": "No such change"},
+        409: {
+            "description": "Already reviewed, not a merged change or direct push, or the "
+            "reviewer authored or merged it"
+        },
+    },
+)
+def review_change(
+    change_id: Annotated[int, Path(gt=0)],
+    body: PostMergeReviewIn,
+    principal: Annotated[Principal, Depends(require(Permission.CHANGES_REVIEW))],
+    db: Annotated[Session, Depends(database)],
+) -> PostMergeReviewOut:
+    instance_id = _instance_id(db)
+    row = db.execute(_changes(db, instance_id).where(ChangeRecord.id == change_id)).first()
+    if row is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "No such change")
+    change = row[0]
+    try:
+        review = post_merge.record(
+            db, change, user_id=principal.user_id, reviewer=principal.actor, note=body.note
+        )
+    except post_merge.ReviewRefused as exc:
+        raise HTTPException(status.HTTP_409_CONFLICT, str(exc)) from exc
+    audit.record(
+        db,
+        actor=principal.actor,
+        action="change.post_merge_reviewed",
+        resource_type="change",
+        resource_id=str(change.id),
+        details={
+            "project_gitlab_id": row[1].gitlab_id,
+            "review_id": review.id,
+            "reviewer_usernames": review.reviewer_usernames,
+            "digest": review.digest,
+        },
+    )
+    db.commit()
+    return _review_out(db, review)

@@ -94,6 +94,8 @@ class ChangeEntry:
     observation_id: int
     payload_digest: str | None
     payload: dict[str, Any] | None
+    # Its verified post-merge review (``baluarte.changes.post_merge.as_fact``), if any.
+    review: dict[str, Any] | None = None
 
 
 @dataclass(frozen=True)

@@ -117,6 +117,7 @@ TABLES = {
     "policy_assignment",
     "policy_change",
     "policy_exception",
+    "post_merge_review",
     "product",
     "project_phase",
     "provider_membership",

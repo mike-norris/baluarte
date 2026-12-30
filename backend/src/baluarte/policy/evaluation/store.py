@@ -22,6 +22,7 @@ from sqlalchemy import ColumnElement, func, select
 from sqlalchemy.orm import Session
 
 from baluarte.audit import details_digest
+from baluarte.changes import post_merge
 from baluarte.db.models import (
     ChangeRecord,
     Evaluation,
@@ -302,10 +303,14 @@ def backed_by_changes(
         .order_by(ChangeRecord.changed_at, ChangeRecord.id)
     ).all()
     observations = {row[3].id: row[3] for row in rows}
-    entries = [
-        ChangeEntry(change_id, kind, changed_at, o.id, o.payload_digest, o.payload)
-        for change_id, kind, changed_at, o in rows
-    ]
+    entries = post_merge.with_reviews(
+        db,
+        [
+            ChangeEntry(change_id, kind, changed_at, o.id, o.payload_digest, o.payload)
+            for change_id, kind, changed_at, o in rows
+        ],
+        end,
+    )
     used = change_rules.evidence_entries(result.rule_type, read.payload, entries, (start, end))
     path = result.target.path
     altered = [

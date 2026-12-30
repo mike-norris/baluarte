@@ -157,6 +157,60 @@ describe("changes page", () => {
     expect(rows[2]).toHaveTextContent("Verified");
   });
 
+  it("records a review after merge for a failed change, then shows it", async () => {
+    const user = userEvent.setup();
+    const reviewer = { ...analyst, permissions: [...analyst.permissions, "changes:review"] };
+    const reviewed = {
+      id: 3,
+      reviewer: "user:1",
+      reviewer_name: "Ada Lovelace",
+      reviewer_usernames: ["ada"],
+      note: "Read the diff; fine.",
+      reviewed_at: "2026-10-22T09:00:00Z",
+      digest_valid: true,
+    };
+    let recorded = false;
+    const calls = mockApi({
+      ...inventorySearch([], ["acme/api"], 105),
+      "GET /api/v1/auth/me": () => json(reviewer),
+      "GET /api/v1/gitlab/freshness": () => json(freshness()),
+      [EVALUATION_FRESHNESS]: () => json(evaluationFreshness()),
+      "GET /api/v1/changes/1": () =>
+        json(
+          changeDetail(1, [version(901)], {
+            outcome: "fail",
+            post_merge_review: recorded ? reviewed : null,
+          }),
+        ),
+      "POST /api/v1/changes/1/post-merge-review": () => {
+        recorded = true;
+        return json(reviewed, 201);
+      },
+    });
+    renderAt("/merged-changes/1");
+
+    const card = await screen.findByRole("region", { name: "Review after merge" });
+    await user.type(within(card).getByLabelText("What you reviewed"), "Read the diff; fine.");
+    await user.click(within(card).getByRole("button", { name: "Record review" }));
+
+    expect(await screen.findByText("Linked as ada, not the author or merger")).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Review after merge" })).toHaveTextContent(
+      "by Ada Lovelace",
+    );
+    const post = calls.find((call) => call.init?.method === "POST");
+    expect(post?.init?.body).toBe(JSON.stringify({ note: "Read the diff; fine." }));
+  });
+
+  it("offers no review after merge without the permission or for a passed change", async () => {
+    api({
+      "GET /api/v1/changes/1": () => json(changeDetail(1, [version(901)], { outcome: "fail" })),
+    });
+    renderAt("/merged-changes/1");
+
+    expect(await screen.findByRole("region", { name: "Evidence" })).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Review after merge" })).not.toBeInTheDocument();
+  });
+
   it("says when a change does not exist", async () => {
     api({ "GET /api/v1/changes/9": () => json({ detail: "Not found" }, 404) });
     renderAt("/merged-changes/9");

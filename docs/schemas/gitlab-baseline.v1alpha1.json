@@ -319,6 +319,21 @@
           "description": "Do not count an approval given before the change's last push, where the provider records it (GitHub and Bitbucket).",
           "title": "Forbid Stale Approval",
           "type": "boolean"
+        },
+        "post_merge_review_days": {
+          "anyOf": [
+            {
+              "maximum": 90,
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "When set, a change that merged without the review this rule requires is 'reviewed after merge', not a failure, if someone other than its author or merger records a review of it in Baluarte within this many days of the merge. Until then, and after a late review, it fails.",
+          "title": "Post Merge Review Days"
         }
       },
       "required": [

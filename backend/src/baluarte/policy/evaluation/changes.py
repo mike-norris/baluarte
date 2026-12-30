@@ -58,6 +58,7 @@ def _expected_reviewed(rule: Rule) -> dict[str, Any]:
         "forbid_self_approval": found.forbid_self_approval,
         "allow_direct_push": found.allow_direct_push,
         "forbid_stale_approval": found.forbid_stale_approval,
+        "post_merge_review_days": found.post_merge_review_days,
     }
 
 
@@ -182,12 +183,24 @@ def summarise(
     failing_reasons: list[str] = []
     unknown_reasons: list[str] = []
     total = 0
+    post_merge_days = expected.get("post_merge_review_days")
+    after_merge: list[dict[str, Any]] = []
+    review_due: Any = None
     for entry in entries:
         if entry.kind not in kinds or not (start <= entry.changed_at <= end):
             continue
         total += 1
         payload = entry.payload or {}
         verdict, reason = judge(payload, shas)
+        if verdict == "fail" and post_merge_days is not None:
+            due = entry.changed_at + timedelta(days=post_merge_days)
+            still_failing = _post_merge(entry.review, reason, due, end)
+            if still_failing is None:
+                after_merge.append({"id": entry.change_id, "review": entry.review})
+                continue
+            reason = still_failing
+            if due >= end:
+                review_due = min(review_due or due, due)
         counts[verdict] += 1
         if verdict == "fail":
             if len(failing) < MAX_LISTED:
@@ -203,7 +216,7 @@ def summarise(
                 failing_reasons.append(reason)
         elif verdict == "unknown" and len(unknown_reasons) < MAX_LISTED:
             unknown_reasons.append(reason)
-    return {
+    summary = {
         "window_days": expected["window_days"],
         "from": iso(start),
         "to": iso(end),
@@ -218,6 +231,29 @@ def summarise(
         # without reading every change.
         "reasons": (failing_reasons or unknown_reasons)[:5],
     }
+    if post_merge_days is not None:
+        # Kept out of baselines without the option, so their values are as before.
+        summary["reviewed_after_merge"] = len(after_merge)
+        summary["post_merge_reviews"] = after_merge[:MAX_LISTED]
+        summary["review_due"] = iso(review_due) if review_due is not None else None
+    return summary
+
+
+def _post_merge(review: dict[str, Any] | None, reason: str, due: Any, end: Any) -> str | None:
+    """None when an independent review was recorded after merge by ``due``; else why the change
+    still fails."""
+    deadline = due.date().isoformat()
+    if review is not None:
+        reviewed_at = parse_time(review.get("reviewed_at"))
+        if reviewed_at is not None and reviewed_at <= due:
+            return None
+        return (
+            f"{reason}; its post-merge review on {str(review.get('reviewed_at'))[:10]} came after "
+            f"the {deadline} deadline"
+        )
+    if due >= end:
+        return f"{reason}; a post-merge review is due by {deadline}"
+    return f"{reason}; no post-merge review by the {deadline} deadline"
 
 
 def evidence_entries(
@@ -315,6 +351,12 @@ def _decide(what: str) -> Callable[[Rule, Any], tuple[bool, str]]:
             )
         if not observed["changes"]:
             return True, f"No {what} in the last {days} days."
+        after = observed.get("reviewed_after_merge")
+        if after:
+            return True, (
+                f"All {observed['changes']} {what} in the last {days} days meet the policy; "
+                f"{after} of them reviewed after merge."
+            )
         return True, f"All {observed['changes']} {what} in the last {days} days meet the policy."
 
     return judge

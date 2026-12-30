@@ -13,6 +13,7 @@ from typing import Literal, get_args
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from baluarte.changes import post_merge
 from baluarte.db.models import (
     ChangeRecord,
     GitLabGroup,
@@ -269,7 +270,7 @@ def change_history(db: Session, project: GitLabProject, as_of: datetime) -> Chan
     ).all()
     return ChangeHistory(
         read=project_observation(db, project, CHANGE_READ_SOURCE),
-        entries=tuple(ChangeEntry(*row) for row in rows),
+        entries=post_merge.with_reviews(db, [ChangeEntry(*row) for row in rows], as_of),
         loaded_from=loaded_from,
         as_of=as_of,
     )

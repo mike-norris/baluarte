@@ -238,6 +238,19 @@ class ChangeReviewedRule(_Rule):
             )
         ),
     ] = False
+    post_merge_review_days: Annotated[
+        int | None,
+        Field(
+            ge=1,
+            le=90,
+            description=(
+                "When set, a change that merged without the review this rule requires is "
+                "'reviewed after merge', not a failure, if someone other than its author or merger "
+                "records a review of it in Baluarte within this many days of the merge. Until "
+                "then, and after a late review, it fails."
+            ),
+        ),
+    ] = None
 
 
 class ChangePipelinePassedRule(_Rule):

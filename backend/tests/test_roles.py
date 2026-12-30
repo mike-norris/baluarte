@@ -40,6 +40,7 @@ def test_every_role_has_permissions() -> None:
                 Permission.EVIDENCE_PACKAGE,
                 Permission.EVIDENCE_MANAGE,
                 Permission.ASSESSMENTS_WRITE,
+                Permission.CHANGES_REVIEW,
             },
             {
                 Permission.SETTINGS_MANAGE,
@@ -73,6 +74,7 @@ def test_every_role_has_permissions() -> None:
                 Permission.REMEDIATION_APPROVE,
                 Permission.CHANGES_PLAN,
                 Permission.CHANGES_APPROVE,
+                Permission.CHANGES_REVIEW,
             },
         ),
     ],

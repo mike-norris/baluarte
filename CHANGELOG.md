@@ -9,6 +9,13 @@ the API or the database schema; the release notes say how to upgrade.
 
 ### Added
 
+- **Review after merge (M32.3, #393).** A compensating control where the plan can't require approval before a merge (Bitbucket Free, GitHub Free private repositories).
+  - **The option:** the change review rule takes `post_merge_review_days` (1-90, off by default).
+  - **Recording:** someone with the new `changes:review` permission (admins, analysts and managers, never auditors) records a review of a failed change on its page. They can't be its author or merger, judged by the provider usernames linked to their person.
+  - **Outcome:** a review within the deadline makes the change **reviewed after merge**, counted apart from changes reviewed before merge. Until then the change fails with its deadline. A late review stays a failure.
+  - **Evidence:** reviews are append-only, digested and audited, and a tampered review never counts.
+  - **Audit packages** (format `baluarte.evidence-package/v4`) list every post-merge review in `post_merge_reviews.csv`, and `baluarte-verify-export` recomputes each digest.
+
 - Stale approvals (M32.2, ADR-0035): `gitlab.change.reviewed` gains `forbid_stale_approval`. When
   it is on, an approval given before the change's last push does not count, as GitHub and
   Bitbucket record it: on GitHub, a review given on an earlier commit; on Bitbucket, an approval

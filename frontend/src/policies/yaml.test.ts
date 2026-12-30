@@ -4,6 +4,7 @@ import {
   emptyBaseline,
   formProblems,
   fromDocument,
+  offReviewedRule,
   readableRules,
   recommendedBaseline,
   ruleKeys,
@@ -436,5 +437,28 @@ describe("the GitHub security features rule", () => {
     );
     form.githubFeatures.features = [];
     expect(formProblems(form)).toEqual(["GitHub security features: choose at least one feature."]);
+  });
+});
+
+describe("post-merge review on the change review rule", () => {
+  it("is off by default and in the recommended baseline", () => {
+    expect(offReviewedRule().postMergeReviewDays).toBeNull();
+    expect(recommendedBaseline().reviewed.postMergeReviewDays).toBeNull();
+    expect(toYaml(recommendedBaseline())).not.toContain("post_merge_review_days");
+  });
+
+  it("round-trips, is checked and reads in the rule's detail", () => {
+    const form = basicBaseline();
+    form.reviewed = { ...offReviewedRule(), enabled: true, postMergeReviewDays: 7 };
+    const document = toDocument(form);
+    expect(fromDocument(document)).toEqual(form);
+    expect(toYaml(form)).toContain("post_merge_review_days: 7");
+    const rule = readableRules(document).find((item) => item.id === "changes-reviewed");
+    expect(rule?.detail).toContain("reviewed after merge");
+    expect(rule?.detail).toContain("within 7 days");
+    form.reviewed.postMergeReviewDays = 91;
+    expect(formProblems(form)).toEqual([
+      "Post-merge review: enter a whole number from 1 to 90, or leave it empty.",
+    ]);
   });
 });

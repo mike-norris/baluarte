@@ -111,7 +111,7 @@ A failure outranks unknown, and unknown outranks pass. `reasons` explains the de
 
 | Rule type | Passes when |
 |---|---|
-| `gitlab.change.reviewed` | Every merge request and direct push in the window passes review. Options: `window_days` (1-365, default 90), `min_approvals` (1-20, default 1), `forbid_self_approval` (default true), `allow_direct_push` (default false), `forbid_stale_approval` (default false: on, an approval in `stale_by` does not count; on in the recommended baseline, M32.2). |
+| `gitlab.change.reviewed` | Every merge request and direct push in the window passes review. Options: `window_days` (1-365, default 90), `min_approvals` (1-20, default 1), `forbid_self_approval` (default true), `allow_direct_push` (default false), `forbid_stale_approval` (default false: on, an approval in `stale_by` does not count; on in the recommended baseline, M32.2), `post_merge_review_days` (1-90, default none: see [Review after merge](#review-after-merge)). |
 | `gitlab.change.pipeline_passed` | Every merge request and direct push in the window passes the pipeline check. Options: `window_days`, `require_tests` (default false). |
 | `gitlab.change.deployed_after_review` | Every production deployment in the window deployed a reviewed change. Options: `window_days`; `forbid_author_deploy` (default `false`; on in the recommended baseline): fail a deployment started by the shipped change's author or by its only approver. Who started it is the deployment's recorded deployer (GitLab's deployment user, GitHub's deployment creator, Bitbucket's deployer), or, when that is a bot such as GitHub Actions, the workflow run's trigger (`triggering_actor`, else `actor`). When only a bot account (`…[bot]`) is recorded, the deployment was automatic and is judged on the review alone; when nobody is recorded, or the change's author is not known, the result is `unknown`. |
 | `gitlab.change.privileged_active` | Every member with Maintainer or Owner access (admin or maintain on GitHub, admin on Bitbucket) authored, merged, approved or deployed a recorded change in the window. Option: `window_days` (1-365, default 90). A member with no activity in the window fails, with the date of their last recorded activity, or, when there is none, the start of Baluarte's change history. Activity before the history is not known, so a window that starts before it is `unknown`. The value names the members observation it judged (`members_observation_id`), and the result rests on it and every change it read. |
@@ -124,6 +124,26 @@ The window is the `window_days` up to the evaluation. The rules are judged per p
 - **Pass:** every change in the window passes. No changes in the window passes, with a count of 0.
 
 The `observed` value is `{window_days, from, to, changes, passed, failed, unknown, failing: [{id, kind, iid, sha, title}], failing_total, gaps, reasons}`, with at most 50 failing changes listed.
+
+### Review after merge
+
+Free plans can't require approval before a merge: Bitbucket Free and GitHub Free private repositories. Review after merge is a compensating control for them (M32.3, [ADR-0035](architecture/ADR-0035-free-plan-gaps.md)).
+
+- **Recording a review:** someone with `changes:review` reviews a merged change that failed, from the change's page or with `POST /changes/{id}/post-merge-review`. They record who, when and a note.
+- **Independence:** the reviewer must not be the change's author or the person who merged it. This is judged by the provider usernames an administrator linked to the reviewer's person on the change's connection ([TIME_CAPTURE.md](TIME_CAPTURE.md)). The review keeps those usernames.
+- **Committers aren't checked:** provider APIs name committers by name and email, not by username, so committers other than the author can't be compared.
+- **Unknown author:** a change whose author isn't recorded can't be reviewed. On GitLab this includes direct pushes.
+- **One review per change:** a review is never changed or deleted (a trigger), and it's audited (`change.post_merge_reviewed`).
+
+**How the rule counts reviews.** With `post_merge_review_days` set, `gitlab.change.reviewed` judges a change that fails review together with its review:
+
+- **Reviewed after merge:** a review recorded within that many days of the merge. The change is counted apart from those reviewed before merge, and the result passes if nothing else fails.
+- **Fail, review due:** no review yet and the deadline hasn't passed. The reason gives the date, and `review_due` holds the earliest deadline.
+- **Fail:** the deadline passed with no review, or the review came late. An overdue review stays a failure.
+
+The value adds `reviewed_after_merge` (a count), `post_merge_reviews` (`[{id, review: {id, reviewer, reviewed_at, digest}}]`) and `review_due`. A baseline without the option keeps its value as before.
+
+**Verifying reviews.** Each review is digested: the SHA-256 of the canonical JSON `{change_record_id, reviewer_user_id, reviewer_usernames, note, reviewed_at}`. A review that no longer matches its digest never counts, and the change page says so. Audit packages list every post-merge review of the period in `post_merge_reviews.csv`, apart from the change sample. [Evidence package](#evidence-package) describes the file.
 
 ### Evidence
 
@@ -221,7 +241,13 @@ All under `/api/v1`, with `findings:read` (every role).
 }
 ```
 
-`digest_valid` recomputes the payload's SHA-256 now.
+`digest_valid` recomputes the payload's SHA-256 now. A change reviewed after merge adds `post_merge_review`: `{id, reviewer, reviewer_name, reviewer_usernames, note, reviewed_at, digest_valid}`, or `null`.
+
+`POST /changes/{id}/post-merge-review` with `{"note": "..."}` (1-2000 characters) records a review after merge and needs `changes:review` ([Review after merge](#review-after-merge)). It returns 201 with the review. It returns 409 when:
+- the change is already reviewed;
+- it's a deployment;
+- its author isn't recorded;
+- the reviewer authored or merged it.
 
 ## Reading as of a moment
 
@@ -271,6 +297,7 @@ Inventory fields (paths, states) and a finding's severity are today's: the inven
 | `findings.csv` | Findings in their state at `to`. |
 | `changes.csv` | Every change that landed in the period on a monitored project, with its outcome and `sampled`. |
 | `change_sample.csv` | The sampled merge requests and direct pushes, in ID order. |
+| `post_merge_reviews.csv` | Every review after merge of a change of the period, its own sample apart from changes reviewed before merge. Each row has the change, its author and merger, and the reviewer (`user:<id>` and `reviewer_user_id`). It also has the provider usernames checked, the days from merge to review, the note, the `digest` and `digest_valid`. `baluarte-verify-export` recomputes each digest. Format v4. |
 | `change_evidence.jsonl` | Every version of each sampled change, oldest first, with `digest_valid`. |
 | `change_sets.csv`, `change_set_items.csv` | Template change sets active in the period that touch a project in scope, with who requested, approved and ran each, why, and the controls they support; and each change or skip with its result ([CONFIGURATION_TEMPLATES.md](CONFIGURATION_TEMPLATES.md#records)). Format v2; from v3 also every change set an included assessment cites. |
 | `framework_versions.csv`, `assessments.csv`, `assessment_evidence.csv`, `evidence_items.csv`, `evidence/files/<sha256>` | Approved control assessments for the period, their citations, accepted evidence items and their files, restricted items only for those who may read them ([EVIDENCE_MANAGEMENT.md](EVIDENCE_MANAGEMENT.md#exports-and-acceptance-m156)). Format v3. |
@@ -284,7 +311,7 @@ The manifest's `evidence_package`:
 
 ```json
 {
-  "format": "baluarte.evidence-package/v3",
+  "format": "baluarte.evidence-package/v4",
   "period": {"from": "2026-07-01T00:00:00Z", "to": "2026-10-01T00:00:00Z"},
   "evaluation_run": {"id": 61, "finished_at": "2026-09-30T22:04:11Z"},
   "scope": {"from": "...", "to": "...", "framework": "soc2", "control_id": "CC8.1", "groups": ["acme/payments"]},

@@ -18,6 +18,7 @@ from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, model_validato
 from sqlalchemy import ColumnElement, Engine, func, or_, select
 from sqlalchemy.orm import aliased
 
+from baluarte.changes import post_merge
 from baluarte.changes.records import history
 from baluarte.compliance.catalogue import FrameworkId
 from baluarte.controls.posture import effective as effective_mapping
@@ -31,6 +32,7 @@ from baluarte.db.models import (
     GitLabGroup,
     GitLabProject,
     Observation,
+    PostMergeReview,
     ScopeExclusion,
     TemplateChangeSet,
 )
@@ -56,7 +58,7 @@ from baluarte.templates import records
 
 # v3: adds framework versions, assessments, their citations, evidence items and their files,
 # and evidence gaps.
-FORMAT = "baluarte.evidence-package/v3"
+FORMAT = "baluarte.evidence-package/v4"
 MAX_SAMPLE = 500
 MAX_GROUPS = 50
 # Projects whose change history starts after the period does, listed by path; beyond, a count.
@@ -129,6 +131,26 @@ PACKAGE_COLUMNS: dict[str, tuple[str, ...]] = {
         "rollback_status",
         "rolled_back_at",
     ),
+    "post_merge_reviews": (
+        "id",
+        "change_id",
+        "kind",
+        "project_gitlab_id",
+        "project_path",
+        "iid",
+        "sha",
+        "author",
+        "merged_by",
+        "changed_at",
+        "reviewer",
+        "reviewer_user_id",
+        "reviewer_usernames",
+        "reviewed_at",
+        "days_after_merge",
+        "note",
+        "digest",
+        "digest_valid",
+    ),
     "change_sample": (
         "position",
         "change_id",
@@ -180,6 +202,11 @@ changes.csv            Every change that landed in the period: merged merge requ
                        pushes and production deployments, with their outcome under the
                        default checks (pass, fail or unknown) and sampled true when drawn.
 change_sample.csv      The sampled merge requests and direct pushes, in ID order.
+post_merge_reviews.csv Every review recorded in Baluarte for a change of the period after it
+                       merged without the review its baseline requires, its own sample apart
+                       from changes reviewed before merge: the reviewer, the provider usernames
+                       checked against the change's author and merger, the days from merge to
+                       review, the note, and whether the review still matches its digest.
 change_evidence.jsonl  Every observation recorded for each sampled change, oldest first: what
                        GitLab returned about its approvals, pipeline, tests and deployments.
 observations.jsonl     The evidence the exported evaluations and findings reference.
@@ -804,6 +831,50 @@ class EvidencePackage(EvidenceExport):
                 }
             )
 
+    def post_merge_reviews(self) -> Iterator[dict[str, Any]]:
+        statement = (
+            select(
+                PostMergeReview,
+                ChangeRecord,
+                GitLabProject.gitlab_id,
+                GitLabProject.path_with_namespace,
+                Observation.payload,
+                PostMergeReview.id,
+            )
+            .join(ChangeRecord, ChangeRecord.id == PostMergeReview.change_record_id)
+            .join(GitLabProject, GitLabProject.id == ChangeRecord.project_id)
+            .join(Observation, Observation.id == ChangeRecord.observation_id)
+            .where(*self._change_conditions())
+        )
+        for review, record, gitlab_id, path, payload, _ in self._pages(
+            statement, PostMergeReview.id
+        ):
+            facts = payload or {}
+            yield _safe(
+                {
+                    "id": review.id,
+                    "change_id": record.id,
+                    "kind": record.kind,
+                    "project_gitlab_id": gitlab_id,
+                    "project_path": path,
+                    "iid": record.iid,
+                    "sha": record.sha,
+                    "author": facts.get("author"),
+                    "merged_by": facts.get("merged_by"),
+                    "changed_at": _ts(record.changed_at),
+                    "reviewer": review.reviewer,
+                    "reviewer_user_id": review.reviewer_user_id,
+                    "reviewer_usernames": list(review.reviewer_usernames),
+                    "reviewed_at": _ts(review.reviewed_at),
+                    "days_after_merge": round(
+                        (review.reviewed_at - record.changed_at).total_seconds() / 86400, 2
+                    ),
+                    "note": review.note,
+                    "digest": review.digest,
+                    "digest_valid": post_merge.verified(review),
+                }
+            )
+
     def change_evidence(self) -> Iterator[dict[str, Any]]:
         """Every observation of each sampled change, oldest first."""
         for start in range(0, len(self.sampled), PAGE):
@@ -845,6 +916,7 @@ class EvidencePackage(EvidenceExport):
             *found[:at],
             ("changes", self.changes),
             ("change_sample", self.change_sample),
+            ("post_merge_reviews", self.post_merge_reviews),
             ("change_evidence", self.change_evidence),
             ("change_sets", self.change_sets),
             ("change_set_items", self.change_set_items),
