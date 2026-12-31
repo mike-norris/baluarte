@@ -1808,9 +1808,9 @@ websockets==17.4 \
     # via
     #   -c requirements.txt
     #   uvicorn
-xlsxwriter==3.3.5 \
-    --hash=sha256:428f41ab403564b0c4572112aa1f6ff92bbe2a4a75eb2f18e4e631b8d3645808 \
-    --hash=sha256:655bd84020f3edbff5b5b6bd188d0b9865064c999aafccdae63e44d3f9dadf7e
+xlsxwriter==3.3.7 \
+    --hash=sha256:2ccfa028fba09a864806f78894f3b225fe8691cf7cdad01c377fbefffafab97e \
+    --hash=sha256:84de3a3305e003b4d5a8dfaa48af9b62dc0f3c8a216bda967d032e9e6ec738ae
     # via
     #   -c requirements.txt
     #   baluarte (pyproject.toml)
